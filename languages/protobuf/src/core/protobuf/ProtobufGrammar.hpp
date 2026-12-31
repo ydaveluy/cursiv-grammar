@@ -135,7 +135,7 @@ struct Protobuf : cursiv::GrammarSpec {
   struct SL_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n)">)> {};
   struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
 
-  struct ID : terminal<cr<"a-zA-Z_"> + many(cr<"a-zA-Z0-9_">)> {};
+  struct ID : terminal<cr<"a-zA-Z_"> + many(w)> {};
 
   // Every keyword also names the general identifier position ("message
   // message { ... }" -- see keywordasid.proto): spelled once, referenced
@@ -207,19 +207,21 @@ struct Protobuf : cursiv::GrammarSpec {
       ref<SFIXED32_KW> | ref<SFIXED64_KW> | ref<BOOL_KW> | ref<STRING_KW>;
 
   // A bare identifier that names a message or an enum type is one shape in
-  // the grammar either way: its head
-  // leaves the scalar keywords out, so the choice in type_expr does not fork.
+  // the grammar either way: its head leaves the scalar keywords out, so the
+  // choice in type_of does not fork.
   template <auto Head>
   static constexpr auto type_name = (lit<"."> + some(ref<Ident>, lit<".">)) |
                                     (Head + many(lit<"."> + ref<Ident>));
   struct TypeName : rule<type_name<ref<ID> | bool_kw | other_kw>> {};
   // Without a label, a word that begins a statement of a message is no type.
   struct UnlabelledTypeName : rule<type_name<ref<ID> | bool_kw | plain_kw>> {};
-  struct QualifiedTypeName
-      : rule<option(lit<".">) + some(ref<Ident>, lit<".">)> {};
+  struct QualifiedTypeName : rule<some(ref<Ident>, lit<".">, leading)> {};
 
-  static constexpr auto type_expr =
-      scalar_kw | (!ref<GROUP_KW> + ref<TypeName>);
+  // A type is a scalar keyword or the name of a declared type.
+  template <auto Scalar, auto Named>
+  static constexpr auto type_of =
+      assign<Scalar>(scalar_kw) |
+      (!ref<GROUP_KW> + assign<Named>(ref<TypeName>));
 
   static constexpr auto str_escape =
       (lit<"\\"> + cr<"xX"> + cr<"0-9a-fA-F"> + option(cr<"0-9a-fA-F">)) |
@@ -244,8 +246,7 @@ struct Protobuf : cursiv::GrammarSpec {
   struct FLOAT_LIT_TXT
       : terminal<(some(d) + lit<"."> + many(d) + option(exponent)) |
                  (some(d) + exponent) |
-                 (lit<"."> + some(d) + option(exponent)) | kw<"inf"> |
-                 kw<"nan">> {};
+                 (lit<"."> + some(d) + option(exponent)) | kw<"inf", "nan">> {};
   struct SignedFloatLit
       : rule<as<numberSource>(option(cr<"+-">) + ref<FLOAT_LIT_TXT>)> {};
 
@@ -256,36 +257,33 @@ struct Protobuf : cursiv::GrammarSpec {
   // identifier leaves them out.
   struct ConstIdent
       : rule<(ref<ID> | scalar_kw | other_kw) + many(lit<"."> + ref<Ident>)> {};
-  struct IdentRef : rule<create<ast::IdentRef> +
-                         assign<&ast::IdentRef::name>(ref<ConstIdent>)> {};
+  struct IdentRef : rule<assign<&ast::IdentRef::name>(ref<ConstIdent>)> {};
 
   struct MessageFieldValue;
   struct MessageListValue;
   struct MessageValue
-      : rule<create<ast::MessageValue> + lit<"{"> +
+      : rule<lit<"{"> +
              many(append<&ast::MessageValue::fields>(ref<MessageFieldValue>) +
                   option(cr<",;">)) +
              lit<"}">> {};
   struct MessageAngleValue
-      : rule<create<ast::MessageValue> + lit<"<"> +
+      : rule<lit<"<"> +
              many(append<&ast::MessageValue::fields>(ref<MessageFieldValue>) +
                   option(cr<",;">)) +
              lit<">">> {};
 
   struct IntegerConstant
-      : rule<create<ast::NumberLiteral> +
-             assign<&ast::NumberLiteral::text>(ref<SignedIntLit>)> {};
+      : rule<assign<&ast::NumberLiteral::text>(ref<SignedIntLit>)> {};
   struct FloatConstant
-      : rule<create<ast::NumberLiteral> +
-             flag<&ast::NumberLiteral::floating>(
-                 assign<&ast::NumberLiteral::text>(ref<SignedFloatLit>))> {};
+      : rule<flag<&ast::NumberLiteral::floating>(
+            assign<&ast::NumberLiteral::text>(ref<SignedFloatLit>))> {};
   static constexpr auto constant = ref<IntegerConstant> | ref<FloatConstant> |
                                    bool_lit | ref<StringLit> | ref<IdentRef> |
                                    ref<MessageValue> | ref<MessageAngleValue> |
                                    ref<MessageListValue>;
 
   struct MessageListValue
-      : rule<create<ast::MessageListValue> + lit<"["> +
+      : rule<lit<"["> +
              many(append<&ast::MessageListValue::items>(constant), lit<",">) +
              lit<"]">> {};
   struct MessageFieldName
@@ -328,7 +326,8 @@ struct Protobuf : cursiv::GrammarSpec {
 
   static constexpr auto field_label =
       assign<&ast::Field::label>(ref<FieldLabel>);
-  static constexpr auto field_type = assign<&ast::Field::type>(type_expr);
+  static constexpr auto field_type =
+      type_of<&ast::Field::scalarType, &ast::Field::type>;
   static constexpr auto field_body = assign<&ast::Field::name>(ref<Ident>) +
                                      lit<"="> +
                                      assign<&ast::Field::number>(ref<IntLit>) +
@@ -339,12 +338,13 @@ struct Protobuf : cursiv::GrammarSpec {
 
   struct MessageField
       : rule<((field_label + field_type) |
-              assign<&ast::Field::type>(scalar_kw | ref<UnlabelledTypeName>)) +
+              assign<&ast::Field::scalarType>(scalar_kw) |
+              assign<&ast::Field::type>(ref<UnlabelledTypeName>)) +
              field_body> {};
 
   struct OneofField
-      : rule<!(ref<OPTION_KW> |
-               ref<FieldLabel>)+assign<&ast::OneofField::type>(type_expr) +
+      : rule<!(ref<OPTION_KW> | ref<FieldLabel>)+type_of<
+                 &ast::OneofField::scalarType, &ast::OneofField::type> +
              assign<&ast::OneofField::name>(ref<Ident>) + lit<"="> +
              assign<&ast::OneofField::number>(ref<IntLit>) +
              option(oneof_field_options) + lit<";">> {};
@@ -354,8 +354,7 @@ struct Protobuf : cursiv::GrammarSpec {
   struct MessageDef;
 
   struct Oneof
-      : rule<create<ast::Oneof> + kw<"oneof"> +
-             assign<&ast::Oneof::name>(ref<Ident>) + lit<"{"> +
+      : rule<kw<"oneof"> + assign<&ast::Oneof::name>(ref<Ident>) + lit<"{"> +
              many((append<&ast::Oneof::options>(ref<OptionDecl>) + lit<";">) |
                   append<&ast::Oneof::fields>(ref<OneofField>) |
                   append<&ast::Oneof::groups>(ref<OneofGroup>) | lit<";">) +
@@ -364,8 +363,9 @@ struct Protobuf : cursiv::GrammarSpec {
   struct MapField
       : rule<ref<MAP_KW> + lit<"<"> +
              assign<&ast::MapField::keyType>(key_type_kw) + lit<","> +
-             assign<&ast::MapField::valueType>(type_expr) + lit<">"> +
-             assign<&ast::MapField::name>(ref<Ident>) + lit<"="> +
+             type_of<&ast::MapField::scalarValueType,
+                     &ast::MapField::valueType> +
+             lit<">"> + assign<&ast::MapField::name>(ref<Ident>) + lit<"="> +
              assign<&ast::MapField::number>(ref<IntLit>) +
              option(map_field_options) + lit<";">> {};
 
@@ -384,7 +384,7 @@ struct Protobuf : cursiv::GrammarSpec {
              option(OptionsInto<&ast::Extensions::options>) + lit<";">> {};
 
   struct Reserved
-      : rule<create<ast::Reserved> + kw<"reserved"> +
+      : rule<kw<"reserved"> +
              (some(append<&ast::Reserved::ranges>(ref<ReservedRange>),
                    lit<",">) |
               some(append<&ast::Reserved::fieldNames>(ref<StringLit>),
@@ -396,15 +396,14 @@ struct Protobuf : cursiv::GrammarSpec {
                           option(enum_field_options) + lit<";">> {};
 
   struct EnumDef
-      : rule<create<ast::EnumDef> + kw<"enum"> +
-             assign<&ast::EnumDef::name>(ref<Ident>) + lit<"{"> +
+      : rule<kw<"enum"> + assign<&ast::EnumDef::name>(ref<Ident>) + lit<"{"> +
              many((append<&ast::EnumDef::options>(ref<OptionDecl>) + lit<";">) |
                   append<&ast::EnumDef::fields>(ref<EnumField>) |
                   append<&ast::EnumDef::reserved>(ref<Reserved>) | lit<";">) +
              lit<"}">> {};
 
   struct ExtendDef
-      : rule<create<ast::ExtendDef> + kw<"extend"> +
+      : rule<kw<"extend"> +
              assign<&ast::ExtendDef::target>(ref<QualifiedTypeName>) +
              lit<"{"> +
              many(append<&ast::ExtendDef::fields>(ref<Field>) |
@@ -426,36 +425,35 @@ struct Protobuf : cursiv::GrammarSpec {
       lit<"}">;
 
   struct MessageDef
-      : rule<create<ast::MessageDef> + kw<"message"> +
-             assign<&ast::MessageDef::name>(ref<Ident>) + message_body> {};
+      : rule<kw<"message"> + assign<&ast::MessageDef::name>(ref<Ident>) +
+             message_body> {};
 
   static constexpr auto group_tail =
       kw<"group"> + assign<&ast::MessageDef::name>(ref<Ident>) + lit<"="> +
       assign<&ast::Group::number>(ref<IntLit>) +
       option(OptionsInto<&ast::Group::fieldOptions>) + message_body;
   struct Group
-      : rule<create<ast::Group> +
-             option(assign<&ast::Group::label>(ref<FieldLabel>)) + group_tail> {
+      : rule<option(assign<&ast::Group::label>(ref<FieldLabel>)) + group_tail> {
   };
-  struct OneofGroup : rule<create<ast::Group> + group_tail> {};
+  struct OneofGroup : rule<group_tail> {};
 
   struct Rpc
-      : rule<
-            create<ast::Rpc> + kw<"rpc"> + assign<&ast::Rpc::name>(ref<Ident>) +
-            lit<"("> + option(flag<&ast::Rpc::requestStream>(kw<"stream">)) +
-            assign<&ast::Rpc::requestType>(ref<QualifiedTypeName>) + lit<")"> +
-            kw<"returns"> + lit<"("> +
-            option(flag<&ast::Rpc::responseStream>(kw<"stream">)) +
-            assign<&ast::Rpc::responseType>(ref<QualifiedTypeName>) + lit<")"> +
-            (lit<";"> |
-             (lit<"{"> +
-              many((append<&ast::Rpc::options>(ref<OptionDecl>) + lit<";">) |
-                   lit<";">) +
-              lit<"}">))> {};
+      : rule<kw<"rpc"> + assign<&ast::Rpc::name>(ref<Ident>) + lit<"("> +
+             option(flag<&ast::Rpc::requestStream>(kw<"stream">)) +
+             assign<&ast::Rpc::requestType>(ref<QualifiedTypeName>) + lit<")"> +
+             kw<"returns"> + lit<"("> +
+             option(flag<&ast::Rpc::responseStream>(kw<"stream">)) +
+             assign<&ast::Rpc::responseType>(ref<QualifiedTypeName>) +
+             lit<")"> +
+             (lit<";"> |
+              (lit<"{"> +
+               many((append<&ast::Rpc::options>(ref<OptionDecl>) + lit<";">) |
+                    lit<";">) +
+               lit<"}">))> {};
 
   struct ServiceDef
-      : rule<create<ast::ServiceDef> + kw<"service"> +
-             assign<&ast::ServiceDef::name>(ref<Ident>) + lit<"{"> +
+      : rule<kw<"service"> + assign<&ast::ServiceDef::name>(ref<Ident>) +
+             lit<"{"> +
              many((append<&ast::ServiceDef::options>(ref<OptionDecl>) +
                    lit<";">) |
                   append<&ast::ServiceDef::rpcs>(ref<Rpc>) | lit<";">) +
@@ -476,7 +474,7 @@ struct Protobuf : cursiv::GrammarSpec {
       lit<";">;
 
   struct Document
-      : rule<create<ast::Document> + option(syntax_stmt) +
+      : rule<option(syntax_stmt) +
              many(
                  append<&ast::Document::imports>(ref<Import>) |
                  append<&ast::Document::packages>(ref<Package>) |

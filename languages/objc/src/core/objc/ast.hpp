@@ -53,8 +53,10 @@ struct PostfixExpr : cursiv::Extends<Expr> {
   Expr* operand;
 };
 
+struct Label;
+
 struct LabelAddrExpr : cursiv::Extends<Expr> {
-  string label;
+  reference<Label> label;
 };
 
 struct Specifiers;

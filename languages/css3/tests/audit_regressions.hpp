@@ -96,6 +96,17 @@ inline void run(const cursiv::Parser& parser) {
     }
     CHECK(attributes == 1);
   }
+  for (const auto* source :
+       {"a[x=y I]{}", "a[x='y' s]{}", R"(a[x="y" \69 ]{})",
+        R"(a[x=y \000053]{})"})
+    parse(source);
+  for (const auto* source :
+       {"a[x=y junk]{}", "a[x='y' ii]{}", "a[x='y' i s]{}",
+        R"(a[x=y \69 s]{})"}) {
+    const auto result = parser.parse(source, cursiv::kNoCancel);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
+  }
   for (const std::string_view source :
        {":is(.a,.b) { color:red; }", ":not(.a > .b) { color:red; }"}) {
     const auto result = parse(source);
@@ -306,6 +317,8 @@ inline void run(const cursiv::Parser& parser) {
         {"a{b:hover{c:d} > e{} f:{g:h}; i:j}",
          "rule{f=1;i=1;rule{c=1;}rule{}}"},
         {"a{b:c \"{\" url({;}) /*{*/;d:e}", "rule{b=3;d=1;}"},
+        {"--box:hover{color:red}", "rule{color=1;}"},
+        {"a{--box:hover{color:red};color:blue}", "rule{--box=2;color=1;}"},
         {"a{--b:c:d{e:f};--g:{a: {b: 2}, c: 3}}", "rule{--b=4;--g=1;}"},
         {"@m{a b;c:d e:f}", "@m{value;value;c=4;}"}})
     CHECK(outline(parse(source).value) == expected);

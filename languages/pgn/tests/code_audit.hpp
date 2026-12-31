@@ -207,9 +207,13 @@ inline void run() {
     for (const auto* node : r.nodes())
       moves += cursiv::ast_cast<ast::SanMove>(node) != nullptr;
     CHECK(moves == 2);
-    const auto bad = language.language.parser->parse("1.e4 % garbage e5 *",
-                                                     cursiv::kNoCancel);
-    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
+    parse("\xEF\xBB\xBF% first\r% second\r\n1.e4 *");
+    for (const char* source : {"1.e4 % garbage e5 *", " % hidden\n1.e4 *",
+                               "\n\t% hidden\ne4 *", "[Event \"a\\\nb\"] *",
+                               "[Event \"a\\\rb\"] *"}) {
+      const auto bad = language.language.parser->parse(source, cursiv::kNoCancel);
+      CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
+    }
   }
 }
 }  // namespace code_audit

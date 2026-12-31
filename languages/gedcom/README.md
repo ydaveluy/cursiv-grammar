@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/gedcom/GedcomGrammar.hpp` |
 | The AST | `src/core/gedcom/ast.hpp` |
+| Which records a pointer can link to | `src/core/gedcom/references/` |
 | Validation checks | `src/core/gedcom/validation/` |
 | Services of your own | `src/core/gedcom/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/gedcom/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -47,9 +48,11 @@ Generated files live under `build/src/generated-src/`; do not edit them.
 
 A GEDCOM document is a flat list of lines, each `level [xref_id] tag [value]`.
 `level` nests a line under the nearest earlier line of one level less;
-`@I1@` declares a record's cross-reference id, and a value such as `@F1@`
-names one — GEDCOM's own way of linking records, kept here as text rather
-than a resolved cursiv reference.
+`@I1@` declares a record's cross-reference id, and a value that is just
+`@F1@` links to the record of that id. A tag such as `FAMS` or `HUSB` takes one
+kind of record only. A missing record is a warning, except for `@VOID@`. A
+value with other text around the pointer stays text. An id includes its `@`
+signs, also when it is renamed.
 
 ## The command line
 

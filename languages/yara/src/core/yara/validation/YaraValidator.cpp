@@ -1,5 +1,6 @@
 #include "yara/validation/YaraValidator.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -23,6 +24,12 @@ std::optional<std::int64_t> integer(const ast::Expr* expr) {
       prefix && prefix->op == "-")
     if (auto value = integer(prefix->operand)) return -*value;
   return {};
+}
+// An of-set holds strings, rule names, and patterns of either.
+bool namesStrings(const ast::Expr* item) {
+  if (cursiv::ast_cast<ast::StringRef>(item)) return true;
+  const auto pattern = cursiv::ast_cast<ast::Literal>(item);
+  return pattern && pattern->text.starts_with('$');
 }
 void escapes(const cursiv::AstNode& node, std::string_view property,
              cursiv::ValidationAcceptor& accept) {
@@ -105,11 +112,11 @@ void YaraValidator::checkRule(const ast::RuleDecl& node,
       accept.error(node, "This tag is repeated", "yara.duplicate-tag")
           .property<&ast::RuleDecl::tags>(i);
   for (auto string : node.strings)
-    if (string->id != "$" && !strings.insert(string->id).second)
+    if (!string->name.empty() && !strings.insert(string->name).second)
       accept
           .error(*string, "This string identifier is already declared",
                  "yara.duplicate-string")
-          .property<&ast::StringDef::id>();
+          .property<&ast::StringDef::name>();
 }
 void YaraValidator::checkString(const ast::StringDef& node,
                                 cursiv::ValidationAcceptor& accept) const {
@@ -222,17 +229,20 @@ void YaraValidator::checkLiteral(const ast::Literal& node,
             "Integer magnitude exceeds 9223372036854775807 (including KB/MB).",
             "yara.integer-range")
         .property<&ast::Literal::text>();
-  if (node.text.size() != 1 ||
-      std::string_view("$#@!").find(node.text[0]) == std::string_view::npos)
+}
+void YaraValidator::checkStringRef(const ast::StringRef& node,
+                                   cursiv::ValidationAcceptor& accept) const {
+  if (!node.definition.refText.empty()) return;
+  // `$` alone in an of-set names the anonymous strings.
+  if (auto of = cursiv::ast_cast<ast::OfExpr>(node.parent);
+      of && std::ranges::find(of->set, &node) != of->set.end())
     return;
   for (auto parent = node.parent; parent; parent = parent->parent)
     if (auto loop = cursiv::ast_cast<ast::ForExpr>(parent);
         loop && (loop->them || !loop->set.empty()))
       return;
-  accept
-      .error(node, "An anonymous string reference requires a for-of loop",
-             "yara.anonymous-reference")
-      .property<&ast::Literal::text>();
+  accept.error(node, "An anonymous string reference requires a for-of loop",
+               "yara.anonymous-reference");
 }
 void YaraValidator::checkOf(const ast::OfExpr& node,
                             cursiv::ValidationAcceptor& accept) const {
@@ -252,8 +262,8 @@ void YaraValidator::checkOf(const ast::OfExpr& node,
   }
   bool strings = false, rules = false;
   for (auto item : node.set) {
-    strings |= item.starts_with('$');
-    rules |= !item.starts_with('$');
+    strings |= namesStrings(item);
+    rules |= !namesStrings(item);
   }
   if (strings && rules)
     accept.error(node, "An of-set cannot mix rule and string identifiers",
@@ -263,7 +273,7 @@ void YaraValidator::checkFor(const ast::ForExpr& node,
                              cursiv::ValidationAcceptor& accept) const {
   quantifier(node.quantifier, node, accept);
   for (auto item : node.set)
-    if (!item.starts_with('$')) {
+    if (!namesStrings(item)) {
       accept.error(node, "A for-of loop needs a string set", "yara.for-set");
       break;
     }
@@ -343,8 +353,8 @@ void register_validation_checks(YaraCoreServices& services) {
   using V = YaraValidator;
   services.validationRegistry->registerChecks<
       &V::checkDocument, &V::checkRule, &V::checkString, &V::checkModifier,
-      &V::checkInteger, &V::checkMeta, &V::checkLiteral, &V::checkOf,
-      &V::checkFor, &V::checkRange, &V::checkHex, &V::checkBranch,
+      &V::checkInteger, &V::checkMeta, &V::checkLiteral, &V::checkStringRef,
+      &V::checkOf, &V::checkFor, &V::checkRange, &V::checkHex, &V::checkBranch,
       &V::checkJump>(*services.validator);
 }
 }  // namespace yara

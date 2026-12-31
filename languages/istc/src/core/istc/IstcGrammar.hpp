@@ -16,7 +16,7 @@ struct Istc : cursiv::GrammarSpec {
   struct Work : terminal<repeat<8>(ref<CHAR>)> {};
 
   struct IstcRule
-      : rule<create<ast::Istc> + kw<"ISTC"> + some(lit<" ">) +
+      : rule<kw<"ISTC"> + some(lit<" ">) +
              assign<&ast::Istc::registration>(ref<Registration>) +
              option(ref<SEP>) + assign<&ast::Istc::year>(ref<Year>) +
              option(ref<SEP>) + assign<&ast::Istc::work>(ref<Work>) +

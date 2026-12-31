@@ -86,8 +86,7 @@ struct Sexpression : cursiv::GrammarSpec {
   struct Prefix : rule<assign<&ast::Prefix::marker>(ref<PREFIX>) +
                        OperandInto<&ast::Prefix::value>> {};
   struct Discard : rule<lit<"#;"> + OperandInto<&ast::Discard::value>> {};
-  struct Sexpr
-      : rule<create<ast::Sexpr> + many(append<&ast::Sexpr::items>(datum))> {};
+  struct Sexpr : rule<many(append<&ast::Sexpr::items>(datum))> {};
   using entry = Sexpr;
   using ignored = WS;
   using hidden = list<COMMENT, BLOCK_COMMENT>;

@@ -11,7 +11,7 @@ class CsvValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
 
-  void checkRowFieldCount(const ast::Row& row,
+  void checkRowFieldCount(const ast::Doc& doc,
                           cursiv::ValidationAcceptor& accept) const;
 };
 

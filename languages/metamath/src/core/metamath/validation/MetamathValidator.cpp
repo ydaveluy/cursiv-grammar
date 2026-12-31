@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <memory>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -12,14 +13,8 @@
 
 namespace metamath {
 namespace {
-bool validLabel(std::string_view label) {
-  if (label.empty()) return false;
-  for (char c : label)
-    if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-          (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
-      return false;
-  return true;
-}
+constexpr auto kProofLabel =
+    "A proof label must contain letters, digits, '.', '_' or '-'";
 bool known(const auto& items) {
   for (const auto& item : items)
     if (std::holds_alternative<ast::IncludeStmt*>(item)) return false;
@@ -30,59 +25,95 @@ bool whitespace(unsigned char c) {
 }
 }  // namespace
 
+bool validLabel(std::string_view label) {
+  if (label.empty()) return false;
+  for (char c : label)
+    if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+          (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
+      return false;
+  return true;
+}
+
 void MetamathValidator::checkDatabase(
     const ast::Database& node, cursiv::ValidationAcceptor& accept) const {
   const auto* document = node.getDocument();
   if (!document) return;
-  std::unordered_set<std::string_view> labels;
+  const auto text = document->textDocument().getText();
   std::vector<cursiv::TextRange> filenames;
-  for (auto child : document->parseResult.nodes()) {
-    if (auto labeled = cursiv::ast_cast<ast::LabeledStatement>(child))
-      if (!labeled->label.empty() && !labels.insert(labeled->label).second)
-        accept
-            .error(*labeled, "This label is already declared",
-                   "metamath.duplicate-label")
-            .property<&ast::LabeledStatement::label>();
-    if (auto include = cursiv::ast_cast<ast::IncludeStmt>(child))
-      if (auto range = accept.propertySpan(*include, "filename", 0))
-        filenames.push_back(*range);
-  }
-  std::vector<const ast::ScopeOpen*> scopes;
+  if (text.find("$[") != text.npos)
+    for (auto child : document->parseResult.nodes())
+      if (auto include = cursiv::ast_cast<ast::IncludeStmt>(child))
+        if (auto range = accept.propertySpan(*include, "filename", 0))
+          filenames.push_back(*range);
+  std::unordered_set<std::string_view> labels;
+  struct Scope {
+    const ast::ScopeOpen* open;
+    std::vector<std::string_view> variables;
+  };
+  // Only a variable can be redeclared after its block ends.
+  std::unordered_map<std::string_view, bool> active;
+  std::vector<Scope> scopes;
   const cursiv::AstNode* previous = nullptr;
   for (const auto& statement : node.stmts) {
     std::visit(
         [&](const cursiv::AstNode* child) {
-          if (auto labeled = cursiv::ast_cast<ast::LabeledStatement>(child))
-            if (labeled->label.empty() &&
-                !cursiv::ast_cast<ast::IncludeStmt>(previous))
+          if (auto labeled = cursiv::ast_cast<ast::LabeledStatement>(child)) {
+            if (labeled->name.empty()
+                && !cursiv::ast_cast<ast::IncludeStmt>(previous))
               accept
                   .error(*labeled, "This statement needs a label",
                          "metamath.label")
-                  .property<&ast::LabeledStatement::label>();
+                  .property<&ast::LabeledStatement::name>();
+            else if (!labeled->name.empty()
+                     && !labels.insert(labeled->name).second)
+              accept
+                  .error(*labeled, "This label is already declared",
+                         "metamath.duplicate-label")
+                  .property<&ast::LabeledStatement::name>();
+          }
           if (filenames.empty()) {
             if (auto open = cursiv::ast_cast<ast::ScopeOpen>(child)) {
-              scopes.push_back(open);
+              scopes.push_back({open, {}});
             } else if (auto close = cursiv::ast_cast<ast::ScopeClose>(child)) {
               if (scopes.empty())
                 accept.error(*close, "This scope has no opening marker",
                              "metamath.scope-close");
-              else
+              else {
+                for (auto name : scopes.back().variables)
+                  active.at(name) = false;
                 scopes.pop_back();
-            } else if (!scopes.empty() &&
-                       cursiv::ast_cast<ast::ConstantStmt>(child)) {
-              accept.error(*child,
-                           "Constants must be declared in the outermost scope",
-                           "metamath.constant-scope");
+              }
+            } else if (const auto* variable =
+                           cursiv::ast_cast<ast::VariableStmt>(child);
+                       variable || cursiv::ast_cast<ast::ConstantStmt>(child)) {
+              const auto* math = cursiv::ast_cast<ast::MathStatement>(child);
+              if (!variable && !scopes.empty())
+                accept.error(
+                    *child, "Constants must be declared in the outermost scope",
+                    "metamath.constant-scope");
+              for (const auto& item : math->math) {
+                const auto* symbol = std::get_if<ast::Symbol*>(&item);
+                if (!symbol || !*symbol) continue;
+                const auto name = (*symbol)->name;
+                auto [it, fresh] = active.try_emplace(name, true);
+                if (!fresh && (!variable || it->second)) {
+                  accept.error(**symbol, "This symbol is already declared",
+                               "metamath.duplicate-symbol");
+                  continue;
+                }
+                it->second = true;
+                if (variable && !scopes.empty())
+                  scopes.back().variables.push_back(name);
+              }
             }
           }
           previous = child;
         },
         statement);
   }
-  for (auto open : scopes)
-    accept.error(*open, "This scope has no closing marker",
+  for (const auto& scope : scopes)
+    accept.error(*scope.open, "This scope has no closing marker",
                  "metamath.scope-open");
-  const auto text = document->textDocument().getText();
   std::ranges::sort(filenames, {}, &cursiv::TextRange::begin);
   auto filename = filenames.begin();
   bool comment = false;
@@ -123,18 +154,20 @@ void MetamathValidator::checkDatabase(
 void MetamathValidator::checkMath(const ast::MathStatement& node,
                                   cursiv::ValidationAcceptor& accept) const {
   const auto* labeled = cursiv::ast_cast<ast::LabeledStatement>(&node);
-  if (labeled && !labeled->label.empty() && !validLabel(labeled->label))
+  if (labeled && !labeled->name.empty() && !validLabel(labeled->name))
     accept
         .error(*labeled,
                "A label must contain letters, digits, '.', '_' or '-'",
                "metamath.label")
-        .property<&ast::LabeledStatement::label>();
+        .property<&ast::LabeledStatement::name>();
   if (!known(node.math)) return;
-  if (cursiv::ast_cast<ast::FloatingStmt>(&node)) {
+  const bool floating = cursiv::ast_cast<ast::FloatingStmt>(&node);
+  const bool disjoint = cursiv::ast_cast<ast::DisjointStmt>(&node);
+  if (floating) {
     if (node.math.size() != 2)
       accept.error(node, "A floating hypothesis needs exactly two math symbols",
                    "metamath.floating-size");
-  } else if (cursiv::ast_cast<ast::DisjointStmt>(&node)) {
+  } else if (disjoint) {
     if (node.math.size() < 2)
       accept.error(node, "A disjoint declaration needs at least two variables",
                    "metamath.disjoint-size");
@@ -142,16 +175,37 @@ void MetamathValidator::checkMath(const ast::MathStatement& node,
     accept.error(node, "This statement needs at least one math symbol",
                  "metamath.math-empty");
   }
+  if (!floating && !disjoint) return;
+  std::unordered_set<std::string_view> seen;
+  for (std::size_t i = 0; i < node.math.size(); ++i) {
+    const auto* ref = std::get_if<ast::SymbolRef*>(&node.math[i]);
+    if (!ref || !*ref) continue;
+    const auto& symbol = (*ref)->symbol;
+    if (disjoint && !seen.insert(symbol.refText).second)
+      accept.error(**ref, "Disjoint variables must be distinct",
+                   "metamath.disjoint-repeat");
+    const auto* target = symbol.get();
+    if (!target) continue;
+    const bool typecode = floating && i == 0;
+    if (typecode != bool(cursiv::ast_cast<ast::ConstantStmt>(target->parent)))
+      accept.error(**ref,
+                   typecode ? "A typecode must be a constant"
+                            : "A variable is required here",
+                   "metamath.symbol-kind");
+  }
 }
 
 void MetamathValidator::checkStep(const ast::ProofStep& node,
                                   cursiv::ValidationAcceptor& accept) const {
-  if ((node.label != "?" && !validLabel(node.label)) ||
-      (!node.local.empty() && !validLabel(node.local)) ||
-      (!node.target.empty() && !validLabel(node.target)))
-    accept.error(node,
-                 "A proof label must contain letters, digits, '.', '_' or '-'",
-                 "metamath.proof-label");
+  if ((!node.name.empty() && !validLabel(node.name)) ||
+      (!node.target.refText.empty() && !validLabel(node.target.refText)))
+    accept.error(node, kProofLabel, "metamath.proof-label");
+}
+
+void MetamathValidator::checkLabelRef(
+    const ast::LabelRef& node, cursiv::ValidationAcceptor& accept) const {
+  if (!validLabel(node.target.refText))
+    accept.error(node, kProofLabel, "metamath.proof-label");
 }
 
 void MetamathValidator::checkPlain(const ast::UncompressedProof& node,
@@ -159,27 +213,11 @@ void MetamathValidator::checkPlain(const ast::UncompressedProof& node,
   if (node.steps.empty())
     accept.error(node, "An empty proof must be written as '?'",
                  "metamath.proof-empty");
-  for (std::size_t i = 0; i < node.steps.size(); ++i)
-    if (auto text = std::get_if<std::string_view>(&node.steps[i]);
-        text && *text != "?" && !validLabel(*text))
-      accept
-          .error(node,
-                 "A proof label must contain letters, digits, '.', '_' or '-'",
-                 "metamath.proof-label")
-          .property<&ast::UncompressedProof::steps>(i);
 }
 
 void MetamathValidator::checkCompressed(
     const ast::CompressedProof& node,
     cursiv::ValidationAcceptor& accept) const {
-  for (std::size_t i = 0; i < node.labels.size(); ++i)
-    if (auto text = std::get_if<std::string_view>(&node.labels[i]);
-        text && !validLabel(*text))
-      accept
-          .error(node,
-                 "A proof label must contain letters, digits, '.', '_' or '-'",
-                 "metamath.proof-label")
-          .property<&ast::CompressedProof::labels>(i);
   if (node.blocks.empty())
     accept.error(node, "An empty proof must be written as '?'",
                  "metamath.proof-empty");
@@ -200,7 +238,7 @@ void register_validation_checks(MetamathCoreServices& services) {
   using V = MetamathValidator;
   services.validationRegistry
       ->registerChecks<&V::checkDatabase, &V::checkMath, &V::checkStep,
-                       &V::checkPlain, &V::checkCompressed>(
+                       &V::checkLabelRef, &V::checkPlain, &V::checkCompressed>(
           *services.validator);
 }
 

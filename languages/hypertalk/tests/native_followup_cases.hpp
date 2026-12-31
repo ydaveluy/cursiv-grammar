@@ -8,7 +8,31 @@
 #include "hypertalk/ast.hpp"
 
 namespace hypertalk_native_followup {
+namespace a = hypertalk::ast;
 inline void run(const hypertalk::HypertalkCoreServices& services) {
+  {
+    const auto parts = cursiv::test::expectCleanParse(
+        *services.parser,
+        "on t\n put button 1\n put bg button id 42 of card 3\n"
+        " put field 1\n put card field id 7 of card 1\n"
+        " put the first card button\n put the last bg field\nend t\n");
+    bool button = false, field = false, first = false, last = false,
+         bgButton = false, cardField = false;
+    for (const auto* node : parts.nodes()) {
+      if (const auto* b = cursiv::ast_cast<a::ButtonPartRef>(node)) {
+        button |= !b->background && !b->byId && b->expr && !b->ofCard;
+        bgButton |= b->background && b->byId && b->expr && b->ofCard;
+        first |= !b->background && b->ordinal == a::Ordinal::First && !b->expr;
+      }
+      if (const auto* f = cursiv::ast_cast<a::FieldPartRef>(node)) {
+        field |= !f->card && !f->byId && f->expr && !f->ofCard;
+        cardField |= f->card && f->byId && f->expr && f->ofCard;
+        last |= !f->card && f->ordinal == a::Ordinal::Last && !f->expr;
+      }
+    }
+    CHECK(button && bgButton && first);
+    CHECK(field && cardField && last);
+  }
   const std::string source =
       "on Native\n"
       "  -- a pipe | in a comment is still a comment\n"

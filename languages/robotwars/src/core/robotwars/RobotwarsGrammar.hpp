@@ -85,13 +85,12 @@ struct Robotwars : cursiv::GrammarSpec {
 
   // A leading operator reads the current accumulator as its implicit left
   // operand. It may begin the same left-to-right chain as an ordinary leaf.
-  struct Unary : rule<create<ast::UnaryExpr>(
-                     (assign<&ast::UnaryExpr::op>(
-                          as<ast::Operation::multiply>(lit<"*">) |
-                          as<ast::Operation::divide>(lit<"/">)) +
-                      assign<&ast::UnaryExpr::operand>(ref<Leaf>)) |
-                     (assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
-                      assign<&ast::UnaryExpr::operand>(ref<RegisterRef>)))> {};
+  struct Unary : rule<(assign<&ast::UnaryExpr::op>(
+                           as<ast::Operation::multiply>(lit<"*">) |
+                           as<ast::Operation::divide>(lit<"/">)) +
+                       assign<&ast::UnaryExpr::operand>(ref<Leaf>)) |
+                      (assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
+                       assign<&ast::UnaryExpr::operand>(ref<RegisterRef>))> {};
 
   struct Operand : rule<ref<Unary> | ref<Leaf>> {};
   struct Expression : infix<Operand, ast::BinaryExpr, left(OpArith)> {};
@@ -157,8 +156,7 @@ struct Robotwars : cursiv::GrammarSpec {
 
   // Comments are retained as ordered items, including after line content.
   struct Program
-      : rule<create<ast::Program> +
-             some(option(append<&ast::Program::items>(ref<Label>) |
+      : rule<some(option(append<&ast::Program::items>(ref<Label>) |
                          append<&ast::Program::items>(ref<Statement>)) +
                   option(append<&ast::Program::items>(ref<Comment>)) +
                   ref<EOL>) +

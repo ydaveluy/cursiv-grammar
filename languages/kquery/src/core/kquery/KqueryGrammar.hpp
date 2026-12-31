@@ -19,9 +19,9 @@ struct Kquery : cursiv::GrammarSpec {
   static constexpr auto id_part = cr<"_a-zA-Z0-9.-">;
   static constexpr auto width_word = lit<"w"> + some(d) + !id_part;
   static constexpr auto reserved_word =
-      kw<"array"> | kw<"query"> | kw<"symbolic"> | kw<"true"> | kw<"false"> |
-      kw<"def"> | kw<"var"> | kw<"define"> | kw<"declare"> | width_word |
-      (lit<"i"> + some(d) + !id_part) |
+      kw<"array", "query", "symbolic", "true", "false", "def", "var", "define",
+         "declare"> |
+      width_word | (lit<"i"> + some(d) + !id_part) |
       (lit<"fp"> + d +
        ((some(d) + option(lit<"."> + many(id_part))) |
         (lit<"."> + many(id_part))) +
@@ -32,10 +32,9 @@ struct Kquery : cursiv::GrammarSpec {
   static constexpr auto ConstantBody =
       (d + many(cr<"0-9_">)) | (lit<"0b"> + some(cr<"01_">)) |
       (lit<"0o"> + some(cr<"0-7_">)) | (lit<"0x"> + some(cr<"0-9a-fA-F_">));
-  struct Constant : terminal<ConstantBody + !cr<"A-Za-z0-9_">> {};
-  struct SignedConstant
-      : terminal<cr<"+-"> + ConstantBody + !cr<"A-Za-z0-9_">> {};
-  struct Boolean : terminal<kw<"true"> | kw<"false">> {};
+  struct Constant : terminal<ConstantBody + !w> {};
+  struct SignedConstant : terminal<cr<"+-"> + ConstantBody + !w> {};
+  struct Boolean : terminal<kw<"true", "false">> {};
 
   struct Expression;
   struct ArrayVersion;
@@ -52,9 +51,8 @@ struct Kquery : cursiv::GrammarSpec {
       : rule<lit<"("> + assign<&ast::SizeExpr::width>(ref<WidthType>) +
              assign<&ast::SizeExpr::value>(ref<Number>) + lit<")">> {};
 
-  static constexpr auto ArithOp = kw<"Add"> | kw<"Sub"> | kw<"Mul"> |
-                                  kw<"UDiv"> | kw<"URem"> | kw<"SDiv"> |
-                                  kw<"SRem">;
+  static constexpr auto ArithOp =
+      kw<"Add", "Sub", "Mul", "UDiv", "URem", "SDiv", "SRem">;
   struct ArithExpr
       : rule<lit<"("> + assign<&ast::BinaryExpr::op>(ArithOp) +
              option(assign<&ast::BinaryExpr::width>(ref<WidthType>)) +
@@ -66,17 +64,15 @@ struct Kquery : cursiv::GrammarSpec {
              option(assign<&ast::UnaryExpr::width>(ref<WidthType>)) +
              assign<&ast::UnaryExpr::operand>(ref<Expression>) + lit<")">> {};
 
-  static constexpr auto BitwOp =
-      kw<"And"> | kw<"Or"> | kw<"Xor"> | kw<"Shl"> | kw<"LShr"> | kw<"AShr">;
+  static constexpr auto BitwOp = kw<"And", "Or", "Xor", "Shl", "LShr", "AShr">;
   struct BitwExpr
       : rule<lit<"("> + assign<&ast::BinaryExpr::op>(BitwOp) +
              option(assign<&ast::BinaryExpr::width>(ref<WidthType>)) +
              assign<&ast::BinaryExpr::left>(ref<Expression>) +
              assign<&ast::BinaryExpr::right>(ref<Expression>) + lit<")">> {};
 
-  static constexpr auto CmpOp = kw<"Eq"> | kw<"Ne"> | kw<"Ult"> | kw<"Ule"> |
-                                kw<"Ugt"> | kw<"Uge"> | kw<"Slt"> | kw<"Sle"> |
-                                kw<"Sgt"> | kw<"Sge">;
+  static constexpr auto CmpOp =
+      kw<"Eq", "Ne", "Ult", "Ule", "Ugt", "Uge", "Slt", "Sle", "Sgt", "Sge">;
   struct CompExpr
       : rule<lit<"("> + assign<&ast::BinaryExpr::op>(CmpOp) +
              option(assign<&ast::BinaryExpr::width>(ref<WidthType>)) +
@@ -84,16 +80,14 @@ struct Kquery : cursiv::GrammarSpec {
              assign<&ast::BinaryExpr::right>(ref<Expression>) + lit<")">> {};
 
   struct ConcatExpr
-      : rule<create<ast::BinaryExpr>(
-                 lit<"("> + assign<&ast::BinaryExpr::op>(kw<"Concat">) +
-                 option(assign<&ast::BinaryExpr::width>(ref<WidthType>)) +
-                 assign<&ast::BinaryExpr::left>(ref<Expression>) +
-                 assign<&ast::BinaryExpr::right>(ref<Expression>) + lit<")">) |
-             create<ast::ConcatExpr>(
-                 lit<"("> + kw<"Concat"> +
-                 option(assign<&ast::ConcatExpr::width>(ref<WidthType>)) +
-                 some(append<&ast::ConcatExpr::operands>(ref<Expression>)) +
-                 lit<")">)> {};
+      : rule<(lit<"("> + assign<&ast::BinaryExpr::op>(kw<"Concat">) +
+              option(assign<&ast::BinaryExpr::width>(ref<WidthType>)) +
+              assign<&ast::BinaryExpr::left>(ref<Expression>) +
+              assign<&ast::BinaryExpr::right>(ref<Expression>) + lit<")">) |
+             (lit<"("> + kw<"Concat"> +
+              option(assign<&ast::ConcatExpr::width>(ref<WidthType>)) +
+              some(append<&ast::ConcatExpr::operands>(ref<Expression>)) +
+              lit<")">)> {};
 
   struct ExtractExpr
       : rule<lit<"("> + kw<"Extract"> +
@@ -102,14 +96,13 @@ struct Kquery : cursiv::GrammarSpec {
              assign<&ast::ExtractExpr::value>(ref<Expression>) + lit<")">> {};
 
   struct BitExtractExpr
-      : rule<lit<"("> + assign<&ast::UnaryExpr::op>(kw<"ZExt"> | kw<"SExt">) +
+      : rule<lit<"("> + assign<&ast::UnaryExpr::op>(kw<"ZExt", "SExt">) +
              option(assign<&ast::UnaryExpr::width>(ref<WidthType>)) +
              assign<&ast::UnaryExpr::operand>(ref<Expression>) + lit<")">> {};
 
   struct ReadExpr
       : rule<lit<"("> +
-             assign<&ast::ReadExpr::op>(kw<"Read"> | kw<"ReadLSB"> |
-                                        kw<"ReadMSB">) +
+             assign<&ast::ReadExpr::op>(kw<"Read", "ReadLSB", "ReadMSB">) +
              assign<&ast::ReadExpr::width>(ref<WidthType>) +
              assign<&ast::ReadExpr::index>(ref<Expression>) +
              assign<&ast::ReadExpr::array>(ref<ArrayVersion>) + lit<")">> {};
@@ -139,16 +132,17 @@ struct Kquery : cursiv::GrammarSpec {
   // corpus writes.
   struct UpdateExpr
       : rule<lit<"["> +
-             option(some(append<&ast::UpdateExpr::updates>(ref<UpdatePair>),
-                         lit<",">)) +
+             many(append<&ast::UpdateExpr::updates>(ref<UpdatePair>),
+                  lit<",">) +
              lit<"]"> + lit<"@"> +
              assign<&ast::UpdateExpr::base>(ref<ArrayVersion>)> {};
 
-  struct NamedVersion : rule<assign<&ast::NamedExpr::name>(ref<ID>) + lit<":"> +
-                             assign<&ast::NamedExpr::value>(ref<UpdateExpr>)> {
-  };
+  struct NamedVersion
+      : rule<assign<&ast::NamedVersion::name>(ref<ID>) + lit<":"> +
+             assign<&ast::NamedVersion::value>(ref<UpdateExpr>)> {};
+  struct VersionName : rule<assign<&ast::VersionRef::name>(ref<ID>)> {};
   struct ArrayVersion
-      : rule<ref<NamedVersion> | ref<VariableName> | ref<UpdateExpr>> {};
+      : rule<ref<NamedVersion> | ref<VersionName> | ref<UpdateExpr>> {};
 
   struct Expression
       : rule<ref<NamedAbbrev> | ref<VariableName> | ref<SizeQueryExpr> |
@@ -183,9 +177,9 @@ struct Kquery : cursiv::GrammarSpec {
                      lit<"]">)) +
              lit<")">> {};
 
-  struct Document : rule<create<ast::Document>(many(
-                        append<&ast::Document::units>(ref<ArrayDecl>) |
-                        append<&ast::Document::units>(ref<QueryCommand>)))> {};
+  struct Document
+      : rule<many(append<&ast::Document::units>(ref<ArrayDecl>) |
+                  append<&ast::Document::units>(ref<QueryCommand>))> {};
 
   using entry = Document;
   using ignored = WS;

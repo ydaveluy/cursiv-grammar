@@ -16,21 +16,35 @@
 
 namespace pddl::ast {
 
+// Anything declared under a name.
+struct Symbol : cursiv::Extends<cursiv::AstNode> {};
+// What an atomic formula applies.
+struct Predicate : cursiv::Extends<Symbol> {};
+// What a function head names: a function, or an object written bare.
+struct Value : cursiv::Extends<Symbol> {};
+
+// A name of a typed list: a type, a constant, an object or a `?`-variable.
+struct Name : cursiv::Extends<Value> {
+  string_view name;
+};
+
+struct Domain;
+
 // A term: a constant/object name, or a `?`-prefixed variable -- the raw text
 // tells which, so one class covers both.
 struct Term : cursiv::Extends<cursiv::AstNode> {
-  string_view name;
+  reference<Name> name;
 };
 
 // `(either a b ...)`, or a single name: both read as a list of primitive
 // type names, one element for the plain form.
 struct Type : cursiv::Extends<cursiv::AstNode> {
-  vector<string_view> names;
+  vector<multi_reference<Name>> names;
 };
 
 // One `name+ '-' type` group inside a typed list.
 struct TypedGroup : cursiv::Extends<cursiv::AstNode> {
-  vector<string_view> names;
+  vector<Name*> names;
   Type* type = nullptr;
 };
 
@@ -39,22 +53,22 @@ struct TypedGroup : cursiv::Extends<cursiv::AstNode> {
 // list, only the element (a name or a `?`-variable) differs.
 struct TypedList : cursiv::Extends<cursiv::AstNode> {
   vector<TypedGroup*> groups;
-  vector<string_view> untyped;
+  vector<Name*> untyped;
 };
 
 // A predicate or function applied to terms, by variable or by name alike:
 // `predicate` doubles as the function symbol where the head is a function.
 struct AtomicFormula : cursiv::Extends<cursiv::AstNode> {
-  string_view predicate;
+  multi_reference<Symbol> predicate;
   vector<Term*> args;
 };
 
-struct PredicateDecl : cursiv::Extends<cursiv::AstNode> {
+struct PredicateDecl : cursiv::Extends<Predicate> {
   string_view name;
   TypedList* parameters = nullptr;
 };
 
-struct FunctionDecl : cursiv::Extends<cursiv::AstNode> {
+struct FunctionDecl : cursiv::Extends<Value> {
   string_view name;
   TypedList* parameters = nullptr;
 };
@@ -95,7 +109,7 @@ struct Expr : cursiv::Extends<cursiv::AstNode> {
   ArithOp arith{};                // BinaryOp, NaryOp, Negate
   vector<Expr*> operands;         // BinaryOp (2), NaryOp (2+), Negate (1)
   AtomicFormula* head = nullptr;  // a function application or bare symbol
-  string_view variable;           // an object variable, including its ? prefix
+  reference<Name> variable;       // an object variable, including its ? prefix
 };
 
 enum class CompareOp : std::uint8_t { Gt, Lt, Eq, Ge, Le };
@@ -241,7 +255,7 @@ struct DurativeActionDef : cursiv::Extends<cursiv::AstNode> {
 };
 
 // A derived predicate keeps its head name, typed parameters and defining goal.
-struct DerivedDef : cursiv::Extends<cursiv::AstNode> {
+struct DerivedDef : cursiv::Extends<Predicate> {
   string_view name;
   TypedList* parameters = nullptr;
   GoalFormula* body = nullptr;
@@ -262,7 +276,7 @@ struct Domain : cursiv::Extends<cursiv::AstNode> {
 
 struct Problem : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  string_view domainName;
+  reference<Domain> domainName;
   vector<string_view> requirements;
   TypedList* objects = nullptr;
   vector<InitElement*> init;

@@ -37,6 +37,16 @@ struct ArrayLiteral : cursiv::Extends<Expr> {
   vector<ValueLiteral*> elements;
 };
 
+struct AbstractParserRule;
+struct AbstractRule;
+struct Interface;
+struct InferredType;
+struct TerminalRule;
+struct Type;
+// What a type name may stand for: a parser rule declares one of its own name.
+using TypeRef =
+    cursiv::multi_reference<Interface, Type, InferredType, AbstractParserRule>;
+
 struct AbstractElement : cursiv::Extends<cursiv::AstNode> {
   string_view cardinality;
   string_view predicate;
@@ -50,11 +60,11 @@ struct NamedArgument : cursiv::Extends<cursiv::AstNode> {
   Condition* value = nullptr;
 };
 struct RuleCall : cursiv::Extends<AbstractElement> {
-  string_view rule;
+  reference<AbstractRule> rule;
   vector<NamedArgument*> arguments;
 };
 struct CrossReference : cursiv::Extends<AbstractElement> {
-  string_view type;
+  TypeRef type;
   boolean isMulti;
   boolean deprecatedSyntax;
   AbstractElement* terminal = nullptr;
@@ -73,7 +83,7 @@ struct InferredType : cursiv::Extends<cursiv::AstNode> {
   string_view name;
 };
 struct Action : cursiv::Extends<AbstractElement> {
-  string_view type;
+  TypeRef type;
   InferredType* inferredType = nullptr;
   string_view feature;
   string_view op;
@@ -100,7 +110,7 @@ struct CharacterRange : cursiv::Extends<TerminalElement> {
   Keyword* right = nullptr;
 };
 struct TerminalRuleCall : cursiv::Extends<TerminalElement> {
-  string_view rule;
+  reference<TerminalRule> rule;
 };
 struct NegatedToken : cursiv::Extends<TerminalElement> {
   AbstractElement* terminal = nullptr;
@@ -128,7 +138,7 @@ struct ReferenceType : cursiv::Extends<TypeDefinition> {
   boolean isMulti;
 };
 struct SimpleType : cursiv::Extends<TypeDefinition> {
-  string_view typeRef;
+  TypeRef typeRef;
   string_view primitiveType;
   std::optional<string> stringType;
 };
@@ -140,7 +150,7 @@ struct TypeAttribute : cursiv::Extends<cursiv::AstNode> {
 };
 struct Interface : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  vector<string_view> superTypes;
+  vector<TypeRef> superTypes;
   vector<TypeAttribute*> attributes;
 };
 struct Type : cursiv::Extends<cursiv::AstNode> {
@@ -155,7 +165,7 @@ struct AbstractRule : cursiv::Extends<cursiv::AstNode> {
 };
 struct AbstractParserRule : cursiv::Extends<AbstractRule> {
   vector<Parameter*> parameters;
-  string_view returnType;
+  TypeRef returnType;
   string_view dataType;
   InferredType* inferredType = nullptr;
 };
@@ -170,7 +180,7 @@ struct ParserRule : cursiv::Extends<AbstractParserRule> {
   boolean fragment;
   boolean wildcard;
   boolean definesHiddenTokens;
-  vector<string_view> hiddenTokens;
+  vector<reference<AbstractRule>> hiddenTokens;
   AbstractElement* definition = nullptr;
 };
 struct InfixRuleOperatorList : cursiv::Extends<cursiv::AstNode> {
@@ -192,7 +202,7 @@ struct Grammar : cursiv::Extends<cursiv::AstNode> {
   boolean isDeclared;
   vector<string_view> usedGrammars;
   boolean definesHiddenTokens;
-  vector<string_view> hiddenTokens;
+  vector<reference<AbstractRule>> hiddenTokens;
   vector<GrammarImport*> imports;
   vector<AbstractRule*> rules;
   vector<Interface*> interfaces;

@@ -19,7 +19,6 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
 
   static constexpr auto IDBODY = cr<"a-zA-Z_"> + many(w);
   struct IdentifierToken : terminal<IDBODY> {};
-  struct ID;
 
   // A generic's `>` never takes the first byte of `>=`: `a<b>=c` compares.
   static constexpr auto Lt = lit<"<">;
@@ -61,31 +60,26 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
   struct STRING_LIT : terminal<STRINGBODY> {};
 
   static constexpr auto BuiltinTypeWord =
-      kw<"int8"> | kw<"int16"> | kw<"int32"> | kw<"int64"> | kw<"int"> |
-      kw<"uint8"> | kw<"uint16"> | kw<"uint32"> | kw<"uint64"> | kw<"uint"> |
-      kw<"float32"> | kw<"float64"> | kw<"float"> | kw<"double"> | kw<"bool"> |
-      kw<"void"> | kw<"auto">;
+      kw<"int8", "int16", "int32", "int64", "int", "uint8", "uint16", "uint32",
+         "uint64", "uint", "float32", "float64", "float", "double", "bool",
+         "void", "auto">;
 
   static constexpr auto Reserved =
-      BuiltinTypeWord | kw<"and"> | kw<"break"> | kw<"case"> | kw<"cast"> |
-      kw<"catch"> | kw<"class"> | kw<"const"> | kw<"continue"> | kw<"default"> |
-      kw<"do"> | kw<"else"> | kw<"enum"> | kw<"false"> | kw<"for"> |
-      kw<"foreach"> | kw<"funcdef"> | kw<"if"> | kw<"import"> | kw<"in"> |
-      kw<"inout"> | kw<"interface"> | kw<"is"> | kw<"mixin"> | kw<"namespace"> |
-      kw<"not"> | kw<"null"> | kw<"or"> | kw<"out"> | kw<"private"> |
-      kw<"protected"> | kw<"return"> | kw<"switch"> | kw<"true"> | kw<"try"> |
-      kw<"typedef"> | kw<"using"> | kw<"while"> | kw<"xor"> | kw<"nullptr"> |
-      kw<"delegate"> | kw<"event">;
-  struct ID : rule<as<std::string_view>(!(Reserved | kw<"this"> |
-                                          kw<"Cast">)+ref<IdentifierToken>)> {};
+      BuiltinTypeWord |
+      kw<"and", "break", "case", "cast", "catch", "class", "const", "continue",
+         "default", "do", "else", "enum", "false", "for", "foreach", "funcdef",
+         "if", "import", "in", "inout", "interface", "is", "mixin", "namespace",
+         "not", "null", "or", "out", "private", "protected", "return", "switch",
+         "true", "try", "typedef", "using", "while", "xor", "nullptr",
+         "delegate", "event">;
+  struct ID : rule<as<std::string_view>(
+                  !(Reserved | kw<"this", "Cast">)+ref<IdentifierToken>)> {};
   // A module is a file, which may be named `this` or `Cast`.
   struct ModuleName
       : rule<as<std::string_view>(!Reserved + ref<IdentifierToken>)> {};
 
-  static constexpr auto AccessWord =
-      kw<"private"> | kw<"protected"> | kw<"public">;
-  static constexpr auto PostSpecWord =
-      kw<"override"> | kw<"final"> | kw<"property">;
+  static constexpr auto AccessWord = kw<"private", "protected", "public">;
+  static constexpr auto PostSpecWord = kw<"override", "final", "property">;
 
   static constexpr auto XorTok = lit<"^^"> | lit<"^">;
   // A two-byte operator built from two guarded single tokens (so a nested
@@ -101,7 +95,7 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
   // A nested-name-specifier's text, e.g. `NS::Sub::`. A leading `decltype`
   // scope is not accepted.
   static constexpr auto NestedNameSpecifierText =
-      option(ref<ID>) + lit<"::"> + many(ref<ID> + lit<"::">);
+      option(ref<ID>) + some(lit<"::">, ref<ID>);
 
   // `assign<>`/`append<>` read text off a SINGLE part (a ref, an
   // alternation of single parts) -- a multi-part sequence needs a rule of
@@ -112,27 +106,12 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
 
   // -- Forward declarations: the grammar is mutually recursive top to bottom.
   struct Declaration;
-  struct BlockDeclaration;
   struct Specifiers;
-  struct SimpleTypeSpecifier;
-  struct ClassSpecifier;
-  struct EnumSpecifier;
-  struct ElaboratedTypeSpec;
-  struct AsGeneric;
-  struct Declarator;
-  struct Params;
-  struct Param;
   struct InitializerClause;
-  struct BracedInitList;
-  struct BraceOrEqualInitializer;
   struct Statement;
-  struct CompoundStatement;
   struct Expression;
   struct AssignmentExpression;
   struct ConditionalExpression;
-  struct BinaryLadder;
-  struct PostfixExpression;
-  struct PrimaryExpression;
   struct MemberDeclaration;
 
   // -- Annotations ----
@@ -148,64 +127,55 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
   // A value in parentheses is a list of annotations if it reads as one, and an
   // expression otherwise.
   struct Annotation
-      : rule<create<ast::Annotation>(
-            assign<&ast::Annotation::name>(ref<AnnotationName>) +
-            option(AssignLit +
-                   ((lit<"("> +
-                     some(append<&ast::Annotation::items>(ref<Annotation>),
-                          lit<",">) +
-                     lit<")">) |
-                    assign<&ast::Annotation::value>(ref<Expression>))))> {};
+      : rule<assign<&ast::Annotation::name>(ref<AnnotationName>) +
+             option(AssignLit +
+                    ((lit<"("> +
+                      some(append<&ast::Annotation::items>(ref<Annotation>),
+                           lit<",">) +
+                      lit<")">) |
+                     assign<&ast::Annotation::value>(ref<Expression>)))> {};
 
   static constexpr auto TypeAnnotationBody =
       lit<"("> +
-      option(
-          some(append<&ast::UType::annotations>(ref<Annotation>), lit<",">)) +
+      many(append<&ast::UType::annotations>(ref<Annotation>), lit<",">) +
       lit<")">;
-  struct UType
-      : rule<assign<&ast::UType::keyword>(kw<"UCLASS"> | kw<"USTRUCT">) +
-             TypeAnnotationBody> {};
+  struct UType : rule<assign<&ast::UType::keyword>(kw<"UCLASS", "USTRUCT">) +
+                      TypeAnnotationBody> {};
   struct UEnum
       : rule<assign<&ast::UType::keyword>(kw<"UENUM">) + TypeAnnotationBody> {};
 
   struct UProperty
-      : rule<create<ast::UPropertyAnno>(
-            kw<"UPROPERTY"> + lit<"("> +
-            option(
-                some(append<&ast::UPropertyAnno::annotations>(ref<Annotation>),
-                     lit<",">)) +
-            lit<")">)> {};
+      : rule<kw<"UPROPERTY"> + lit<"("> +
+             many(append<&ast::UPropertyAnno::annotations>(ref<Annotation>),
+                  lit<",">) +
+             lit<")">> {};
 
   struct UFunction
-      : rule<create<ast::UFunctionAnno>(
-            kw<"UFUNCTION"> + lit<"("> +
-            option(
-                some(append<&ast::UFunctionAnno::annotations>(ref<Annotation>),
-                     lit<",">)) +
-            lit<")">)> {};
+      : rule<kw<"UFUNCTION"> + lit<"("> +
+             many(append<&ast::UFunctionAnno::annotations>(ref<Annotation>),
+                  lit<",">) +
+             lit<")">> {};
 
   // -- Types ----
 
   struct BuiltinTypeSpec
-      : rule<create<ast::BuiltinTypeSpec>(
-            assign<&ast::BuiltinTypeSpec::keyword>(BuiltinTypeWord))> {};
+      : rule<assign<&ast::BuiltinTypeSpec::keyword>(BuiltinTypeWord)> {};
 
   struct NamedTypeSpec
       : rule<assign<&ast::NamedTypeSpec::name>(ref<QualifiedName>)> {};
 
   struct AsGeneric
-      : rule<create<ast::GenericTypeSpec>(
-            assign<&ast::GenericTypeSpec::name>(ref<ID>) + Lt +
-            some(append<&ast::GenericTypeSpec::args>(ref<Specifiers>),
-                 lit<",">) +
-            Gt)> {};
+      : rule<assign<&ast::GenericTypeSpec::name>(ref<ID>) + Lt +
+             some(append<&ast::GenericTypeSpec::args>(ref<Specifiers>),
+                  lit<",">) +
+             Gt> {};
 
   struct SimpleTypeSpecifier : rule<ref<AsGeneric>          //
                                     | ref<BuiltinTypeSpec>  //
                                     | ref<NamedTypeSpec>> {};
 
   static constexpr auto ClassHead =
-      assign<&ast::ClassHead::keyword>(kw<"class"> | kw<"struct">) +
+      assign<&ast::ClassHead::keyword>(kw<"class", "struct">) +
       assign<&ast::ClassHead::name>(ref<QualifiedName>);
   struct ElaboratedTypeSpec : rule<create<ast::ElaboratedTypeSpec>(ClassHead)> {
   };
@@ -214,44 +184,39 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
       : rule<assign<&ast::BaseSpecifier::name>(ref<QualifiedName>)> {};
 
   struct ClassSpecifier
-      : rule<create<ast::ClassDef>(
-            option(assign<&ast::ClassDef::utype>(ref<UType>)) + ClassHead +
-            option(flag<&ast::ClassDef::isFinal>(kw<"final">)) +
-            option(lit<":"> +
-                   some(append<&ast::ClassDef::bases>(ref<BaseSpecifier>),
-                        lit<",">)) +
-            lit<"{"> +
-            many(append<&ast::ClassDef::members>(ref<MemberDeclaration>)) +
-            lit<"}">)> {};
+      : rule<option(assign<&ast::ClassDef::utype>(ref<UType>)) + ClassHead +
+             option(flag<&ast::ClassDef::isFinal>(kw<"final">)) +
+             option(lit<":"> +
+                    some(append<&ast::ClassDef::bases>(ref<BaseSpecifier>),
+                         lit<",">)) +
+             lit<"{"> +
+             many(append<&ast::ClassDef::members>(ref<MemberDeclaration>)) +
+             lit<"}">> {};
 
   struct Enumerator
-      : rule<create<ast::Enumerator>(
-            assign<&ast::Enumerator::name>(ref<ID>) +
-            option(AssignLit + assign<&ast::Enumerator::value>(
-                                   ref<ConditionalExpression>)))> {};
+      : rule<assign<&ast::Enumerator::name>(ref<ID>) +
+             option(AssignLit + assign<&ast::Enumerator::value>(
+                                    ref<ConditionalExpression>))> {};
 
   struct EnumSpecifier
-      : rule<create<ast::EnumDef>(
-            option(assign<&ast::EnumDef::utype>(ref<UEnum>)) + kw<"enum"> +
-            assign<&ast::EnumDef::name>(ref<QualifiedName>) +
-            option(lit<":"> + assign<&ast::EnumDef::base>(ref<Specifiers>)) +
-            lit<"{"> +
-            option(some(append<&ast::EnumDef::enumerators>(ref<Enumerator>),
-                        lit<",">) +
-                   option(lit<",">)) +
-            lit<"}">)> {};
+      : rule<option(assign<&ast::EnumDef::utype>(ref<UEnum>)) + kw<"enum"> +
+             assign<&ast::EnumDef::name>(ref<QualifiedName>) +
+             option(lit<":"> + assign<&ast::EnumDef::base>(ref<Specifiers>)) +
+             lit<"{"> +
+             many(append<&ast::EnumDef::enumerators>(ref<Enumerator>), lit<",">,
+                  trailing) +
+             lit<"}">> {};
 
   // `enum Name;` is AngelScript's forward declaration.
   struct OpaqueEnumDecl
-      : rule<create<ast::EnumForwardDecl>(
-            kw<"enum"> + assign<&ast::EnumForwardDecl::name>(ref<ID>) +
-            option(lit<":"> +
-                   assign<&ast::EnumForwardDecl::base>(ref<Specifiers>)) +
-            lit<";">)> {};
+      : rule<kw<"enum"> + assign<&ast::EnumForwardDecl::name>(ref<ID>) +
+             option(lit<":"> +
+                    assign<&ast::EnumForwardDecl::base>(ref<Specifiers>)) +
+             lit<";">> {};
 
   static constexpr auto Qualifier = append<&ast::Specifiers::parts>(
       create<ast::QualifierSpec>(assign<&ast::QualifierSpec::keyword>(
-          kw<"const"> | Amp | kw<"in"> | kw<"out"> | kw<"inout">)));
+          kw<"const"> | Amp | kw<"in", "out", "inout">)));
   struct Specifiers
       : rule<many(Qualifier) +
              append<&ast::Specifiers::parts>(ref<SimpleTypeSpecifier>) +
@@ -267,16 +232,13 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
   // -- Initializers ----
 
   struct BracedInitList
-      : rule<create<ast::ListInit>(
-            lit<"{"> +
-            option(some(append<&ast::ListInit::items>(ref<InitializerClause>),
-                        lit<",">) +
-                   option(lit<",">)) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many(append<&ast::ListInit::items>(ref<InitializerClause>),
+                  lit<",">, trailing) +
+             lit<"}">> {};
 
   struct InitializerClause
-      : rule<create<ast::ExprInit>(
-                 assign<&ast::ExprInit::value>(ref<AssignmentExpression>))  //
+      : rule<assign<&ast::ExprInit::value>(ref<AssignmentExpression>)  //
              | ref<BracedInitList>> {};
 
   struct BraceOrEqualInitializer
@@ -291,7 +253,7 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
 
   struct Params
       : rule<lit<"("> +
-             option(some(append<&ast::Params::params>(ref<Param>), lit<",">)) +
+             many(append<&ast::Params::params>(ref<Param>), lit<",">) +
              lit<")"> + option(flag<&ast::Params::isConst>(kw<"const">))> {};
 
   // A function's name has no scope; `~` begins a destructor's.
@@ -310,7 +272,7 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
            some(append<&ast::InitDeclarator::callArgs>(ref<InitializerClause>),
                 lit<",">) +
            lit<")">));
-  struct InitDeclarator : rule<create<ast::InitDeclarator>(Variable)> {};
+  struct InitDeclarator : rule<Variable> {};
 
   struct MemberDeclarator
       : rule<create<ast::MemberDeclarator>(
@@ -321,15 +283,12 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
 
   // -- Expressions ----
 
-  struct LiteralItem
-      : rule<create<ast::IntLit>(assign<&ast::IntLit::text>(ref<INT_LIT>))  //
-             | create<ast::FloatLit>(
-                   assign<&ast::FloatLit::text>(ref<FLOAT_LIT>))  //
-             | create<ast::CharLit>(
-                   assign<&ast::CharLit::text>(ref<CHAR_LIT>))               //
-             | create<ast::BoolLit>(kw<"false">)                             //
-             | create<ast::BoolLit>(flag<&ast::BoolLit::value>(kw<"true">))  //
-             | create<ast::NullLit>(kw<"nullptr">)> {};
+  struct LiteralItem : rule<assign<&ast::IntLit::text>(ref<INT_LIT>)        //
+                            | assign<&ast::FloatLit::text>(ref<FLOAT_LIT>)  //
+                            | assign<&ast::CharLit::text>(ref<CHAR_LIT>)    //
+                            | create<ast::BoolLit>(kw<"false">)             //
+                            | flag<&ast::BoolLit::value>(kw<"true">)        //
+                            | create<ast::NullLit>(kw<"nullptr">)> {};
 
   struct LiteralSeq
       : rule<some(append<&ast::LiteralSeq::items>(create<ast::StringLit>(
@@ -339,33 +298,29 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
   struct IdExpr : rule<assign<&ast::IdExpr::name>(ref<IdText>)> {};
 
   struct AssertExpr
-      : rule<create<ast::AssertExpr>(
-            assign<&ast::AssertExpr::kind>(kw<"ensure"> | kw<"ensureAlways"> |
-                                           kw<"check">) +
-            lit<"("> +
-            option(some(append<&ast::AssertExpr::args>(ref<InitializerClause>),
-                        lit<",">)) +
-            lit<")">)> {};
+      : rule<assign<&ast::AssertExpr::kind>(
+                 kw<"ensure", "ensureAlways", "check">) +
+             lit<"("> +
+             many(append<&ast::AssertExpr::args>(ref<InitializerClause>),
+                  lit<",">) +
+             lit<")">> {};
 
   // The type is restricted to builtin types: a generic or plain-name target
   // is already reachable via CallExpr / a declaration's own initializer,
   // avoiding the classic `a<b>(c)` generics-vs-comparison ambiguity.
   struct ConstructExpr
-      : rule<create<ast::ConstructExpr>(
-            assign<&ast::ConstructExpr::type>(ref<BuiltinTypeSpec> |
-                                              ref<AsGeneric>) +
-            ((lit<"("> +
-              option(some(
-                  append<&ast::ConstructExpr::args>(ref<InitializerClause>),
-                  lit<",">)) +
-              lit<")">)  //
-             | assign<&ast::ConstructExpr::list>(ref<BracedInitList>)))> {};
+      : rule<assign<&ast::ConstructExpr::type>(ref<BuiltinTypeSpec> |
+                                               ref<AsGeneric>) +
+             ((lit<"("> +
+               many(append<&ast::ConstructExpr::args>(ref<InitializerClause>),
+                    lit<",">) +
+               lit<")">)  //
+              | assign<&ast::ConstructExpr::list>(ref<BracedInitList>))> {};
 
   struct CastExpr
-      : rule<create<ast::CastExpr>(
-            kw<"Cast"> + Lt + assign<&ast::CastExpr::type>(ref<Specifiers>) +
-            Gt + lit<"("> + assign<&ast::CastExpr::operand>(ref<Expression>) +
-            lit<")">)> {};
+      : rule<kw<"Cast"> + Lt + assign<&ast::CastExpr::type>(ref<Specifiers>) +
+             Gt + lit<"("> + assign<&ast::CastExpr::operand>(ref<Expression>) +
+             lit<")">> {};
 
   struct PrimaryExpression
       : rule<ref<LiteralSeq>                      //
@@ -373,29 +328,28 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
              | ref<CastExpr>                      //
              | ref<ConstructExpr>                 //
              | create<ast::ThisExpr>(kw<"this">)  //
-             | create<ast::ParenExpr>(
-                   lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-                   lit<")">)  //
+             | (lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
+                lit<")">)  //
              | ref<IdExpr>> {};
 
   struct PostfixExpression
       : rule<ref<PrimaryExpression> +
-             many(nest<ast::IndexExpr, &ast::IndexExpr::array>(
+             many(nest<&ast::IndexExpr::array>(
                       lit<"["> +
                       (assign<&ast::IndexExpr::index>(ref<Expression>)  //
                        | assign<&ast::IndexExpr::indexList>(
                              ref<BracedInitList>)) +
                       lit<"]">)  //
-                  | nest<ast::CallExpr, &ast::CallExpr::callee>(
-                        lit<"("> +
-                        option(some(append<&ast::CallExpr::args>(
-                                        ref<InitializerClause>),
-                                    lit<",">)) +
-                        lit<")">)  //
-                  | nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                  |
+                  nest<&ast::CallExpr::callee>(
+                      lit<"("> +
+                      many(append<&ast::CallExpr::args>(ref<InitializerClause>),
+                           lit<",">) +
+                      lit<")">)  //
+                  | nest<&ast::MemberExpr::object>(
                         lit<"."> +
                         assign<&ast::MemberExpr::field>(ref<IdText>))  //
-                  | nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
+                  | nest<&ast::PostfixOpExpr::operand>(
                         assign<&ast::PostfixOpExpr::op>(lit<"++"> |
                                                         lit<"--">)))> {};
 
@@ -426,18 +380,15 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
                      left(lit<"||">))> {};
 
   struct ConditionalExpression
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<BinaryLadder>) + lit<"?"> +
-                 assign<&ast::CondExpr::thenValue>(ref<Expression>) + lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(
-                     ref<AssignmentExpression>))  //
+      : rule<(assign<&ast::CondExpr::cond>(ref<BinaryLadder>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<Expression>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<AssignmentExpression>))  //
              | ref<BinaryLadder>> {};
 
   struct AssignmentExpression
-      : rule<create<ast::AssignExpr>(
-                 assign<&ast::AssignExpr::target>(ref<BinaryLadder>) +
-                 assign<&ast::AssignExpr::op>(AssignOp) +
-                 assign<&ast::AssignExpr::value>(ref<InitializerClause>))  //
+      : rule<(assign<&ast::AssignExpr::target>(ref<BinaryLadder>) +
+              assign<&ast::AssignExpr::op>(AssignOp) +
+              assign<&ast::AssignExpr::value>(ref<InitializerClause>))  //
              | ref<ConditionalExpression>> {};
 
   struct Expression : rule<ref<AssignmentExpression>> {};
@@ -491,9 +442,8 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
              lit<";">> {};
 
   struct ForRangeDecl
-      : rule<create<ast::ForRangeDecl>(
-            assign<&ast::ForRangeDecl::specifiers>(ref<Specifiers>) +
-            assign<&ast::ForRangeDecl::name>(ref<ID>))> {};
+      : rule<assign<&ast::ForRangeDecl::specifiers>(ref<Specifiers>) +
+             assign<&ast::ForRangeDecl::name>(ref<ID>)> {};
 
   struct ForStmt
       : rule<kw<"for"> + lit<"("> +
@@ -508,24 +458,19 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
   struct JumpStatement
       : rule<create<ast::BreakStmt>(kw<"break"> + lit<";">)          //
              | create<ast::ContinueStmt>(kw<"continue"> + lit<";">)  //
-             |
-             create<ast::ReturnStmt>(
-                 kw<"return"> +
-                 option(assign<&ast::ReturnStmt::value>(ref<Expression>)  //
-                        | assign<&ast::ReturnStmt::list>(ref<BracedInitList>)) +
-                 lit<";">)  //
+             | (kw<"return"> +
+                option(assign<&ast::ReturnStmt::value>(ref<Expression>)  //
+                       | assign<&ast::ReturnStmt::list>(ref<BracedInitList>)) +
+                lit<";">)  //
              > {};
 
   struct LabeledStatement
-      : rule<create<ast::CaseLabel>(
-                 kw<"case"> +
-                 assign<&ast::CaseLabel::value>(ref<ConditionalExpression>) +
-                 lit<":"> +
-                 option(assign<&ast::CaseLabel::body>(ref<Statement>)))  //
-             | create<ast::DefaultLabel>(
-                   kw<"default"> + lit<":"> +
-                   option(assign<&ast::DefaultLabel::body>(ref<Statement>)))> {
-  };
+      : rule<(kw<"case"> +
+              assign<&ast::CaseLabel::value>(ref<ConditionalExpression>) +
+              lit<":"> +
+              option(assign<&ast::CaseLabel::body>(ref<Statement>)))  //
+             | (kw<"default"> + lit<":"> +
+                option(assign<&ast::DefaultLabel::body>(ref<Statement>)))> {};
 
   struct Statement : rule<ref<LabeledStatement>     //
                           | ref<DeclStmt>           //
@@ -548,29 +493,25 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
              assign<&ast::Declarator::params>(ref<Params>)> {};
 
   struct ModuleImport
-      : rule<create<ast::ModuleImport>(
-                 kw<"import"> +
-                 some(append<&ast::ModuleImport::path>(ref<ModuleName>),
-                      lit<".">) +
-                 lit<";">)  //
-             | create<ast::ImportFunction>(
-                   kw<"import"> +
-                   option(assign<&ast::ImportFunction::specifiers>(
-                       ref<Specifiers>)) +
-                   assign<&ast::ImportFunction::declarator>(
-                       ref<ImportedDeclarator>) +
-                   option(some(append<&ast::ImportFunction::postSpecifiers>(
-                       PostSpecWord))) +
-                   kw<"from"> +
-                   assign<&ast::ImportFunction::from>(ref<STRING_LIT>) +
-                   lit<";">)> {};
+      : rule<
+            (kw<"import"> +
+             some(append<&ast::ModuleImport::path>(ref<ModuleName>),
+                  lit<".">) +
+             lit<";">)  //
+            |
+            (kw<"import"> +
+             option(assign<&ast::ImportFunction::specifiers>(ref<Specifiers>)) +
+             assign<&ast::ImportFunction::declarator>(ref<ImportedDeclarator>) +
+             option(some(
+                 append<&ast::ImportFunction::postSpecifiers>(PostSpecWord))) +
+             kw<"from"> + assign<&ast::ImportFunction::from>(ref<STRING_LIT>) +
+             lit<";">)> {};
 
   struct NamespaceDef
-      : rule<create<ast::NamespaceDef>(
-            kw<"namespace"> +
-            assign<&ast::NamespaceDef::name>(ref<QualifiedName>) + lit<"{"> +
-            option(some(append<&ast::NamespaceDef::items>(ref<Declaration>))) +
-            lit<"}">)> {};
+      : rule<kw<"namespace"> +
+             assign<&ast::NamespaceDef::name>(ref<QualifiedName>) + lit<"{"> +
+             option(some(append<&ast::NamespaceDef::items>(ref<Declaration>))) +
+             lit<"}">> {};
 
   struct SimpleDeclaration
       : rule<assign<&ast::VarDecl::specifiers>(ref<Specifiers>) +
@@ -589,33 +530,29 @@ struct UnrealAngelscript : cursiv::GrammarSpec {
 
   // Constructors and destructors have no type.
   struct FunctionDef
-      : rule<create<ast::FunctionDef>(
-            option(assign<&ast::FunctionDef::ufunction>(ref<UFunction>)) +
-            option(assign<&ast::Member::access>(AccessWord)) +
-            option(flag<&ast::FunctionDef::isMixin>(kw<"mixin">)) +
-            ((assign<&ast::Member::specifiers>(ref<Specifiers>) +
-              assign<&ast::FunctionDef::declarator>(ref<Declarator>))  //
-             | assign<&ast::FunctionDef::declarator>(ref<Declarator>)) +
-            option(
-                some(append<&ast::FunctionDef::postSpecifiers>(PostSpecWord))) +
-            (assign<&ast::FunctionDef::body>(ref<CompoundStatement>)  //
-             | lit<";">))> {};
+      : rule<option(assign<&ast::FunctionDef::ufunction>(ref<UFunction>)) +
+             option(assign<&ast::Member::access>(AccessWord)) +
+             option(flag<&ast::FunctionDef::isMixin>(kw<"mixin">)) +
+             ((assign<&ast::Member::specifiers>(ref<Specifiers>) +
+               assign<&ast::FunctionDef::declarator>(ref<Declarator>))  //
+              | assign<&ast::FunctionDef::declarator>(ref<Declarator>)) +
+             option(some(
+                 append<&ast::FunctionDef::postSpecifiers>(PostSpecWord))) +
+             (assign<&ast::FunctionDef::body>(ref<CompoundStatement>)  //
+              | lit<";">)> {};
 
   // `default Speed = 5;` assigns to a property that already exists.
   struct PropertyDef
-      : rule<create<ast::PropertyDef>(
-                 flag<&ast::PropertyDef::isDefault>(kw<"default">) +
-                 assign<&ast::PropertyDef::expr>(ref<AssignmentExpression>) +
-                 lit<";">)  //
-             |
-             create<ast::PropertyDef>(
-                 option(assign<&ast::PropertyDef::uproperty>(ref<UProperty>)) +
-                 option(assign<&ast::Member::access>(AccessWord)) +
-                 assign<&ast::Member::specifiers>(ref<Specifiers>) +
-                 some(append<&ast::PropertyDef::declarators>(
-                          ref<MemberDeclarator>),
-                      lit<",">) +
-                 lit<";">)> {};
+      : rule<(flag<&ast::PropertyDef::isDefault>(kw<"default">) +
+              assign<&ast::PropertyDef::expr>(ref<AssignmentExpression>) +
+              lit<";">)  //
+             | (option(assign<&ast::PropertyDef::uproperty>(ref<UProperty>)) +
+                option(assign<&ast::Member::access>(AccessWord)) +
+                assign<&ast::Member::specifiers>(ref<Specifiers>) +
+                some(append<&ast::PropertyDef::declarators>(
+                         ref<MemberDeclarator>),
+                     lit<",">) +
+                lit<";">)> {};
 
   struct MemberDeclaration
       : rule<ref<PropertyDef> | ref<FunctionDef> | ref<EmptyDecl>> {};

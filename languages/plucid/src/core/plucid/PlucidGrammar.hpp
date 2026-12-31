@@ -49,18 +49,13 @@ struct Plucid : cursiv::GrammarSpec {
       lit<"("> | lit<")"> | lit<"[%"> | lit<"%]"> | lit<"(%"> | lit<"%)">;
 
   static constexpr auto reserved =
-      kw<"if"> | kw<"then"> | kw<"else"> | kw<"elseif"> | kw<"fi"> |
-      kw<"case"> | kw<"of"> | kw<"default"> | kw<"where"> | kw<"end"> |
-      kw<"cond"> | kw<"is"> | kw<"current"> | kw<"include"> | kw<"true"> |
-      kw<"false"> | kw<"error"> | kw<"eod"> | kw<"nil"> | kw<"sin"> |
-      kw<"cos"> | kw<"tan"> | kw<"sqrt"> | kw<"abs"> | kw<"log10"> | kw<"log"> |
-      kw<"isnumber"> | kw<"isword"> | kw<"not"> | kw<"mkstring"> |
-      kw<"isstring"> | kw<"mkword"> | kw<"hd"> | kw<"tl"> | kw<"isatom"> |
-      kw<"isnull"> | kw<"islist"> | kw<"first"> | kw<"next"> | kw<"iseod"> |
-      kw<"iserror"> | kw<"filter"> | kw<"substr"> | kw<"length"> | kw<"arg"> |
-      kw<"div"> | kw<"mod"> | kw<"and"> | kw<"or"> | kw<"eq"> | kw<"ne"> |
-      kw<"fby"> | kw<"asa"> | kw<"attime"> | kw<"upon"> | kw<"whenever"> |
-      kw<"wvr">;
+      kw<"if", "then", "else", "elseif", "fi", "case", "of", "default", "where",
+         "end", "cond", "is", "current", "include", "true", "false", "error",
+         "eod", "nil", "sin", "cos", "tan", "sqrt", "abs", "log10", "log",
+         "isnumber", "isword", "not", "mkstring", "isstring", "mkword", "hd",
+         "tl", "isatom", "isnull", "islist", "first", "next", "iseod",
+         "iserror", "filter", "substr", "length", "arg", "div", "mod", "and",
+         "or", "eq", "ne", "fby", "asa", "attime", "upon", "whenever", "wvr">;
   struct ID : terminal<!reserved + kLetter + many(kAlnum)> {};
 
   // The content of a quoted word, also reused bare as a list element: one
@@ -104,21 +99,16 @@ struct Plucid : cursiv::GrammarSpec {
   // compare numbers, words, strings and lists alike, folded here to one
   // spelling since nothing in the grammar distinguishes their operand type.
 
-  struct Primary;
   struct Expression;
   struct ListConstant;
   struct AppliedExpr;
 
-  struct RealLit
-      : rule<create<ast::RealLit> + assign<&ast::RealLit::value>(ref<REAL>)> {};
-  struct IntegerLit : rule<create<ast::IntegerLit> +
-                           assign<&ast::IntegerLit::value>(ref<INTEGER>)> {};
+  struct RealLit : rule<assign<&ast::RealLit::value>(ref<REAL>)> {};
+  struct IntegerLit : rule<assign<&ast::IntegerLit::value>(ref<INTEGER>)> {};
   struct WordLit
-      : rule<create<ast::WordLit>(lit<"\""> +
-                                  assign<&ast::WordLit::value>(ref<WORD_ATOM>) +
-                                  lit<"\"">)> {};
-  struct StringLit : rule<create<ast::StringLit> +
-                          assign<&ast::StringLit::value>(ref<STRING>)> {};
+      : rule<lit<"\""> + assign<&ast::WordLit::value>(ref<WORD_ATOM>) +
+             lit<"\"">> {};
+  struct StringLit : rule<assign<&ast::StringLit::value>(ref<STRING>)> {};
 
   // Reused bare (no quotes) as one shape of a list element.
   static constexpr auto ListElementAlt = ref<RealLit> | ref<IntegerLit> |
@@ -128,91 +118,78 @@ struct Plucid : cursiv::GrammarSpec {
   struct ListConstant
       : rule<(create<ast::NilLit> + kw<"nil">)     //
              | (create<ast::ListLit> + lit<"[]">)  //
-             | create<ast::ListLit>(
-                   lit<"["> +
-                   many(append<&ast::ListLit::elements>(ListElementAlt)) +
-                   lit<"]">)> {};
+             |
+             (lit<"["> + many(append<&ast::ListLit::elements>(ListElementAlt)) +
+              lit<"]">)> {};
 
   static constexpr auto Constant = ref<RealLit> | ref<IntegerLit> |
                                    ref<WordLit> | ref<StringLit> |
                                    ref<ListConstant>;
 
-  struct Identifier : rule<create<ast::Identifier> +
-                           assign<&ast::Identifier::name>(ref<ID> | kw<"true"> |
-                                                          kw<"false">)> {};
+  struct Identifier
+      : rule<assign<&ast::Identifier::name>(ref<ID> | kw<"true", "false">)> {};
 
   struct PrefixExpr
-      : rule<create<ast::PrefixExpr> +
-             assign<&ast::PrefixExpr::op>(PrefixOpAlt) +
+      : rule<assign<&ast::PrefixExpr::op>(PrefixOpAlt) +
              assign<&ast::PrefixExpr::operand>(ref<AppliedExpr>)> {};
 
   struct FilterExpr
-      : rule<create<ast::FilterExpr> + kw<"filter"> + lit<"("> +
+      : rule<kw<"filter"> + lit<"("> +
              append<&ast::FilterExpr::args>(ref<Expression>) + lit<","> +
              append<&ast::FilterExpr::args>(ref<Expression>) + lit<","> +
              append<&ast::FilterExpr::args>(ref<Expression>) + lit<")">> {};
 
   struct SubstrExpr
-      : rule<create<ast::SubstrExpr> + kw<"substr"> + lit<"("> +
+      : rule<kw<"substr"> + lit<"("> +
              append<&ast::SubstrExpr::args>(ref<Expression>) + lit<","> +
              append<&ast::SubstrExpr::args>(ref<Expression>) + lit<","> +
              append<&ast::SubstrExpr::args>(ref<Expression>) + lit<")">> {};
 
-  struct LengthExpr
-      : rule<create<ast::LengthExpr> + kw<"length"> +
-             assign<&ast::LengthExpr::operand>(ref<AppliedExpr>)> {};
+  struct LengthExpr : rule<kw<"length"> + assign<&ast::LengthExpr::operand>(
+                                              ref<AppliedExpr>)> {};
 
-  struct ArgExpr : rule<create<ast::ArgExpr> + kw<"arg"> +
-                        assign<&ast::ArgExpr::operand>(ref<AppliedExpr>)> {};
+  struct ArgExpr
+      : rule<kw<"arg"> + assign<&ast::ArgExpr::operand>(ref<AppliedExpr>)> {};
 
   // A list-expression's items are a plain comma-separated repetition: an
   // item is always an expression (a nested list included), so no separate
   // item rule is needed.
   struct ListExpr
       : rule<(create<ast::ListExpr> + lit<"[%%]">)  //
-             | create<ast::ListExpr>(
-                   lit<"[%"> +
-                   many(append<&ast::ListExpr::items>(ref<Expression>),
-                        lit<",">) +
-                   lit<"%]">)> {};
+             | (lit<"[%"> +
+                many(append<&ast::ListExpr::items>(ref<Expression>), lit<",">) +
+                lit<"%]">)> {};
 
   struct ConditionalTail
-      : rule<create<ast::ElseTail>(
-                 kw<"else"> + assign<&ast::ElseTail::value>(ref<Expression>) +
-                 kw<"fi">) |
-             create<ast::ElseifTail>(
-                 kw<"elseif"> +
-                 assign<&ast::ElseifTail::cond>(ref<Expression>) + kw<"then"> +
-                 assign<&ast::ElseifTail::then_>(ref<Expression>) +
-                 assign<&ast::ElseifTail::tail>(ref<ConditionalTail>))> {};
+      : rule<(kw<"else"> + assign<&ast::ElseTail::value>(ref<Expression>) +
+              kw<"fi">) |
+             (kw<"elseif"> + assign<&ast::ElseifTail::cond>(ref<Expression>) +
+              kw<"then"> + assign<&ast::ElseifTail::then_>(ref<Expression>) +
+              assign<&ast::ElseifTail::tail>(ref<ConditionalTail>))> {};
   struct IfExpr
-      : rule<create<ast::IfExpr>(
-            kw<"if"> + assign<&ast::IfExpr::cond>(ref<Expression>) +
-            kw<"then"> + assign<&ast::IfExpr::then_>(ref<Expression>) +
-            assign<&ast::IfExpr::tail>(ref<ConditionalTail>))> {};
+      : rule<kw<"if"> + assign<&ast::IfExpr::cond>(ref<Expression>) +
+             kw<"then"> + assign<&ast::IfExpr::then_>(ref<Expression>) +
+             assign<&ast::IfExpr::tail>(ref<ConditionalTail>)> {};
 
   struct CondCase
-      : rule<create<ast::CondCase> +
-             assign<&ast::CondCase::test>(ref<Expression>) + lit<":"> +
+      : rule<assign<&ast::CondCase::test>(ref<Expression>) + lit<":"> +
              assign<&ast::CondCase::result>(ref<Expression>) + lit<";">> {};
 
   struct CaseExpr
-      : rule<create<ast::CaseExpr> + kw<"case"> +
-             assign<&ast::CaseExpr::subject>(ref<Expression>) + kw<"of"> +
-             many(append<&ast::CaseExpr::cases>(ref<CondCase>)) +
+      : rule<kw<"case"> + assign<&ast::CaseExpr::subject>(ref<Expression>) +
+             kw<"of"> + many(append<&ast::CaseExpr::cases>(ref<CondCase>)) +
              kw<"default"> + lit<":"> +
              assign<&ast::CaseExpr::default_>(ref<Expression>) + lit<";"> +
              kw<"end">> {};
 
-  struct CondExpr : rule<create<ast::CondExpr> + kw<"cond"> +
-                         many(append<&ast::CondExpr::cases>(ref<CondCase>)) +
-                         kw<"default"> + lit<":"> +
-                         assign<&ast::CondExpr::default_>(ref<Expression>) +
-                         lit<";"> + kw<"end">> {};
+  struct CondExpr
+      : rule<kw<"cond"> + many(append<&ast::CondExpr::cases>(ref<CondCase>)) +
+             kw<"default"> + lit<":"> +
+             assign<&ast::CondExpr::default_>(ref<Expression>) + lit<";"> +
+             kw<"end">> {};
 
   struct FunctionCall
-      : rule<create<ast::FunctionCall> +
-             assign<&ast::FunctionCall::name>(ref<ID>) + lit<"("> +
+      : rule<assign<&ast::FunctionCall::name>(ref<ID>) + lit<"("> +
              some(append<&ast::FunctionCall::args>(ref<Expression>), lit<",">) +
              lit<")">> {};
 
@@ -231,9 +208,8 @@ struct Plucid : cursiv::GrammarSpec {
              | ref<CaseExpr>                          //
              | ref<CondExpr>                          //
              | ref<FunctionCall>                      //
-             | create<ast::GroupExpr>(
-                   lit<"("> + assign<&ast::GroupExpr::inner>(ref<Expression>) +
-                   lit<")">)> {};
+             | (lit<"("> + assign<&ast::GroupExpr::inner>(ref<Expression>) +
+                lit<")">)> {};
 
   // Tightest tier: the named unary operators plus length/arg, all mutually
   // stackable (`first arg lst`).
@@ -261,10 +237,9 @@ struct Plucid : cursiv::GrammarSpec {
                           as<ast::InfixOp::eq>(kw<"eq">) |
                           as<ast::InfixOp::ne>(kw<"ne">)))> {};
 
-  struct NotExpr : rule<create<ast::PrefixExpr>(
-                            assign<&ast::PrefixExpr::op>(
-                                as<ast::PrefixOp::lognot>(kw<"not">)) +
-                            assign<&ast::PrefixExpr::operand>(ref<RelExpr>))  //
+  struct NotExpr : rule<(assign<&ast::PrefixExpr::op>(
+                             as<ast::PrefixOp::lognot>(kw<"not">)) +
+                         assign<&ast::PrefixExpr::operand>(ref<RelExpr>))  //
                         | ref<RelExpr>> {};
 
   // One table from `and` to the stream operators, the tightest first.
@@ -281,25 +256,23 @@ struct Plucid : cursiv::GrammarSpec {
                           as<ast::InfixOp::asa>(kw<"asa">) |
                           as<ast::InfixOp::attime>(kw<"attime">)))> {};
 
-  struct CurrentDecl : rule<create<ast::CurrentDecl>(
-                           assign<&ast::CurrentDecl::name>(ref<ID>) + kw<"is"> +
-                           kw<"current"> +
-                           assign<&ast::CurrentDecl::value>(ref<Expression>))> {
+  struct CurrentDecl : rule<assign<&ast::CurrentDecl::name>(ref<ID>) +
+                            kw<"is"> + kw<"current"> +
+                            assign<&ast::CurrentDecl::value>(ref<Expression>)> {
   };
 
   struct Definition
-      : rule<create<ast::Definition>(
-            assign<&ast::Definition::name>(ref<ID>) +
-            option(lit<"("> + append<&ast::Definition::params>(ref<ID>) +
-                   many(lit<","> + append<&ast::Definition::params>(ref<ID>)) +
-                   lit<")">) +
-            lit<"="> + assign<&ast::Definition::value>(ref<Expression>))> {};
+      : rule<assign<&ast::Definition::name>(ref<ID>) +
+             option(lit<"("> +
+                    some(append<&ast::Definition::params>(ref<ID>), lit<",">) +
+                    lit<")">) +
+             lit<"="> + assign<&ast::Definition::value>(ref<Expression>)> {};
 
   // The loosest construct pLucid has: wraps whatever precedes it, and
   // stacks (`E where D1 end where D2 end`).
   struct Expression
       : rule<ref<AsaExpr> +
-             many(nest<ast::WhereExpr, &ast::WhereExpr::subject>(
+             many(nest<&ast::WhereExpr::subject>(
                  kw<"where"> +
                  many(append<&ast::WhereExpr::decls>(ref<CurrentDecl>) +
                       lit<";">) +

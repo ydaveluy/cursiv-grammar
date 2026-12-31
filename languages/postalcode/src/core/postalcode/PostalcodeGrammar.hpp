@@ -12,7 +12,7 @@ struct Postalcode : cursiv::GrammarSpec {
   };
 
   struct LETTER : terminal<cr<"A-Za-z">> {};
-  struct DIGIT : terminal<cr<"0-9">> {};
+  struct DIGIT : terminal<d> {};
 
   struct ForwardSortationArea : rule<ref<LETTER> + ref<DIGIT> + ref<LETTER>> {};
   struct LocalDeliveryUnit : rule<ref<DIGIT> + ref<LETTER> + ref<DIGIT>> {};

@@ -27,10 +27,11 @@ CMake generates the parser automatically, including when the grammar changes.
 | The grammar | `src/core/pcre/PcreGrammar.hpp` |
 | The AST | `src/core/pcre/ast.hpp` |
 | Validation checks | `src/core/pcre/validation/` |
+| How names link | `src/core/pcre/references/` |
 | Services of your own | `src/core/pcre/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/pcre/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -44,6 +45,12 @@ A PCRE pattern, as `pcre.org` describes it: anchors (`^`, `$`, `\b`), a
 character class (`[A-Z0-9._%+-]`), an escaped literal (`\.`), and a
 quantifier (`{2,}`). Every byte is significant — there is no trivia, and a
 space in a default-mode pattern is a literal to match.
+
+Backreferences, subroutine calls and conditions such as `\k<year>`, `(?&year)`
+and `(?(year)x)` link to the named group, anywhere in the pattern, so go to
+definition, find references, rename and completion work; completion is not
+offered inside `(?(<name>)` and `(?('name')`. An unknown name is an error.
+Numbers, `R`, `R1` and `DEFINE` are not links, even when a group has that name.
 
 ## The command line
 

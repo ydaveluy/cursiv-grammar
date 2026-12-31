@@ -43,8 +43,7 @@ struct Bencoding : cursiv::GrammarSpec {
       : rule<lit<"l"> + many(append<&ast::List::items>(value)) + lit<"e">> {};
   struct Dict : rule<lit<"d"> + many(append<&ast::Dict::entries>(ref<Entry>)) +
                      lit<"e">> {};
-  struct Document : rule<create<ast::Document> +
-                         many(append<&ast::Document::values>(value))> {};
+  struct Document : rule<many(append<&ast::Document::values>(value))> {};
   using entry = Document;
 };
 }  // namespace bencoding

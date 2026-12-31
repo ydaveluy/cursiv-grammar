@@ -5,6 +5,7 @@
 
 #include "cursiv/services/CoreServicesFor.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
+#include "flatbuffers/references/FlatbuffersIncludes.hpp"
 #include "flatbuffers/validation/FlatbuffersValidator.hpp"
 
 // The shared services belong to the whole workspace, such as its documents.
@@ -17,6 +18,7 @@ struct FlatbuffersSharedCoreServices : virtual cursiv::SharedCoreServices {};
 
 struct FlatbuffersCoreServices
     : cursiv::CoreServicesFor<FlatbuffersSharedCoreServices> {
+  std::unique_ptr<const FlatbuffersIncludes> includes;
   std::unique_ptr<const FlatbuffersValidator> validator;
 
   using CoreServicesFor::CoreServicesFor;

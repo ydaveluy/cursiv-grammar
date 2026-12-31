@@ -26,6 +26,12 @@ void the_examples_parse() {
   };
   for (const auto& c : cases) {
     const std::string_view id = c.name, text = c.source;
+    if (id == "uri-invalid-local-colon") {
+      const auto invalid = lang.language.parser->parse(text, cursiv::kNoCancel);
+      CHECK(!invalid.accepted || invalid.cst().recovered() ||
+            !invalid.diagnostics.empty());
+      continue;
+    }
     auto r = cursiv::test::expectCleanParse(*lang.language.parser, text);
 
     CHECK(r.cst().text() == text);
@@ -117,10 +123,28 @@ void the_examples_parse() {
   }
 }
 
+void qualified_names() {
+  const auto lang = cursiv::createLanguage<xpath::XpathCoreServices,
+                                           xpath::XpathSharedCoreServices,
+                                           xpath::install_core_module>();
+  for (const auto* text :
+       {"map{Q{urn:test}key:value}", "function($x,$Q{urn:test}x){1}",
+        "function($Q{urn:test}x,$Q{urn:other}x){1}"})
+    CHECK(cursiv::test::validationHelper(lang.language, text).diagnostics.empty());
+  for (const auto* text : {"function($x,$Q{}x){1}", "function($Q{ }x,$x){1}",
+                           "function($Q{u v}x,$Q{ u \tv }x){1}"}) {
+    const auto result = cursiv::test::validationHelper(lang.language, text);
+    REQUIRE(result.diagnostics.size() == 1);
+    const auto& code = result.diagnostics.front().code;
+    CHECK(code && code->isString() && code->string() == "xpath.duplicate-parameter");
+  }
+}
+
 }  // namespace
 
 int main() {
   cursiv::test::countExpectations();
   the_examples_parse();
+  qualified_names();
   return cursiv::test::report("xpath_native_values_test");
 }

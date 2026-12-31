@@ -159,6 +159,14 @@ b"))VTL",
   CHECK(range);
   CHECK(seen.size() == result.nodes().size());
   {
+    const auto text = cursiv::test::expectCleanParse(
+        *language.language.parser, "# Title\n# @m\n#m\n#m (1)");
+    std::size_t calls = 0;
+    for (const auto* node : text.nodes())
+      calls += cursiv::ast_cast<ast::CustomDirective>(node) != nullptr;
+    CHECK(calls == 2);
+  }
+  {
     const auto quotes = cursiv::test::expectCleanParse(
         *language.language.parser, R"VTL(#set($a='$x') #set($b="$x"))VTL");
     bool single = false, doubleQuote = false;

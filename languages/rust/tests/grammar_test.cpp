@@ -3,6 +3,7 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "rust/CoreServices.hpp"
@@ -361,7 +362,9 @@ void native_identifiers_and_operators(const cursiv::Parser& parser) {
         "fn f(){loop{continue 1;}}", "fn f(){match x {1=>2 2=>3}}",
         "fn f(x:u8){let _=match x{4..=>1};}", "fn f(){let _ = a < < b;}",
         "fn f(){let _ = a > /*gap*/ > b;}", "fn f(self:::A){}",
-        "fn f(mut self:::A){}", "fn f(){m!() x}"}) {
+        "fn f(mut self:::A){}", "fn f(a:u8,self){}", "fn f(a:u8,&self){}",
+        "fn f(a:u8,self: Self){}", "fn f(a:u8,mut self: Self){}",
+        "fn f(a:u8,#[attr] self){}", "fn f(){m!() x}"}) {
     const auto result = parser.parse(text, cursiv::kNoCancel);
     CHECK(!result.accepted || result.cst().recovered() ||
           !result.diagnostics.empty());
@@ -379,8 +382,9 @@ void native_identifiers_and_operators(const cursiv::Parser& parser) {
   }
 
   for (const auto source :
-       {"fn f(){match x {1=>{}, 2=>{}}}", "fn f(){match x {1=>{} 2=>3}}",
-        "fn f(){match x {1=>2, 2=>3}}"}) {
+       {"fn f(#[attr] &mut self, a:u8){}", "fn f(a:u8,self::A(x):T){}",
+        "trait A { fn legacy(i32); }", "fn f(){match x {1=>{}, 2=>{}}}",
+        "fn f(){match x {1=>{} 2=>3}}", "fn f(){match x {1=>2, 2=>3}}"}) {
     cursiv::test::expectCleanParse(parser, source, source);
   }
   {
@@ -621,6 +625,20 @@ void the_examples_parse() {
   literal_regressions(*language.language.parser);
   modern_statements(*language.language.parser);
   comparison_validation(language.language);
+  for (const auto* source : {"fn f(u8) {}", "extern \"C\" { fn f(u8); }",
+                             "impl C {fn f(&self, u8) {}}"}) {
+    const auto checked =
+        cursiv::test::validationHelper(language.language, source);
+    REQUIRE(checked.diagnostics.size() == 1);
+    CHECK(checked.diagnostics.front().code == "rust.anonymous-parameter");
+  }
+  for (const auto* source :
+       {"trait C {fn f(&self, u8);}", "fn f(_: u8, arg: fn(u8)) {}",
+        "extern \"C\" { fn f(x: u8, ...); }"}) {
+    const auto checked =
+        cursiv::test::validationHelper(language.language, source);
+    CHECK(checked.diagnostics.empty());
+  }
 
   for (const std::string& path : split(CURSIV_SAMPLES, ',')) {
     const std::string text = cursiv::test::readFile(path);

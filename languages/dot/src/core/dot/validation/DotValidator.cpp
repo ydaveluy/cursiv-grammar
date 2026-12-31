@@ -9,6 +9,7 @@ namespace dot {
 
 void DotValidator::checkEdges(const ast::CompoundStmt& statement,
                               cursiv::ValidationAcceptor& accept) const {
+  if (statement.ops.empty()) return;
   const cursiv::AstNode* root = &statement;
   while (root && !cursiv::ast_cast<ast::Graph>(root)) root = root->parent;
   const auto* graph = cursiv::ast_cast<ast::Graph>(root);

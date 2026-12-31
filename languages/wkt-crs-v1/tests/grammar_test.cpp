@@ -8,6 +8,8 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
+#include "cursiv/ValidationResult.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "wktcrsv1/CoreServices.hpp"
@@ -16,10 +18,9 @@
 namespace {
 
 void the_examples_parse() {
-  const auto language =
-      cursiv::createLanguage<wktcrsv1::WktCrsV1CoreServices,
-                             wktcrsv1::WktCrsV1SharedCoreServices,
-                             wktcrsv1::install_core_module>();
+  auto language = cursiv::createLanguage<wktcrsv1::WktCrsV1CoreServices,
+                                         wktcrsv1::WktCrsV1SharedCoreServices,
+                                         wktcrsv1::install_core_module>();
 
   int total = 0;
 
@@ -38,6 +39,15 @@ void the_examples_parse() {
 
       const auto* const root = result.valueAs<wktcrsv1::ast::PropsFile>();
       CHECK(root != nullptr);
+      const auto validation =
+          cursiv::test::validationHelper(language.language, text);
+      if (path.filename() == "synthetic.wktcrsv1") {
+        CHECK(validation.diagnostics.size() == 2);
+        for (const auto& d : validation.diagnostics)
+          CHECK(d.code && d.code->isString() && d.code->string() == "wkt.axis");
+      } else {
+        CHECK(validation.diagnostics.empty());
+      }
     }
   }
 

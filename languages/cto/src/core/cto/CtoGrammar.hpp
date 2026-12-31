@@ -75,8 +75,7 @@ struct Cto : cursiv::GrammarSpec {
   static constexpr auto fieldName =
       ref<IDENTIFIER> | ref<ASSET> | ref<PARTICIPANT>;
 
-  static constexpr auto digits =
-      cr<"0-9"> + option(many(cr<"0-9_">) + cr<"0-9">);
+  static constexpr auto digits = d + option(many(cr<"0-9_">) + d);
 
   // Composer's SignedInteger is decimal even with leading zeroes.
   // Separators and L suffixes remain explicit lexical port extensions.
@@ -102,7 +101,7 @@ struct Cto : cursiv::GrammarSpec {
   struct HEX_LITERAL
       : terminal<as<to_hex>(lit<"0"> + cr<"xX"> + some(cr<"0-9a-fA-F">))> {};
 
-  struct BOOL_LITERAL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL_LITERAL : terminal<as<bool>(kw<"true", "false">)> {};
 
   // `'` is CHAR_LITERAL's own delimiter, excluded from its body so an
   // unescaped one closes it.
@@ -146,12 +145,10 @@ struct Cto : cursiv::GrammarSpec {
 
   // The `@1.0.0-rc.1+build` of a versioned namespace. A type name follows it
   // after one more dot.
-  static constexpr auto versionNumber =
-      lit<"0"> | (cr<"1-9"> + many(cr<"0-9">));
+  static constexpr auto versionNumber = lit<"0"> | (cr<"1-9"> + many(d));
   static constexpr auto buildPart = some(cr<"a-zA-Z0-9-">);
   static constexpr auto preReleasePart =
-      versionNumber |
-      (many(cr<"0-9">) + cr<"a-zA-Z-"> + many(cr<"a-zA-Z0-9-">));
+      versionNumber | (many(d) + cr<"a-zA-Z-"> + many(cr<"a-zA-Z0-9-">));
   static constexpr auto version =
       lit<"@"> + versionNumber + lit<"."> + versionNumber + lit<"."> +
       versionNumber + option(lit<"-"> + some(preReleasePart, lit<".">)) +
@@ -165,17 +162,17 @@ struct Cto : cursiv::GrammarSpec {
 
   struct Decorator
       : rule<lit<"@"> + assign<&ast::Decorator::name>(ref<QualifiedName>) +
-             option(lit<"("> +
-                    option(some(
-                        append<&ast::Decorator::arguments>(
-                            create<ast::DecoratorIdentifier>(
-                                assign<&ast::DecoratorIdentifier::name>(
-                                    ref<IDENTIFIER>) +
-                                option(flag<&ast::DecoratorIdentifier::isArray>(
-                                    lit<"["> + lit<"]">))) |
-                            literalExpr),
-                        lit<",">)) +
-                    lit<")">)> {};
+             option(
+                 lit<"("> +
+                 many(append<&ast::Decorator::arguments>(
+                          create<ast::DecoratorIdentifier>(
+                              assign<&ast::DecoratorIdentifier::name>(
+                                  ref<IDENTIFIER>) +
+                              option(flag<&ast::DecoratorIdentifier::isArray>(
+                                  lit<"["> + lit<"]">))) |
+                          literalExpr),
+                      lit<",">) +
+                 lit<")">)> {};
 
   // `name=[min,max]`, either bound optional.
   template <auto Min, auto Max, auto Value>
@@ -221,8 +218,8 @@ struct Cto : cursiv::GrammarSpec {
                option(sizeClause) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))) |
               (kw<"o"> +
-               assign<&ast::Property::typeName>(kw<"Double"> | kw<"Integer"> |
-                                                kw<"Long">) +
+               assign<&ast::Property::typeName>(
+                   kw<"Double", "Integer", "Long">) +
                arrayFlag + assign<&ast::Property::name>(fieldName) +
                option(kw<"default"> + lit<"="> +
                       assign<&ast::Property::defaultValue>(numberExpr)) +
@@ -236,7 +233,7 @@ struct Cto : cursiv::GrammarSpec {
                           ref<CHAR_LITERAL> | ref<STRING_LITERAL>)) +
                option(sizeClause) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))) |
-              (kw<"o"> + assign<&ast::Property::typeName>(ref<IDENTIFIER>) +
+              (kw<"o"> + assign<&ast::Property::definition>(ref<IDENTIFIER>) +
                arrayFlag + assign<&ast::Property::name>(fieldName) +
                option(kw<"default"> + lit<"="> +
                       assign<&ast::Property::defaultValue>(
@@ -244,8 +241,10 @@ struct Cto : cursiv::GrammarSpec {
                option(sizeClause) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))) |
               (flag<&ast::Property::isReference>(lit<"-->">) +
-               assign<&ast::Property::typeName>(ref<IDENTIFIER>) + arrayFlag +
-               assign<&ast::Property::name>(fieldName) + option(sizeClause) +
+               assign<xref<&ast::Property::definition, ast::ClassDeclaration>>(
+                   ref<IDENTIFIER>) +
+               arrayFlag + assign<&ast::Property::name>(fieldName) +
+               option(sizeClause) +
                option(flag<&ast::Property::isOptional>(kw<"optional">))))> {};
 
   static constexpr auto classModifiers =
@@ -305,12 +304,11 @@ struct Cto : cursiv::GrammarSpec {
              option(flag<&ast::EnumConstant::isOptional>(kw<"optional">))> {};
 
   struct EnumDeclaration
-      : rule<create<ast::EnumDeclaration>(
-            many(append<&ast::EnumDeclaration::decorators>(ref<Decorator>)) +
-            kw<"enum"> + assign<&ast::Declaration::name>(ref<IDENTIFIER>) +
-            lit<"{"> +
-            many(append<&ast::EnumDeclaration::constants>(ref<EnumConstant>)) +
-            lit<"}">)> {};
+      : rule<many(append<&ast::EnumDeclaration::decorators>(ref<Decorator>)) +
+             kw<"enum"> + assign<&ast::Declaration::name>(ref<IDENTIFIER>) +
+             lit<"{"> +
+             many(append<&ast::EnumDeclaration::constants>(ref<EnumConstant>)) +
+             lit<"}">> {};
 
   // The default and the range of a numeric scalar.
   template <auto Number>
@@ -334,8 +332,8 @@ struct Cto : cursiv::GrammarSpec {
                option(kw<"default"> + lit<"="> +
                       assign<&ast::ScalarDeclaration::defaultValue>(
                           ref<BOOL_LITERAL>))) |
-              (assign<&ast::ScalarDeclaration::typeName>(kw<"Integer"> |
-                                                         kw<"Long">) +
+              (assign<&ast::ScalarDeclaration::typeName>(
+                   kw<"Integer", "Long">) +
                numberClauses<ref<DECIMAL_LITERAL>>) |
               (assign<&ast::ScalarDeclaration::typeName>(kw<"Double">) +
                numberClauses<ref<FLOAT_LITERAL>>) |
@@ -346,24 +344,24 @@ struct Cto : cursiv::GrammarSpec {
 
   // A map names a declared type where it does not name a primitive one.
   static constexpr auto valuePrimitive =
-      kw<"Boolean"> | kw<"Double"> | kw<"Integer"> | kw<"Long">;
-  static constexpr auto primitive =
-      valuePrimitive | kw<"String"> | kw<"DateTime">;
+      kw<"Boolean", "Double", "Integer", "Long">;
+  static constexpr auto primitive = valuePrimitive | kw<"String", "DateTime">;
   struct MapKey
-      : rule<create<ast::MapEntry>(
-            many(append<&ast::MapEntry::decorators>(ref<Decorator>)) + kw<"o"> +
-            assign<&ast::MapEntry::typeName>(
-                kw<"String"> | kw<"DateTime"> |
-                (!valuePrimitive + ref<IDENTIFIER>)))> {};
+      : rule<many(append<&ast::MapEntry::decorators>(ref<Decorator>)) +
+             kw<"o"> +
+             (assign<&ast::MapEntry::typeName>(kw<"String", "DateTime">) |
+              (!valuePrimitive +
+               assign<&ast::MapEntry::definition>(ref<IDENTIFIER>)))> {};
   struct MapValue
-      : rule<create<ast::MapEntry>(
-            many(append<&ast::MapEntry::decorators>(ref<Decorator>)) +
-            ((kw<"o"> + assign<&ast::MapEntry::typeName>(
-                            kw<"String"> | kw<"DateTime"> | kw<"Boolean"> |
-                            kw<"Double"> | kw<"Integer"> | kw<"Long"> |
-                            ref<IDENTIFIER>)) |
-             (flag<&ast::MapEntry::isReference>(lit<"-->">) + !primitive +
-              assign<&ast::MapEntry::typeName>(ref<IDENTIFIER>))))> {};
+      : rule<many(append<&ast::MapEntry::decorators>(ref<Decorator>)) +
+             ((kw<"o"> +
+               (assign<&ast::MapEntry::typeName>(
+                    kw<"String", "DateTime", "Boolean", "Double", "Integer",
+                       "Long">) |
+                assign<&ast::MapEntry::definition>(ref<IDENTIFIER>))) |
+              (flag<&ast::MapEntry::isReference>(lit<"-->">) + !primitive +
+               assign<xref<&ast::MapEntry::definition, ast::ClassDeclaration>>(
+                   ref<IDENTIFIER>)))> {};
   struct MapDeclaration
       : rule<many(append<&ast::MapDeclaration::decorators>(ref<Decorator>)) +
              kw<"map"> + assign<&ast::Declaration::name>(ref<IDENTIFIER>) +
@@ -371,14 +369,14 @@ struct Cto : cursiv::GrammarSpec {
              assign<&ast::MapDeclaration::value>(ref<MapValue>) + lit<"}">> {};
 
   struct ImportedType
-      : rule<assign<&ast::ImportedType::name>(ref<IDENTIFIER>) +
+      : rule<assign<&ast::ImportedType::definition>(ref<IDENTIFIER>) +
              option(!gap::line + kw<"as"> + !gap::line + !primitive +
                     assign<&ast::ImportedType::alias>(ref<IDENTIFIER>))> {};
 
   // The braces of an import hold no line break.
   struct Import
       : rule<kw<"import"> +
-             (assign<&ast::Import::path>(ref<TypeName>) |
+             (assign<&ast::Import::definition>(ref<TypeName>) |
               (assign<&ast::Import::path>(ref<NamespaceName>) + gap::none +
                (flag<&ast::Import::wildcard>(lit<".*">) |
                 (lit<".{"> +
@@ -389,19 +387,17 @@ struct Cto : cursiv::GrammarSpec {
              option(kw<"from"> + assign<&ast::Import::uri>(ref<IMPORT_URI>))> {
   };
 
-  struct Model
-      : rule<create<ast::Model>(
-            option(kw<"concerto"> + kw<"version"> +
-                   assign<&ast::Model::concertoVersion>(stringExpr)) +
-            many(append<&ast::Model::decorators>(ref<Decorator>)) +
-            kw<"namespace"> +
-            assign<&ast::Model::namespaceName>(ref<NamespaceName>) +
-            many(append<&ast::Model::imports>(ref<Import>)) +
-            many(append<&ast::Model::declarations>(
-                ref<AssetDeclaration> | ref<ConceptDeclaration> |
-                ref<EnumDeclaration> | ref<ParticipantDeclaration> |
-                ref<TransactionDeclaration> | ref<EventDeclaration> |
-                ref<ScalarDeclaration> | ref<MapDeclaration>)))> {};
+  struct Model : rule<option(kw<"concerto"> + kw<"version"> +
+                             assign<&ast::Model::concertoVersion>(stringExpr)) +
+                      many(append<&ast::Model::decorators>(ref<Decorator>)) +
+                      kw<"namespace"> +
+                      assign<&ast::Model::namespaceName>(ref<NamespaceName>) +
+                      many(append<&ast::Model::imports>(ref<Import>)) +
+                      many(append<&ast::Model::declarations>(
+                          ref<AssetDeclaration> | ref<ConceptDeclaration> |
+                          ref<EnumDeclaration> | ref<ParticipantDeclaration> |
+                          ref<TransactionDeclaration> | ref<EventDeclaration> |
+                          ref<ScalarDeclaration> | ref<MapDeclaration>))> {};
 
   using entry = Model;
   using ignored = WS;

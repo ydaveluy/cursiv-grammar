@@ -281,6 +281,12 @@ program demo; procedure p(procedure f); begin f; end; procedure q; begin end; be
     CHECK(validation.diagnostics.empty());
   }
 
+  // A `case` has at least one arm.
+  for (const char* const text :
+       {"program t; var x:integer; begin case x of end; end.",
+        "program t; var x:integer; begin case x of ; end; end."})
+    CHECK(!parser.parse(text, cursiv::kNoCancel).diagnostics.empty());
+
   const auto block = [](const cursiv::ParseResult& r) {
     const auto* p = as<ast::Program>(r.value);
     return p ? as<ast::CompoundStmt>(p->block->body) : nullptr;

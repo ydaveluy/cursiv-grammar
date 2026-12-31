@@ -50,13 +50,13 @@ struct Ron : cursiv::GrammarSpec {
   static constexpr auto byte_char_body =
       (lit<"\\"> + (cr<R"(nrt0\\'")"> | (lit<"x"> + repeat<2>(hex)))) |
       (!lit<"'"> + !lit<"\\"> + cr<R"(\x00-\x7f)">);
-  struct NUMBER : terminal<(option(cr<"+-">) +
-                            ((based_integer + option(integer_suffix)) |
-                             (float_number + option(float_suffix)) |
-                             (digits + option(integer_suffix | float_suffix)) |
-                             kw<"inf"> | kw<"inff32"> | kw<"inff64"> |
-                             kw<"NaN"> | kw<"NaNf32"> | kw<"NaNf64">)) |
-                           (lit<"b'"> + byte_char_body + lit<"'">)> {};
+  struct NUMBER
+      : terminal<(option(cr<"+-">) +
+                  ((based_integer + option(integer_suffix)) |
+                   (float_number + option(float_suffix)) |
+                   (digits + option(integer_suffix | float_suffix)) |
+                   kw<"inf", "inff32", "inff64", "NaN", "NaNf32", "NaNf64">)) |
+                 (lit<"b'"> + byte_char_body + lit<"'">)> {};
   struct STRING
       : terminal<as<unquote>(lit<"\""> + many(string_escape | cr<R"(^"\\)">) +
                              lit<"\"">)> {};
@@ -73,31 +73,24 @@ struct Ron : cursiv::GrammarSpec {
             through(lit<"br"> + mark<RawByteTag>(many(lit<"#">)) + lit<"\"">,
                     lit<"\""> + same<RawByteTag>))> {};
   struct CHARACTER : terminal<as<unquote>(lit<"'"> + char_body + lit<"'">)> {};
-  struct BOOLEAN : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOLEAN : terminal<as<bool>(kw<"true", "false">)> {};
 
   struct Tuple;
   struct List;
   struct Struct;
   struct Map;
-  struct StructItem;
-  struct MapItem;
 
-  struct Char : rule<create<ast::CharLit> +
-                     assign<&ast::CharLit::text>(ref<CHARACTER>)> {};
-  struct Number
-      : rule<create<ast::Number> + assign<&ast::Number::text>(ref<NUMBER>)> {};
+  struct Char : rule<assign<&ast::CharLit::text>(ref<CHARACTER>)> {};
+  struct Number : rule<assign<&ast::Number::text>(ref<NUMBER>)> {};
   struct Range
-      : rule<create<ast::Range> +
-             option(assign<&ast::Range::start>(ref<Number>)) +
+      : rule<option(assign<&ast::Range::start>(ref<Number>)) +
              ((flag<&ast::Range::inclusive>(lit<"..=">) +
                assign<&ast::Range::end>(ref<Number>)) |
               (lit<".."> + option(assign<&ast::Range::end>(ref<Number>))))> {};
-  struct Bytes : rule<create<ast::Bytes> +
-                      assign<&ast::Bytes::text>(ref<BYTE_STRING> |
+  struct Bytes : rule<assign<&ast::Bytes::text>(ref<BYTE_STRING> |
                                                 ref<RAW_BYTE_STRING>)> {};
 
-  struct Ident : rule<create<ast::Ident> + assign<&ast::Ident::name>(ref<ID>)> {
-  };
+  struct Ident : rule<assign<&ast::Ident::name>(ref<ID>)> {};
 
   static constexpr auto payloadNoIdent =
       ref<Range> | ref<Number> | ref<STRING> | ref<RAW_STRING> | ref<Bytes> |
@@ -111,46 +104,41 @@ struct Ron : cursiv::GrammarSpec {
 
   struct Tuple
       : rule<lit<"("> +
-             option(some(append<&ast::Tuple::items>(ref<Value>), lit<",">) +
-                    option(lit<",">)) +
+             many(append<&ast::Tuple::items>(ref<Value>), lit<",">, trailing) +
              lit<")">> {};
   struct StructItem : rule<assign<&ast::StructItem::name>(ref<ID>) + lit<":"> +
                            assign<&ast::StructItem::value>(ref<Value>)> {};
 
-  struct Struct
-      : rule<lit<"("> +
-             some(append<&ast::StructLit::items>(ref<StructItem>), lit<",">) +
-             option(lit<",">) + lit<")">> {};
+  struct Struct : rule<lit<"("> +
+                       some(append<&ast::StructLit::items>(ref<StructItem>),
+                            lit<",">, trailing) +
+                       lit<")">> {};
 
   struct List
       : rule<lit<"["> +
-             option(some(append<&ast::ListV::items>(ref<Value>), lit<",">) +
-                    option(lit<",">)) +
+             many(append<&ast::ListV::items>(ref<Value>), lit<",">, trailing) +
              lit<"]">> {};
 
   struct MapItem : rule<assign<&ast::MapItem::key>(ref<Value>) + lit<":"> +
                         assign<&ast::MapItem::value>(ref<Value>)> {};
 
-  struct Map
-      : rule<lit<"{"> +
-             option(some(append<&ast::MapLit::items>(ref<MapItem>), lit<",">) +
-                    option(lit<",">)) +
-             lit<"}">> {};
+  struct Map : rule<lit<"{"> +
+                    many(append<&ast::MapLit::items>(ref<MapItem>), lit<",">,
+                         trailing) +
+                    lit<"}">> {};
 
   static constexpr auto extension =
-      kw<"implicit_some"> | kw<"unwrap_newtypes"> |
-      kw<"unwrap_variant_newtypes"> | kw<"explicit_struct_names">;
-  struct Attribute
-      : rule<lit<"#"> + lit<"!"> + lit<"["> +
-             ((kw<"enable"> + lit<"("> + some(extension, lit<",">) +
-               option(lit<",">) + lit<")">) |
-              ((kw<"type"> | kw<"schema">)+lit<"="> +
-               (ref<STRING> | ref<RAW_STRING>))) +
-             lit<"]">> {};
+      kw<"implicit_some", "unwrap_newtypes", "unwrap_variant_newtypes",
+         "explicit_struct_names">;
+  struct Attribute : rule<lit<"#"> + lit<"!"> + lit<"["> +
+                          ((kw<"enable"> + lit<"("> +
+                            some(extension, lit<",">, trailing) + lit<")">) |
+                           (kw<"type", "schema"> + lit<"="> +
+                            (ref<STRING> | ref<RAW_STRING>))) +
+                          lit<"]">> {};
 
   struct Document
-      : rule<create<ast::Document> +
-             many(append<&ast::Document::attributes>(ref<Attribute>)) +
+      : rule<many(append<&ast::Document::attributes>(ref<Attribute>)) +
              append<&ast::Document::values>(ref<Value>)> {};
 
   using entry = Document;

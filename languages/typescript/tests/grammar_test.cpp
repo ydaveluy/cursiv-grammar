@@ -15,10 +15,12 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -496,6 +498,38 @@ void the_examples_parse() {
     REQUIRE(decorated != nullptr);
     REQUIRE(decorated->decorators.size() == 1);
     REQUIRE(as<ast::ClassDecl>(decorated->declaration) != nullptr);
+    for (const auto* text :
+         {"@a export @b class C {}", "@a export default @b class {}"}) {
+      const auto result =
+          cursiv::test::validationHelper(language.language, text);
+      CHECK(result.document->parseResult.accepted
+            && !result.document->parseResult.cst().recovered());
+      CHECK(result.diagnostics.size() == 1);
+      if (result.diagnostics.size() == 1) {
+        const auto& diagnostic = result.diagnostics.front();
+        CHECK(diagnostic.code
+              && *diagnostic.code == "typescript.decorator-position");
+        CHECK(diagnostic.range.begin == std::string_view(text).find("@b"));
+      }
+    }
+
+    for (const auto* text :
+         {"export class C {}", "export abstract class C {}", "export let x;",
+          "export default abstract class {}", "@dec export default class {}",
+          "export default @dec class {}",
+          "export default @dec class C extends Base {}"})
+      CHECK(cursiv::test::validationHelper(language.language, text)
+                .diagnostics.empty());
+    const auto* after = as<ast::ExportStmt>(
+        stmt_of("export default @factory.dec(1) @other abstract class<T> {}"));
+    REQUIRE(after && after->isDefault && after->decorators.empty());
+    const auto* defaultClass = as<ast::ClassDecl>(after->declaration);
+    REQUIRE(defaultClass && defaultClass->name.empty()
+            && defaultClass->isAbstract);
+    REQUIRE(defaultClass->decorators.size() == 2
+            && defaultClass->typeParams.size() == 1);
+    CHECK(as<ast::CallExpr>(defaultClass->decorators[0]) != nullptr);
+    CHECK(as<ast::Ident>(defaultClass->decorators[1]) != nullptr);
 
     // A `type` before a specifier is a modifier or the name, by what follows.
     const auto specifiers = [&](const char* text) -> const ast::ImportStmt* {
@@ -613,6 +647,8 @@ void the_examples_parse() {
     REQUIRE(overload != nullptr);
     REQUIRE(overload->isDefault);
     REQUIRE(as<ast::FunctionDecl>(overload->declaration) != nullptr);
+    CHECK(as<ast::VarDecl>(stmt_of("let\nx = 1;")) != nullptr);
+    CHECK(as<ast::ExprStmt>(stmt_of("let.x;")) != nullptr);
     const auto* const label =
         as<ast::LabeledStmt>(stmt_of("type: for (;;) { break type; }"));
     REQUIRE(label != nullptr);
@@ -684,6 +720,14 @@ void the_examples_parse() {
     REQUIRE(predicate != nullptr);
     CHECK(as<ast::TypeRef>(predicate->param) != nullptr);
 
+    const auto* const contract =
+        as<ast::ExportStmt>(stmt_of("export default interface I {}"));
+    REQUIRE(contract && contract->isDefault);
+    CHECK(as<ast::InterfaceDecl>(contract->declaration) != nullptr);
+    const auto* const assertion =
+        as<ast::ExportStmt>(stmt_of("export default let as T;"));
+    REQUIRE(assertion && assertion->isDefault);
+    CHECK(as<ast::AsExpr>(assertion->defaultExpr) != nullptr);
     const auto* const unnamed =
         as<ast::ExportStmt>(stmt_of("export default class {}"));
     REQUIRE(unnamed != nullptr);
@@ -726,6 +770,16 @@ void the_examples_parse() {
 
     for (const char* const refused :
          {"({a.b});", "({f()});", "({1});", "({#a});",
+          "let as string;", "let satisfies T;", "let\nf();",
+          "export default const x = 1;", "export default let x = 1;",
+          "export default var x;", "export default type X = number;",
+          "export default enum E {}", "export default namespace N {}",
+          "export default import x = require('x');", "export default interface;",
+          "export default declare interface I {}",
+          "export class {}", "export abstract class {}", "export let;",
+          "export @dec class {}", "export default @dec function f() {}",
+          "export default @dec interface I {}", "export default @dec class {}.x;",
+          "export default async function() {}();",
           "export default class {}.b;", "export default function () {}();",
           "abstract class {}", "() => { a: 1, b: 2 };", "() => {}.a;",
           "async\n(a) => 1;"})

@@ -36,7 +36,10 @@ Generated files live under `build/src/generated-src/`; do not edit them.
 
 ## The sample
 
-A source-oriented HTML tree keeps elements, attributes, text, comments and raw-text blocks. It preserves source structure rather than constructing a browser DOM; character references retain their written spelling.
+The HTML tree preserves the source structure and the spelling of character
+references. It keeps both attributes in a tag such as `<img id="a"class="b">`.
+Validation reports `html.attribute-separator` on `class` because the closing
+quote must be followed by ASCII whitespace before the next attribute.
 
 ```html
 <!DOCTYPE html>
@@ -55,8 +58,9 @@ A source-oriented HTML tree keeps elements, attributes, text, comments and raw-t
 ./build/src/html_cli --dump example/html4.html   # the syntax tree
 ```
 
-The exit code is the verdict: 0 clean, 1 the document carries an error, 2 the
-command was wrong, 3 something threw.
+The CLI returns 0 for a clean document, 1 for a document with errors, 2 for an
+invalid command and 3 for an exception. The archived `example/nbc.com.html`
+still parses, and its ten missing attribute separators produce exit code 1.
 
 ## The language server
 

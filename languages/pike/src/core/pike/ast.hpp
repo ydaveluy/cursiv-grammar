@@ -83,7 +83,7 @@ struct MultisetType : cursiv::Extends<Type> {
   Type* element;
 };
 
-// `function` or `function(T, U, ...)`.
+// `function` or `function(T, U ... : R)`.
 struct FunctionType : cursiv::Extends<Type> {
   vector<Type*> params;
   boolean variadic;
@@ -109,7 +109,7 @@ struct EnumExpr : cursiv::Extends<Expr> {
 struct Argument : cursiv::Extends<cursiv::AstNode> {
   Type* type;
   boolean variadic;  // a trailing `...` before the name
-  string_view name;
+  string_view name;  // empty when unnamed, as in `void f(int);`
 };
 
 struct Statement : cursiv::Extends<cursiv::AstNode> {};
@@ -271,6 +271,7 @@ struct UnaryExpr : cursiv::Extends<Expr> {
 struct CallExpr : cursiv::Extends<Expr> {
   Expr* callee;
   vector<Expr*> args;  // ArgItem*, held as Expr* through its base
+  Block* block;        // `f(1) { ... }`: a function, passed as last argument
 };
 
 struct MemberExpr : cursiv::Extends<Expr> {

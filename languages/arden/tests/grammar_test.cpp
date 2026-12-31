@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "arden/CoreServices.hpp"
@@ -222,6 +223,30 @@ void the_examples_parse() {
       const auto* list = as<arden::ast::ExprList>(e);
       return list != nullptr && list->items.size() == 1 ? list->items[0] : e;
     };
+
+    for (const auto& [expr, expected] :
+         {std::pair{"time of x", "time"},
+          std::pair{"time of day of x", "time of day"},
+          std::pair{"increase of x", "increase"},
+          std::pair{"decrease of x", "decrease"},
+          std::pair{"percent increase of x", "percent increase"},
+          std::pair{"% decrease of x", "percent decrease"}}) {
+      const auto* op = as<arden::ast::FuncApply>(probe(expr));
+      CHECK(op && op->func == expected &&
+            as<arden::ast::IdentExpr>(op->operand));
+    }
+    for (const auto expr : {"0000-00-00", "2000-02-29", "23:59",
+                            "13:45:59.124Z", "2000-02-29T23:59:59.999-05:30"})
+      CHECK(as<arden::ast::TimeLit>(probe(expr)));
+    for (const auto expr :
+         {"1900-02-29", "23:60", "12:45:75", "2000-02-29T23:59:59.999-05:60"}) {
+      const std::string source = shell + std::string(expr) + tail;
+      const auto parsed =
+          language.language.parser->parse(source, cursiv::kNoCancel);
+      REQUIRE(parsed.diagnostics.size() == 1);
+      const auto& range = parsed.diagnostics.front();
+      CHECK(source.substr(range.begin, range.end - range.begin) == expr);
+    }
 
     // seqto and AS bind tightest of all -- beside the named functions and
     // `.`, nowhere near NOT/AND/OR.

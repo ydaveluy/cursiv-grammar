@@ -139,10 +139,9 @@ struct Promql : cursiv::GrammarSpec {
   // A label name without a colon is also a metric name, and longest-match
   // lexing always resolves that spelling to this wider class: folded into
   // one terminal, same acceptance.
-  struct METRIC_NAME : terminal<!(ikw<"on"> | ikw<"ignoring"> |
-                                  ikw<"group_left"> | ikw<"group_right"> |
-                                  ikw<"bool"> | ikw<"atan2">)+cr<"a-zA-Z_:"> +
-                                many(cr<"a-zA-Z0-9_:">)> {};
+  struct METRIC_NAME : terminal<!ikw<"on", "ignoring", "group_left",
+                                     "group_right", "bool", "atan2"> +
+                                cr<"a-zA-Z_:"> + many(cr<"a-zA-Z0-9_:">)> {};
 
   static constexpr auto Digits = d + many(option(lit<"_">) + d);
   static constexpr auto Hex = cr<"0-9a-fA-F">;
@@ -152,7 +151,7 @@ struct Promql : cursiv::GrammarSpec {
                            (((Digits + option(lit<"."> + option(Digits))) |
                              (lit<"."> + Digits)) +
                             option(cr<"eE"> + option(cr<"+-">) + Digits)) |
-                           ikw<"inf"> | ikw<"nan">> {};
+                           ikw<"inf", "nan">> {};
   struct NumericValue : rule<as<number_value>(ref<NUMBER>)> {};
 
   static constexpr auto scalar4 = (cr<"0-9a-cA-Ce-fE-F"> + repeat<3>(Hex)) |
@@ -212,11 +211,9 @@ struct Promql : cursiv::GrammarSpec {
   struct SMOOTHED : terminal<ikw<"smoothed">> {};
 
   struct AGGREGATION_OPERATOR
-      : terminal<ikw<"sum"> | ikw<"min"> | ikw<"max"> | ikw<"avg"> |
-                 ikw<"group"> | ikw<"stddev"> | ikw<"stdvar"> |
-                 ikw<"count_values"> | ikw<"count"> | ikw<"bottomk"> |
-                 ikw<"topk"> | ikw<"quantile"> | ikw<"limitk"> |
-                 ikw<"limit_ratio">> {};
+      : terminal<ikw<"sum", "min", "max", "avg", "group", "stddev", "stdvar",
+                     "count_values", "count", "bottomk", "topk", "quantile",
+                     "limitk", "limit_ratio">> {};
 
   // A binary level's operator, carried as a value rather than as the text
   // that spells it: `and`/`AND` are one answer downstream.
@@ -240,13 +237,12 @@ struct Promql : cursiv::GrammarSpec {
              ref<ANCHORED> | ref<SMOOTHED>> {};
 
   struct LabelMatcher
-      : rule<create<ast::LabelMatcher>(
-            assign<&ast::LabelMatcher::name>(ref<LabelName> | ref<STRING>) +
-            assign<&ast::LabelMatcher::op>(as<ast::Operator::eq>(lit<"=">) |
-                                           as<ast::Operator::ne>(lit<"!=">) |
-                                           as<ast::Operator::re>(lit<"=~">) |
-                                           as<ast::Operator::nre>(lit<"!~">)) +
-            assign<&ast::LabelMatcher::value>(ref<STRING>))> {};
+      : rule<assign<&ast::LabelMatcher::name>(ref<LabelName> | ref<STRING>) +
+             assign<&ast::LabelMatcher::op>(as<ast::Operator::eq>(lit<"=">) |
+                                            as<ast::Operator::ne>(lit<"!=">) |
+                                            as<ast::Operator::re>(lit<"=~">) |
+                                            as<ast::Operator::nre>(lit<"!~">)) +
+             assign<&ast::LabelMatcher::value>(ref<STRING>)> {};
 
   struct QuotedMetric : rule<assign<&ast::LabelMatcher::value>(ref<STRING>)> {};
 
@@ -272,85 +268,73 @@ struct Promql : cursiv::GrammarSpec {
   // One home for instantSelector, matrixSelector and offset -- see
   // ast::Selector.
   struct Selector
-      : rule<create<ast::Selector>(
-            ((assign<&ast::Selector::metric>(ref<MetricIdentifier>) +
-              option(lit<"{"> +
-                     option(some(append<&ast::Selector::matchers>(
-                                     ref<LabelMatcher> | ref<QuotedMetric>),
-                                 lit<",">) +
-                            option(lit<",">)) +
-                     lit<"}">)) |
-             (lit<"{"> +
-              option(some(append<&ast::Selector::matchers>(ref<LabelMatcher> |
-                                                           ref<QuotedMetric>),
-                          lit<",">) +
-                     option(lit<",">)) +
-              lit<"}">)) +
-            option(lit<"["> + assign<&ast::Selector::range>(ref<Expression>) +
-                   lit<"]">) +
-            option(ref<OFFSET> +
-                   assign<&ast::Selector::offset>(ref<SignedAtom>)))> {};
+      : rule<((assign<&ast::Selector::metric>(ref<MetricIdentifier>) +
+               option(lit<"{"> +
+                      many(append<&ast::Selector::matchers>(ref<LabelMatcher> |
+                                                            ref<QuotedMetric>),
+                           lit<",">, trailing) +
+                      lit<"}">)) |
+              (lit<"{"> +
+               many(append<&ast::Selector::matchers>(ref<LabelMatcher> |
+                                                     ref<QuotedMetric>),
+                    lit<",">, trailing) +
+               lit<"}">)) +
+             option(lit<"["> + assign<&ast::Selector::range>(ref<Expression>) +
+                    lit<"]">) +
+             option(ref<OFFSET> +
+                    assign<&ast::Selector::offset>(ref<SignedAtom>))> {};
 
   struct FunctionCall
-      : rule<create<ast::FunctionCall>(
-            assign<&ast::FunctionCall::name>(ref<METRIC_NAME> | ref<START> |
-                                             ref<END> | ref<STEP> | ref<RANGE> |
-                                             ref<MIN_OF> | ref<MAX_OF>) +
-            lit<"("> +
-            many(append<&ast::FunctionCall::args>(ref<Expression>), lit<",">) +
-            lit<")">)> {};
+      : rule<assign<&ast::FunctionCall::name>(
+                 ref<METRIC_NAME> | ref<START> | ref<END> | ref<STEP> |
+                 ref<RANGE> | ref<MIN_OF> | ref<MAX_OF>) +
+             lit<"("> +
+             many(append<&ast::FunctionCall::args>(ref<Expression>), lit<",">) +
+             lit<")">> {};
 
   static constexpr auto AggregationGrouping =
       flag<&ast::AggregationExpr::hasGrouping>(
           (flag<&ast::AggregationExpr::without>(ref<WITHOUT>) |
            ref<BY>)+lit<"("> +
-          option(some(append<&ast::AggregationExpr::groupBy>(ref<LabelName> |
-                                                             ref<STRING>),
-                      lit<",">) +
-                 option(lit<",">)) +
+          many(append<&ast::AggregationExpr::groupBy>(ref<LabelName> |
+                                                      ref<STRING>),
+               lit<",">, trailing) +
           lit<")">);
 
   struct Aggregation
-      : rule<create<ast::AggregationExpr>(
-            assign<&ast::AggregationExpr::op>(ref<AGGREGATION_OPERATOR>) +
-            ((AggregationGrouping + lit<"("> +
-              many(append<&ast::AggregationExpr::args>(ref<Expression>),
-                   lit<",">) +
-              lit<")">) |
-             (lit<"("> +
-              many(append<&ast::AggregationExpr::args>(ref<Expression>),
-                   lit<",">) +
-              lit<")"> + option(AggregationGrouping))))> {};
+      : rule<assign<&ast::AggregationExpr::op>(ref<AGGREGATION_OPERATOR>) +
+             ((AggregationGrouping + lit<"("> +
+               many(append<&ast::AggregationExpr::args>(ref<Expression>),
+                    lit<",">) +
+               lit<")">) |
+              (lit<"("> +
+               many(append<&ast::AggregationExpr::args>(ref<Expression>),
+                    lit<",">) +
+               lit<")"> + option(AggregationGrouping)))> {};
 
-  struct NumberAtom
-      : rule<create<ast::DurationLit>(
-                 assign<&ast::DurationLit::text>(ref<DURATION>)) |
-             create<ast::NumberLit>(
-                 assign<&ast::NumberLit::value>(ref<NumericValue>))> {};
-  struct Atom : rule<ref<FunctionCall>   //
-                     | ref<Aggregation>  //
-                     | ref<Selector>     //
-                     | ref<NumberAtom>   //
-                     | create<ast::StringLit>(
-                           assign<&ast::StringLit::value>(ref<STRING>))  //
+  struct NumberAtom : rule<assign<&ast::DurationLit::text>(ref<DURATION>) |
+                           assign<&ast::NumberLit::value>(ref<NumericValue>)> {
+  };
+  struct Atom : rule<ref<FunctionCall>                              //
+                     | ref<Aggregation>                             //
+                     | ref<Selector>                                //
+                     | ref<NumberAtom>                              //
+                     | assign<&ast::StringLit::value>(ref<STRING>)  //
                      | (lit<"("> + ref<Expression> + lit<")">)> {};
 
   // Postfix: `expr[range:step]offset?`, chained since a PromQL subquery
   // operation can itself be the operand of another subquery.
-  struct SignedAtom
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
-                 assign<&ast::UnaryExpr::operand>(ref<Atom>)) |
-             ref<Atom>> {};
+  struct SignedAtom : rule<(assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
+                            assign<&ast::UnaryExpr::operand>(ref<Atom>)) |
+                           ref<Atom>> {};
   struct SignedNumberAtom;
   struct Timestamp
-      : rule<create<ast::TimestampBoundary>(
-                 assign<&ast::TimestampBoundary::name>(ref<START> | ref<END>) +
-                 lit<"("> + lit<")">) |
+      : rule<(assign<&ast::TimestampBoundary::name>(ref<START> | ref<END>) +
+              lit<"("> + lit<")">) |
              ref<SignedNumberAtom>> {};
   struct Subqueried
       : rule<ref<Atom> +
-             many(nest<ast::Subquery, &ast::Subquery::operand>(
+             many(nest<&ast::Subquery::operand>(
                       lit<"["> +
                       assign<&ast::Subquery::range>(ref<Expression>) +
                       lit<":"> +
@@ -358,19 +342,18 @@ struct Promql : cursiv::GrammarSpec {
                       lit<"]"> +
                       option(ref<OFFSET> +
                              assign<&ast::Subquery::offset>(ref<SignedAtom>))) |
-                  nest<ast::Timestamped, &ast::Timestamped::operand>(
+                  nest<&ast::Timestamped::operand>(
                       as<ast::Operator::at>(lit<"@">) +
                       assign<&ast::Timestamped::timestamp>(ref<Timestamp>) +
                       option(ref<OFFSET> + assign<&ast::Timestamped::offset>(
                                                ref<SignedAtom>))) |
-                  nest<ast::RangeModifier, &ast::RangeModifier::operand>(
+                  nest<&ast::RangeModifier::operand>(
                       assign<&ast::RangeModifier::name>(ref<ANCHORED> |
                                                         ref<SMOOTHED>)))> {};
 
   struct SignedNumberAtom
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
-                 assign<&ast::UnaryExpr::operand>(ref<NumberAtom>)) |
+      : rule<(assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
+              assign<&ast::UnaryExpr::operand>(ref<NumberAtom>)) |
              ref<NumberAtom>> {};
   struct Fill : rule<assign<&ast::FillModifier::name>(
                          ref<FILL> | ref<FILL_LEFT> | ref<FILL_RIGHT>) +
@@ -383,75 +366,64 @@ struct Promql : cursiv::GrammarSpec {
       many(append<&ast::BinaryExpr::fills>(ref<Fill>));
 
   // Right-associative, tighter than unary: `a^b^c` is `a^(b^c)`.
-  struct PowExpr : rule<create<ast::BinaryExpr>(
-                            assign<&ast::BinaryExpr::left>(ref<Subqueried>) +
-                            assign<&ast::BinaryExpr::op>(
-                                as<ast::Operator::pow>(lit<"^">)) +
-                            BinaryModifiers +
-                            assign<&ast::BinaryExpr::right>(ref<UnaryExpr>))  //
-                        | ref<Subqueried>> {};
+  struct PowExpr
+      : rule<(assign<&ast::BinaryExpr::left>(ref<Subqueried>) +
+              assign<&ast::BinaryExpr::op>(as<ast::Operator::pow>(lit<"^">)) +
+              BinaryModifiers +
+              assign<&ast::BinaryExpr::right>(ref<UnaryExpr>))  //
+             | ref<Subqueried>> {};
 
   // Prefix, binds tighter than `*`/`/`/`%` and looser than `^`: `-a^2` is
   // `-(a^2)`, `-a*b` is `(-a)*b`.
-  struct UnaryExpr
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
-             | ref<PowExpr>> {};
+  struct UnaryExpr : rule<(assign<&ast::UnaryExpr::op>(ref<ADD> | ref<SUB>) +
+                           assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
+                          | ref<PowExpr>> {};
 
-  struct MultExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<MultExpr>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::multiply>(lit<"*">) |
-                     as<ast::Operator::divide>(lit<"/">) |
-                     as<ast::Operator::modulo>(lit<"%">) |
-                     as<ast::Operator::atan2>(ref<ATAN2>)) +
-                 BinaryModifiers +
-                 assign<&ast::BinaryExpr::right>(ref<UnaryExpr>))  //
-             | ref<UnaryExpr>> {};
+  struct MultExpr : rule<(assign<&ast::BinaryExpr::left>(ref<MultExpr>) +
+                          assign<&ast::BinaryExpr::op>(
+                              as<ast::Operator::multiply>(lit<"*">) |
+                              as<ast::Operator::divide>(lit<"/">) |
+                              as<ast::Operator::modulo>(lit<"%">) |
+                              as<ast::Operator::atan2>(ref<ATAN2>)) +
+                          BinaryModifiers +
+                          assign<&ast::BinaryExpr::right>(ref<UnaryExpr>))  //
+                         | ref<UnaryExpr>> {};
 
-  struct AddExpr : rule<create<ast::BinaryExpr>(
-                            assign<&ast::BinaryExpr::left>(ref<AddExpr>) +
-                            assign<&ast::BinaryExpr::op>(ref<ADD> | ref<SUB>) +
-                            BinaryModifiers +
-                            assign<&ast::BinaryExpr::right>(ref<MultExpr>))  //
+  struct AddExpr : rule<(assign<&ast::BinaryExpr::left>(ref<AddExpr>) +
+                         assign<&ast::BinaryExpr::op>(ref<ADD> | ref<SUB>) +
+                         BinaryModifiers +
+                         assign<&ast::BinaryExpr::right>(ref<MultExpr>))  //
                         | ref<MultExpr>> {};
 
-  struct CompareExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<CompareExpr>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::deq>(lit<"==">) |
-                     as<ast::Operator::ne>(lit<"!=">) |
-                     as<ast::Operator::gt>(lit<">">) |
-                     as<ast::Operator::lt>(lit<"<">) |
-                     as<ast::Operator::ge>(lit<">=">) |
-                     as<ast::Operator::le>(lit<"<=">) |
-                     as<ast::Operator::trim_upper>(lit<"</">) |
-                     as<ast::Operator::trim_lower>(lit<">/">)) +
-                 BinaryModifiers +
-                 assign<&ast::BinaryExpr::right>(ref<AddExpr>))  //
-             | ref<AddExpr>> {};
+  struct CompareExpr : rule<(assign<&ast::BinaryExpr::left>(ref<CompareExpr>) +
+                             assign<&ast::BinaryExpr::op>(
+                                 as<ast::Operator::deq>(lit<"==">) |
+                                 as<ast::Operator::ne>(lit<"!=">) |
+                                 as<ast::Operator::gt>(lit<">">) |
+                                 as<ast::Operator::lt>(lit<"<">) |
+                                 as<ast::Operator::ge>(lit<">=">) |
+                                 as<ast::Operator::le>(lit<"<=">) |
+                                 as<ast::Operator::trim_upper>(lit<"</">) |
+                                 as<ast::Operator::trim_lower>(lit<">/">)) +
+                             BinaryModifiers +
+                             assign<&ast::BinaryExpr::right>(ref<AddExpr>))  //
+                            | ref<AddExpr>> {};
 
   struct AndUnlessExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<AndUnlessExpr>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::logical_and>(ref<AND>) |
-                     as<ast::Operator::logical_unless>(ref<UNLESS>)) +
-                 BinaryModifiers +
-                 assign<&ast::BinaryExpr::right>(ref<CompareExpr>))  //
+      : rule<(assign<&ast::BinaryExpr::left>(ref<AndUnlessExpr>) +
+              assign<&ast::BinaryExpr::op>(
+                  as<ast::Operator::logical_and>(ref<AND>) |
+                  as<ast::Operator::logical_unless>(ref<UNLESS>)) +
+              BinaryModifiers +
+              assign<&ast::BinaryExpr::right>(ref<CompareExpr>))  //
              | ref<CompareExpr>> {};
 
-  struct OrExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<OrExpr>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::logical_or>(ref<OR>)) +
-                 BinaryModifiers +
-                 assign<&ast::BinaryExpr::right>(ref<AndUnlessExpr>))  //
-             | ref<AndUnlessExpr>> {};
+  struct OrExpr : rule<(assign<&ast::BinaryExpr::left>(ref<OrExpr>) +
+                        assign<&ast::BinaryExpr::op>(
+                            as<ast::Operator::logical_or>(ref<OR>)) +
+                        BinaryModifiers +
+                        assign<&ast::BinaryExpr::right>(ref<AndUnlessExpr>))  //
+                       | ref<AndUnlessExpr>> {};
 
   // Loosest: the `@` modifier. A bare `on`/`ignoring` treated as its own
   // operator is dropped -- it would make UNLESS reachable through two

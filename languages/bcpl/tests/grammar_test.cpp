@@ -48,6 +48,23 @@ const bcpl::ast::FunctionDef* find_function(const bcpl::ast::Program& program,
 
 void the_examples_parse() {
   bcpl_sections::run(services());
+  {
+    const auto r = cursiv::test::expectCleanParse(
+        engine(), "LET f() = a - b +\n c * d << e");
+    const auto* program = r.valueAs<bcpl::ast::Program>();
+    REQUIRE(program);
+    const auto* fn = find_function(*program, "f");
+    REQUIRE(fn);
+    using Binary = bcpl::ast::BinaryExpr;
+    const auto* shift = cursiv::ast_cast<Binary>(fn->body);
+    REQUIRE(shift && shift->op == "<<");
+    const auto* sum = cursiv::ast_cast<Binary>(shift->left);
+    REQUIRE(sum && sum->op == "+");
+    const auto* diff = cursiv::ast_cast<Binary>(sum->left);
+    const auto* product = cursiv::ast_cast<Binary>(sum->right);
+    CHECK(diff && diff->op == "-");
+    CHECK(product && product->op == "*");
+  }
   // Richards, BCPL Cintsys/Cintpos manual, chapter 2: radix separators,
   // floating constants, nested comments, and escaped string delimiters.
   for (const char* literal :
@@ -84,6 +101,7 @@ void the_examples_parse() {
   for (const char* source :
        {R"(LET f() = "escaped *[")", R"(LET f() = "*4_7_7")",
         R"(LET f() = '*#g*#A')", "LET f() = \"a\nb\"",
+        "LET f() = a\n + b", "LET f() = a\n * b",
         "LET f(c) = c -> TABLE 1, 2"}) {
     const auto r = engine().parse(source, cursiv::kNoCancel);
     CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());

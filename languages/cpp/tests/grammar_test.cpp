@@ -147,6 +147,31 @@ void the_examples_parse() {
         cursiv::test::validationHelper(language.language, source);
     CHECK(invalid.diagnostics.size() == 1);
   }
+  for (const auto source : {
+           "struct C { virtual void f() = false; };",
+           "struct C { virtual void f() = (0); };",
+           "struct C { virtual void f() = 0x0; };",
+           "struct C { virtual void f() = {0}; };",
+           "struct C { virtual ~C() = +0; };",
+           "struct C { virtual int operator()() const = 0 + 1; };",
+           "struct C { virtual int (f)() = 1; };",
+           "struct C { virtual void (*f())() = true; };"}) {
+    const auto invalid =
+        cursiv::test::validationHelper(language.language, source);
+    REQUIRE(invalid.diagnostics.size() == 1);
+    CHECK(invalid.diagnostics.front().message ==
+          "A pure-specifier must be exactly '= 0'.");
+  }
+  for (const auto source : {
+           "struct C { virtual void f() = /*pure*/ 0; };",
+           "struct C { virtual int (f)() = 0; };",
+           "struct C { virtual void (*f())() = 0; };",
+           "struct C { void (*fn)() = 0; int a[2] = {0, 1}; };",
+           "struct C { int n = (0); int (*fp)() = nullptr; };",
+           "struct C { C() = default; C(const C&) = delete; };"}) {
+    const auto valid = cursiv::test::validationHelper(language.language, source);
+    CHECK(valid.diagnostics.empty());
+  }
   const auto validNames = cursiv::test::validationHelper(
       language.language,
       "int final; int override; [[gnu::const]] int function();");
@@ -470,6 +495,30 @@ void the_examples_parse() {
       CHECK(calls == c.calls);
       CHECK(casts == c.casts);
       CHECK(bracedCasts == c.bracedCasts);
+    }
+  }
+  // A template name with arguments opens a declaration.
+  {
+    struct Case {
+      std::string_view body;
+      int declarations, calls;
+    };
+    static constexpr Case cases[] = {{"S<a> x;", 1, 0},
+                                     {"S<a << 1 == b> x;", 1, 0},
+                                     {"S<a>(x);", 1, 0},
+                                     {"S<a>::x;", 1, 0}};
+    for (const auto& c : cases) {
+      const auto result = cursiv::test::expectCleanParse(
+          *language.language.parser, "void f() { " + std::string(c.body) + " }",
+          c.body);
+      int declarations = 0, calls = 0;
+      for (const auto* node : result.nodes()) {
+        declarations +=
+            cursiv::ast_cast<cpp::ast::Declaration>(node) != nullptr;
+        calls += cursiv::ast_cast<cpp::ast::CallExpr>(node) != nullptr;
+      }
+      CHECK(declarations == c.declarations);
+      CHECK(calls == c.calls);
     }
   }
   const auto templates = [&](std::string_view source) {

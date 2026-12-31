@@ -14,8 +14,6 @@ class MatlabValidator final : public cursiv::DefaultCoreService {
 
   void checkEnd(const ast::EndExpr& end,
                 cursiv::ValidationAcceptor& accept) const;
-  void checkIgnoredOutput(const ast::IgnoredOutput& output,
-                          cursiv::ValidationAcceptor& accept) const;
 };
 
 struct MatlabCoreServices;

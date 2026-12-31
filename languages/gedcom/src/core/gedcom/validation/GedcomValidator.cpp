@@ -74,8 +74,7 @@ void GedcomValidator::checkUniqueXrefIds(
 
   for (const auto& [name, lines] : byName) {
     if (lines.size() <= 1) continue;
-    const std::string message =
-        "Duplicate xref_id: @" + std::string(name) + "@";
+    const std::string message = "Duplicate xref_id: " + std::string(name);
     for (const ast::Line* const line : lines)
       accept.error(*line, message, "gedcom.duplicate-xref")
           .property<&ast::Line::name>();

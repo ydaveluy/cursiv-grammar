@@ -145,15 +145,13 @@ struct Maml : cursiv::GrammarSpec {
              many(ref<NL>) + assign<&ast::Member::value>(value)> {};
 
   struct Object : rule<lit<"{"> + many(ref<NL>) +
-                       option(some(append<&ast::Object::members>(ref<Member>),
-                                   separator) +
-                              option(separator)) +
+                       many(append<&ast::Object::members>(ref<Member>),
+                            separator, trailing) +
                        lit<"}">> {};
 
   struct Array
       : rule<lit<"["> + many(ref<NL>) +
-             option(some(append<&ast::Array::items>(value), separator) +
-                    option(separator)) +
+             many(append<&ast::Array::items>(value), separator, trailing) +
              lit<"]">> {};
 
   struct Doc

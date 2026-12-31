@@ -45,8 +45,7 @@ struct Alpaca : cursiv::GrammarSpec {
 
   struct NamedStateRef : rule<assign<&ast::NamedStateRef::state>(ref<Name>)> {};
   struct ArrowStateRef
-      : rule<create<ast::ArrowStateRef> +
-             assign<&ast::ArrowStateRef::chain>(ref<ARROWCHAIN>)> {};
+      : rule<assign<&ast::ArrowStateRef::chain>(ref<ARROWCHAIN>)> {};
   struct MeStateRef : rule<create<ast::MeStateRef> + kw<"me">> {};
 
   struct StateRef
@@ -56,31 +55,28 @@ struct Alpaca : cursiv::GrammarSpec {
   // class.
   struct Referent : rule<ref<StateRef> | ref<ClassRef>> {};
 
-  struct BoolPrimitive : rule<create<ast::BoolLit>(assign<&ast::BoolLit::kind>(
+  struct BoolPrimitive : rule<assign<&ast::BoolLit::kind>(
                              as<ast::BoolKind::literal_true>(kw<"true">) |
                              as<ast::BoolKind::literal_false>(kw<"false">) |
-                             as<ast::BoolKind::guess>(kw<"guess">)))> {};
+                             as<ast::BoolKind::guess>(kw<"guess">))> {};
 
   // The trailing `=` is optional and, either way, denotes equality -- `a b`
   // and `a = b` read the same, so accepting `a = is C` too costs nothing
   // real.
   struct RelationalPred
-      : rule<create<ast::RelationalPred>(
-            assign<&ast::RelationalPred::left>(ref<StateRef>) +
-            option(lit<"=">) +
-            assign<&ast::RelationalPred::right>(ref<Referent>))> {};
+      : rule<assign<&ast::RelationalPred::left>(ref<StateRef>) +
+             option(lit<"=">) +
+             assign<&ast::RelationalPred::right>(ref<Referent>)> {};
 
   struct AdjacencyPred
-      : rule<create<ast::AdjacencyPred>(
-            assign<&ast::AdjacencyPred::count>(ref<NATNUM>) +
-            option(
-                kw<"in"> +
-                (assign<&ast::AdjacencyPred::inlineNbhd>(ref<Neighbourhood>) |
-                 assign<&ast::AdjacencyPred::nbhdRef>(ref<Name>))) +
-            assign<&ast::AdjacencyPred::target>(ref<Referent>))> {};
+      : rule<assign<&ast::AdjacencyPred::count>(ref<NATNUM>) +
+             option(
+                 kw<"in"> +
+                 (assign<&ast::AdjacencyPred::inlineNbhd>(ref<Neighbourhood>) |
+                  assign<&ast::AdjacencyPred::nbhdRef>(ref<Name>))) +
+             assign<&ast::AdjacencyPred::target>(ref<Referent>)> {};
 
   struct Term;
-  struct Expression;
 
   struct AND : terminal<as<ast::LogicOp::logical_and>(kw<"and">)> {};
   static constexpr auto OpLogic = ref<AND> |
@@ -89,13 +85,11 @@ struct Alpaca : cursiv::GrammarSpec {
 
   struct Expression : infix<Term, ast::BinaryExpr, left(OpLogic)> {};
 
-  struct Term
-      : rule<create<ast::NotExpr>(kw<"not"> +
-                                  assign<&ast::NotExpr::operand>(ref<Term>)) |
-             (lit<"("> + ref<Expression> + lit<")">) |  //
-             ref<AdjacencyPred>                         //
-             | ref<BoolPrimitive>                       //
-             | ref<RelationalPred>> {};
+  struct Term : rule<(kw<"not"> + assign<&ast::NotExpr::operand>(ref<Term>)) |
+                     (lit<"("> + ref<Expression> + lit<")">) |  //
+                     ref<AdjacencyPred>                         //
+                     | ref<BoolPrimitive>                       //
+                     | ref<RelationalPred>> {};
 
   struct TransitionRule
       : rule<kw<"to"> + assign<&ast::TransitionRule::target>(ref<StateRef>) +
@@ -119,8 +113,7 @@ struct Alpaca : cursiv::GrammarSpec {
       : rule<kw<"neighbourhood"> + assign<&ast::NbhdDefn::name>(ref<Name>) +
              assign<&ast::NbhdDefn::body>(ref<Neighbourhood>)> {};
 
-  struct Model : rule<create<ast::Model> +
-                      some((append<&ast::Model::states>(ref<StateDefn>) |
+  struct Model : rule<some((append<&ast::Model::states>(ref<StateDefn>) |
                             append<&ast::Model::classes>(ref<ClassDefn>) |
                             append<&ast::Model::nbhds>(ref<NbhdDefn>)),
                            lit<";">) +

@@ -1,6 +1,8 @@
 #include "rego/validation/RegoValidator.hpp"
 
+#include <algorithm>
 #include <memory>
+#include <optional>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "rego/CoreServices.hpp"
@@ -21,10 +23,12 @@ bool reserved(std::string_view s) {
          s == "else" || s == "not" || s == "some" || s == "with" ||
          s == "true" || s == "false" || s == "null";
 }
-bool stringPart(const ast::RefPart& p) {
-  if (std::holds_alternative<std::string_view>(p)) return true;
+std::optional<std::string_view> stringPart(const ast::RefPart& p) {
+  if (const auto* name = std::get_if<std::string_view>(&p)) return *name;
   const auto* x = cursiv::ast_cast<ast::ScalarTerm>(std::get<ast::Expr*>(p));
-  return x && x->sign.empty() && std::holds_alternative<std::string>(x->value);
+  if (x && x->sign.empty())
+    if (const auto* key = std::get_if<std::string>(&x->value)) return *key;
+  return std::nullopt;
 }
 bool staticPath(const ast::Ref* r) {
   if (!r) return false;
@@ -105,22 +109,6 @@ void RegoValidator::checkRule(const ast::Rule& n,
                               cursiv::ValidationAcceptor& a) const {
   if (n.contains && n.hasParams)
     a.error(n, "a function cannot use contains", "rego.function-contains");
-  const bool bareVariable = !n.hasParams && n.parts.empty();
-  const bool emptyCall = n.hasParams && n.params.empty();
-  if (!cursiv::ast_cast<ast::DefaultRule>(&n) && (bareVariable || emptyCall) &&
-      !n.value && !n.contains && n.bodies.empty()) {
-    if (const auto* document = cursiv::ast_cast<ast::Document>(n.parent))
-      for (const auto* statement : document->statements)
-        if (cursiv::ast_cast<ast::PackageDecl>(statement)) {
-          if (bareVariable)
-            a.error(n, "a bare variable cannot define a module rule",
-                    "rego.module-rule-name");
-          else
-            a.error(n, "a bodyless function rule needs an argument or value",
-                    "rego.module-rule-arguments");
-          break;
-        }
-  }
   if (cursiv::ast_cast<ast::DefaultRule>(&n)) {
     if (!n.value)
       a.error(n, "a default rule requires a value");
@@ -154,49 +142,111 @@ void RegoValidator::checkRule(const ast::Rule& n,
       a.error(*b, "a body after else must begin with else");
   }
 }
-// A statement of a module that is neither a rule nor a declaration is read as
-// a rule head written with a gap, such as `(a) := a`; a lone term such as the
-// `(1)` of `p := f (1)` has no such reading.
-void RegoValidator::checkQueryStmt(const ast::QueryStmt& n,
-                                   cursiv::ValidationAcceptor& a) const {
-  const auto* document = cursiv::ast_cast<ast::Document>(n.parent);
-  if (!document || !n.body || n.body->literals.size() != 1) return;
-  const auto* literal = cursiv::ast_cast<ast::Literal>(n.body->literals[0]);
-  if (!literal || literal->negated || !literal->withs.empty() ||
-      !literal->expr || !literal->expr->rest.empty())
-    return;
-  for (const auto* statement : document->statements)
-    if (cursiv::ast_cast<ast::PackageDecl>(statement)) {
-      a.error(n, "a module statement must be a rule", "rego.module-statement");
-      break;
-    }
-}
 void RegoValidator::checkPackage(const ast::PackageDecl& n,
                                  cursiv::ValidationAcceptor& a) const {
   if (!staticPath(n.path))
     a.error(n, "a package path must contain only names or string keys");
 }
-void RegoValidator::checkImport(const ast::ImportDecl& n,
-                                cursiv::ValidationAcceptor& a) const {
-  if (!staticPath(n.path))
+namespace {
+struct Keywords {
+  bool v1 = false;
+  bool hasIf = false;
+};
+
+void checkImport(const ast::ImportDecl& n, cursiv::ValidationAcceptor& a,
+                 Keywords& keywords) {
+  if (!staticPath(n.path)) {
     a.error(n, "an import path must contain only names or string keys");
+    return;
+  }
+  const auto root = n.path->name;
+  const auto& parts = n.path->parts;
+  if (root == "future" || root == "rego") {
+    if (n.alias) a.error(n, "a language import cannot have an alias");
+    if (root == "rego") {
+      if (parts.size() != 1 || stringPart(parts[0]) != "v1")
+        a.error(n, "expected rego.v1");
+      else
+        keywords.v1 = true;
+    } else if (parts.empty() || stringPart(parts[0]) != "keywords"
+               || parts.size() > 2) {
+      a.error(n, "expected future.keywords or future.keywords.<keyword>");
+    } else if (parts.size() == 2) {
+      const auto keyword = stringPart(parts[1]);
+      if (keyword != "if" && keyword != "in" && keyword != "every"
+          && keyword != "contains")
+        a.error(n, "unknown future keyword");
+      if (keyword == "if") keywords.hasIf = true;
+    } else {
+      keywords.hasIf = true;
+    }
+    return;
+  }
+  if (root != "data" && root != "input")
+    a.error(n, "an import must start with data, input, future or rego");
   if (n.alias && (!n.alias->parts.empty() || reserved(n.alias->name)))
     a.error(n, "an import alias must be a non-keyword variable");
-  if (!n.alias && n.path) {
-    std::string_view tail = n.path->name;
-    if (!n.path->parts.empty()) {
-      const auto& part = n.path->parts[n.path->parts.size() - 1];
-      if (const auto* text = std::get_if<std::string_view>(&part))
-        tail = *text;
-      else if (const auto* value = cursiv::ast_cast<ast::ScalarTerm>(
-                   std::get<ast::Expr*>(part)))
-        if (const auto* text = std::get_if<std::string>(&value->value))
-          tail = *text;
+  if (!n.alias && !parts.empty() && reserved(*stringPart(parts.back())))
+    a.error(n, "an import path ending in a keyword requires an alias");
+}
+// A single term in a module must form a rule head.
+void checkModuleQuery(const ast::QueryStmt& n, cursiv::ValidationAcceptor& a) {
+  if (!n.body || n.body->literals.size() != 1) return;
+  const auto* literal = cursiv::ast_cast<ast::Literal>(n.body->literals[0]);
+  if (literal && !literal->negated && literal->withs.empty() &&
+      literal->expr && literal->expr->rest.empty())
+    a.error(n, "a module statement must be a rule", "rego.module-statement");
+}
+}  // namespace
+
+void RegoValidator::checkDocument(const ast::Document& doc,
+                                  cursiv::ValidationAcceptor& a) const {
+  const bool module = std::ranges::any_of(doc.statements, [](const auto* s) {
+    return cursiv::ast_cast<ast::PackageDecl>(s) != nullptr;
+  });
+  Keywords keywords;
+  bool afterImport = false;
+  for (const auto* statement : doc.statements) {
+    if (const auto* decl = cursiv::ast_cast<ast::ImportDecl>(statement)) {
+      checkImport(*decl, a, keywords);
+      afterImport = true;
+      continue;
     }
-    if (reserved(tail))
-      a.error(n, "an import path ending in a keyword requires an alias");
+    // In v0 the first name after an import was read as an identifier.
+    const bool reservedIf = keywords.v1 || (keywords.hasIf && !afterImport);
+    afterImport = false;
+    const auto* rule = cursiv::ast_cast<ast::Rule>(statement);
+    if (!rule) {
+      if (const auto* query = cursiv::ast_cast<ast::QueryStmt>(statement);
+          query && module)
+        checkModuleQuery(*query, a);
+      continue;
+    }
+    const bool isDefault = cursiv::ast_cast<ast::DefaultRule>(rule);
+    if (rule->name == "if" && rule->parts.empty() &&
+        (reservedIf || (isDefault && keywords.hasIf))) {
+      a.error(*rule, "a keyword cannot name a rule", "rego.keyword-rule")
+          .property<&ast::Rule::name>();
+      continue;
+    }
+    if (isDefault) continue;
+    if (module && !rule->value && !rule->contains && rule->bodies.empty()) {
+      if (!rule->hasParams && rule->parts.empty())
+        a.error(*rule, "a bare variable cannot define a module rule",
+                "rego.module-rule-name");
+      else if (rule->hasParams && rule->params.empty())
+        a.error(*rule, "a bodyless function rule needs an argument or value",
+                "rego.module-rule-arguments");
+    }
+    if (!keywords.v1) continue;
+    for (const auto* body : rule->bodies)
+      if ((body == rule->bodies.front() || body->isElse) && body->body &&
+          !body->hasIf)
+        a.error(*body, "rego.v1 requires if before a rule body",
+                "rego.missing-if");
   }
 }
+
 void RegoValidator::checkRef(const ast::Ref& n,
                              cursiv::ValidationAcceptor& a) const {
   if (!reserved(n.name)) return;
@@ -243,8 +293,8 @@ void register_validation_checks(RegoCoreServices& services) {
   services.validator = std::make_unique<const V>(services);
   services.validationRegistry->registerChecks<
       &V::checkNumber, &V::checkScalar, &V::checkQuery, &V::checkLiteral,
-      &V::checkSome, &V::checkEvery, &V::checkRule, &V::checkQueryStmt,
-      &V::checkPackage, &V::checkImport, &V::checkRef, &V::checkAccess,
+      &V::checkSome, &V::checkEvery, &V::checkRule, &V::checkDocument,
+      &V::checkPackage, &V::checkRef, &V::checkAccess,
       &V::checkCall, &V::checkWith>(*services.validator);
 }
 }  // namespace rego

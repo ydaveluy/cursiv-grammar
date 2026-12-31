@@ -15,32 +15,28 @@ struct Awk : cursiv::GrammarSpec {
 
   static constexpr auto identifier = cr<"A-Za-z_"> + many(cr<"A-Za-z_0-9">);
   static constexpr auto StandardBuiltin =
-      kw<"atan2"> | kw<"close"> | kw<"cos"> | kw<"exp"> | kw<"gsub"> |
-      kw<"fflush"> | kw<"index"> | kw<"int"> | kw<"length"> | kw<"log"> |
-      kw<"match"> | kw<"rand"> | kw<"sin"> | kw<"split"> | kw<"sprintf"> |
-      kw<"sqrt"> | kw<"srand"> | kw<"sub"> | kw<"substr"> | kw<"system"> |
-      kw<"tolower"> | kw<"toupper">;
+      kw<"atan2", "close", "cos", "exp", "gsub", "fflush", "index", "int",
+         "length", "log", "match", "rand", "sin", "split", "sprintf", "sqrt",
+         "srand", "sub", "substr", "system", "tolower", "toupper">;
   struct Builtin
       : terminal<option(lit<"awk::">) +
-                 (StandardBuiltin | kw<"and"> | kw<"asort"> | kw<"asorti"> |
-                  kw<"bindtextdomain"> | kw<"compl"> | kw<"dcgettext"> |
-                  kw<"dcngettext"> | kw<"gensub"> | kw<"isarray"> |
-                  kw<"lshift"> | kw<"mkbool"> | kw<"mktime"> | kw<"or"> |
-                  kw<"patsplit"> | kw<"rshift"> | kw<"strftime"> |
-                  kw<"strtonum"> | kw<"systime"> | kw<"typeof"> | kw<"xor">)> {
-  };
+                 (StandardBuiltin |
+                  kw<"and", "asort", "asorti", "bindtextdomain", "compl",
+                     "dcgettext", "dcngettext", "gensub", "isarray", "lshift",
+                     "mkbool", "mktime", "or", "patsplit", "rshift", "strftime",
+                     "strtonum", "systime", "typeof", "xor">)> {};
   static constexpr auto Reserved =
-      StandardBuiltin | kw<"BEGIN"> | kw<"END"> | kw<"break"> | kw<"continue"> |
-      kw<"delete"> | kw<"do"> | kw<"else"> | kw<"exit"> | kw<"for"> |
-      kw<"func"> | kw<"function"> | kw<"getline"> | kw<"if"> | kw<"in"> |
-      kw<"next"> | kw<"nextfile"> | kw<"print"> | kw<"printf"> | kw<"return"> |
-      kw<"while">;
+      StandardBuiltin |
+      kw<"BEGIN", "END", "break", "continue", "delete", "do", "else", "exit",
+         "for", "func", "function", "getline", "if", "in", "next", "nextfile",
+         "print", "printf", "return", "while">;
   // Standard keywords and functions reserve both parts of a qualified name.
   static constexpr auto namePart = !Reserved + identifier;
   struct ID : terminal<namePart + option(lit<"::"> + namePart)> {};
 
-  struct Name : rule<ref<ID> | kw<"switch"> | kw<"case"> | kw<"default"> |
-                     kw<"BEGINFILE"> | kw<"ENDFILE">> {};
+  struct Name : rule<ref<ID> |
+                     kw<"switch", "case", "default", "BEGINFILE", "ENDFILE">> {
+  };
 
   static constexpr auto HEXDIGIT = cr<"0-9a-fA-F">;
   static constexpr auto EXPONENT = cr<"eE"> + option(cr<"+-">) + some(d);
@@ -102,94 +98,71 @@ struct Awk : cursiv::GrammarSpec {
                                    lit<"-="> | lit<"=">;
 
   struct Expr;
-  struct PrintExpr;
-  struct Lvalue;
-  struct Primary;
-  struct Primitive;
   struct FieldOperand;
   struct UnaryLevel;
-  struct ConcatLevel;
-  struct InLevel;
-  struct PInLevel;
-  struct AndOrLevel;
-  struct PAndOrLevel;
-  struct PipeGetlineLevel;
   struct Stmt;
 
-  static constexpr auto IndexSuffix =
-      nest<ast::IndexExpr, &ast::IndexExpr::object>(
-          lit<"["> +
-          some(append<&ast::IndexExpr::indices>(ref<Expr>), lit<","> + NLOpt) +
-          lit<"]">);
+  static constexpr auto IndexSuffix = nest<&ast::IndexExpr::object>(
+      lit<"["> +
+      some(append<&ast::IndexExpr::indices>(ref<Expr>), lit<","> + NLOpt) +
+      lit<"]">);
   // A name directly followed by `(` is a function, never a variable.
   struct ArrayRef
       : rule<create<ast::VarRef>(assign<&ast::VarRef::name>(ref<Name>)) +
              !(gap::none + lit<"(">)+many(IndexSuffix)> {};
   struct Lvalue
-      : rule<create<ast::FieldExpr>(
-                 lit<"$"> + assign<&ast::FieldExpr::index>(ref<FieldOperand>)) |
+      : rule<(lit<"$"> + assign<&ast::FieldExpr::index>(ref<FieldOperand>)) |
              ref<ArrayRef>> {};
 
   struct CallExpr
-      : rule<create<ast::CallExpr>(
-                 option(flag<&ast::CallExpr::indirect>(lit<"@">)) +
-                 ((assign<&ast::CallExpr::name>(ref<Builtin> | kw<"length">) +
-                   (flag<&ast::CallExpr::spaced>(!gap::none) | gap::none)) |
-                  (assign<&ast::CallExpr::name>(ref<Name>) + gap::none)) +
-                 lit<"("> +
-                 option(some(append<&ast::CallExpr::args>(ref<Expr>),
-                             lit<","> + NLOpt)) +
-                 lit<")">) |
-             create<ast::CallExpr>(assign<&ast::CallExpr::name>(kw<"length">) +
-                                   !lit<"(">)> {};
+      : rule<(option(flag<&ast::CallExpr::indirect>(lit<"@">)) +
+              ((assign<&ast::CallExpr::name>(ref<Builtin> | kw<"length">) +
+                (flag<&ast::CallExpr::spaced>(!gap::none) | gap::none)) |
+               (assign<&ast::CallExpr::name>(ref<Name>) + gap::none)) +
+              lit<"("> +
+              many(append<&ast::CallExpr::args>(ref<Expr>), lit<","> + NLOpt) +
+              lit<")">) |
+             (assign<&ast::CallExpr::name>(kw<"length">) + !lit<"(">)> {};
 
   struct SimpleGetline
-      : rule<create<ast::GetlineExpr>(
-            kw<"getline"> +
-            option(assign<&ast::GetlineExpr::target>(ref<Lvalue>)) +
-            option(lit<"<"> + assign<&ast::GetlineExpr::file>(ref<Expr>)))> {};
+      : rule<kw<"getline"> +
+             option(assign<&ast::GetlineExpr::target>(ref<Lvalue>)) +
+             option(lit<"<"> + assign<&ast::GetlineExpr::file>(ref<Expr>))> {};
 
   struct PostfixUpdate
-      : rule<create<ast::PostfixUpdateExpr>(
-                 assign<&ast::PostfixUpdateExpr::target>(ref<Lvalue>) +
-                 assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">))  //
+      : rule<(assign<&ast::PostfixUpdateExpr::target>(ref<Lvalue>) +
+              assign<&ast::PostfixUpdateExpr::op>(lit<"++"> | lit<"--">))  //
              | ref<Lvalue>> {};
 
   struct PrefixUpdate
-      : rule<create<ast::PrefixUpdateExpr>(
-            assign<&ast::PrefixUpdateExpr::op>(lit<"++"> | lit<"--">) +
-            assign<&ast::PrefixUpdateExpr::target>(ref<Lvalue>))> {};
+      : rule<assign<&ast::PrefixUpdateExpr::op>(lit<"++"> | lit<"--">) +
+             assign<&ast::PrefixUpdateExpr::target>(ref<Lvalue>)> {};
 
   // `(e, e, ...) in name` -- tried before plain parenthesised grouping,
   // which it would otherwise be a prefix of.
-  struct MultiIn : rule<create<ast::MultiInExpr>(
-                       lit<"("> + append<&ast::MultiInExpr::items>(ref<Expr>) +
-                       lit<","> + NLOpt +
-                       some(append<&ast::MultiInExpr::items>(ref<Expr>),
-                            lit<","> + NLOpt) +
-                       lit<")"> + kw<"in"> +
-                       assign<&ast::MultiInExpr::array>(ref<ArrayRef>))> {};
+  struct MultiIn : rule<lit<"("> + append<&ast::MultiInExpr::items>(ref<Expr>) +
+                        lit<","> + NLOpt +
+                        some(append<&ast::MultiInExpr::items>(ref<Expr>),
+                             lit<","> + NLOpt) +
+                        lit<")"> + kw<"in"> +
+                        assign<&ast::MultiInExpr::array>(ref<ArrayRef>)> {};
 
   struct Primitive
-      : rule<(lit<"("> + ref<Expr> + lit<")">)  //
-             | create<ast::NumberLit>(
-                   assign<&ast::NumberLit::text>(ref<NUMBER>))  //
-             | create<ast::StringLit>(
-                   option(flag<&ast::StringLit::international>(lit<"_">) +
-                          gap::none) +
-                   assign<&ast::StringLit::text>(ref<STRING>))  //
-             | create<ast::RegexLit>(
-                   option(flag<&ast::RegexLit::typed>(lit<"@">) + gap::none) +
-                   assign<&ast::RegexLit::text>(ref<ERE>))  //
+      : rule<(lit<"("> + ref<Expr> + lit<")">)             //
+             | assign<&ast::NumberLit::text>(ref<NUMBER>)  //
+             | (option(flag<&ast::StringLit::international>(lit<"_">) +
+                       gap::none) +
+                assign<&ast::StringLit::text>(ref<STRING>))  //
+             | (option(flag<&ast::RegexLit::typed>(lit<"@">) + gap::none) +
+                assign<&ast::RegexLit::text>(ref<ERE>))  //
              | ref<CallExpr>> {};
 
   struct Primary : rule<ref<MultiIn> | ref<SimpleGetline> | ref<Primitive> |
                         ref<PrefixUpdate> | ref<PostfixUpdate>> {};
 
   struct FieldOperand
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"!"> | lit<"+"> | lit<"-">) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryLevel>)) |
+      : rule<(assign<&ast::UnaryExpr::op>(lit<"!"> | lit<"+"> | lit<"-">) +
+              assign<&ast::UnaryExpr::operand>(ref<UnaryLevel>)) |
              ref<Primitive> | ref<PrefixUpdate> | ref<Lvalue>> {};
 
   // `^` is right-associative and binds tighter than the prefix operators.
@@ -205,7 +178,7 @@ struct Awk : cursiv::GrammarSpec {
   // A `+` or `-` after an operand is always binary: `a -b` subtracts.
   struct ConcatLevel
       : rule<ref<MulAddLevel> +
-             many(nest<ast::ConcatExpr, &ast::ConcatExpr::left>(
+             many(nest<&ast::ConcatExpr::left>(
                  !(lit<"/"> | lit<"+"> | lit<"-">)+assign<
                      &ast::ConcatExpr::right>(ref<MulAddLevel>)))> {};
 
@@ -218,12 +191,12 @@ struct Awk : cursiv::GrammarSpec {
 
   struct InLevel
       : rule<ref<RelMatchLevel> +
-             option(nest<ast::InExpr, &ast::InExpr::operand>(
+             option(nest<&ast::InExpr::operand>(
                  kw<"in"> + assign<&ast::InExpr::array>(ref<ArrayRef>)))> {};
 
   struct PInLevel
       : rule<ref<MatchOnlyLevel> +
-             option(nest<ast::InExpr, &ast::InExpr::operand>(
+             option(nest<&ast::InExpr::operand>(
                  kw<"in"> + assign<&ast::InExpr::array>(ref<ArrayRef>)))> {};
 
   struct AndOrLevel
@@ -238,76 +211,71 @@ struct Awk : cursiv::GrammarSpec {
 
   struct PipeGetlineLevel
       : rule<ref<AndOrLevel> +
-             option(nest<ast::GetlineExpr, &ast::GetlineExpr::cmd>(
+             option(nest<&ast::GetlineExpr::cmd>(
                  (flag<&ast::GetlineExpr::coprocess>(lit<"|&">) |
                   lit<"|">)+kw<"getline"> +
                  option(assign<&ast::GetlineExpr::target>(ref<Lvalue>))))> {};
 
   struct Expr
       : rule<ref<PipeGetlineLevel> +
-             option(nest<ast::TernaryExpr, &ast::TernaryExpr::cond>(
+             option(nest<&ast::TernaryExpr::cond>(
                         lit<"?"> + NLOpt +
                         assign<&ast::TernaryExpr::thenValue>(ref<Expr>) +
                         lit<":"> + NLOpt +
                         assign<&ast::TernaryExpr::elseValue>(ref<Expr>))  //
-                    | nest<ast::AssignExpr, &ast::AssignExpr::target>(
+                    | nest<&ast::AssignExpr::target>(
                           assign<&ast::AssignExpr::op>(AssignOp) +
                           assign<&ast::AssignExpr::value>(ref<Expr>)))> {};
 
   struct PrintExpr
       : rule<ref<PAndOrLevel> +
              option(
-                 nest<ast::TernaryExpr, &ast::TernaryExpr::cond>(
+                 nest<&ast::TernaryExpr::cond>(
                      lit<"?"> + NLOpt +
                      assign<&ast::TernaryExpr::thenValue>(ref<PrintExpr>) +
                      lit<":"> + NLOpt +
                      assign<&ast::TernaryExpr::elseValue>(ref<PrintExpr>))  //
-                 | nest<ast::AssignExpr, &ast::AssignExpr::target>(
+                 | nest<&ast::AssignExpr::target>(
                        assign<&ast::AssignExpr::op>(AssignOp) +
                        assign<&ast::AssignExpr::value>(ref<PrintExpr>)))> {};
 
   struct DeleteStmt
-      : rule<create<ast::DeleteStmt>(
-            kw<"delete"> + assign<&ast::DeleteStmt::target>(ref<Lvalue>))> {};
+      : rule<kw<"delete"> + assign<&ast::DeleteStmt::target>(ref<Lvalue>)> {};
 
   struct OutputRedirect
-      : rule<create<ast::OutputRedirect>(
-            assign<&ast::OutputRedirect::mode>(lit<">>"> | lit<">"> |
-                                               lit<"|&"> | lit<"|">) +
-            assign<&ast::OutputRedirect::target>(ref<ConcatLevel>))> {};
+      : rule<assign<&ast::OutputRedirect::mode>(lit<">>"> | lit<">"> |
+                                                lit<"|&"> | lit<"|">) +
+             assign<&ast::OutputRedirect::target>(ref<ConcatLevel>)> {};
 
   struct PrintStmt
-      : rule<create<ast::PrintStmt>(
-            kw<"print"> +
-            ((lit<"("> + append<&ast::PrintStmt::args>(ref<Expr>) + lit<","> +
-              NLOpt +
-              some(append<&ast::PrintStmt::args>(ref<Expr>),
-                   lit<","> + NLOpt) +
-              lit<")">)  //
-             | option(append<&ast::PrintStmt::args>(ref<PrintExpr>) +
-                      many(lit<","> + NLOpt +
-                           append<&ast::PrintStmt::args>(ref<PrintExpr>)))) +
-            option(assign<&ast::PrintStmt::redirect>(ref<OutputRedirect>)))> {};
+      : rule<kw<"print"> +
+             ((lit<"("> + append<&ast::PrintStmt::args>(ref<Expr>) + lit<","> +
+               NLOpt +
+               some(append<&ast::PrintStmt::args>(ref<Expr>),
+                    lit<","> + NLOpt) +
+               lit<")">)  //
+              | option(append<&ast::PrintStmt::args>(ref<PrintExpr>) +
+                       many(lit<","> + NLOpt +
+                            append<&ast::PrintStmt::args>(ref<PrintExpr>)))) +
+             option(assign<&ast::PrintStmt::redirect>(ref<OutputRedirect>))> {};
 
   struct PrintfStmt
-      : rule<create<ast::PrintfStmt>(
-            kw<"printf"> +
-            ((lit<"("> + append<&ast::PrintfStmt::args>(ref<Expr>) + lit<","> +
-              NLOpt +
-              some(append<&ast::PrintfStmt::args>(ref<Expr>),
-                   lit<","> + NLOpt) +
-              lit<")">)  //
-             | (append<&ast::PrintfStmt::args>(ref<PrintExpr>) +
-                many(lit<","> + NLOpt +
-                     append<&ast::PrintfStmt::args>(ref<PrintExpr>)))) +
-            option(assign<&ast::PrintfStmt::redirect>(ref<OutputRedirect>)))> {
+      : rule<kw<"printf"> +
+             ((lit<"("> + append<&ast::PrintfStmt::args>(ref<Expr>) + lit<","> +
+               NLOpt +
+               some(append<&ast::PrintfStmt::args>(ref<Expr>),
+                    lit<","> + NLOpt) +
+               lit<")">)  //
+              | (append<&ast::PrintfStmt::args>(ref<PrintExpr>) +
+                 many(lit<","> + NLOpt +
+                      append<&ast::PrintfStmt::args>(ref<PrintExpr>)))) +
+             option(assign<&ast::PrintfStmt::redirect>(ref<OutputRedirect>))> {
   };
 
   struct SimpleStmt : rule<ref<DeleteStmt>    //
                            | ref<PrintStmt>   //
                            | ref<PrintfStmt>  //
-                           | create<ast::ExprStmt>(
-                                 assign<&ast::ExprStmt::value>(ref<Expr>))> {};
+                           | assign<&ast::ExprStmt::value>(ref<Expr>)> {};
 
   struct BlockStmt
       : rule<lit<"{"> + TerminatorOpt +
@@ -346,9 +314,9 @@ struct Awk : cursiv::GrammarSpec {
       : rule<(flag<&ast::SwitchCase::default_>(kw<"default">) |
               (kw<"case"> + assign<&ast::SwitchCase::value>(ref<Expr>))) +
              lit<":"> + NLOpt +
-             many(!(kw<"case"> |
-                    kw<"default">)+append<&ast::SwitchCase::items>(ref<Stmt>) +
-                  TerminatorOpt)> {};
+             many(!kw<"case", "default"> +
+                  append<&ast::SwitchCase::items>(ref<Stmt>) + TerminatorOpt)> {
+  };
   struct SwitchStmt
       : rule<kw<"switch"> + lit<"("> +
              assign<&ast::SwitchStmt::value>(ref<Expr>) + lit<")"> + NLOpt +
@@ -381,34 +349,25 @@ struct Awk : cursiv::GrammarSpec {
              | create<ast::EndPattern>(kw<"END">)    //
              | create<ast::BeginFilePattern>(kw<"BEGINFILE">) |
              create<ast::EndFilePattern>(kw<"ENDFILE">) |
-             create<ast::RangePattern>(
-                 assign<&ast::RangePattern::from>(ref<Expr>) + lit<","> +
-                 NLOpt + assign<&ast::RangePattern::to>(ref<Expr>))  //
-             | create<ast::ExprPattern>(
-                   assign<&ast::ExprPattern::value>(ref<Expr>))> {};
+             (assign<&ast::RangePattern::from>(ref<Expr>) + lit<","> + NLOpt +
+              assign<&ast::RangePattern::to>(ref<Expr>))  //
+             | assign<&ast::ExprPattern::value>(ref<Expr>)> {};
 
-  struct Item
-      : rule<create<ast::Directive>(
-                 lit<"@"> +
-                 assign<&ast::Directive::name>(kw<"include"> | kw<"load"> |
-                                               kw<"namespace"> |
-                                               kw<"nsinclude">) +
-                 assign<&ast::Directive::value>(ref<STRING>) +
-                 (Terminator | &eof)) |
-             create<ast::FunctionDef>(
-                 (kw<"function"> |
-                  kw<"func">)+assign<&ast::FunctionDef::name>(ref<ID>) +
-                 lit<"("> +
-                 option(append<&ast::FunctionDef::params>(ref<ID>) +
-                        many(lit<","> + NLOpt +
-                             append<&ast::FunctionDef::params>(ref<ID>))) +
-                 lit<")"> + NLOpt +
-                 assign<&ast::FunctionDef::body>(ref<BlockStmt>))  //
-             | create<ast::Rule>(assign<&ast::Rule::pattern>(ref<Pattern>) +
-                                 (assign<&ast::Rule::action>(ref<BlockStmt>) |
-                                  (Terminator | &eof)))  //
-             | create<ast::Rule>(assign<&ast::Rule::action>(ref<BlockStmt>))> {
-  };
+  struct Item : rule<(lit<"@"> +
+                      assign<&ast::Directive::name>(
+                          kw<"include", "load", "namespace", "nsinclude">) +
+                      assign<&ast::Directive::value>(ref<STRING>) +
+                      (Terminator | &eof)) |
+                     (kw<"function", "func"> +
+                      assign<&ast::FunctionDef::name>(ref<ID>) + lit<"("> +
+                      many(append<&ast::FunctionDef::params>(ref<ID>),
+                           lit<","> + NLOpt) +
+                      lit<")"> + NLOpt +
+                      assign<&ast::FunctionDef::body>(ref<BlockStmt>))  //
+                     | (assign<&ast::Rule::pattern>(ref<Pattern>) +
+                        (assign<&ast::Rule::action>(ref<BlockStmt>) |
+                         (Terminator | &eof)))  //
+                     | assign<&ast::Rule::action>(ref<BlockStmt>)> {};
 
   struct Program : rule<NLOpt + many(append<&ast::Program::items>(ref<Item>) +
                                      TerminatorOpt)> {};

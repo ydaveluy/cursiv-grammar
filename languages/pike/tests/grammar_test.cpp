@@ -2,6 +2,7 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "enum_cases.hpp"
@@ -353,7 +354,10 @@ void h() {
           cursiv::ast_cast<ast::TargetLValue>(each->variable));
     for (const char* invalid :
          {"void f() { Foo x += 1; }", "void f() { int x = 1, g(); }",
-          "void f() { g(int x = 1); }", "void f() { x = int y = 1; }"}) {
+          "void f() { g(int x = 1); }", "void f() { x = int y = 1; }",
+          "void f() { g(,); }", "mixed a = ([,]);", "mixed a = (<,>);",
+          "mixed a = ({,});", "void f(,,) {}", "class A(,,) {}",
+          "function(int,...:int) f;", "function(int,) f;"}) {
       const auto bad =
           language.language.parser->parse(invalid, cursiv::kNoCancel);
       CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
@@ -401,8 +405,155 @@ static void script_constructions() {
   CHECK((mappings == std::vector<std::size_t>{2}));
 }
 
+// A list of parameters may end with a comma, or hold nothing else.
+static void parameter_commas() {
+  namespace ast = pike::ast;
+  const auto language = cursiv::createLanguage<pike::PikeCoreServices,
+                                               pike::PikeSharedCoreServices,
+                                               pike::install_core_module>();
+  const auto result = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "void f(,) {} void g(int a,); class A(,) {}\n"
+      "mixed l = lambda(,) {}; mixed c = class (int a,) {};\n"
+      "function(,:int) h; function(int, string,:int) i;\n");
+  std::vector<std::size_t> sizes;
+  for (const auto* node : result.nodes()) {
+    if (const auto* fn = cursiv::ast_cast<ast::Function>(node))
+      sizes.push_back(fn->args.size());
+    if (const auto* def = cursiv::ast_cast<ast::ClassDef>(node))
+      sizes.push_back(def->constructorParams.size());
+    if (const auto* lambda = cursiv::ast_cast<ast::LambdaExpr>(node))
+      sizes.push_back(lambda->args.size());
+    if (const auto* expr = cursiv::ast_cast<ast::ClassExpr>(node))
+      sizes.push_back(expr->constructorParams.size());
+    if (const auto* type = cursiv::ast_cast<ast::FunctionType>(node))
+      sizes.push_back(type->params.size());
+  }
+  CHECK((sizes == std::vector<std::size_t>{0, 1, 0, 0, 1, 0, 2}));
+}
+
+// A prototype, a lambda and a local function may leave a parameter unnamed.
+static void unnamed_parameters() {
+  namespace ast = pike::ast;
+  const auto language = cursiv::createLanguage<pike::PikeCoreServices,
+                                               pike::PikeSharedCoreServices,
+                                               pike::install_core_module>();
+  const auto check = [&](const char* text) {
+    return cursiv::test::validationHelper(language.language, text,
+                                          {.failOnParsingErrors = true})
+        .diagnostics.size();
+  };
+  CHECK(check("void f(int); void g(int, string s, Foo ...);") == 0);
+  CHECK(check("mixed l = lambda(int, string b) { return b; };") == 0);
+  CHECK(check("void f() { int g(int, string b) { return 1; } }") == 0);
+  CHECK(check("void f(int) {}") == 1);
+  CHECK(check("void f(int, int b, string...) {}") == 2);
+  CHECK(check("class A(int) {} mixed c = class (int) {};") == 2);
+  CHECK(check("class A { void f(int) {} }") == 1);
+
+  const auto result = cursiv::test::expectCleanParse(
+      *language.language.parser, "void f(int, Foo ... rest, Bar.Baz ...);");
+  const auto* const root = result.valueAs<ast::Program>();
+  REQUIRE(root != nullptr && root->definitions.size() == 1);
+  const auto* const fn =
+      cursiv::ast_cast<ast::FunctionDeclaration>(root->definitions[0]);
+  REQUIRE(fn != nullptr && fn->args.size() == 3);
+  CHECK(fn->args[0]->name.empty() && !fn->args[0]->variadic);
+  CHECK(fn->args[1]->name == "rest" && fn->args[1]->variadic);
+  CHECK(fn->args[2]->name.empty() && fn->args[2]->variadic);
+}
+
+// A function may stand among the statements of a block.
+static void local_functions() {
+  namespace ast = pike::ast;
+  const auto language = cursiv::createLanguage<pike::PikeCoreServices,
+                                               pike::PikeSharedCoreServices,
+                                               pike::install_core_module>();
+  const auto result = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "void f() {\n"
+      "  int g(int a) { Foo h() { return 0; } return a; }\n"
+      "  array(int) i(int ... a) { return a; };\n"
+      "  Foo j(int);\n"
+      "  Foo x = j(1);\n"
+      "  if (x) int|string k(,) { return 1; }\n"
+      "}\n");
+  std::string names;
+  for (const auto* node : result.nodes()) {
+    if (const auto* local = cursiv::ast_cast<ast::LocalDeclaration>(node)) {
+      if (const auto* fn = cursiv::ast_cast<ast::Function>(local->declaration))
+        names += std::string(fn->name) +
+                 (cursiv::ast_cast<ast::FunctionDefinition>(fn) ? "{} " : "; ");
+    }
+  }
+  CHECK(names == "h{} g{} i{} j; k{} ");
+  const auto* const root = result.valueAs<ast::Program>();
+  REQUIRE(root != nullptr && root->definitions.size() == 1);
+  const auto* const f =
+      cursiv::ast_cast<ast::FunctionDefinition>(root->definitions[0]);
+  REQUIRE(f != nullptr);
+  // The `;` that Pike 8.0 wants after the body is a statement of its own.
+  REQUIRE(f->body->statements.size() == 6);
+  CHECK(cursiv::ast_cast<ast::EmptyStatement>(f->body->statements[2]));
+
+  for (const char* invalid :
+       {"void f() { static int g() { return 1; } }",
+        "void f() { int x, g() { return 1; } }",
+        "void f() { int g() { return 1; }, h() { return 1; } }",
+        "void f() { int g(int a) }"}) {
+    const auto bad =
+        language.language.parser->parse(invalid, cursiv::kNoCancel);
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
+  }
+}
+
+// A block after a call is one more argument, a function without parameters.
+static void call_blocks() {
+  namespace ast = pike::ast;
+  const auto language = cursiv::createLanguage<pike::PikeCoreServices,
+                                               pike::PikeSharedCoreServices,
+                                               pike::install_core_module>();
+  const auto result =
+      cursiv::test::expectCleanParse(*language.language.parser,
+                                     "mixed x = a() { };\n"
+                                     "void f() {\n"
+                                     "  b(1) { return 2; };\n"
+                                     "  c(1,) { d(2) { }; }[0];\n"
+                                     "  e(1) { }(2) { };\n"
+                                     "  if (g(1)) { }\n"
+                                     "  while (h(1) { return 1; }) { }\n"
+                                     "  foreach (i(1) { }, mixed v) { }\n"
+                                     "  do -j(1) { } + 2; while (0);\n"
+                                     "}\n");
+  std::string calls;
+  for (const auto* node : result.nodes()) {
+    const auto* const call = cursiv::ast_cast<ast::CallExpr>(node);
+    if (call == nullptr) continue;
+    const auto* const name =
+        cursiv::ast_cast<ast::ConstantIdentifier>(call->callee);
+    calls += name != nullptr ? std::string(name->parts[0]) : "()";
+    calls += call->block != nullptr
+                 ? std::to_string(call->block->statements.size()) + " "
+                 : "- ";
+  }
+  CHECK(calls == "a0 b1 d0 c1 e0 ()0 g- h1 i0 j0 ");
+
+  for (const char* invalid :
+       {"void f() { g(1) { } }", "void f() { g(1) { } { }; }",
+        "void f() { g { }; }", "void f() { g(1)->x { }; }",
+        "void f() { catch(1) { }; }"}) {
+    const auto bad =
+        language.language.parser->parse(invalid, cursiv::kNoCancel);
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
+  }
+}
+
 int main() {
   cursiv::test::countExpectations();
+  unnamed_parameters();
+  local_functions();
+  call_blocks();
+  parameter_commas();
   script_constructions();
   audit_regression();
   the_examples_parse();

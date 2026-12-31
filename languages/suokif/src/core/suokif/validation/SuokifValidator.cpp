@@ -25,12 +25,6 @@ bool sentence(const ast::Term* term) {
     return !list->items.empty() && !head(*list).ends_with("Fn");
   return false;
 }
-bool term(const ast::Term* value) {
-  if (const auto* word = cursiv::ast_cast<ast::Word>(value))
-    return !reserved(word->name);
-  const auto* list = cursiv::ast_cast<ast::List>(value);
-  return !list || head(*list).ends_with("Fn");
-}
 bool variable_list(const ast::List& list) {
   const auto* parent = cursiv::ast_cast<ast::List>(list.parent);
   return parent && parent->items.size() > 1 && parent->items[1] == &list &&
@@ -88,10 +82,6 @@ void SuokifValidator::checkList(const ast::List& list,
     for (std::size_t i = 1; i < list.items.size(); ++i)
       if (!sentence(list.items[i]))
         accept.error(*list.items[i], "Expected a sentence.", "suokif.sentence");
-  } else if (name == "equal" || name == "=") {
-    for (std::size_t i = 1; i < list.items.size(); ++i)
-      if (!term(list.items[i]))
-        accept.error(*list.items[i], "Expected a term.", "suokif.term");
   } else {
     for (std::size_t i = 1; i < list.items.size(); ++i)
       if (const auto* word = cursiv::ast_cast<ast::Word>(list.items[i]);

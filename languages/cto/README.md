@@ -26,11 +26,14 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/cto/CtoGrammar.hpp` |
 | The AST | `src/core/cto/ast.hpp` |
+| What a name can link to | `src/core/cto/references/` |
+| Which unknown names are reported | `src/core/cto/validation/CtoDocumentValidator.cpp` |
 | Validation checks | `src/core/cto/validation/` |
 | Services of your own | `src/core/cto/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/cto/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| How a type is renamed | `src/lsp/cto/CtoRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -67,6 +70,11 @@ asset Car extends Vehicle {
 `asset`/`concept`/`participant` declare a class, `identified by`/`extends`
 its identity or its parent, `o` a contained field and `-->` a relationship to
 another declared asset or participant.
+
+The type of a field, of a relationship, of a map entry and after `extends` links
+to its declaration in the file, or in a namespace that an `import` names,
+including `ns.*`, `ns.{A, B}` and `as` aliases. An unknown type is an error,
+unless the namespace that could declare it is not in the workspace.
 
 ## The command line
 

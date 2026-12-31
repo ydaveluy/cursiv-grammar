@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/lark/LarkGrammar.hpp` |
 | The AST | `src/core/lark/ast.hpp` |
+| Which declaration a name can link to | `src/core/lark/references/` |
 | Validation checks | `src/core/lark/validation/` |
 | Services of your own | `src/core/lark/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
-| LSP features | `src/lsp/lark/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| LSP features | `src/lsp/lark/` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -42,6 +43,12 @@ Lark grammar files define rules, terminals, templates and parser directives.
 start: r
 r.-1: "a"
 ```
+
+A name links to the rule, terminal or template parameter of the same file, or
+to the name a `%declare` or `%import` line brings in; any other name without
+`__` is an error. A terminal and `%ignore` take terminals only, and `%override`
+replaces the definition that every use links to. A name that `%import` takes
+without `->` cannot be renamed.
 
 ## The command line
 

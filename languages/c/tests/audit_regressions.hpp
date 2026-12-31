@@ -303,5 +303,13 @@ inline void run() {
                             "switch(0) { case 0: T y; default: } }"}) {
     cursiv::test::expectCleanParse(*parser, source, source);
   }
+  // `sizeof` reads a parenthesised name or subscript as a type.
+  for (const auto source : {"void f(void) { n = sizeof(t[0]); }",
+                            "void f(void) { (sizeof(x)); }"}) {
+    const auto result = cursiv::test::expectCleanParse(*parser, source, source);
+    CHECK(std::ranges::count_if(result.nodes(), [](const auto* node) {
+            return cursiv::ast_cast<ast::SizeofTypeExpr>(node) != nullptr;
+          }) == 1);
+  }
 }
 }  // namespace audit_regressions

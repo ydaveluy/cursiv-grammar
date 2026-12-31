@@ -22,6 +22,11 @@ void modern_cases(const Language& language) {
     bool validated;
   };
   constexpr Case valid[] = {
+      {"function-clauses",
+       "(module (func (param i32) (result i32) (local i64) "
+       "block (result i32) local.get 0 end))", true},
+      {"select-clause", "(module (func (result i32) i32.const 0 i32.const 1 "
+                        "i32.const 1 select (result i32)))", true},
       {"utf8-name",
        R"WT((module (func (export "\c3\a9") (export "a\00b")) (data "\ff")))WT",
        true},
@@ -234,8 +239,17 @@ void modern_cases(const Language& language) {
       }
       if (auto x = cursiv::ast_cast<a::Data>(node))
         for (auto n : x->offset) child(n);
-      if (auto x = cursiv::ast_cast<a::Import>(node))
+      if (auto x = cursiv::ast_cast<a::Import>(node)) {
+        child(x->bindVar);
         for (auto n : x->params) child(n);
+      }
+      if (auto x = cursiv::ast_cast<a::Export>(node)) variant(x->var_);
+      if (auto x = cursiv::ast_cast<a::Start>(node)) variant(x->func);
+      if (auto x = cursiv::ast_cast<a::Table>(node))
+        for (const auto& v : x->inlineElems) variant(v);
+      if (auto x = cursiv::ast_cast<a::Elem>(node))
+        for (const auto& v : x->funcVars) variant(v);
+      if (auto x = cursiv::ast_cast<a::Instr>(node)) child(x->endLabel);
       if (auto x = cursiv::ast_cast<a::Instr>(node))
         for (const auto& v : x->args) variant(v);
       if (auto x = cursiv::ast_cast<a::Action>(node))
@@ -278,8 +292,13 @@ void modern_cases(const Language& language) {
     auto v = std::get_if<a::Instr*>(&n->args[i]);
     return v ? *v : nullptr;
   };
+  auto repeats = [](const a::Instr* n) {
+    return n->endLabel && n->endLabel->target.refText == "$b";
+  };
   auto text = [](const a::Instr* n, std::size_t i, std::string_view value) {
     if (!n || n->args.size() <= i) return false;
+    if (auto use = std::get_if<a::Use*>(&n->args[i]))
+      return (*use)->target.refText == value;
     auto v = std::get_if<std::string>(&n->args[i]);
     return v && *v == value;
   };
@@ -313,14 +332,13 @@ void modern_cases(const Language& language) {
     auto r = parse("flat-end-label");
     auto f = cursiv::ast_cast<a::Func>(field(r, 0));
     auto b = f && !f->body.empty() ? f->body[0] : nullptr;
-    CHECK(b && b->op == "block" && b->label == "$b" && b->endLabel == "$b" &&
-          !b->folded);
+    CHECK(b && b->op == "block" && b->name == "$b" && repeats(b) && !b->folded);
     auto q = parse("flat-else-label");
     f = cursiv::ast_cast<a::Func>(field(q, 0));
     b = f && f->body.size() == 2 ? f->body[1] : nullptr;
     auto e = instr(b, 2);
-    CHECK(b && b->op == "if" && b->label == "$b" && b->endLabel == "$b" && e &&
-          e->op == "else" && e->label == "$b" && e->args.size() == 1 &&
+    CHECK(b && b->op == "if" && b->name == "$b" && repeats(b) && e &&
+          e->op == "else" && repeats(e) && e->args.size() == 1 &&
           text(instr(e, 0), 0, "2"));
   }
   {
@@ -377,7 +395,8 @@ void modern_cases(const Language& language) {
     auto r = parse("declared-elem");
     auto e = cursiv::ast_cast<a::Elem>(field(r, 1));
     CHECK(e && e->name == "$e" && e->declared && e->offset.empty() &&
-          e->funcVars.size() == 1 && e->funcVars[0] == "$f");
+          e->funcVars.size() == 1 &&
+          std::get<a::Use*>(e->funcVars[0])->target.refText == "$f");
     auto q = parse("element-expressions");
     e = cursiv::ast_cast<a::Elem>(field(q, 2));
     CHECK(e && e->elemType == "funcref" && e->expressions.size() == 2 &&
@@ -515,6 +534,10 @@ void modern_cases(const Language& language) {
        R"(\q)"},
       {"(module (memory 3 2))", "wat.limits", "2"},
       {"(module (func i32.invalid))", "wat.opcode", "i32.invalid"},
+      {"(module (func (result i32) (param i32)))", "wat.signature", "param"},
+      {"(module (func (local i32) (result i32)))", "wat.signature", "result"},
+      {"(module (func (param i32) (type 0)))", "wat.signature", "type"},
+      {"(module (func nop (param i32)))", "wat.signature", "param"},
       {"(module (func i32.const))", "wat.immediate", ""},
       {"(module (memory 1 (pagesize 3)))", "wat.page-size", "3"},
   };

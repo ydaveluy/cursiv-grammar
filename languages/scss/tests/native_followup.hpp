@@ -362,9 +362,11 @@ inline void run(const auto& services) {
     const auto parsed = cursiv::test::expectCleanParse(
         *services.language.parser,
         "$w:hover; $m: (a b: c d, e: f); $v: g(b, c d, $x: e f); "
-        ".x:hover::before { a:hover; b: hover { c: d; } }");
+        ".x:hover::before { a:hover; b: hover { c: d; } } "
+        "$grid: repeat(var(--columns, 2), 1fr); "
+        "$size: repeat(3, 10px); $custom: ns.repeat(3, 1fr);");
     const auto* tree = parsed.template valueAs<ast::Stylesheet>();
-    REQUIRE(tree && tree->statements.size() == 4);
+    REQUIRE(tree && tree->statements.size() == 7);
     const auto value = [&](std::size_t i) {
       const auto* variable = as<ast::VariableDeclaration>(tree->statements[i]);
       return variable ? variable->value : nullptr;
@@ -374,6 +376,16 @@ inline void run(const auto& services) {
       return list && list->items.size() == 2 && !list->commaSeparated();
     };
     CHECK(as<ast::IdentValue>(value(0)));
+    const auto* repeat = as<ast::RepeatCall>(value(4));
+    REQUIRE(repeat && repeat->freqUnit == "fr");
+    const auto* columns = as<ast::FunctionCall>(repeat->value);
+    const auto* count = as<ast::NumberLit>(repeat->count);
+    CHECK(columns && columns->name == "var" && columns->args.size() == 2);
+    CHECK(count && count->magnitude == 1);
+    const auto* size = as<ast::FunctionCall>(value(5));
+    const auto* custom = as<ast::FunctionCall>(value(6));
+    CHECK(size && size->name == "repeat" && size->args.size() == 2);
+    CHECK(custom && custom->nsPrefix == "ns" && custom->name == "repeat");
     const auto* map = as<ast::MapValue>(value(1));
     CHECK(map && map->entries.size() == 2 && spaced(map->entries[0]->key) &&
           spaced(map->entries[0]->value) &&
@@ -424,6 +436,16 @@ inline void run(const auto& services) {
     CHECK(std::ranges::any_of(parsed.nodes(), [](const auto* node) {
       return as<ast::MapValue>(node) && as<ast::ListValue>(node->parent);
     }));
+  }
+  // What is glued to an interpolation is part of its name.
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *services.language.parser, "a { b: c(#{$p}x); d: c(#{$p}x y); }");
+    std::string units;
+    for (const auto* node : parsed.nodes())
+      if (const auto* name = cursiv::ast_cast<ast::Interpolation>(node))
+        units += std::string(name->trailingUnit) + ' ';
+    CHECK(units == "x x ");
   }
   // A comma ends the value of a map entry: what follows needs its own `:`.
   CHECK(!services.language.parser->parse("$m: (a: b, c);", cursiv::kNoCancel)

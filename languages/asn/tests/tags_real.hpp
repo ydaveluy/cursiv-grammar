@@ -215,6 +215,9 @@ END
   for (const char* body :
        {"T ::= [TAG: APPLICATION 214748364812345678901234567890] INTEGER",
         "T ::= [0] IMPLICIT [1] EXPLICIT CHOICE { a INTEGER }",
+        "C ::= [1] EXPLICIT CHOICE { a INTEGER } T ::= [0] IMPLICIT C",
+        "C ::= CHOICE { a INTEGER } T ::= [0] EXPLICIT C",
+        "R ::= REAL S ::= [0] R v S ::= 17",
         "r REAL ::= { mantissa 123456789012345678901234567890, base 10, "
         "exponent -999999999999999999999999999 }"}) {
     const std::string text =
@@ -242,6 +245,13 @@ END
   const std::pair<const char*, const char*> invalidValues[] = {
       {"T ::= [UNIVERSAL 3] INTEGER", "asn.universal-tag"},
       {"T ::= [0] IMPLICIT CHOICE { a INTEGER }", "asn.implicit-choice"},
+      {"C ::= CHOICE { a INTEGER } A ::= C T ::= [0] IMPLICIT A",
+       "asn.implicit-choice"},
+      {"C{X} ::= CHOICE { a X } T ::= [0] IMPLICIT C{INTEGER}",
+       "asn.implicit-choice"},
+      {"R ::= REAL S ::= [0] R v S ::= TRUE", "asn.real-value"},
+      {"R ::= REAL v R ::= { mantissa 1, base 3, exponent 0 }", "asn.real-base"},
+      {"R ::= REAL T ::= SEQUENCE { x R DEFAULT FALSE }", "asn.real-value"},
       {"v REAL ::= { mantissa 0, base 2, exponent 0 }", "asn.real-mantissa"},
       {"v [0] REAL ::= { mantissa -0, base 10, exponent 0 }",
        "asn.real-mantissa"},

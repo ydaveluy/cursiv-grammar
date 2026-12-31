@@ -10,7 +10,7 @@ namespace iri {
 
 struct Iri : cursiv::GrammarSpec {
   static constexpr auto Alpha = cr<"a-zA-Z">;
-  static constexpr auto Digit = cr<"0-9">;
+  static constexpr auto Digit = d;
   static constexpr auto HexDig = cr<"0-9a-fA-F">;
 
   // ucschar (RFC 3987 §2.2) and iprivate (§2.2): ranges `uc::` has no name
@@ -77,8 +77,7 @@ struct Iri : cursiv::GrammarSpec {
                               (HostAlone + option(PortPart)) | PortPart> {};
 
   struct AuthorityRule
-      : rule<create<ast::Authority> +
-             option(assign<&ast::Authority::raw>(ref<AUTHORITY>))> {};
+      : rule<option(assign<&ast::Authority::raw>(ref<AUTHORITY>))> {};
 
   // A no-authority path may not open on "//" -- that spelling is always the
   // authority marker (RFC 3987 itself resolves the same clash by trying the

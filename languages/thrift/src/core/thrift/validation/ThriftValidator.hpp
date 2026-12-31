@@ -1,8 +1,7 @@
-// The checks of this language. None yet: nothing here needs a check beyond
-// parsing.
 #pragma once
 
 #include "cursiv/services/DefaultCoreService.hpp"
+#include "cursiv/validation/ValidationAcceptor.hpp"
 #include "thrift/ast.hpp"
 
 namespace thrift {
@@ -10,6 +9,8 @@ namespace thrift {
 class ThriftValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
+  void checkStruct(const ast::StructDef&, cursiv::ValidationAcceptor&) const;
+  void checkFunction(const ast::Function&, cursiv::ValidationAcceptor&) const;
 };
 
 struct ThriftCoreServices;

@@ -69,10 +69,60 @@ void the_sample_parses() {
          0);
 }
 
+void restricted_targets() {
+  expect("var eval; function f(arguments) { eval = arguments; }", 0);
+  expect("'use strict'; eval(x); const o = {arguments}; o.eval++;", 0);
+  expect("'use strict'; eval: for (;;) break eval;", 0);
+  expect("'use strict'; const {eval:x, [arguments]: y = eval} = obj;", 0);
+  expect("'use strict'; function f(x = arguments) { this.x = eval; }", 0);
+  expect("import {eval as fn, arguments as args} from 'm';", 0);
+  expect("import {eval} from 'm';", 1);
+  expect("import * as arguments from 'm';", 1);
+  expect("function eval() { 'use strict'; }", 1);
+  expect("class C { f(arguments) {} }", 1);
+  expect("'use strict'; (eval) => 0;", 1);
+  expect("'use strict'; try {} catch (arguments) {}", 1);
+  expect("export const {k: [x, ...\\u0065val]} = obj;", 1);
+  expect("'use strict'; ({arguments = 1} = obj);", 1);
+  expect("'use strict'; for (eval of seq) {}", 1);
+  expect("'use strict'; for ([arguments] in obj) {}", 1);
+  expect("'use strict'; ++eval; arguments--;", 2);
+  expect("const let = 1;", 1);
+  expect("let {x: let = 0} = obj;", 1);
+  expect("var let = 1; const value = let; let++;", 0);
+  expect("this = 1; ++this; this--;", 3);
+}
+
+void await_contexts() {
+  expect("export {}; await task();", 0);
+  expect("const fs = await import('fs');", 0);
+  expect("async function f(){ for await (const x of xs) {} }", 0);
+  expect("function f(){ for await (const x of xs) {} }", 1);
+  expect("function f(){ return await task(); }", 1);
+  expect("async function f(){ function g(){ await x; } }", 1);
+  expect("export {}; function f(){ await(x); }", 1);
+  expect("function f(){ return await /*call*/ (x); }", 0);
+  expect("function f(){ return await[0] + await - 1; }", 0);
+  expect("function f(){ return (await (x)); }", 0);
+  expect("function f(){ return (\n  await x\n); }", 1);
+  expect("function f(){ await\ng(); }", 0);
+  expect("class C { x = await task(); }", 1);
+  expect("class C { x = async () => await task(); }", 0);
+  expect("function f(x = await g()) {}", 1);
+  expect("function* f(x = await g()) {}", 1);
+  expect("const f = (x = await g()) => x;", 1);
+  expect("async function f(x = await g()) {}", 1);
+  expect("async function* f(x = await g()) {}", 1);
+  expect("async function f(x = async () => await g()) { await x(); }", 0);
+  expect("function f(x = await(1)) {}", 0);
+}
+
 }  // namespace
 
 int main() {
   cursiv::test::countExpectations();
   the_sample_parses();
+  restricted_targets();
+  await_contexts();
   return cursiv::test::report("javascript_strict_test");
 }

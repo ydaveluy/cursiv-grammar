@@ -110,20 +110,21 @@ struct Group : cursiv::Extends<Node> {
 };
 
 struct Backreference : cursiv::Extends<Node> {
-  string_view name;
+  multi_reference<Group> group;
   optional<int64> number;
   string_view sign;
 };
 
 struct SubroutineReference : cursiv::Extends<Node> {
   boolean wholePattern;
-  string_view name;
+  multi_reference<Group> group;
   optional<int64> number;
   string_view sign;
 };
 
 struct ConditionalPattern : cursiv::Extends<Node> {
-  string_view conditionText;
+  string_view conditionText;  // a number, `R` or `DEFINE`
+  multi_reference<Group> group;
   Node* conditionNode;
   Sequence* thenBranch;
   Sequence* elseBranch;

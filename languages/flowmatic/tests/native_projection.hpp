@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ostream>
+#include <ranges>
 #include <string>
 
 #include "flowmatic/ast.hpp"
@@ -25,12 +26,7 @@ class Projection {
     }
     out << '"';
   }
-  std::string number(std::int64_t n) { return std::to_string(n); }
-  std::string number(std::string_view s) {
-    auto p = s.find_first_not_of('0');
-    return p == s.npos ? "0" : std::string(s.substr(p));
-  }
-  void n(auto x) { out << number(x); }
+  void n(std::string_view x) { out << x; }
   void strings(const auto& v) {
     out << '[';
     bool f = true;
@@ -46,14 +42,15 @@ class Projection {
     if (!v) return {};
     std::string s(v->text);
     if (v->quoted) s = '"' + s + '"';
-    if (!v->file.empty()) s += " (" + std::string(v->file) + ")";
+    if (!v->file.refText.empty())
+      s += " (" + std::string(v->file.refText) + ")";
     return s;
   }
   void field(const ast::Value* v) {
     q(v ? v->text : std::string_view());
     out << ',';
-    if (v && !v->file.empty())
-      q(v->file);
+    if (v && !v->file.refText.empty())
+      q(v->file.refText);
     else
       out << "null";
   }
@@ -62,27 +59,27 @@ class Projection {
     if (auto* x = cursiv::ast_cast<ast::ReadItemStmt>(s)) {
       q("read_item");
       out << ',';
-      q(x->file);
+      q(x->file.refText);
     } else if (auto* x = cursiv::ast_cast<ast::WriteItemStmt>(s)) {
       q("write_item");
       out << ',';
-      q(x->file);
+      q(x->file.refText);
     } else if (auto* x = cursiv::ast_cast<ast::TransferStmt>(s)) {
       q("transfer");
       out << ',';
-      q(x->from);
+      q(x->from.refText);
       out << ',';
-      q(x->to);
+      q(x->to.refText);
     } else if (auto* x = cursiv::ast_cast<ast::CompareStmt>(s)) {
       q("compare");
       out << ',';
       q(x->leftField);
       out << ',';
-      q(x->leftFile);
+      q(x->leftFile.refText);
       out << ',';
       q(x->rightField);
       out << ',';
-      q(x->rightFile);
+      q(x->rightFile.refText);
     } else if (auto* x = cursiv::ast_cast<ast::IfStmt>(s)) {
       if (x->cond == ast::Cond::end_of_data) {
         q("if_eof");
@@ -94,15 +91,15 @@ class Projection {
                                           : "less");
       }
       out << ',';
-      n(x->target);
+      n(x->target.refText);
     } else if (auto* x = cursiv::ast_cast<ast::OtherwiseStmt>(s)) {
       q("goto");
       out << ',';
-      n(x->target);
+      n(x->target.refText);
     } else if (auto* x = cursiv::ast_cast<ast::JumpToStmt>(s)) {
       q("goto");
       out << ',';
-      n(x->target);
+      n(x->target.refText);
     } else if (auto* x = cursiv::ast_cast<ast::MoveStmt>(s)) {
       q("move");
       out << ',';
@@ -111,43 +108,44 @@ class Projection {
       out << ',';
       q(x->destination ? x->destination->text : std::string_view());
       out << ',';
-      q(x->destination ? x->destination->file : std::string_view());
+      q(x->destination ? x->destination->file.refText : std::string_view());
     } else if (auto* x = cursiv::ast_cast<ast::SetStmt>(s)) {
       q("set_operation");
       out << ',';
-      n(x->which);
+      n(x->which.refText);
       out << ',';
-      n(x->target);
+      n(x->target.refText);
     } else if (auto* x = cursiv::ast_cast<ast::TestStmt>(s)) {
       q("test");
       out << ',';
       q(x->field);
       out << ',';
-      q(x->file);
+      q(x->file.refText);
       out << ',';
 
       q(value(x->against));
     } else if (auto* x = cursiv::ast_cast<ast::RewindStmt>(s)) {
       q("rewind");
       out << ',';
-      q(x->file);
+      q(x->file.refText);
     } else if (auto* x = cursiv::ast_cast<ast::CloseOutStmt>(s)) {
       q("close_out");
       out << ',';
-      strings(x->files);
+      strings(x->files |
+              std::views::transform([](const auto& f) { return f.refText; }));
     } else if (cursiv::ast_cast<ast::StopStmt>(s))
       q("stop");
 
     else if (auto* x = cursiv::ast_cast<ast::PrintItemStmt>(s)) {
       q("print_item");
       out << ',';
-      q(x->file);
+      q(x->file.refText);
     } else if (auto* x = cursiv::ast_cast<ast::ExecuteStmt>(s)) {
       q("execute");
       out << ',';
-      n(x->first);
+      n(x->first.refText);
       out << ',';
-      n(x->last.empty() ? x->first : x->last);
+      n(x->last.refText.empty() ? x->first.refText : x->last.refText);
     } else if (auto* x = cursiv::ast_cast<ast::ArithmeticStmt>(s)) {
       const bool add = x->op == ast::ArithmeticOp::add;
       q(add ? (x->result ? "add_giving" : "add")
@@ -177,7 +175,7 @@ class Projection {
       if (!l) out << ',';
       l = false;
       out << '[';
-      q(number(x->label));
+      q(x->name);
       out << ",[";
       bool first = true;
       for (auto* s : x->statements) {
@@ -190,9 +188,7 @@ class Projection {
             out << ',';
             q(b->filename);
             out << ',';
-            auto v = b->fileletter;
-            if (v.starts_with("FILE-")) v.remove_prefix(5);
-            q(v);
+            q(b->name);
             out << ']';
           }
         };
@@ -208,7 +204,7 @@ class Projection {
           if (!first) out << ',';
           first = false;
           out << "[\"hsp\",\"HIGH-SPEED-PRINTER\",";
-          q(a->file);
+          q(a->file.refText);
           out << ']';
           continue;
         }

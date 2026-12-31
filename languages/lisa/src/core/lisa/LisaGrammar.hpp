@@ -32,10 +32,9 @@ struct Lisa : cursiv::GrammarSpec {
 
   // A terminal guard uses pure token patterns; enum conversions stay in rules.
   static constexpr auto reserved =
-      kw<"int"> | kw<"dfa"> | kw<"nfa"> | kw<"regex"> | kw<"bool"> |
-      kw<"string"> | kw<"random"> | kw<"enumerate"> | kw<"declare"> |
-      kw<"program"> | kw<"if"> | kw<"generate"> | kw<"break"> | kw<"continue"> |
-      kw<"TRUE"> | kw<"FALSE"> | kw<"WHILE"> | kw<"next"> | kw<"hasnext">;
+      kw<"int", "dfa", "nfa", "regex", "bool", "string", "random", "enumerate",
+         "declare", "program", "if", "generate", "break", "continue", "TRUE",
+         "FALSE", "WHILE", "next", "hasnext">;
   struct ID : terminal<!reserved + cr<"a-zA-Z"> + many(w)> {};
 
   static constexpr auto OpMul = lit<"*"> | lit<"/"> | lit<"%">;
@@ -49,22 +48,19 @@ struct Lisa : cursiv::GrammarSpec {
   static constexpr auto OpAssign =
       lit<"="> | lit<"-+"> | lit<"*="> | lit<"/="> | lit<"+=">;
 
-  struct Expression;
   struct LogicalExpr;
-  struct Factor;
 
   struct Declaration
-      : rule<create<ast::Declaration>(
-            assign<&ast::Declaration::type>(TypeWord) +
-            assign<&ast::Declaration::name>(ref<ID>) + lit<";">)> {};
+      : rule<assign<&ast::Declaration::type>(TypeWord) +
+             assign<&ast::Declaration::name>(ref<ID>) + lit<";">> {};
 
   struct VariableRef : rule<assign<&ast::VariableRef::target>(ref<ID>)> {};
 
   struct FunctionCall
-      : rule<create<ast::FunctionCall>(
-            assign<&ast::FunctionCall::name>(ref<ID>) + lit<"("> +
-            some(append<&ast::FunctionCall::args>(ref<LogicalExpr>), lit<",">) +
-            lit<")">)> {};
+      : rule<assign<&ast::FunctionCall::name>(ref<ID>) + lit<"("> +
+             some(append<&ast::FunctionCall::args>(ref<LogicalExpr>),
+                  lit<",">) +
+             lit<")">> {};
 
   struct IntegerLiteral
       : rule<assign<&ast::IntegerLiteral::value>(ref<SignedInteger>)> {};
@@ -84,10 +80,9 @@ struct Lisa : cursiv::GrammarSpec {
                          | ref<TypeLiteral>> {};
 
   struct Factor
-      : rule<create<ast::GroupedExpr>(
-                 lit<"("> +
-                 assign<&ast::GroupedExpr::expression>(ref<LogicalExpr>) +
-                 lit<")">)  //
+      : rule<(lit<"("> +
+              assign<&ast::GroupedExpr::expression>(ref<LogicalExpr>) +
+              lit<")">)  //
              | ref<Constant>> {};
 
   struct RelationExpr : infix<Factor, ast::BinaryExpr,
@@ -95,8 +90,7 @@ struct Lisa : cursiv::GrammarSpec {
 
   // At most one `!`: optional, not repeatable.
   struct UnaryRelation
-      : rule<create<ast::NotExpr>(lit<"!"> + assign<&ast::NotExpr::operand>(
-                                                 ref<RelationExpr>))  //
+      : rule<(lit<"!"> + assign<&ast::NotExpr::operand>(ref<RelationExpr>))  //
              | ref<RelationExpr>> {};
 
   struct LogicalExpr
@@ -108,40 +102,34 @@ struct Lisa : cursiv::GrammarSpec {
              assign<&ast::AssignmentPart::value>(ref<LogicalExpr>)> {};
   // The defining parser permits several pairs even when a value is not an
   // assignable variable (a = 2 = 3). Preserve that syntax without evaluation.
-  struct Expression
-      : rule<create<ast::AssignExpr>(
-                 assign<&ast::AssignExpr::target>(ref<ID>) +
-                 assign<&ast::AssignExpr::op>(OpAssign) +
-                 assign<&ast::AssignExpr::value>(ref<LogicalExpr>) +
-                 many(append<&ast::AssignExpr::continuations>(
-                     ref<AssignmentPart>))) |
-             ref<LogicalExpr>> {};
+  struct Expression : rule<(assign<&ast::AssignExpr::target>(ref<ID>) +
+                            assign<&ast::AssignExpr::op>(OpAssign) +
+                            assign<&ast::AssignExpr::value>(ref<LogicalExpr>) +
+                            many(append<&ast::AssignExpr::continuations>(
+                                ref<AssignmentPart>))) |
+                           ref<LogicalExpr>> {};
 
   struct Statement;
 
   struct ExpressionStatement
-      : rule<create<ast::ExpressionStatement>(
-            assign<&ast::ExpressionStatement::expression>(ref<Expression>) +
-            lit<";">)> {};
+      : rule<assign<&ast::ExpressionStatement::expression>(ref<Expression>) +
+             lit<";">> {};
 
   struct IfStatement
-      : rule<create<ast::IfStatement>(
-            kw<"if"> + lit<"("> +
-            assign<&ast::IfStatement::condition>(ref<Expression>) + lit<")"> +
-            assign<&ast::IfStatement::body>(ref<Statement>))> {};
+      : rule<kw<"if"> + lit<"("> +
+             assign<&ast::IfStatement::condition>(ref<Expression>) + lit<")"> +
+             assign<&ast::IfStatement::body>(ref<Statement>)> {};
 
   struct WhileStatement
-      : rule<create<ast::WhileStatement>(
-            kw<"WHILE"> + lit<"("> +
-            assign<&ast::WhileStatement::condition>(ref<Expression>) +
-            lit<")"> + assign<&ast::WhileStatement::body>(ref<Statement>))> {};
+      : rule<kw<"WHILE"> + lit<"("> +
+             assign<&ast::WhileStatement::condition>(ref<Expression>) +
+             lit<")"> + assign<&ast::WhileStatement::body>(ref<Statement>)> {};
 
   struct GeneratingStatement
-      : rule<create<ast::GeneratingStatement>(
-            kw<"generate"> + lit<"("> +
-            assign<&ast::GeneratingStatement::generator>(GeneratorWord) +
-            lit<","> + kw<"int"> + lit<","> + kw<"int"> + lit<")"> +
-            assign<&ast::GeneratingStatement::body>(ref<Statement>))> {};
+      : rule<kw<"generate"> + lit<"("> +
+             assign<&ast::GeneratingStatement::generator>(GeneratorWord) +
+             lit<","> + kw<"int"> + lit<","> + kw<"int"> + lit<")"> +
+             assign<&ast::GeneratingStatement::body>(ref<Statement>)> {};
 
   struct Statement
       : rule<ref<ExpressionStatement>                               //
@@ -152,13 +140,12 @@ struct Lisa : cursiv::GrammarSpec {
              | create<ast::ContinueStatement>(kw<"continue"> + lit<";">)> {};
 
   struct Program
-      : rule<create<ast::Program>(
-            kw<"declare"> + lit<"{"> +
-            some(append<&ast::Program::declarations>(ref<Declaration>)) +
-            lit<"}"> +  //
-            kw<"program"> + lit<"{"> +
-            some(append<&ast::Program::statements>(ref<Statement>)) +
-            lit<"}">)> {};
+      : rule<kw<"declare"> + lit<"{"> +
+             some(append<&ast::Program::declarations>(ref<Declaration>)) +
+             lit<"}"> +  //
+             kw<"program"> + lit<"{"> +
+             some(append<&ast::Program::statements>(ref<Statement>)) +
+             lit<"}">> {};
 
   using entry = Program;
   using ignored = list<WS, COMMENT>;

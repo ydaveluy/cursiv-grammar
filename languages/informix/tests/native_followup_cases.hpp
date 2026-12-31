@@ -24,6 +24,23 @@ inline bool name(const a::Expr* node, std::string_view value) {
 }
 template <class Language>
 void run(const Language& language) {
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "MAIN\nDEFINE a, b INTEGER, c CHAR(5), d, e DECIMAL(8,2)\nEND MAIN\n");
+    const auto* root = result.template valueAs<a::Program>();
+    CHECK(root && root->main && root->main->types.size() == 1);
+    const auto& groups = root->main->types[0]->groups;
+    CHECK(groups.size() == 3);
+    CHECK(groups[0]->names.size() == 2 && groups[0]->names[0] == "a" &&
+          groups[0]->names[1] == "b");
+    CHECK(groups[1]->names.size() == 1 && groups[1]->names[0] == "c");
+    CHECK(groups[2]->names.size() == 2 && groups[2]->names[0] == "d" &&
+          groups[2]->names[1] == "e");
+    const auto* type = cursiv::ast_cast<a::ScalarType>(groups[2]->type);
+    CHECK(type && type->keyword == "DECIMAL" && type->size1 == 8 &&
+          type->size2 == 2);
+  }
   auto expression = [&](std::string_view text, auto inspect) {
     const std::string source =
         "MAIN LET x = " + std::string(text) + " END MAIN";

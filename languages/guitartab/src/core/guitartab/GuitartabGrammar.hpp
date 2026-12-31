@@ -20,9 +20,7 @@ struct Guitartab : cursiv::GrammarSpec {
                        some(append<&ast::StringLine::positions>(ref<Position>) +
                             lit<"|">)> {};
 
-  struct Tab
-      : rule<create<ast::Tab> + some(append<&ast::Tab::strings>(ref<String>))> {
-  };
+  struct Tab : rule<some(append<&ast::Tab::strings>(ref<String>))> {};
 
   using entry = Tab;
   using ignored = WS;

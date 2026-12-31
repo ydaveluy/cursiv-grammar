@@ -34,7 +34,7 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"(\t\n\r )">)> {};
   struct COMMENT : terminal<lit<";"> + many(cr<R"(^\n)">)> {};
 
-  static constexpr auto digit = cr<"0-9">;
+  static constexpr auto digit = d;
   static constexpr auto numeral_body = lit<"0"> | (cr<"1-9"> + many(digit));
 
   struct NUMERAL : terminal<numeral_body> {};
@@ -61,38 +61,19 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   struct GenericKeyword : terminal<lit<":"> + sym_first + many(word_boundary)> {
   };
 
-  struct SpecConstant;
-  struct SExprList;
-  struct Identifier;
-  struct Sort;
-  struct QualIdentifier;
-  struct Attribute;
   struct Term;
-  struct VarBinding;
-  struct SortedVar;
-  struct QuantTerm;
-  struct Pattern;
-  struct MatchCase;
-  struct MatchTerm;
-  struct AnnotTerm;
-  struct ConstTerm;
-  struct IdentTerm;
-  struct AppTerm;
-  struct LetTerm;
 
   struct SpecConstant
-      : rule<create<ast::SpecConstant>(
-            assign<&ast::SpecConstant::text>(ref<NUMERAL> | ref<DECIMAL> |
-                                             ref<HEXADECIMAL> | ref<BINARY>) |
-            flag<&ast::SpecConstant::isString>(
-                assign<&ast::SpecConstant::text>(ref<STRING>)))> {};
+      : rule<assign<&ast::SpecConstant::text>(ref<NUMERAL> | ref<DECIMAL> |
+                                              ref<HEXADECIMAL> | ref<BINARY>) |
+             flag<&ast::SpecConstant::isString>(
+                 assign<&ast::SpecConstant::text>(ref<STRING>))> {};
 
-  struct SExprList
-      : rule<create<ast::SExprList>(lit<"("> +
-                                    many(append<&ast::SExprList::items>(
-                                        ref<SpecConstant> | Symbol |
-                                        ref<GenericKeyword> | ref<SExprList>)) +
-                                    lit<")">)> {};
+  struct SExprList : rule<lit<"("> +
+                          many(append<&ast::SExprList::items>(
+                              ref<SpecConstant> | Symbol | ref<GenericKeyword> |
+                              ref<SExprList>)) +
+                          lit<")">> {};
 
   static constexpr auto s_expr_val =
       ref<SpecConstant> | Symbol | ref<GenericKeyword> | ref<SExprList>;
@@ -103,87 +84,72 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   static constexpr auto index_val = ref<NUMERAL> | Symbol;
 
   struct Identifier
-      : rule<create<ast::Identifier>(
-            assign<&ast::Identifier::symbol>(Symbol) |
-            (lit<"("> + kw<"_"> + assign<&ast::Identifier::symbol>(Symbol) +
-             some(append<&ast::Identifier::indices>(index_val)) + lit<")">))> {
+      : rule<assign<&ast::Identifier::symbol>(Symbol) |
+             (lit<"("> + kw<"_"> + assign<&ast::Identifier::symbol>(Symbol) +
+              some(append<&ast::Identifier::indices>(index_val)) + lit<")">)> {
   };
 
-  struct Sort
-      : rule<create<ast::Sort>(assign<&ast::Sort::id>(ref<Identifier>)) |
-             create<ast::Sort>(
-                 lit<"("> + assign<&ast::Sort::id>(ref<Identifier>) +
-                 some(append<&ast::Sort::args>(ref<Sort>)) + lit<")">)> {};
+  struct Sort : rule<assign<&ast::Sort::id>(ref<Identifier>) |
+                     (lit<"("> + assign<&ast::Sort::id>(ref<Identifier>) +
+                      some(append<&ast::Sort::args>(ref<Sort>)) + lit<")">)> {};
 
   struct QualIdentifier
-      : rule<create<ast::QualIdentifier>(
-                 assign<&ast::QualIdentifier::id>(ref<Identifier>)) |
-             create<ast::QualIdentifier>(
-                 lit<"("> + kw<"as"> +
-                 assign<&ast::QualIdentifier::id>(ref<Identifier>) +
-                 assign<&ast::QualIdentifier::ascribedSort>(ref<Sort>) +
-                 lit<")">)> {};
+      : rule<assign<&ast::QualIdentifier::id>(ref<Identifier>) |
+             (lit<"("> + kw<"as"> +
+              assign<&ast::QualIdentifier::id>(ref<Identifier>) +
+              assign<&ast::QualIdentifier::ascribedSort>(ref<Sort>) +
+              lit<")">)> {};
 
-  struct Attribute : rule<create<ast::Attribute>(
-                         assign<&ast::Attribute::keyword>(ref<GenericKeyword>) +
-                         option(assign<&ast::Attribute::value>(attr_value)))> {
-  };
+  struct Attribute
+      : rule<assign<&ast::Attribute::keyword>(ref<GenericKeyword>) +
+             option(assign<&ast::Attribute::value>(attr_value))> {};
 
   struct ConstTerm : rule<assign<&ast::ConstTerm::value>(ref<SpecConstant>)> {};
 
   struct IdentTerm : rule<assign<&ast::IdentTerm::id>(ref<QualIdentifier>)> {};
 
   struct AppTerm
-      : rule<create<ast::AppTerm>(
-            lit<"("> + assign<&ast::AppTerm::head>(ref<QualIdentifier>) +
-            many(append<&ast::AppTerm::args>(ref<Term>)) + lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::AppTerm::head>(ref<QualIdentifier>) +
+             many(append<&ast::AppTerm::args>(ref<Term>)) + lit<")">> {};
 
   struct VarBinding
-      : rule<create<ast::VarBinding>(
-            lit<"("> + assign<&ast::VarBinding::name>(Symbol) +
-            assign<&ast::VarBinding::value>(ref<Term>) + lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::VarBinding::name>(Symbol) +
+             assign<&ast::VarBinding::value>(ref<Term>) + lit<")">> {};
 
   struct LetTerm
-      : rule<create<ast::LetTerm>(
-            lit<"("> + kw<"let"> + lit<"("> +
-            many(append<&ast::LetTerm::bindings>(ref<VarBinding>)) + lit<")"> +
-            assign<&ast::LetTerm::body>(ref<Term>) + lit<")">)> {};
+      : rule<lit<"("> + kw<"let"> + lit<"("> +
+             many(append<&ast::LetTerm::bindings>(ref<VarBinding>)) + lit<")"> +
+             assign<&ast::LetTerm::body>(ref<Term>) + lit<")">> {};
 
-  struct SortedVar : rule<create<ast::SortedVar>(
-                         lit<"("> + assign<&ast::SortedVar::name>(Symbol) +
-                         assign<&ast::SortedVar::sort>(ref<Sort>) + lit<")">)> {
+  struct SortedVar : rule<lit<"("> + assign<&ast::SortedVar::name>(Symbol) +
+                          assign<&ast::SortedVar::sort>(ref<Sort>) + lit<")">> {
   };
 
   struct QuantTerm
-      : rule<create<ast::QuantTerm>(
-            lit<"("> +
-            (flag<&ast::QuantTerm::exists>(kw<"exists">) |
-             kw<"forall">)+lit<"("> +
-            many(append<&ast::QuantTerm::vars>(ref<SortedVar>)) + lit<")"> +
-            assign<&ast::QuantTerm::body>(ref<Term>) + lit<")">)> {};
+      : rule<lit<"("> +
+             (flag<&ast::QuantTerm::exists>(kw<"exists">) |
+              kw<"forall">)+lit<"("> +
+             many(append<&ast::QuantTerm::vars>(ref<SortedVar>)) + lit<")"> +
+             assign<&ast::QuantTerm::body>(ref<Term>) + lit<")">> {};
 
   struct Pattern
-      : rule<create<ast::Pattern>(assign<&ast::Pattern::head>(Symbol)) |
-             create<ast::Pattern>(
-                 lit<"("> + assign<&ast::Pattern::head>(Symbol) +
-                 some(append<&ast::Pattern::args>(Symbol)) + lit<")">)> {};
+      : rule<assign<&ast::Pattern::head>(Symbol) |
+             (lit<"("> + assign<&ast::Pattern::head>(Symbol) +
+              some(append<&ast::Pattern::args>(Symbol)) + lit<")">)> {};
 
   struct MatchCase
-      : rule<create<ast::MatchCase>(
-            lit<"("> + assign<&ast::MatchCase::pattern>(ref<Pattern>) +
-            assign<&ast::MatchCase::body>(ref<Term>) + lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::MatchCase::pattern>(ref<Pattern>) +
+             assign<&ast::MatchCase::body>(ref<Term>) + lit<")">> {};
 
   struct MatchTerm
-      : rule<create<ast::MatchTerm>(
-            lit<"("> + kw<"match"> +
-            assign<&ast::MatchTerm::scrutinee>(ref<Term>) + lit<"("> +
-            many(append<&ast::MatchTerm::cases>(ref<MatchCase>)) + lit<")"> +
-            lit<")">)> {};
+      : rule<lit<"("> + kw<"match"> +
+             assign<&ast::MatchTerm::scrutinee>(ref<Term>) + lit<"("> +
+             many(append<&ast::MatchTerm::cases>(ref<MatchCase>)) + lit<")"> +
+             lit<")">> {};
 
   struct AnnotTerm
-      : rule<create<ast::AnnotTerm>(
-            lit<"("> + kw<"!"> + assign<&ast::AnnotTerm::term>(ref<Term>) +
-            many(append<&ast::AnnotTerm::attrs>(ref<Attribute>)) + lit<")">)> {
+      : rule<lit<"("> + kw<"!"> + assign<&ast::AnnotTerm::term>(ref<Term>) +
+             many(append<&ast::AnnotTerm::attrs>(ref<Attribute>)) + lit<")">> {
   };
 
   struct Term
@@ -193,260 +159,211 @@ struct Smtlibv2 : cursiv::GrammarSpec {
   // Theory declarations.
 
   struct SortSymbolDecl
-      : rule<create<ast::SortSymbolDecl>(
-            lit<"("> + assign<&ast::SortSymbolDecl::id>(ref<Identifier>) +
-            assign<&ast::SortSymbolDecl::arity>(ref<NUMERAL>) +
-            many(append<&ast::SortSymbolDecl::attrs>(ref<Attribute>)) +
-            lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::SortSymbolDecl::id>(ref<Identifier>) +
+             assign<&ast::SortSymbolDecl::arity>(ref<NUMERAL>) +
+             many(append<&ast::SortSymbolDecl::attrs>(ref<Attribute>)) +
+             lit<")">> {};
 
   struct IdentFunDecl
-      : rule<create<ast::FunSymbolDecl>(
-            lit<"("> + assign<&ast::FunSymbolDecl::head>(ref<Identifier>) +
-            some(append<&ast::FunSymbolDecl::sorts>(ref<Sort>)) +
-            many(append<&ast::FunSymbolDecl::attrs>(ref<Attribute>)) +
-            lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::FunSymbolDecl::head>(ref<Identifier>) +
+             some(append<&ast::FunSymbolDecl::sorts>(ref<Sort>)) +
+             many(append<&ast::FunSymbolDecl::attrs>(ref<Attribute>)) +
+             lit<")">> {};
 
   struct FunSymbolDecl
-      : rule<create<ast::FunSymbolDecl>(
-                 lit<"("> +
-                 assign<&ast::FunSymbolDecl::head>(ref<SpecConstant>) +
-                 append<&ast::FunSymbolDecl::sorts>(ref<Sort>) +
-                 many(append<&ast::FunSymbolDecl::attrs>(ref<Attribute>)) +
-                 lit<")">) |
-             create<ast::FunSymbolDecl>(
-                 lit<"("> +
-                 assign<&ast::FunSymbolDecl::head>(
-                     kw<"NUMERAL"> | kw<"DECIMAL"> | kw<"string">) +
-                 append<&ast::FunSymbolDecl::sorts>(ref<Sort>) +
-                 many(append<&ast::FunSymbolDecl::attrs>(ref<Attribute>)) +
-                 lit<")">) |
+      : rule<(lit<"("> + assign<&ast::FunSymbolDecl::head>(ref<SpecConstant>) +
+              append<&ast::FunSymbolDecl::sorts>(ref<Sort>) +
+              many(append<&ast::FunSymbolDecl::attrs>(ref<Attribute>)) +
+              lit<")">) |
+             (lit<"("> +
+              assign<&ast::FunSymbolDecl::head>(
+                  kw<"NUMERAL", "DECIMAL", "string">) +
+              append<&ast::FunSymbolDecl::sorts>(ref<Sort>) +
+              many(append<&ast::FunSymbolDecl::attrs>(ref<Attribute>)) +
+              lit<")">) |
              ref<IdentFunDecl>> {};
 
   struct ParFunSymbolDecl
-      : rule<create<ast::ParFunSymbolDecl>(
-                 assign<&ast::ParFunSymbolDecl::decl>(ref<FunSymbolDecl>)) |
-             create<ast::ParFunSymbolDecl>(
-                 lit<"("> + kw<"par"> + lit<"("> +
-                 some(append<&ast::ParFunSymbolDecl::params>(Symbol)) +
-                 lit<")"> +
-                 assign<&ast::ParFunSymbolDecl::decl>(ref<IdentFunDecl>) +
-                 lit<")">)> {};
+      : rule<assign<&ast::ParFunSymbolDecl::decl>(ref<FunSymbolDecl>) |
+             (lit<"("> + kw<"par"> + lit<"("> +
+              some(append<&ast::ParFunSymbolDecl::params>(Symbol)) + lit<")"> +
+              assign<&ast::ParFunSymbolDecl::decl>(ref<IdentFunDecl>) +
+              lit<")">)> {};
 
   struct TheoryAttribute
-      : rule<create<ast::SortsAttr>(
-                 kw<":sorts"> + lit<"("> +
-                 some(append<&ast::SortsAttr::decls>(ref<SortSymbolDecl>)) +
-                 lit<")">) |
-             create<ast::FunsAttr>(
-                 kw<":funs"> + lit<"("> +
-                 some(append<&ast::FunsAttr::decls>(ref<ParFunSymbolDecl>)) +
-                 lit<")">) |
-             create<ast::TheoryTextAttr>(
-                 assign<&ast::TheoryTextAttr::keyword>(
-                     kw<":sorts-description"> | kw<":funs-description"> |
-                     kw<":definition"> | kw<":values"> | kw<":notes">) +
-                 assign<&ast::TheoryTextAttr::text>(ref<STRING>)) |
-             create<ast::TheoryGenericAttr>(
-                 assign<&ast::TheoryGenericAttr::attr>(ref<Attribute>))> {};
+      : rule<(kw<":sorts"> + lit<"("> +
+              some(append<&ast::SortsAttr::decls>(ref<SortSymbolDecl>)) +
+              lit<")">) |
+             (kw<":funs"> + lit<"("> +
+              some(append<&ast::FunsAttr::decls>(ref<ParFunSymbolDecl>)) +
+              lit<")">) |
+             (assign<&ast::TheoryTextAttr::keyword>(
+                  kw<":sorts-description", ":funs-description", ":definition",
+                     ":values", ":notes">) +
+              assign<&ast::TheoryTextAttr::text>(ref<STRING>)) |
+             assign<&ast::TheoryGenericAttr::attr>(ref<Attribute>)> {};
 
   struct TheoryDecl
-      : rule<create<ast::TheoryDecl>(
-            lit<"("> + kw<"theory"> + assign<&ast::TheoryDecl::name>(Symbol) +
-            some(append<&ast::TheoryDecl::attrs>(ref<TheoryAttribute>)) +
-            lit<")">)> {};
+      : rule<lit<"("> + kw<"theory"> + assign<&ast::TheoryDecl::name>(Symbol) +
+             some(append<&ast::TheoryDecl::attrs>(ref<TheoryAttribute>)) +
+             lit<")">> {};
 
   struct LogicAttribute
-      : rule<create<ast::TheoriesAttr>(
-                 kw<":theories"> + lit<"("> +
-                 some(append<&ast::TheoriesAttr::theories>(Symbol)) +
-                 lit<")">) |
-             create<ast::LogicTextAttr>(
-                 assign<&ast::LogicTextAttr::keyword>(
-                     kw<":language"> | kw<":extensions"> | kw<":values"> |
-                     kw<":notes">) +
-                 assign<&ast::LogicTextAttr::text>(ref<STRING>)) |
-             create<ast::LogicGenericAttr>(
-                 assign<&ast::LogicGenericAttr::attr>(ref<Attribute>))> {};
+      : rule<(kw<":theories"> + lit<"("> +
+              some(append<&ast::TheoriesAttr::theories>(Symbol)) + lit<")">) |
+             (assign<&ast::LogicTextAttr::keyword>(
+                  kw<":language", ":extensions", ":values", ":notes">) +
+              assign<&ast::LogicTextAttr::text>(ref<STRING>)) |
+             assign<&ast::LogicGenericAttr::attr>(ref<Attribute>)> {};
 
   struct Logic
-      : rule<create<ast::Logic>(
-            lit<"("> + kw<"logic"> + assign<&ast::Logic::name>(Symbol) +
-            some(append<&ast::Logic::attrs>(ref<LogicAttribute>)) + lit<")">)> {
+      : rule<lit<"("> + kw<"logic"> + assign<&ast::Logic::name>(Symbol) +
+             some(append<&ast::Logic::attrs>(ref<LogicAttribute>)) + lit<")">> {
   };
 
   // Scripts.
 
-  struct SortDec : rule<create<ast::SortDec>(
-                       lit<"("> + assign<&ast::SortDec::name>(Symbol) +
-                       assign<&ast::SortDec::arity>(ref<NUMERAL>) + lit<")">)> {
+  struct SortDec : rule<lit<"("> + assign<&ast::SortDec::name>(Symbol) +
+                        assign<&ast::SortDec::arity>(ref<NUMERAL>) + lit<")">> {
   };
 
   struct SelectorDec
-      : rule<create<ast::SelectorDec>(
-            lit<"("> + assign<&ast::SelectorDec::name>(Symbol) +
-            assign<&ast::SelectorDec::sort>(ref<Sort>) + lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::SelectorDec::name>(Symbol) +
+             assign<&ast::SelectorDec::sort>(ref<Sort>) + lit<")">> {};
 
   struct ConstructorDec
-      : rule<create<ast::ConstructorDec>(
-            lit<"("> + assign<&ast::ConstructorDec::name>(Symbol) +
-            many(append<&ast::ConstructorDec::selectors>(ref<SelectorDec>)) +
-            lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::ConstructorDec::name>(Symbol) +
+             many(append<&ast::ConstructorDec::selectors>(ref<SelectorDec>)) +
+             lit<")">> {};
 
-  struct DatatypeDec
-      : rule<create<ast::DatatypeDec>(
-                 lit<"("> +
-                 many(append<&ast::DatatypeDec::constructors>(
-                     ref<ConstructorDec>)) +
-                 lit<")">) |
-             create<ast::DatatypeDec>(
-                 lit<"("> + kw<"par"> + lit<"("> +
-                 some(append<&ast::DatatypeDec::params>(Symbol)) + lit<")"> +
-                 lit<"("> +
-                 many(append<&ast::DatatypeDec::constructors>(
-                     ref<ConstructorDec>)) +
-                 lit<")"> + lit<")">)> {};
+  struct DatatypeDec : rule<(lit<"("> +
+                             many(append<&ast::DatatypeDec::constructors>(
+                                 ref<ConstructorDec>)) +
+                             lit<")">) |
+                            (lit<"("> + kw<"par"> + lit<"("> +
+                             some(append<&ast::DatatypeDec::params>(Symbol)) +
+                             lit<")"> + lit<"("> +
+                             many(append<&ast::DatatypeDec::constructors>(
+                                 ref<ConstructorDec>)) +
+                             lit<")"> + lit<")">)> {};
 
   struct FunctionDec
-      : rule<create<ast::FunctionDec>(
-            lit<"("> + assign<&ast::FunctionDec::name>(Symbol) + lit<"("> +
-            many(append<&ast::FunctionDec::params>(ref<SortedVar>)) + lit<")"> +
-            assign<&ast::FunctionDec::result>(ref<Sort>) + lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::FunctionDec::name>(Symbol) + lit<"("> +
+             many(append<&ast::FunctionDec::params>(ref<SortedVar>)) +
+             lit<")"> + assign<&ast::FunctionDec::result>(ref<Sort>) +
+             lit<")">> {};
 
   struct FunctionDef
-      : rule<create<ast::FunctionDef>(
-            assign<&ast::FunctionDef::name>(Symbol) + lit<"("> +
-            many(append<&ast::FunctionDef::params>(ref<SortedVar>)) + lit<")"> +
-            assign<&ast::FunctionDef::result>(ref<Sort>) +
-            assign<&ast::FunctionDef::body>(ref<Term>))> {};
+      : rule<assign<&ast::FunctionDef::name>(Symbol) + lit<"("> +
+             many(append<&ast::FunctionDef::params>(ref<SortedVar>)) +
+             lit<")"> + assign<&ast::FunctionDef::result>(ref<Sort>) +
+             assign<&ast::FunctionDef::body>(ref<Term>)> {};
 
   struct PropLiteral
-      : rule<create<ast::PropLiteral>(
-                 assign<&ast::PropLiteral::symbol>(Symbol)) |
-             create<ast::PropLiteral>(
-                 lit<"("> + flag<&ast::PropLiteral::negated>(kw<"not">) +
-                 assign<&ast::PropLiteral::symbol>(Symbol) + lit<")">)> {};
+      : rule<assign<&ast::PropLiteral::symbol>(Symbol) |
+             (lit<"("> + flag<&ast::PropLiteral::negated>(kw<"not">) +
+              assign<&ast::PropLiteral::symbol>(Symbol) + lit<")">)> {};
 
   // Commands.
 
   struct SimpleCommand
-      : rule<create<ast::SimpleCommand>(assign<&ast::SimpleCommand::name>(
-            kw<"check-sat"> | kw<"exit"> | kw<"get-assertions"> |
-            kw<"get-assignment"> | kw<"get-model"> | kw<"get-proof"> |
-            kw<"get-unsat-assumptions"> | kw<"get-unsat-core"> |
-            kw<"reset-assertions"> | kw<"reset">))> {};
+      : rule<assign<&ast::SimpleCommand::name>(
+            kw<"check-sat", "exit", "get-assertions", "get-assignment",
+               "get-model", "get-proof", "get-unsat-assumptions",
+               "get-unsat-core", "reset-assertions", "reset">)> {};
 
   struct AssertCommand
-      : rule<create<ast::AssertCommand>(
-            kw<"assert"> + assign<&ast::AssertCommand::term>(ref<Term>))> {};
+      : rule<kw<"assert"> + assign<&ast::AssertCommand::term>(ref<Term>)> {};
 
   struct CheckSatAssumingCommand
-      : rule<create<ast::CheckSatAssumingCommand>(
-            kw<"check-sat-assuming"> + lit<"("> +
-            many(append<&ast::CheckSatAssumingCommand::assumptions>(
-                ref<PropLiteral>)) +
-            lit<")">)> {};
+      : rule<kw<"check-sat-assuming"> + lit<"("> +
+             many(append<&ast::CheckSatAssumingCommand::assumptions>(
+                 ref<PropLiteral>)) +
+             lit<")">> {};
 
   struct DeclareConstCommand
-      : rule<create<ast::DeclareConstCommand>(
-            kw<"declare-const"> +
-            assign<&ast::DeclareConstCommand::name>(Symbol) +
-            assign<&ast::DeclareConstCommand::sort>(ref<Sort>))> {};
+      : rule<kw<"declare-const"> +
+             assign<&ast::DeclareConstCommand::name>(Symbol) +
+             assign<&ast::DeclareConstCommand::sort>(ref<Sort>)> {};
 
   struct DeclareDatatypeCommand
-      : rule<create<ast::DeclareDatatypeCommand>(
-            kw<"declare-datatype"> +
-            assign<&ast::DeclareDatatypeCommand::name>(Symbol) +
-            assign<&ast::DeclareDatatypeCommand::decl>(ref<DatatypeDec>))> {};
+      : rule<kw<"declare-datatype"> +
+             assign<&ast::DeclareDatatypeCommand::name>(Symbol) +
+             assign<&ast::DeclareDatatypeCommand::decl>(ref<DatatypeDec>)> {};
 
   struct DeclareDatatypesCommand
-      : rule<create<ast::DeclareDatatypesCommand>(
-            kw<"declare-datatypes"> + lit<"("> +
-            many(append<&ast::DeclareDatatypesCommand::sorts>(ref<SortDec>)) +
-            lit<")"> + lit<"("> +
-            many(append<&ast::DeclareDatatypesCommand::decls>(
-                ref<DatatypeDec>)) +
-            lit<")">)> {};
+      : rule<kw<"declare-datatypes"> + lit<"("> +
+             many(append<&ast::DeclareDatatypesCommand::sorts>(ref<SortDec>)) +
+             lit<")"> + lit<"("> +
+             many(append<&ast::DeclareDatatypesCommand::decls>(
+                 ref<DatatypeDec>)) +
+             lit<")">> {};
 
   struct DeclareFunCommand
-      : rule<create<ast::DeclareFunCommand>(
-            kw<"declare-fun"> + assign<&ast::DeclareFunCommand::name>(Symbol) +
-            lit<"("> +
-            many(append<&ast::DeclareFunCommand::params>(ref<Sort>)) +
-            lit<")"> + assign<&ast::DeclareFunCommand::result>(ref<Sort>))> {};
+      : rule<kw<"declare-fun"> + assign<&ast::DeclareFunCommand::name>(Symbol) +
+             lit<"("> +
+             many(append<&ast::DeclareFunCommand::params>(ref<Sort>)) +
+             lit<")"> + assign<&ast::DeclareFunCommand::result>(ref<Sort>)> {};
 
   struct DeclareSortCommand
-      : rule<create<ast::DeclareSortCommand>(
-            kw<"declare-sort"> +
-            assign<&ast::DeclareSortCommand::name>(Symbol) +
-            assign<&ast::DeclareSortCommand::arity>(ref<NUMERAL>))> {};
+      : rule<kw<"declare-sort"> +
+             assign<&ast::DeclareSortCommand::name>(Symbol) +
+             assign<&ast::DeclareSortCommand::arity>(ref<NUMERAL>)> {};
 
   struct DefineFunCommand
-      : rule<create<ast::DefineFunCommand>(
-            kw<"define-fun"> +
-            assign<&ast::DefineFunCommand::def>(ref<FunctionDef>))> {};
+      : rule<kw<"define-fun"> +
+             assign<&ast::DefineFunCommand::def>(ref<FunctionDef>)> {};
 
   struct DefineFunRecCommand
-      : rule<create<ast::DefineFunRecCommand>(
-            kw<"define-fun-rec"> +
-            assign<&ast::DefineFunRecCommand::def>(ref<FunctionDef>))> {};
+      : rule<kw<"define-fun-rec"> +
+             assign<&ast::DefineFunRecCommand::def>(ref<FunctionDef>)> {};
 
   struct DefineFunsRecCommand
-      : rule<create<ast::DefineFunsRecCommand>(
-            kw<"define-funs-rec"> + lit<"("> +
-            many(append<&ast::DefineFunsRecCommand::decls>(ref<FunctionDec>)) +
-            lit<")"> + lit<"("> +
-            many(append<&ast::DefineFunsRecCommand::bodies>(ref<Term>)) +
-            lit<")">)> {};
+      : rule<kw<"define-funs-rec"> + lit<"("> +
+             many(append<&ast::DefineFunsRecCommand::decls>(ref<FunctionDec>)) +
+             lit<")"> + lit<"("> +
+             many(append<&ast::DefineFunsRecCommand::bodies>(ref<Term>)) +
+             lit<")">> {};
 
   struct DefineSortCommand
-      : rule<create<ast::DefineSortCommand>(
-            kw<"define-sort"> + assign<&ast::DefineSortCommand::name>(Symbol) +
-            lit<"("> + many(append<&ast::DefineSortCommand::params>(Symbol)) +
-            lit<")"> + assign<&ast::DefineSortCommand::body>(ref<Sort>))> {};
+      : rule<kw<"define-sort"> + assign<&ast::DefineSortCommand::name>(Symbol) +
+             lit<"("> + many(append<&ast::DefineSortCommand::params>(Symbol)) +
+             lit<")"> + assign<&ast::DefineSortCommand::body>(ref<Sort>)> {};
 
   struct EchoCommand
-      : rule<create<ast::EchoCommand>(
-            kw<"echo"> + assign<&ast::EchoCommand::text>(ref<STRING>))> {};
+      : rule<kw<"echo"> + assign<&ast::EchoCommand::text>(ref<STRING>)> {};
 
   struct GetInfoCommand
-      : rule<create<ast::GetInfoCommand>(
-            kw<"get-info"> +
-            assign<&ast::GetInfoCommand::flag>(ref<GenericKeyword>))> {};
+      : rule<kw<"get-info"> +
+             assign<&ast::GetInfoCommand::flag>(ref<GenericKeyword>)> {};
 
   struct GetOptionCommand
-      : rule<create<ast::GetOptionCommand>(
-            kw<"get-option"> +
-            assign<&ast::GetOptionCommand::keyword>(ref<GenericKeyword>))> {};
+      : rule<kw<"get-option"> +
+             assign<&ast::GetOptionCommand::keyword>(ref<GenericKeyword>)> {};
 
   struct GetValueCommand
-      : rule<create<ast::GetValueCommand>(
-            kw<"get-value"> + lit<"("> +
-            some(append<&ast::GetValueCommand::terms>(ref<Term>)) + lit<")">)> {
+      : rule<kw<"get-value"> + lit<"("> +
+             some(append<&ast::GetValueCommand::terms>(ref<Term>)) + lit<")">> {
   };
 
   struct PopCommand
-      : rule<create<ast::PopCommand>(
-            kw<"pop"> +
-            option(assign<&ast::PopCommand::count>(ref<NUMERAL>)))> {};
+      : rule<kw<"pop"> +
+             option(assign<&ast::PopCommand::count>(ref<NUMERAL>))> {};
 
   struct PushCommand
-      : rule<create<ast::PushCommand>(
-            kw<"push"> +
-            option(assign<&ast::PushCommand::count>(ref<NUMERAL>)))> {};
+      : rule<kw<"push"> +
+             option(assign<&ast::PushCommand::count>(ref<NUMERAL>))> {};
 
   struct SetInfoCommand
-      : rule<create<ast::SetInfoCommand>(
-            kw<"set-info"> +
-            assign<&ast::SetInfoCommand::attr>(ref<Attribute>))> {};
+      : rule<kw<"set-info"> +
+             assign<&ast::SetInfoCommand::attr>(ref<Attribute>)> {};
 
   struct SetLogicCommand
-      : rule<create<ast::SetLogicCommand>(
-            kw<"set-logic"> + assign<&ast::SetLogicCommand::name>(Symbol))> {};
+      : rule<kw<"set-logic"> + assign<&ast::SetLogicCommand::name>(Symbol)> {};
 
   struct SetOptionCommand
-      : rule<create<ast::SetOptionCommand>(
-            kw<"set-option"> +
-            assign<&ast::SetOptionCommand::option>(ref<Attribute>))> {};
+      : rule<kw<"set-option"> +
+             assign<&ast::SetOptionCommand::option>(ref<Attribute>)> {};
 
   static constexpr auto command_body =
       ref<AssertCommand> | ref<SimpleCommand> | ref<CheckSatAssumingCommand> |
@@ -461,8 +378,7 @@ struct Smtlibv2 : cursiv::GrammarSpec {
 
   struct Command : rule<lit<"("> + command_body + lit<")">> {};
 
-  struct Script : rule<create<ast::Script>(
-                      many(append<&ast::Script::commands>(ref<Command>)))> {};
+  struct Script : rule<many(append<&ast::Script::commands>(ref<Command>))> {};
 
   struct LogicDoc : rule<assign<&ast::LogicDoc::logic>(ref<Logic>)> {};
 
@@ -470,16 +386,15 @@ struct Smtlibv2 : cursiv::GrammarSpec {
       : rule<assign<&ast::TheoryDeclDoc::decl>(ref<TheoryDecl>)> {};
 
   struct CheckSatResponse : rule<assign<&ast::CheckSatResponse::result>(
-                                kw<"sat"> | kw<"unsat"> | kw<"unknown">)> {};
+                                kw<"sat", "unsat", "unknown">)> {};
   struct EchoResponse : rule<assign<&ast::EchoResponse::text>(ref<STRING>)> {};
   struct SExprResponse : rule<assign<&ast::SExprResponse::value>(s_expr_val)> {
   };
   struct GeneralResponse
       : rule<(create<ast::SuccessResponse> + kw<"success">) |
              (create<ast::UnsupportedResponse> + kw<"unsupported">) |
-             create<ast::ErrorResponse>(
-                 lit<"("> + kw<"error"> +
-                 assign<&ast::ErrorResponse::message>(ref<STRING>) + lit<")">) |
+             (lit<"("> + kw<"error"> +
+              assign<&ast::ErrorResponse::message>(ref<STRING>) + lit<")">) |
              ref<CheckSatResponse> | ref<EchoResponse> | ref<SExprResponse>> {};
   struct ResponseDoc
       : rule<some(append<&ast::ResponseDoc::responses>(ref<GeneralResponse>))> {

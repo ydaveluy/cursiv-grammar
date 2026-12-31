@@ -155,10 +155,9 @@ struct Powerquery : cursiv::GrammarSpec {
       uc::L | uc::Nl | uc::Nd | uc::Pc | uc::Mn | uc::Mc | uc::Cf | cr<"_">;
   static constexpr auto IdSegment = IdStart + many(IdPart);
   static constexpr auto reserved =
-      kw<"and"> | kw<"as"> | kw<"each"> | kw<"else"> | kw<"error"> |
-      kw<"false"> | kw<"if"> | kw<"in"> | kw<"is"> | kw<"let"> | kw<"meta"> |
-      kw<"not"> | kw<"null"> | kw<"or"> | kw<"otherwise"> | kw<"section"> |
-      kw<"shared"> | kw<"then"> | kw<"true"> | kw<"try"> | kw<"type">;
+      kw<"and", "as", "each", "else", "error", "false", "if", "in", "is", "let",
+         "meta", "not", "null", "or", "otherwise", "section", "shared", "then",
+         "true", "try", "type">;
   static constexpr auto available_segment = !reserved + IdSegment;
   struct ID
       : terminal<as<identifier_text>(some(available_segment, lit<".">) |
@@ -177,9 +176,8 @@ struct Powerquery : cursiv::GrammarSpec {
   struct TypeFieldName
       : rule<as<identifier_text>(ref<SPEC_GENERALIZED> | ref<QUOTED_ID>)> {};
   struct HASH_NAME
-      : terminal<kw<"#binary"> | kw<"#date"> | kw<"#datetime"> |
-                 kw<"#datetimezone"> | kw<"#duration"> | kw<"#sections"> |
-                 kw<"#shared"> | kw<"#table"> | kw<"#time">> {};
+      : terminal<kw<"#binary", "#date", "#datetime", "#datetimezone",
+                    "#duration", "#sections", "#shared", "#table", "#time">> {};
   struct SPECIAL_NUMBER : terminal<as<[](std::string_view t) {
     return t == "#nan" ? std::numeric_limits<double>::quiet_NaN()
                        : std::numeric_limits<double>::infinity();
@@ -206,10 +204,9 @@ struct Powerquery : cursiv::GrammarSpec {
   struct TABLE_KW : terminal<kw<"table">> {};
   struct FUNCTION_KW : terminal<kw<"function">> {};
   struct PRIMITIVE_KW
-      : terminal<kw<"anynonnull"> | kw<"any"> | kw<"datetimezone"> |
-                 kw<"datetime"> | kw<"date"> | kw<"duration"> | kw<"binary"> |
-                 kw<"list"> | kw<"logical"> | kw<"none"> | kw<"number"> |
-                 kw<"record"> | kw<"text"> | kw<"time"> | kw<"type">> {};
+      : terminal<kw<"anynonnull", "any", "datetimezone", "datetime", "date",
+                    "duration", "binary", "list", "logical", "none", "number",
+                    "record", "text", "time", "type">> {};
 
   struct Expression;
 
@@ -228,121 +225,103 @@ struct Powerquery : cursiv::GrammarSpec {
   static constexpr auto PrimitiveTypeBody =
       assign<&ast::PrimitiveTypeNode::name>(ref<PRIMITIVE_KW> | ref<TABLE_KW> |
                                             ref<FUNCTION_KW> | kw<"null">);
-  struct PrimitiveType
-      : rule<create<ast::PrimitiveTypeNode>(PrimitiveTypeBody)> {};
+  struct PrimitiveType : rule<PrimitiveTypeBody> {};
   struct NullablePrimitiveType
-      : rule<create<ast::PrimitiveTypeNode>(
-            option(flag<&ast::PrimitiveTypeNode::nullable>(kw<"nullable">)) +
-            PrimitiveTypeBody)> {};
+      : rule<option(flag<&ast::PrimitiveTypeNode::nullable>(kw<"nullable">)) +
+             PrimitiveTypeBody> {};
 
-  struct PrimaryType;
   struct TypeExpr;
   struct PostfixExpr;
 
   struct FieldSpec
-      : rule<create<ast::FieldSpec>(
-            option(flag<&ast::FieldSpec::optional>(kw<"optional">)) +
-            assign<&ast::FieldSpec::name>(ref<TypeFieldName>) +
-            option(lit<"="> + assign<&ast::FieldSpec::type>(ref<TypeExpr>)))> {
+      : rule<option(flag<&ast::FieldSpec::optional>(kw<"optional">)) +
+             assign<&ast::FieldSpec::name>(ref<TypeFieldName>) +
+             option(lit<"="> + assign<&ast::FieldSpec::type>(ref<TypeExpr>))> {
   };
 
   struct RecordType
-      : rule<create<ast::RecordTypeNode>(
-            lit<"["> +
-            option(flag<&ast::RecordTypeNode::open>(lit<"...">) |
-                   (some(append<&ast::RecordTypeNode::fields>(ref<FieldSpec>),
-                         lit<",">) +
-                    option(lit<","> +
-                           flag<&ast::RecordTypeNode::open>(lit<"...">)))) +
-            lit<"]">)> {};
+      : rule<lit<"["> +
+             option(flag<&ast::RecordTypeNode::open>(lit<"...">) |
+                    (some(append<&ast::RecordTypeNode::fields>(ref<FieldSpec>),
+                          lit<",">) +
+                     option(lit<","> +
+                            flag<&ast::RecordTypeNode::open>(lit<"...">)))) +
+             lit<"]">> {};
 
   struct ListType
-      : rule<create<ast::ListTypeNode>(
-            lit<"{"> + assign<&ast::ListTypeNode::itemType>(ref<TypeExpr>) +
-            lit<"}">)> {};
+      : rule<lit<"{"> + assign<&ast::ListTypeNode::itemType>(ref<TypeExpr>) +
+             lit<"}">> {};
 
   struct ParamSpec
-      : rule<create<ast::ParamSpec>(
-            option(flag<&ast::ParamSpec::optional>(kw<"optional">)) +
-            assign<&ast::ParamSpec::name>(ref<ID>) + kw<"as"> +
-            assign<&ast::ParamSpec::type>(ref<TypeExpr>))> {};
+      : rule<option(flag<&ast::ParamSpec::optional>(kw<"optional">)) +
+             assign<&ast::ParamSpec::name>(ref<ID>) + kw<"as"> +
+             assign<&ast::ParamSpec::type>(ref<TypeExpr>)> {};
   static constexpr auto ParamSpecListBody =
       some(append<&ast::FunctionTypeNode::params>(ref<ParamSpec>), lit<",">);
   // `function (` is printed with one space in the specification of a
   // function type in the printed grammar. The native parser also accepts
   // adjacent parentheses and other trivia here.
   struct FunctionType
-      : rule<create<ast::FunctionTypeNode>(
-            ref<FUNCTION_KW> + lit<"("> + option(ParamSpecListBody) + lit<")"> +
-            kw<"as"> +
-            assign<&ast::FunctionTypeNode::returnType>(ref<TypeExpr>))> {};
+      : rule<ref<FUNCTION_KW> + lit<"("> + option(ParamSpecListBody) +
+             lit<")"> + kw<"as"> +
+             assign<&ast::FunctionTypeNode::returnType>(ref<TypeExpr>)> {};
 
   struct TableType
-      : rule<create<ast::TableTypeNode>(
-            ref<TABLE_KW> + lit<"["> +
-            many(append<&ast::TableTypeNode::rows>(ref<FieldSpec>), lit<",">) +
-            lit<"]">)> {};
+      : rule<ref<TABLE_KW> + lit<"["> +
+             many(append<&ast::TableTypeNode::rows>(ref<FieldSpec>), lit<",">) +
+             lit<"]">> {};
 
   struct NullableType
-      : rule<create<ast::NullableTypeNode>(
-            kw<"nullable"> +
-            assign<&ast::NullableTypeNode::inner>(ref<TypeExpr>))> {};
+      : rule<kw<"nullable"> +
+             assign<&ast::NullableTypeNode::inner>(ref<TypeExpr>)> {};
 
   struct PrimaryType
       : rule<ref<PrimitiveType> | ref<RecordType> | ref<ListType> |
              ref<FunctionType> | ref<TableType> | ref<NullableType>> {};
 
   struct ComputedType
-      : rule<create<ast::ComputedTypeNode>(!(
+      : rule<!(
             ref<PRIMITIVE_KW> | ref<TABLE_KW> | ref<FUNCTION_KW> |
-            kw<"nullable"> | kw<"null"> | lit<"["> |
-            lit<"{">)+assign<&ast::ComputedTypeNode::expr>(ref<PostfixExpr>))> {
+            kw<"nullable", "null"> | lit<"["> |
+            lit<"{">)+assign<&ast::ComputedTypeNode::expr>(ref<PostfixExpr>)> {
   };
   struct TypeExpr : rule<ref<PrimaryType> | ref<ComputedType>> {};
 
-  struct NameExpr : rule<create<ast::NameExpr>(
-                        (option(flag<&ast::NameExpr::inclusive>(lit<"@">)) +
-                         assign<&ast::NameExpr::name>(ref<ID>)) |
-                        assign<&ast::NameExpr::name>(ref<HASH_NAME>))> {};
+  struct NameExpr : rule<(option(flag<&ast::NameExpr::inclusive>(lit<"@">)) +
+                          assign<&ast::NameExpr::name>(ref<ID>)) |
+                         assign<&ast::NameExpr::name>(ref<HASH_NAME>)> {};
 
   struct SectionAccess
-      : rule<create<ast::SectionAccessExpr>(
-            assign<&ast::SectionAccessExpr::section>(ref<ID>) + lit<"!"> +
-            assign<&ast::SectionAccessExpr::member>(ref<ID>))> {};
+      : rule<assign<&ast::SectionAccessExpr::section>(ref<ID>) + lit<"!"> +
+             assign<&ast::SectionAccessExpr::member>(ref<ID>)> {};
 
   struct NotImplemented : rule<create<ast::NotImplementedExpr>(lit<"...">)> {};
 
   struct ListItem
-      : rule<create<ast::ListItem>(
-            assign<&ast::ListItem::from>(ref<Expression>) +
-            option(lit<".."> + assign<&ast::ListItem::to>(ref<Expression>)))> {
+      : rule<assign<&ast::ListItem::from>(ref<Expression>) +
+             option(lit<".."> + assign<&ast::ListItem::to>(ref<Expression>))> {
   };
   struct ListExpr
-      : rule<create<ast::ListExpr>(
-            lit<"{"> +
-            many(append<&ast::ListExpr::items>(ref<ListItem>), lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many(append<&ast::ListExpr::items>(ref<ListItem>), lit<",">) +
+             lit<"}">> {};
 
-  struct Field : rule<create<ast::Field>(
-                     assign<&ast::Field::name>(ref<FieldName>) + lit<"="> +
-                     assign<&ast::Field::value>(ref<Expression>))> {};
+  struct Field : rule<assign<&ast::Field::name>(ref<FieldName>) + lit<"="> +
+                      assign<&ast::Field::value>(ref<Expression>)> {};
   struct RecordExpr
-      : rule<create<ast::RecordExpr>(
-            lit<"["> +
-            many(append<&ast::RecordExpr::fields>(ref<Field>), lit<",">) +
-            lit<"]">)> {};
+      : rule<lit<"["> +
+             many(append<&ast::RecordExpr::fields>(ref<Field>), lit<",">) +
+             lit<"]">> {};
 
   struct ImplicitField
-      : rule<create<ast::FieldAccess>(
-            lit<"["> + assign<&ast::FieldAccess::field>(ref<FieldName>) +
-            lit<"]"> + option(flag<&ast::FieldAccess::optional>(lit<"?">)))> {};
+      : rule<lit<"["> + assign<&ast::FieldAccess::field>(ref<FieldName>) +
+             lit<"]"> + option(flag<&ast::FieldAccess::optional>(lit<"?">))> {};
   struct ImplicitProjection
-      : rule<create<ast::Projection>(
-            lit<"["> +
-            some(lit<"["> + append<&ast::Projection::fields>(ref<FieldName>) +
-                     lit<"]">,
-                 lit<",">) +
-            lit<"]"> + option(flag<&ast::Projection::optional>(lit<"?">)))> {};
+      : rule<lit<"["> +
+             some(lit<"["> + append<&ast::Projection::fields>(ref<FieldName>) +
+                      lit<"]">,
+                  lit<",">) +
+             lit<"]"> + option(flag<&ast::Projection::optional>(lit<"?">))> {};
 
   struct Atom
       : rule<ref<LiteralAtom> | ref<ListExpr> | ref<RecordExpr> |
@@ -352,12 +331,12 @@ struct Powerquery : cursiv::GrammarSpec {
 
   struct PostfixExpr
       : rule<ref<Atom> +
-             many(nest<ast::FieldAccess, &ast::FieldAccess::target>(
+             many(nest<&ast::FieldAccess::target>(
                       lit<"["> +
                       assign<&ast::FieldAccess::field>(ref<FieldName>) +
                       lit<"]"> +
                       option(flag<&ast::FieldAccess::optional>(lit<"?">)))  //
-                  | nest<ast::Projection, &ast::Projection::target>(
+                  | nest<&ast::Projection::target>(
                         lit<"["> +
                         some(lit<"["> +
                                  append<&ast::Projection::fields>(
@@ -366,20 +345,19 @@ struct Powerquery : cursiv::GrammarSpec {
                              lit<",">) +
                         lit<"]"> +
                         option(flag<&ast::Projection::optional>(lit<"?">)))  //
-                  | nest<ast::ItemAccess, &ast::ItemAccess::target>(
+                  | nest<&ast::ItemAccess::target>(
                         lit<"{"> +
                         assign<&ast::ItemAccess::index>(ref<Expression>) +
                         lit<"}"> +
                         option(flag<&ast::ItemAccess::optional>(lit<"?">)))  //
-                  | nest<ast::Invoke, &ast::Invoke::callee>(
+                  | nest<&ast::Invoke::callee>(
                         lit<"("> +
                         many(append<&ast::Invoke::args>(ref<Expression>),
                              lit<",">) +
                         lit<")">))> {};
 
   struct TypeValue
-      : rule<create<ast::TypeValueExpr>(
-            kw<"type"> + assign<&ast::TypeValueExpr::type>(ref<PrimaryType>))> {
+      : rule<kw<"type"> + assign<&ast::TypeValueExpr::type>(ref<PrimaryType>)> {
   };
 
   struct TypeExpression : rule<ref<TypeValue> | ref<PostfixExpr>> {};
@@ -412,11 +390,11 @@ struct Powerquery : cursiv::GrammarSpec {
                                   right(OpEq))> {};
 
   struct AsExpr : rule<ref<TightExpr> +
-                       many(nest<ast::AsExpr, &ast::AsExpr::operand>(
+                       many(nest<&ast::AsExpr::operand>(
                            kw<"as"> + assign<&ast::AsExpr::type>(
                                           ref<NullablePrimitiveType>)))> {};
   struct IsExpr
-      : rule<ref<AsExpr> + many(nest<ast::IsExpr, &ast::IsExpr::operand>(
+      : rule<ref<AsExpr> + many(nest<&ast::IsExpr::operand>(
                                kw<"is"> + assign<&ast::IsExpr::type>(
                                               ref<NullablePrimitiveType>)))> {};
 
@@ -425,57 +403,48 @@ struct Powerquery : cursiv::GrammarSpec {
               levels(right(OpAnd), right(OpOr),
                      right(as<ast::Op::coalesce>(lit<"??">)))> {};
 
-  struct Param : rule<create<ast::Param>(
-                     option(flag<&ast::Param::optional>(kw<"optional">)) +
-                     assign<&ast::Param::name>(ref<ID>) +
-                     option(kw<"as"> + assign<&ast::Param::type>(
-                                           ref<NullablePrimitiveType>)))> {};
+  struct Param : rule<option(flag<&ast::Param::optional>(kw<"optional">)) +
+                      assign<&ast::Param::name>(ref<ID>) +
+                      option(kw<"as"> + assign<&ast::Param::type>(
+                                            ref<NullablePrimitiveType>))> {};
   static constexpr auto ParamListBody =
       some(append<&ast::FunctionExpr::params>(ref<Param>), lit<",">);
   struct FunctionExpr
-      : rule<create<ast::FunctionExpr>(
-            lit<"("> + option(ParamListBody) + lit<")"> +
-            option(kw<"as"> + assign<&ast::FunctionExpr::returnType>(
-                                  ref<NullablePrimitiveType>)) +
-            lit<"=>"> + assign<&ast::FunctionExpr::body>(ref<Expression>))> {};
+      : rule<lit<"("> + option(ParamListBody) + lit<")"> +
+             option(kw<"as"> + assign<&ast::FunctionExpr::returnType>(
+                                   ref<NullablePrimitiveType>)) +
+             lit<"=>"> + assign<&ast::FunctionExpr::body>(ref<Expression>)> {};
 
   struct EachExpr
-      : rule<create<ast::EachExpr>(
-            kw<"each"> + assign<&ast::EachExpr::body>(ref<Expression>))> {};
+      : rule<kw<"each"> + assign<&ast::EachExpr::body>(ref<Expression>)> {};
 
-  struct Variable : rule<create<ast::Variable>(
-                        assign<&ast::Variable::name>(ref<ID>) + lit<"="> +
-                        assign<&ast::Variable::value>(ref<Expression>))> {};
+  struct Variable : rule<assign<&ast::Variable::name>(ref<ID>) + lit<"="> +
+                         assign<&ast::Variable::value>(ref<Expression>)> {};
   struct LetExpr
-      : rule<create<ast::LetExpr>(
-            kw<"let"> +
-            some(append<&ast::LetExpr::variables>(ref<Variable>), lit<",">) +
-            kw<"in"> + assign<&ast::LetExpr::body>(ref<Expression>))> {};
+      : rule<kw<"let"> +
+             some(append<&ast::LetExpr::variables>(ref<Variable>), lit<",">) +
+             kw<"in"> + assign<&ast::LetExpr::body>(ref<Expression>)> {};
 
   struct IfExpr
-      : rule<create<ast::IfExpr>(
-            kw<"if"> + assign<&ast::IfExpr::condition>(ref<Expression>) +
-            kw<"then"> + assign<&ast::IfExpr::thenExpr>(ref<Expression>) +
-            kw<"else"> + assign<&ast::IfExpr::elseExpr>(ref<Expression>))> {};
+      : rule<kw<"if"> + assign<&ast::IfExpr::condition>(ref<Expression>) +
+             kw<"then"> + assign<&ast::IfExpr::thenExpr>(ref<Expression>) +
+             kw<"else"> + assign<&ast::IfExpr::elseExpr>(ref<Expression>)> {};
 
   struct ErrorExpr
-      : rule<create<ast::ErrorExpr>(
-            kw<"error"> + assign<&ast::ErrorExpr::value>(ref<Expression>))> {};
+      : rule<kw<"error"> + assign<&ast::ErrorExpr::value>(ref<Expression>)> {};
 
   struct CatchFunction
-      : rule<create<ast::FunctionExpr>(
-            lit<"("> +
-            option(append<&ast::FunctionExpr::params>(
-                create<ast::Param>(assign<&ast::Param::name>(ref<ID>)))) +
-            lit<")"> + lit<"=>"> +
-            assign<&ast::FunctionExpr::body>(ref<Expression>))> {};
+      : rule<lit<"("> +
+             option(append<&ast::FunctionExpr::params>(
+                 create<ast::Param>(assign<&ast::Param::name>(ref<ID>)))) +
+             lit<")"> + lit<"=>"> +
+             assign<&ast::FunctionExpr::body>(ref<Expression>)> {};
   struct TryExpr
-      : rule<create<ast::TryExpr>(
-            kw<"try"> + assign<&ast::TryExpr::protectedExpr>(ref<Expression>) +
-            option((kw<"otherwise"> +
-                    assign<&ast::TryExpr::otherwiseExpr>(ref<Expression>)) |
-                   (kw<"catch"> + assign<&ast::TryExpr::catchFunction>(
-                                      ref<CatchFunction>))))> {};
+      : rule<kw<"try"> + assign<&ast::TryExpr::protectedExpr>(ref<Expression>) +
+             option((kw<"otherwise"> +
+                     assign<&ast::TryExpr::otherwiseExpr>(ref<Expression>)) |
+                    (kw<"catch"> + assign<&ast::TryExpr::catchFunction>(
+                                       ref<CatchFunction>)))> {};
 
   struct Expression
       : rule<ref<CoalescingExpr> | ref<EachExpr> | ref<FunctionExpr> |
@@ -485,41 +454,36 @@ struct Powerquery : cursiv::GrammarSpec {
   // member's attribute value.
   struct AnyLiteral;
   struct RecordLiteral
-      : rule<create<ast::RecordExpr>(
-            lit<"["> +
-            many(append<&ast::RecordExpr::fields>(create<ast::Field>(
-                     assign<&ast::Field::name>(ref<FieldName>) + lit<"="> +
-                     assign<&ast::Field::value>(ref<AnyLiteral>))),
-                 lit<",">) +
-            lit<"]">)> {};
+      : rule<lit<"["> +
+             many(append<&ast::RecordExpr::fields>(create<ast::Field>(
+                      assign<&ast::Field::name>(ref<FieldName>) + lit<"="> +
+                      assign<&ast::Field::value>(ref<AnyLiteral>))),
+                  lit<",">) +
+             lit<"]">> {};
   struct ListLiteral
-      : rule<create<ast::ListExpr>(
-            lit<"{"> +
-            many(append<&ast::ListExpr::items>(create<ast::ListItem>(
-                     assign<&ast::ListItem::from>(ref<AnyLiteral>))),
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many(append<&ast::ListExpr::items>(create<ast::ListItem>(
+                      assign<&ast::ListItem::from>(ref<AnyLiteral>))),
+                  lit<",">) +
+             lit<"}">> {};
   struct AnyLiteral
       : rule<ref<RecordLiteral> | ref<ListLiteral> | ref<LogicalLit> |
              ref<NumberLit> | ref<TextLit> | ref<NullLit>> {};
 
   struct SectionMember
-      : rule<create<ast::SectionMember>(
-            option(
-                assign<&ast::SectionMember::attributes>(ref<RecordLiteral>)) +
-            option(flag<&ast::SectionMember::shared>(kw<"shared">)) +
-            assign<&ast::SectionMember::name>(ref<ID>) + lit<"="> +
-            assign<&ast::SectionMember::value>(ref<Expression>) + lit<";">)> {};
+      : rule<option(
+                 assign<&ast::SectionMember::attributes>(ref<RecordLiteral>)) +
+             option(flag<&ast::SectionMember::shared>(kw<"shared">)) +
+             assign<&ast::SectionMember::name>(ref<ID>) + lit<"="> +
+             assign<&ast::SectionMember::value>(ref<Expression>) + lit<";">> {};
 
   struct Section
-      : rule<create<ast::Section>(
-            option(assign<&ast::Section::attributes>(ref<RecordLiteral>)) +
-            kw<"section"> + assign<&ast::Section::name>(ref<ID>) + lit<";"> +
-            many(append<&ast::Section::members>(ref<SectionMember>)))> {};
+      : rule<option(assign<&ast::Section::attributes>(ref<RecordLiteral>)) +
+             kw<"section"> + assign<&ast::Section::name>(ref<ID>) + lit<";"> +
+             many(append<&ast::Section::members>(ref<SectionMember>))> {};
 
-  struct Doc
-      : rule<create<ast::Doc>(assign<&ast::Doc::section>(ref<Section>) |
-                              assign<&ast::Doc::expr>(ref<Expression>))> {};
+  struct Doc : rule<assign<&ast::Doc::section>(ref<Section>) |
+                    assign<&ast::Doc::expr>(ref<Expression>)> {};
 
   using entry = Doc;
   using ignored = list<WS, LineComment, BlockComment>;

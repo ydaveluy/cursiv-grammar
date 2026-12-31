@@ -22,9 +22,11 @@ struct Pdn : cursiv::GrammarSpec {
   struct STRENGTH
       : terminal<some(cr<"!?">) | (lit<"("> + some(cr<"!?">) + lit<")">)> {};
   struct NUMBER : terminal<some(d) + lit<"."> + option(lit<"..">)> {};
-  struct SQUARE : terminal<some(d) | (cr<"a-h"> + cr<"1-8">)> {};
+  struct SQUARE
+      : terminal<(((cr<"1-9"> + option(d)) | (lit<"0"> + cr<"1-9">)) + !d) |
+                 (cr<"a-h"> + cr<"1-8">)> {};
   struct ALPHAMOVE : terminal<cr<"a-h"> + cr<"1-8"> + cr<"a-h"> + cr<"1-8">> {};
-  struct TEXT : terminal<cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9_">)> {};
+  struct TEXT : terminal<cr<"A-Z"> + many(w)> {};
   struct STRING
       : terminal<as<interior>(
             lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) + lit<"\"">)> {
@@ -41,13 +43,11 @@ struct Pdn : cursiv::GrammarSpec {
       as<ast::Outcome::Draw>(lit<"1/2-1/2">) | ref<WHITE_WIN> | ref<BLACK_WIN> |
       as<ast::Outcome::Unknown>(lit<"*">) | ref<WHITE_WIN2> | ref<DRAW2> |
       ref<BLACK_WIN2> | ref<DOUBLE_FORFEIT>;
-  static constexpr auto outcome_marker =
-      lit<"1/2-1/2"> | ref<WHITE_WIN> | ref<BLACK_WIN> | lit<"*"> |
-      ref<WHITE_WIN2> | ref<DRAW2> | ref<BLACK_WIN2> | ref<DOUBLE_FORFEIT>;
 
   struct Tag : rule<lit<"["> + assign<&ast::Tag::name>(ref<TEXT>) +
                     assign<&ast::Tag::value>(ref<STRING>) + lit<"]">> {};
-  struct Normal : rule<as<std::string_view>(!outcome_marker + ref<SQUARE> +
+  // Only 1-1 is both a result and a pair of legal square numbers.
+  struct Normal : rule<as<std::string_view>(!ref<DRAW2> + ref<SQUARE> +
                                             lit<"-"> + ref<SQUARE>)> {};
   struct Capture
       : rule<as<std::string_view>(ref<SQUARE> + some(cr<"x:"> + ref<SQUARE>))> {
@@ -74,13 +74,11 @@ struct Pdn : cursiv::GrammarSpec {
                                      ref<ALPHAMOVE> | lit<"..."> | lit<"("> |
                                      ref<COMMENT> | ref<SETUP> | ref<NAG>;
   struct Game
-      : rule<create<ast::Game> +
-             ((some(append<&ast::Game::tags>(ref<Tag>)) + !lit<"["> +
+      : rule<((some(append<&ast::Game::tags>(ref<Tag>)) + !lit<"["> +
                many(append<&ast::Game::items>(ref<Item>)) + !item_start) |
               (some(append<&ast::Game::items>(ref<Item>)) + !item_start)) +
              many(append<&ast::Game::results>(outcome))> {};
-  struct Document : rule<create<ast::Document> +
-                         many(append<&ast::Document::games>(ref<Game>))> {};
+  struct Document : rule<many(append<&ast::Document::games>(ref<Game>))> {};
 
   using entry = Document;
   using ignored = WS;

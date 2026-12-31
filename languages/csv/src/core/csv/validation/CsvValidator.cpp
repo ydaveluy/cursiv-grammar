@@ -3,22 +3,18 @@
 #include <memory>
 
 #include "csv/CoreServices.hpp"
-#include "cursiv/syntax-tree/AstNode.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
 
 namespace csv {
 
 void CsvValidator::checkRowFieldCount(
-    const ast::Row& row, cursiv::ValidationAcceptor& accept) const {
-  if (row.parent == nullptr ||
-      row.parent->type != &cursiv::kAstTypeTag<ast::Doc>)
-    return;
-  const auto& doc = *static_cast<const ast::Doc*>(row.parent);
-  if (doc.rows.empty() || &row == doc.rows[0]) return;
-  if (row.fields.size() != doc.rows[0]->fields.size())
-    accept.warning(row,
-                   "Row has a different number of fields than the "
-                   "first row.");
+    const ast::Doc& doc, cursiv::ValidationAcceptor& accept) const {
+  if (doc.rows.empty() || !doc.rows.front()) return;
+  const auto count = doc.rows.front()->fields.size();
+  for (const auto* row : doc.rows)
+    if (row && row->fields.size() != count)
+      accept.warning(*row,
+                     "Row has a different number of fields than the first row.");
 }
 
 void register_validation_checks(CsvCoreServices& services) {

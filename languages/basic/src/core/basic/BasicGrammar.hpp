@@ -3,7 +3,6 @@
 // is simply wherever the next line number can start.
 #pragma once
 
-#include <cstdint>
 #include <string_view>
 
 #include "basic/ast.hpp"
@@ -16,6 +15,12 @@ inline constexpr auto unquote = [](std::string_view t) {
 };
 
 inline constexpr auto drop_rem = [](std::string_view t) { return t.substr(3); };
+
+// `010` and `10` name the same line.
+inline constexpr auto line_number = [](std::string_view t) {
+  const auto first = t.find_first_not_of('0');
+  return t.substr(first == std::string_view::npos ? t.size() - 1 : first);
+};
 
 struct Basic : cursiv::GrammarSpec {
   static constexpr bool case_insensitive = true;
@@ -36,12 +41,14 @@ struct Basic : cursiv::GrammarSpec {
 
   struct IDENT : terminal<cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9">)> {};
 
-  struct LINENUMBER : terminal<as<std::int64_t>(some(d))> {};
+  // Line numbers use the normalized spelling of an integer token.
+  struct NUMBER : terminal<as<double>(some(d))> {};
+  static constexpr auto LineNumber = as<line_number>(ref<NUMBER>);
   static constexpr auto Exponent = cr<"Ee"> + option(cr<R"(+\-)">) + some(d);
-  struct NUMBER : terminal<as<double>(some(d) + many(Exponent))> {};
   struct FLOAT : terminal<as<double>(
-                     ((some(d) + lit<"."> + many(d)) | (lit<"."> + some(d))) +
-                     many(Exponent))> {};
+                     (((some(d) + lit<"."> + many(d)) | (lit<"."> + some(d))) +
+                      many(Exponent)) |
+                     (some(d) + some(Exponent)))> {};
 
   static constexpr auto Suffix = as<ast::VarSuffix::dollar>(lit<"$">) |
                                  as<ast::VarSuffix::percent>(lit<"%">);
@@ -114,46 +121,38 @@ struct Basic : cursiv::GrammarSpec {
   struct Statement;
 
   struct Subscript
-      : rule<create<ast::Subscript>(
-            ref<LPAREN> +
-            some(append<&ast::Subscript::args>(ref<Expression>), ref<COMMA>) +
-            ref<RPAREN>)> {};
+      : rule<ref<LPAREN> +
+             some(append<&ast::Subscript::args>(ref<Expression>), ref<COMMA>) +
+             ref<RPAREN>> {};
 
-  struct VarRef : rule<create<ast::VarRef>(
-                      assign<&ast::VarRef::name>(ref<IDENT>) +
-                      option(assign<&ast::VarRef::suffix>(Suffix)) +
-                      many(append<&ast::VarRef::subscripts>(ref<Subscript>)))> {
+  struct VarRef : rule<assign<&ast::VarRef::name>(ref<IDENT>) +
+                       option(assign<&ast::VarRef::suffix>(Suffix)) +
+                       many(append<&ast::VarRef::subscripts>(ref<Subscript>))> {
   };
 
   struct NumberLit
-      : rule<create<ast::NumberLit>(
-            option(flag<&ast::NumberLit::negative>(lit<"-">) | lit<"+">) +
-            assign<&ast::NumberLit::value>(ref<NUMBER> | ref<FLOAT>))> {};
+      : rule<option(flag<&ast::NumberLit::negative>(lit<"-">) | lit<"+">) +
+             assign<&ast::NumberLit::value>(ref<NUMBER> | ref<FLOAT>)> {};
 
   struct StringLit : rule<assign<&ast::StringLit::value>(ref<STRINGLITERAL>)> {
   };
 
   struct FuncCall
-      : rule<create<ast::FuncCall>(
-                 assign<&ast::FuncCall::kind>(Func1) + ref<LPAREN> +
-                 append<&ast::FuncCall::args>(ref<Expression>) + ref<RPAREN>) |
-             create<ast::FuncCall>(
-                 assign<&ast::FuncCall::kind>(Func2) + ref<LPAREN> +
-                 append<&ast::FuncCall::args>(ref<Expression>) + ref<COMMA> +
-                 append<&ast::FuncCall::args>(ref<Expression>) + ref<RPAREN>) |
-             create<ast::FuncCall>(
-                 assign<&ast::FuncCall::kind>(ref<MID>) + ref<LPAREN> +
-                 append<&ast::FuncCall::args>(ref<Expression>) + ref<COMMA> +
-                 append<&ast::FuncCall::args>(ref<Expression>) + ref<COMMA> +
-                 append<&ast::FuncCall::args>(ref<Expression>) + ref<RPAREN>)> {
-  };
+      : rule<(assign<&ast::FuncCall::kind>(Func1) + ref<LPAREN> +
+              append<&ast::FuncCall::args>(ref<Expression>) + ref<RPAREN>) |
+             (assign<&ast::FuncCall::kind>(Func2) + ref<LPAREN> +
+              append<&ast::FuncCall::args>(ref<Expression>) + ref<COMMA> +
+              append<&ast::FuncCall::args>(ref<Expression>) + ref<RPAREN>) |
+             (assign<&ast::FuncCall::kind>(ref<MID>) + ref<LPAREN> +
+              append<&ast::FuncCall::args>(ref<Expression>) + ref<COMMA> +
+              append<&ast::FuncCall::args>(ref<Expression>) + ref<COMMA> +
+              append<&ast::FuncCall::args>(ref<Expression>) + ref<RPAREN>)> {};
 
   struct FN : terminal<ikw<"FN">> {};
   struct FnCall
-      : rule<create<ast::FnCall>(
-            ref<FN> + assign<&ast::FnCall::name>(ref<IDENT>) +
-            option(assign<&ast::FnCall::suffix>(Suffix)) + ref<LPAREN> +
-            assign<&ast::FnCall::arg>(ref<Expression>) + ref<RPAREN>)> {};
+      : rule<ref<FN> + assign<&ast::FnCall::name>(ref<IDENT>) +
+             option(assign<&ast::FnCall::suffix>(Suffix)) + ref<LPAREN> +
+             assign<&ast::FnCall::arg>(ref<Expression>) + ref<RPAREN>> {};
 
   struct Prim
       : rule<ref<StringLit> | ref<NumberLit> | ref<FnCall> | ref<FuncCall> |
@@ -162,15 +161,12 @@ struct Basic : cursiv::GrammarSpec {
   struct NOTKW : terminal<ikw<"NOT">> {};
   // Each prefix wraps a `UnaryExpr` only where it is actually written, so a
   // plain primary reads back as itself rather than through an empty wrapper.
-  struct SignPrim : rule<create<ast::UnaryExpr>(
-                             flag<&ast::UnaryExpr::negative>(lit<"-">) +
-                             assign<&ast::UnaryExpr::operand>(ref<Prim>)) |
+  struct SignPrim : rule<(flag<&ast::UnaryExpr::negative>(lit<"-">) +
+                          assign<&ast::UnaryExpr::operand>(ref<Prim>)) |
                          (lit<"+"> + ref<Prim>) | ref<Prim>> {};
-  struct SignedPrim
-      : rule<create<ast::UnaryExpr>(
-                 flag<&ast::UnaryExpr::logicalNot>(ref<NOTKW>) +
-                 assign<&ast::UnaryExpr::operand>(ref<SignPrim>)) |
-             ref<SignPrim>> {};
+  struct SignedPrim : rule<(flag<&ast::UnaryExpr::logicalNot>(ref<NOTKW>) +
+                            assign<&ast::UnaryExpr::operand>(ref<SignPrim>)) |
+                           ref<SignPrim>> {};
 
   static constexpr auto Ladder = levels(left(OpPow),          //
                                         left(OpMulDiv),       //
@@ -195,7 +191,7 @@ struct Basic : cursiv::GrammarSpec {
   struct TOKW : terminal<lit<"TO">> {};
   // It may touch the number after it, as in `9STEP3`.
   struct STEPKW : terminal<ikw<"STEP"> | lit<"STEP", &d>> {};
-  struct STEPNUMBER : terminal<lit<"STEP"> + ref<NUMBER>> {};
+  struct STEPNUMBER : terminal<lit<"STEP"> + ref<NUMBER> + many(Exponent)> {};
   struct INPUTKW : terminal<ikw<"INPUT">> {};
   struct DIMKW : terminal<ikw<"DIM">> {};
   struct ONKW : terminal<ikw<"ON">> {};
@@ -234,8 +230,7 @@ struct Basic : cursiv::GrammarSpec {
       as<ast::SimpleKind::return_>(ikw<"RETURN">) |
       as<ast::SimpleKind::restore>(ikw<"RESTORE">);
 
-  struct SimpleStmt : rule<create<ast::SimpleStmt>(
-                          assign<&ast::SimpleStmt::kind>(SimpleKw))> {};
+  struct SimpleStmt : rule<assign<&ast::SimpleStmt::kind>(SimpleKw)> {};
 
   // Statements that are one keyword and a small run of expressions.
   // `PR#` / `IN#` end on `#`, not a word-class byte, so `ikw<>` states no
@@ -247,87 +242,64 @@ struct Basic : cursiv::GrammarSpec {
 
   struct ArgStmt
       : rule<
-            create<ast::ArgStmt>(assign<&ast::ArgStmt::kind>(
-                                     as<ast::ArgKind::plot>(ikw<"PLOT">) |
-                                     as<ast::ArgKind::poke>(ikw<"POKE">)) +
-                                 append<&ast::ArgStmt::args>(ref<Expression>) +
-                                 ref<COMMA> +
-                                 append<&ast::ArgStmt::args>(ref<Expression>)) |
-            create<ast::ArgStmt>(assign<&ast::ArgStmt::kind>(Arg1) +
-                                 append<&ast::ArgStmt::args>(ref<Expression>)) |
-            create<ast::ArgStmt>(assign<&ast::ArgStmt::kind>(
-                                     as<ast::ArgKind::himem>(ikw<"HIMEM">) |
-                                     as<ast::ArgKind::lomem>(ikw<"LOMEM">)) +
-                                 ref<COLONTOK> +
-                                 append<&ast::ArgStmt::args>(ref<Expression>)) |
-            create<ast::ArgStmt>(assign<&ast::ArgStmt::kind>(
-                                     as<ast::ArgKind::tab_>(ikw<"TAB">)) +
-                                 ref<LPAREN> +
-                                 append<&ast::ArgStmt::args>(ref<Expression>) +
-                                 ref<RPAREN>) |
-            create<ast::ArgStmt>(assign<&ast::ArgStmt::kind>(
-                                     as<ast::ArgKind::speed>(ikw<"SPEED">) |
-                                     as<ast::ArgKind::rot>(ikw<"ROT">) |
-                                     as<ast::ArgKind::scale>(ikw<"SCALE">) |
-                                     as<ast::ArgKind::color>(ikw<"COLOR">) |
-                                     as<ast::ArgKind::hcolor>(ikw<"HCOLOR">)) +
-                                 ref<EQTOK> +
-                                 append<&ast::ArgStmt::args>(ref<Expression>)) |
-            create<ast::ArgStmt>(
-                assign<&ast::ArgStmt::kind>(
-                    as<ast::ArgKind::hlin>(ikw<"HLIN">) |
-                    as<ast::ArgKind::vlin>(ikw<"VLIN">)) +
-                append<&ast::ArgStmt::args>(ref<Expression>) + ref<COMMA> +
-                append<&ast::ArgStmt::args>(ref<Expression>) + ref<ATKW> +
-                append<&ast::ArgStmt::args>(ref<Expression>)) |
-            create<ast::ArgStmt>(assign<&ast::ArgStmt::kind>(
-                                     as<ast::ArgKind::prnumber>(ikw<"PR#">) |
-                                     as<ast::ArgKind::innumber>(ikw<"IN#">)) +
-                                 append<&ast::ArgStmt::args>(ref<NumberLit>)) |
-            create<ast::ArgStmt>(assign<&ast::ArgStmt::kind>(
-                                     as<ast::ArgKind::ampersand>(lit<"&">)) +
-                                 append<&ast::ArgStmt::args>(ref<Expression>)) |
-            create<ast::ArgStmt>(
-                assign<&ast::ArgStmt::kind>(
-                    as<ast::ArgKind::get>(ikw<"GET">) |
-                    as<ast::ArgKind::call>(ikw<"CALL">)) +
-                some(append<&ast::ArgStmt::args>(ref<Expression>),
-                     ref<COMMA>)) |
-            create<ast::ArgStmt>(
-                assign<&ast::ArgStmt::kind>(
-                    as<ast::ArgKind::wait>(ikw<"WAIT">)) +
-                append<&ast::ArgStmt::args>(ref<Expression>) + ref<COMMA> +
-                append<&ast::ArgStmt::args>(ref<Expression>) +
-                option(ref<COMMA> +
-                       append<&ast::ArgStmt::args>(ref<Expression>))) |
-            create<ast::ArgStmt>(
-                assign<&ast::ArgStmt::kind>(
-                    as<ast::ArgKind::xdraw>(ikw<"XDRAW">) |
-                    as<ast::ArgKind::draw>(ikw<"DRAW">)) +
-                append<&ast::ArgStmt::args>(ref<Expression>) +
-                option(ref<ATKW> +
-                       append<&ast::ArgStmt::args>(ref<Expression>) +
-                       ref<COMMA> +
-                       append<&ast::ArgStmt::args>(ref<Expression>))) |
-            create<ast::ArgStmt>(
-                assign<&ast::ArgStmt::kind>(
-                    as<ast::ArgKind::list_>(ikw<"LIST">)) +
-                option(append<&ast::ArgStmt::args>(ref<Expression>))) |
-            create<ast::ArgStmt>(
-                assign<&ast::ArgStmt::kind>(
-                    as<ast::ArgKind::pop_>(ikw<"POP">)) +
-                option(append<&ast::ArgStmt::args>(ref<Expression>) +
-                       ref<COMMA> +
-                       append<&ast::ArgStmt::args>(ref<Expression>)))> {};
+            (assign<&ast::ArgStmt::kind>(as<ast::ArgKind::plot>(ikw<"PLOT">) |
+                                         as<ast::ArgKind::poke>(ikw<"POKE">)) +
+             append<&ast::ArgStmt::args>(ref<Expression>) + ref<COMMA> +
+             append<&ast::ArgStmt::args>(ref<Expression>)) |
+            (assign<&ast::ArgStmt::kind>(Arg1) +
+             append<&ast::ArgStmt::args>(ref<Expression>)) |
+            (assign<&ast::ArgStmt::kind>(
+                 as<ast::ArgKind::himem>(ikw<"HIMEM">) |
+                 as<ast::ArgKind::lomem>(ikw<"LOMEM">)) +
+             ref<COLONTOK> + append<&ast::ArgStmt::args>(ref<Expression>)) |
+            (assign<&ast::ArgStmt::kind>(as<ast::ArgKind::tab_>(ikw<"TAB">)) +
+             ref<LPAREN> + append<&ast::ArgStmt::args>(ref<Expression>) +
+             ref<RPAREN>) |
+            (assign<&ast::ArgStmt::kind>(
+                 as<ast::ArgKind::speed>(ikw<"SPEED">) |
+                 as<ast::ArgKind::rot>(ikw<"ROT">) |
+                 as<ast::ArgKind::scale>(ikw<"SCALE">) |
+                 as<ast::ArgKind::color>(ikw<"COLOR">) |
+                 as<ast::ArgKind::hcolor>(ikw<"HCOLOR">)) +
+             ref<EQTOK> + append<&ast::ArgStmt::args>(ref<Expression>)) |
+            (assign<&ast::ArgStmt::kind>(as<ast::ArgKind::hlin>(ikw<"HLIN">) |
+                                         as<ast::ArgKind::vlin>(ikw<"VLIN">)) +
+             append<&ast::ArgStmt::args>(ref<Expression>) + ref<COMMA> +
+             append<&ast::ArgStmt::args>(ref<Expression>) + ref<ATKW> +
+             append<&ast::ArgStmt::args>(ref<Expression>)) |
+            (assign<&ast::ArgStmt::kind>(
+                 as<ast::ArgKind::prnumber>(ikw<"PR#">) |
+                 as<ast::ArgKind::innumber>(ikw<"IN#">)) +
+             append<&ast::ArgStmt::args>(ref<NumberLit>)) |
+            (assign<&ast::ArgStmt::kind>(
+                 as<ast::ArgKind::ampersand>(lit<"&">)) +
+             append<&ast::ArgStmt::args>(ref<Expression>)) |
+            (assign<&ast::ArgStmt::kind>(as<ast::ArgKind::get>(ikw<"GET">) |
+                                         as<ast::ArgKind::call>(ikw<"CALL">)) +
+             some(append<&ast::ArgStmt::args>(ref<Expression>), ref<COMMA>)) |
+            (assign<&ast::ArgStmt::kind>(as<ast::ArgKind::wait>(ikw<"WAIT">)) +
+             append<&ast::ArgStmt::args>(ref<Expression>) + ref<COMMA> +
+             append<&ast::ArgStmt::args>(ref<Expression>) +
+             option(ref<COMMA> +
+                    append<&ast::ArgStmt::args>(ref<Expression>))) |
+            (assign<&ast::ArgStmt::kind>(as<ast::ArgKind::xdraw>(ikw<"XDRAW">) |
+                                         as<ast::ArgKind::draw>(ikw<"DRAW">)) +
+             append<&ast::ArgStmt::args>(ref<Expression>) +
+             option(ref<ATKW> + append<&ast::ArgStmt::args>(ref<Expression>) +
+                    ref<COMMA> +
+                    append<&ast::ArgStmt::args>(ref<Expression>))) |
+            (assign<&ast::ArgStmt::kind>(as<ast::ArgKind::list_>(ikw<"LIST">)) +
+             option(append<&ast::ArgStmt::args>(ref<Expression>))) |
+            (assign<&ast::ArgStmt::kind>(as<ast::ArgKind::pop_>(ikw<"POP">)) +
+             option(append<&ast::ArgStmt::args>(ref<Expression>) + ref<COMMA> +
+                    append<&ast::ArgStmt::args>(ref<Expression>)))> {};
 
   struct PlotPath
       : rule<create<ast::PlotPath>(
-            (flag<&ast::PlotPath::vertical>(ref<VPLOTKW>) |
-             ref<HPLOTKW>)+option(append<&ast::PlotPath::
-                                             coords>(ref<Expression>) +
-                                  ref<COMMA> +
-                                  append<&ast::PlotPath::coords>(
-                                      ref<Expression>)) +
+            (flag<&ast::PlotPath::vertical>(ref<VPLOTKW>) | (ref<HPLOTKW>)) +
+            option(append<&ast::PlotPath::coords>(ref<Expression>) +
+                   ref<COMMA> +
+                   append<&ast::PlotPath::coords>(ref<Expression>)) +
             many(ref<TOKW> + append<&ast::PlotPath::coords>(ref<Expression>) +
                  ref<COMMA> +
                  append<&ast::PlotPath::coords>(ref<Expression>)))> {};
@@ -337,23 +309,19 @@ struct Basic : cursiv::GrammarSpec {
              create<ast::Comment>(ref<REM>)> {};
 
   struct AssignStmt
-      : rule<create<ast::AssignStmt>(
-            option(flag<&ast::AssignStmt::explicitLet>(ref<LETKW>)) +
-            assign<&ast::AssignStmt::target>(ref<VarRef>) + ref<EQTOK> +
-            some(append<&ast::AssignStmt::values>(ref<Expression>),
-                 ref<COMMA>))> {};
+      : rule<option(flag<&ast::AssignStmt::explicitLet>(ref<LETKW>)) +
+             assign<&ast::AssignStmt::target>(ref<VarRef>) + ref<EQTOK> +
+             some(append<&ast::AssignStmt::values>(ref<Expression>),
+                  ref<COMMA>)> {};
 
   // What starts no item right after a string to print: a keyword or a sign.
   struct NOITEM
-      : terminal<ikw<"PRINT"> | ikw<"INPUT"> | ikw<"LET"> | ikw<"DIM"> |
-                 ikw<"IF"> | ikw<"THEN"> | ikw<"ELSE"> | ikw<"GOTO"> |
-                 ikw<"GOSUB"> | ikw<"RETURN"> | ikw<"FOR"> | ikw<"TO"> |
-                 ikw<"STEP"> | ikw<"NEXT"> | ikw<"ON"> | ikw<"READ"> |
-                 ikw<"DATA"> | ikw<"RESTORE"> | ikw<"DEF"> | ikw<"END"> |
-                 ikw<"STOP"> | ikw<"RUN"> | ikw<"REM"> | ikw<"CLS"> |
-                 ikw<"CLEAR"> | ikw<"LIST"> | ikw<"LOAD"> | ikw<"SAVE"> |
-                 ikw<"CALL"> | ikw<"POKE"> | ikw<"WAIT"> | ikw<"GET"> |
-                 ikw<"COLOR"> | ikw<"DRAW"> | cr<"+-">> {};
+      : terminal<ikw<"PRINT", "INPUT", "LET", "DIM", "IF", "THEN", "ELSE",
+                     "GOTO", "GOSUB", "RETURN", "FOR", "TO", "STEP", "NEXT",
+                     "ON", "READ", "DATA", "RESTORE", "DEF", "END", "STOP",
+                     "RUN", "REM", "CLS", "CLEAR", "LIST", "LOAD", "SAVE",
+                     "CALL", "POKE", "WAIT", "GET", "COLOR", "DRAW"> |
+                 cr<"+-">> {};
   template <auto Start>
   static constexpr auto Item =
       append<&ast::PrintStmt::items>(
@@ -371,101 +339,87 @@ struct Basic : cursiv::GrammarSpec {
       append<&ast::PrintStmt::items>(Start + !ref<STRINGLITERAL>);
   static constexpr auto SeparatedItem = create<ast::PrintItem>(
       assign<&ast::PrintItem::separator>(ref<COMMA> | ref<SEMICOLON>));
-  struct PrintStmt : rule<create<ast::PrintStmt>(
-                         (ref<PRINTKW> |
-                          ref<QUESTIONKW>)+PrintItems<create<ast::PrintItem>> +
-                         many(PrintItems<SeparatedItem>))> {};
+  struct PrintStmt : rule<(ref<PRINTKW> |
+                           ref<QUESTIONKW>)+PrintItems<create<ast::PrintItem>> +
+                          many(PrintItems<SeparatedItem>)> {};
 
   struct InputStmt
-      : rule<create<ast::InputStmt>(
-            ref<INPUTKW> +
-            option(assign<&ast::InputStmt::prompt>(ref<STRINGLITERAL>) +
-                   (ref<COMMA> | ref<SEMICOLON>)) +
-            some(append<&ast::InputStmt::vars>(ref<VarRef>), ref<COMMA>))> {};
+      : rule<ref<INPUTKW> +
+             option(assign<&ast::InputStmt::prompt>(ref<STRINGLITERAL>) +
+                    (ref<COMMA> | ref<SEMICOLON>)) +
+             some(append<&ast::InputStmt::vars>(ref<VarRef>), ref<COMMA>)> {};
 
   struct ReadStmt
-      : rule<create<ast::ReadStmt>(
-            ref<READKW> +
-            some(append<&ast::ReadStmt::vars>(ref<VarRef>), ref<COMMA>))> {};
+      : rule<ref<READKW> +
+             some(append<&ast::ReadStmt::vars>(ref<VarRef>), ref<COMMA>)> {};
 
   struct DimStmt
-      : rule<create<ast::DimStmt>(
-            ref<DIMKW> +
-            some(append<&ast::DimStmt::vars>(ref<VarRef>), ref<COMMA>))> {};
+      : rule<ref<DIMKW> +
+             some(append<&ast::DimStmt::vars>(ref<VarRef>), ref<COMMA>)> {};
 
   struct StoreStmt
-      : rule<create<ast::StoreStmt>(
-            ref<STOREKW> + assign<&ast::StoreStmt::var>(ref<VarRef>))> {};
+      : rule<ref<STOREKW> + assign<&ast::StoreStmt::var>(ref<VarRef>)> {};
 
   struct RecallStmt
-      : rule<create<ast::RecallStmt>(
-            ref<RECALLKW> + assign<&ast::RecallStmt::var>(ref<VarRef>))> {};
+      : rule<ref<RECALLKW> + assign<&ast::RecallStmt::var>(ref<VarRef>)> {};
 
   struct DataStmt
-      : rule<create<ast::DataStmt>(
-            ref<DATAKW> + append<&ast::DataStmt::values>(ref<Datum>) +
-            many(ref<COMMA> +
-                 option(append<&ast::DataStmt::values>(ref<Datum>))))> {};
+      : rule<ref<DATAKW> + append<&ast::DataStmt::values>(ref<Datum>) +
+             many(ref<COMMA> +
+                  option(append<&ast::DataStmt::values>(ref<Datum>)))> {};
 
   struct DefStmt
-      : rule<create<ast::DefStmt>(
-            ref<DEFKW> + option(flag<&ast::DefStmt::explicitFn>(ref<FN>)) +
-            assign<&ast::DefStmt::name>(ref<IDENT>) +
-            option(assign<&ast::DefStmt::nameSuffix>(Suffix)) + ref<LPAREN> +
-            assign<&ast::DefStmt::param>(ref<IDENT>) +
-            option(assign<&ast::DefStmt::paramSuffix>(Suffix)) + ref<RPAREN> +
-            ref<EQTOK> + assign<&ast::DefStmt::body>(ref<Expression>))> {};
+      : rule<ref<DEFKW> + option(flag<&ast::DefStmt::explicitFn>(ref<FN>)) +
+             assign<&ast::DefStmt::name>(ref<IDENT>) +
+             option(assign<&ast::DefStmt::nameSuffix>(Suffix)) + ref<LPAREN> +
+             assign<&ast::DefStmt::param>(ref<IDENT>) +
+             option(assign<&ast::DefStmt::paramSuffix>(Suffix)) + ref<RPAREN> +
+             ref<EQTOK> + assign<&ast::DefStmt::body>(ref<Expression>)> {};
 
-  struct OnErrStmt : rule<create<ast::OnErrStmt>(
-                         ref<ONERRKW> + ref<GOTOKW> +
-                         assign<&ast::OnErrStmt::target>(ref<LINENUMBER>))> {};
+  struct OnErrStmt : rule<ref<ONERRKW> + ref<GOTOKW> +
+                          assign<&ast::OnErrStmt::target>(LineNumber)> {};
 
   struct GotoStmt
-      : rule<create<ast::GotoStmt>(
-            ref<GOTOKW> + assign<&ast::GotoStmt::target>(ref<LINENUMBER>))> {};
+      : rule<ref<GOTOKW> + assign<&ast::GotoStmt::target>(LineNumber)> {};
 
-  struct GosubStmt
-      : rule<create<ast::GosubStmt>(
-            ref<GOSUBKW> + assign<&ast::GosubStmt::target>(ref<Expression>))> {
+  struct GosubStmt : rule<ref<GOSUBKW> +
+                          (assign<&ast::GosubStmt::line>(LineNumber) |
+                           assign<&ast::GosubStmt::target>(ref<Expression>))> {
   };
 
   struct OnGotoStmt
-      : rule<create<ast::OnGotoStmt>(
-            ref<ONKW> + assign<&ast::OnGotoStmt::selector>(ref<Expression>) +
-            ref<GOTOKW> +
-            some(append<&ast::OnGotoStmt::targets>(ref<LINENUMBER>),
-                 ref<COMMA>))> {};
+      : rule<ref<ONKW> + assign<&ast::OnGotoStmt::selector>(ref<Expression>) +
+             ref<GOTOKW> +
+             some(append<&ast::OnGotoStmt::targets>(LineNumber), ref<COMMA>)> {
+  };
 
   struct OnGosubStmt
-      : rule<create<ast::OnGosubStmt>(
-            ref<ONKW> + assign<&ast::OnGosubStmt::selector>(ref<Expression>) +
-            ref<GOSUBKW> +
-            some(append<&ast::OnGosubStmt::targets>(ref<LINENUMBER>),
-                 ref<COMMA>))> {};
+      : rule<ref<ONKW> + assign<&ast::OnGosubStmt::selector>(ref<Expression>) +
+             ref<GOSUBKW> +
+             some(append<&ast::OnGosubStmt::targets>(LineNumber), ref<COMMA>)> {
+  };
 
   // The optional trailing `statement NEXT var?` covers every document a
   // bare `FOR ... TO ...` header alone would: the shorter form is dropped
   // as redundant, never a shorter match.
   struct ForStmt
-      : rule<create<ast::ForStmt>(
-            ref<FORKW> + assign<&ast::ForStmt::var>(ref<VarRef>) + ref<EQTOK> +
-            assign<&ast::ForStmt::from>(ref<Expression>) + ref<TOKW> +
-            assign<&ast::ForStmt::to>(ref<Expression>) +
-            option(ref<STEPKW> + assign<&ast::ForStmt::step>(ref<Expression>)) +
-            option(!ref<STEPNUMBER> +
-                   assign<&ast::ForStmt::body>(ref<Statement>) + ref<NEXTKW> +
-                   option(assign<&ast::ForStmt::nextVar>(ref<VarRef>))))> {};
+      : rule<ref<FORKW> + assign<&ast::ForStmt::var>(ref<VarRef>) + ref<EQTOK> +
+             assign<&ast::ForStmt::from>(ref<Expression>) + ref<TOKW> +
+             assign<&ast::ForStmt::to>(ref<Expression>) +
+             option(ref<STEPKW> +
+                    assign<&ast::ForStmt::step>(ref<Expression>)) +
+             option(!ref<STEPNUMBER> +
+                    assign<&ast::ForStmt::body>(ref<Statement>) + ref<NEXTKW> +
+                    option(assign<&ast::ForStmt::nextVar>(ref<VarRef>)))> {};
 
   struct NextStmt
-      : rule<create<ast::NextStmt>(
-            ref<NEXTKW> + option(some(append<&ast::NextStmt::vars>(ref<VarRef>),
-                                      ref<COMMA>)))> {};
+      : rule<ref<NEXTKW> +
+             many(append<&ast::NextStmt::vars>(ref<VarRef>), ref<COMMA>)> {};
 
-  struct IfStmt : rule<create<ast::IfStmt>(
-                      ref<IFKW> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-                      option(ref<THENKW>) +
-                      (assign<&ast::IfStmt::thenStmt>(ref<Statement>) |
-                       assign<&ast::IfStmt::thenLine>(ref<LINENUMBER>)))> {};
+  struct IfStmt : rule<ref<IFKW> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+                       option(ref<THENKW>) +
+                       (assign<&ast::IfStmt::thenStmt>(ref<Statement>) |
+                        assign<&ast::IfStmt::thenLine>(LineNumber))> {};
 
   struct Statement
       : rule<ref<PrintStmt> | ref<AssignStmt> | ref<IfStmt> | ref<ForStmt> |
@@ -478,20 +432,16 @@ struct Basic : cursiv::GrammarSpec {
   struct CommentItem : rule<assign<&ast::StmtItem::stmt>(ref<CommentStmt>)> {};
 
   struct AmprStmt
-      : rule<create<ast::StmtItem>(
-                 option(flag<&ast::StmtItem::ampersandPrefix>(ref<AMPERSAND>)) +
-                 assign<&ast::StmtItem::stmt>(ref<Statement>)) |
+      : rule<(option(flag<&ast::StmtItem::ampersandPrefix>(ref<AMPERSAND>)) +
+              assign<&ast::StmtItem::stmt>(ref<Statement>)) |
              ref<CommentItem>> {};
 
-  struct Line : rule<create<ast::Line>(
-                    assign<&ast::Line::number>(ref<LINENUMBER>) +
-                    ((append<&ast::Line::items>(ref<AmprStmt>) +
-                      many(ref<COLONTOK> +
-                           option(append<&ast::Line::items>(ref<AmprStmt>)))) |
-                     append<&ast::Line::items>(ref<CommentItem>)))> {};
+  struct Line : rule<assign<&ast::Line::name>(LineNumber) +
+                     append<&ast::Line::items>(ref<AmprStmt>) +
+                     many(ref<COLONTOK> +
+                          option(append<&ast::Line::items>(ref<AmprStmt>)))> {};
 
-  struct Program : rule<create<ast::Program>(
-                       some(append<&ast::Program::lines>(ref<Line>)))> {};
+  struct Program : rule<some(append<&ast::Program::lines>(ref<Line>))> {};
 
   using entry = Program;
   using ignored = WS;

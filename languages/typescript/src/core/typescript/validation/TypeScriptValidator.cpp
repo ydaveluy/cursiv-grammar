@@ -48,15 +48,16 @@ bool hardKeyword(std::string_view name) {
       "if",       "import",  "in",     "instanceof", "new",   "null",
       "return",   "super",   "switch", "this",       "throw", "true",
       "try",      "typeof",  "var",    "void",       "while", "with"};
+  if (name.find('\\') == name.npos)
+    return std::ranges::find(words, name) != std::end(words);
   for (const auto word : words)
     if (identifierIs(name, word)) return true;
   return false;
 }
-void checkHardName(const cursiv::AstNode& node, std::string_view name,
-                   cursiv::ValidationAcceptor& accept) {
-  if (hardKeyword(name))
-    accept.error(node, "A reserved word cannot be used as an identifier here.",
-                 "typescript.reserved-identifier");
+void reservedName(const cursiv::AstNode& node,
+                  cursiv::ValidationAcceptor& accept) {
+  accept.error(node, "A reserved word cannot be used as an identifier here.",
+               "typescript.reserved-identifier");
 }
 
 bool propertyName(const ast::Ident& node) {
@@ -73,14 +74,42 @@ bool propertyName(const ast::Ident& node) {
   return false;
 }
 
-// The same nearest-function/body boundaries as resource-name checks. These
-// callers own statement/binding names, never computed keys or export names.
+// Follow pattern elements and default targets, leaving keys and values alone.
+bool bindingTarget(const ast::Expr& expr) {
+  for (const cursiv::AstNode* n = &expr; n->parent; n = n->parent) {
+    const auto* p = n->parent;
+    if (const auto* d = cursiv::ast_cast<ast::Declarator>(p)) {
+      const auto* decl = cursiv::ast_cast<ast::VarDecl>(d->parent);
+      return d->id == n && decl && !decl->kind.empty();
+    }
+    if (const auto* param = cursiv::ast_cast<ast::Param>(p))
+      return param->pattern == n;
+    if (const auto* clause = cursiv::ast_cast<ast::CatchClause>(p))
+      return clause->param == n;
+    if (const auto* prop = cursiv::ast_cast<ast::Prop>(p)) {
+      if (prop->value != n) return false;
+    } else if (const auto* a = cursiv::ast_cast<ast::AssignExpr>(p)) {
+      if (a->target != n) return false;
+    } else if (!cursiv::ast_cast<ast::ArrayLit>(p)
+               && !cursiv::ast_cast<ast::ObjectLit>(p)
+               && !cursiv::ast_cast<ast::Spread>(p))
+      return false;
+  }
+  return false;
+}
+
 struct NameContext {
   bool generator = false;
   bool await = false;
+  const ast::Program* program = nullptr;
 };
+// The value of a field, an enum and a namespace start a context of their own.
 NameContext nameContext(const cursiv::AstNode& node) {
-  for (const auto* parent = node.parent; parent; parent = parent->parent) {
+  const auto* child = &node;
+  for (const auto* parent = node.parent; parent;
+       child = parent, parent = parent->parent) {
+    if (const auto* program = cursiv::ast_cast<ast::Program>(parent))
+      return {.program = program};
     if (const auto* function = cursiv::ast_cast<ast::FunctionDecl>(parent))
       return {function->isGenerator, function->isAsync};
     if (const auto* function = cursiv::ast_cast<ast::FunctionExpr>(parent)) {
@@ -92,8 +121,12 @@ NameContext nameContext(const cursiv::AstNode& node) {
     }
     if (const auto* arrow = cursiv::ast_cast<ast::ArrowFunctionExpr>(parent))
       return {false, arrow->isAsync};
-    if (const auto* member = cursiv::ast_cast<ast::ClassMember>(parent);
-        member && member->body) {
+    if (cursiv::ast_cast<ast::EnumDecl>(parent) ||
+        cursiv::ast_cast<ast::NamespaceDecl>(parent))
+      return {};
+    const auto* member = cursiv::ast_cast<ast::ClassMember>(parent);
+    if (member && member->value == child) return {};
+    if (member && member->body) {
       const bool staticBlock = member->isStatic() && !member->key &&
                                !member->isMethod && !member->isGetter &&
                                !member->isSetter;
@@ -105,10 +138,11 @@ NameContext nameContext(const cursiv::AstNode& node) {
 }
 void checkContextName(const cursiv::AstNode& node, std::string_view name,
                       cursiv::ValidationAcceptor& accept) {
-  checkHardName(node, name, accept);
+  if (hardKeyword(name)) reservedName(node, accept);
+  const bool await = identifierIs(name, "await");
+  if (!await && !identifierIs(name, "yield")) return;
   const auto context = nameContext(node);
-  if ((context.generator && identifierIs(name, "yield")) ||
-      (context.await && identifierIs(name, "await")))
+  if (await ? context.await : context.generator)
     accept.error(node,
                  "This binding or label name is reserved in the enclosing "
                  "function context.",
@@ -180,6 +214,32 @@ void TypeScriptValidator::checkIdentifierNames(
         identifierIs(identifier->name, "this"))
       return;
     name = identifier->name;
+    const bool await = identifierIs(name, "await");
+    if ((await || identifierIs(name, "yield")) && !bindingTarget(*identifier)) {
+      const auto context = nameContext(node);
+      const auto* prop = cursiv::ast_cast<ast::Prop>(node.parent);
+      const bool shorthand = prop && !prop->key;
+      if ((await ? context.await : context.generator)
+          || (await && !shorthand && context.program
+              && isModule(*context.program, accept.document())))
+        reservedName(node, accept);
+      return;
+    }
+  } else if (const auto* expr = cursiv::ast_cast<ast::Expr>(&node);
+             expr
+             && (cursiv::ast_cast<ast::ArrayLit>(node.parent)
+                 || cursiv::ast_cast<ast::Prop>(node.parent)
+                 || cursiv::ast_cast<ast::Spread>(node.parent)
+                 || cursiv::ast_cast<ast::AssignExpr>(node.parent))
+             && bindingTarget(*expr)) {
+    if (!cursiv::ast_cast<ast::Elision>(expr)
+        && !cursiv::ast_cast<ast::ArrayLit>(expr)
+        && !cursiv::ast_cast<ast::ObjectLit>(expr)
+        && !cursiv::ast_cast<ast::Spread>(expr)
+        && !cursiv::ast_cast<ast::AssignExpr>(expr))
+      accept.error(node, "Expected a binding name or a pattern.",
+                   "typescript.binding-pattern");
+    return;
   } else if (const auto* n = cursiv::ast_cast<ast::FunctionDecl>(&node))
     name = n->name;
   else if (const auto* n = cursiv::ast_cast<ast::FunctionExpr>(&node))
@@ -212,7 +272,19 @@ void TypeScriptValidator::checkIdentifierNames(
     return;
   // TypeRef/TypeQuery and exported/property names deliberately do not pass
   // here: native type references use allowReservedWords=true.
-  checkHardName(node, name, accept);
+  if (hardKeyword(name)) reservedName(node, accept);
+}
+
+void TypeScriptValidator::checkClassDecorators(
+    const ast::ClassDecl& declaration,
+    cursiv::ValidationAcceptor& accept) const {
+  if (declaration.decorators.empty()) return;
+  const auto* parent = cursiv::ast_cast<ast::ExportStmt>(declaration.parent);
+  if (parent && !parent->decorators.empty())
+    accept
+        .error(declaration, "Place all decorators on the same side of export.",
+               "typescript.decorator-position")
+        .property<&ast::ClassDecl::decorators>(0);
 }
 
 void TypeScriptValidator::checkLabel(const ast::LabeledStmt& node,
@@ -237,6 +309,27 @@ void TypeScriptValidator::checkImportEquals(
     const ast::ImportEqualsDecl& node,
     cursiv::ValidationAcceptor& accept) const {
   checkContextName(node, node.name, accept);
+}
+
+bool TypeScriptValidator::isModule(const ast::Program& program,
+                                   const cursiv::Document& document) const {
+  return _module.get(document.id, [&] {
+    return std::ranges::any_of(
+               program.body,
+               [](const auto* statement) {
+                 const auto* alias =
+                     cursiv::ast_cast<ast::ImportEqualsDecl>(statement);
+                 return cursiv::ast_cast<ast::ImportStmt>(statement)
+                        || cursiv::ast_cast<ast::ExportStmt>(statement)
+                        || (alias && !alias->source.empty());
+               })
+           || std::ranges::any_of(
+               document.parseResult.nodes(), [](const auto* node) {
+                 const auto* meta = cursiv::ast_cast<ast::MetaProperty>(node);
+                 return meta && meta->meta == "import"
+                        && meta->property == "meta";
+               });
+  });
 }
 
 void TypeScriptValidator::checkResources(
@@ -307,26 +400,8 @@ void TypeScriptValidator::checkResources(
            "typescript.using.empty");
     return;
   }
-  if (!contextFound && program) {
-    const auto& document = accept.document();
-    asyncContext = _module.get(document.id, [&] {
-      return std::ranges::any_of(
-                 program->body,
-                 [](const auto* statement) {
-                   const auto* alias =
-                       cursiv::ast_cast<ast::ImportEqualsDecl>(statement);
-                   return cursiv::ast_cast<ast::ImportStmt>(statement) ||
-                          cursiv::ast_cast<ast::ExportStmt>(statement) ||
-                          (alias && !alias->source.empty());
-                 }) ||
-             std::ranges::any_of(
-                 document.parseResult.nodes(), [](const auto* node) {
-                   const auto* meta = cursiv::ast_cast<ast::MetaProperty>(node);
-                   return meta && meta->meta == "import" &&
-                          meta->property == "meta";
-                 });
-    });
-  }
+  if (!contextFound && program)
+    asyncContext = isModule(*program, accept.document());
   const auto* forOf = cursiv::ast_cast<ast::ForOfStmt>(declaration.parent);
   const auto* forIn = cursiv::ast_cast<ast::ForInStmt>(declaration.parent);
   const auto* forClassic = cursiv::ast_cast<ast::ForStmt>(declaration.parent);
@@ -414,12 +489,11 @@ void TypeScriptValidator::checkResources(
 void register_validation_checks(TypeScriptCoreServices& services) {
   using V = TypeScriptValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry
-      ->registerChecks<&V::checkIdentifierNames, &V::checkObjectMembers,
-                       &V::checkInterfaceMembers, &V::checkResources,
-                       &V::checkLabel, &V::checkBreak, &V::checkContinue,
-                       &V::checkImportBinding, &V::checkImportEquals>(
-          *services.validator);
+  services.validationRegistry->registerChecks<
+      &V::checkIdentifierNames, &V::checkObjectMembers,
+      &V::checkInterfaceMembers, &V::checkClassDecorators, &V::checkResources,
+      &V::checkLabel, &V::checkBreak, &V::checkContinue, &V::checkImportBinding,
+      &V::checkImportEquals>(*services.validator);
 }
 
 }  // namespace typescript

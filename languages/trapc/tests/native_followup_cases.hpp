@@ -47,6 +47,8 @@ void run(const Language& language) {
        true},
       {"function-pointer", R"TC(int (*f)(int);)TC", true},
       {"designators", R"TC(struct S {int n;}; struct S x={.n=3};)TC", true},
+      {"trailing-comma", R"TC(int a[]={1,};)TC", true},
+      {"lone-comma", R"TC(int a[]={,};)TC", false},
   };
 
   for (const auto& test : cases) {

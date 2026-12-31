@@ -55,15 +55,13 @@ struct Icon : cursiv::GrammarSpec {
                  many(ContinuedString | StringEscape | cr<R"(^'\\\r\n)">) +
                  lit<"'">> {};
 
-  static constexpr auto idChar = cr<"a-zA-Z0-9_">;
+  static constexpr auto idChar = w;
   static constexpr auto word_boundary = idChar;
   static constexpr auto ReservedWord =
-      kw<"break"> | kw<"by"> | kw<"case"> | kw<"create"> | kw<"default"> |
-      kw<"do"> | kw<"else"> | kw<"end"> | kw<"every"> | kw<"fail"> |
-      kw<"global"> | kw<"if"> | kw<"initial"> | kw<"invocable"> | kw<"link"> |
-      kw<"local"> | kw<"next"> | kw<"not"> | kw<"of"> | kw<"procedure"> |
-      kw<"record"> | kw<"repeat"> | kw<"return"> | kw<"static"> |
-      kw<"suspend"> | kw<"then"> | kw<"to"> | kw<"until"> | kw<"while">;
+      kw<"break", "by", "case", "create", "default", "do", "else", "end",
+         "every", "fail", "global", "if", "initial", "invocable", "link",
+         "local", "next", "not", "of", "procedure", "record", "repeat",
+         "return", "static", "suspend", "then", "to", "until", "while">;
   struct ID : terminal<!ReservedWord + cr<"a-zA-Z_"> + many(idChar)> {};
   static constexpr auto LBrace = lit<"{"> | lit<"$(">;
   static constexpr auto RBrace = lit<"}"> | lit<"$)">;
@@ -109,17 +107,6 @@ struct Icon : cursiv::GrammarSpec {
   struct Expression;
   struct ControlExpr;
   struct MaybeExpression;
-  struct MaybeSubscript;
-  struct ToExpr;
-  struct InnerLadder;
-  struct Postfix;
-  struct Primary;
-  struct Subscript;
-  struct CaseClause;
-  struct Parameter;
-  struct LocalDecl;
-  struct Procedure;
-  struct Declaration;
 
   // Empty slots are explicit null nodes only when a comma was written.
   // Empty () and [] keep zero items.
@@ -149,8 +136,7 @@ struct Icon : cursiv::GrammarSpec {
             RBracket)> {};
 
   struct KeywordRef
-      : rule<create<ast::KeywordRef>(
-            lit<"&"> + assign<&ast::KeywordRef::name>(ref<ID> | kw<"fail">))> {
+      : rule<lit<"&"> + assign<&ast::KeywordRef::name>(ref<ID> | kw<"fail">)> {
   };
 
   struct NameRef : rule<assign<&ast::NameRef::name>(ref<ID>)> {};
@@ -170,17 +156,15 @@ struct Icon : cursiv::GrammarSpec {
              ref<IntLit> | ref<RealLit>> {};
 
   struct Subscript
-      : rule<create<ast::Subscript>(
-            assign<&ast::Subscript::index>(ref<Expression>) +
-            option(
-                assign<&ast::Subscript::op>(lit<"+:"> | lit<"-:"> | lit<":">) +
-                assign<&ast::Subscript::extent>(ref<Expression>)))> {};
+      : rule<assign<&ast::Subscript::index>(ref<Expression>) +
+             option(
+                 assign<&ast::Subscript::op>(lit<"+:"> | lit<"-:"> | lit<":">) +
+                 assign<&ast::Subscript::extent>(ref<Expression>))> {};
 
   struct MaybeExpression : rule<ref<Expression> | create<ast::NullExpr>> {};
   struct MaybeSubscript
       : rule<ref<Subscript> |
-             create<ast::Subscript>(
-                 assign<&ast::Subscript::index>(create<ast::NullExpr>))> {};
+             assign<&ast::Subscript::index>(create<ast::NullExpr>)> {};
   static constexpr auto SubscriptItems = option(
       (append<&ast::SubscriptExpr::subscripts>(ref<Subscript>) +
        many(lit<","> +
@@ -197,19 +181,19 @@ struct Icon : cursiv::GrammarSpec {
   // before it, so the chain folds left.
   struct Postfix
       : rule<ref<Primary> +
-             many(nest<ast::FieldAccess, &ast::FieldAccess::object>(
+             many(nest<&ast::FieldAccess::object>(
                       SameLine + lit<"."> +
                       assign<&ast::FieldAccess::field>(ref<ID>))  //
-                  | nest<ast::CallExpr, &ast::CallExpr::callee>(
+                  | nest<&ast::CallExpr::callee>(
                         SameLine + lit<"("> +
                         ExpressionItems<&ast::CallExpr::args, MaybeExpression> +
                         lit<")">)  //
-                  | nest<ast::BraceCallExpr, &ast::BraceCallExpr::callee>(
+                  | nest<&ast::BraceCallExpr::callee>(
                         SameLine + LBrace +
                         ExpressionItems<&ast::BraceCallExpr::args,
                                         MaybeExpression> +
                         RBrace)  //
-                  | nest<ast::SubscriptExpr, &ast::SubscriptExpr::object>(
+                  | nest<&ast::SubscriptExpr::object>(
                         SameLine + LBracket + SubscriptItems + RBracket)) +
              &(gap::line | !PostfixStart)> {};
 
@@ -229,7 +213,7 @@ struct Icon : cursiv::GrammarSpec {
   // left-associative chaining folds the same way a postfix does.
   struct ToExpr
       : rule<ref<InnerLadder> +
-             many(nest<ast::ToRangeExpr, &ast::ToRangeExpr::from>(
+             many(nest<&ast::ToRangeExpr::from>(
                  kw<"to"> + assign<&ast::ToRangeExpr::to>(ref<InnerLadder>) +
                  option(kw<"by"> +
                         assign<&ast::ToRangeExpr::by>(ref<InnerLadder>))))> {};
@@ -248,78 +232,61 @@ struct Icon : cursiv::GrammarSpec {
                              OpQuestion | OpAmp))> {};
 
   struct CaseClause
-      : rule<create<ast::CaseClause>(
-                 assign<&ast::CaseClause::test>(ref<Expression>) + lit<":"> +
-                 assign<&ast::CaseClause::value>(ref<Expression>))  //
-             | create<ast::CaseClause>(
-                   flag<&ast::CaseClause::isDefault>(kw<"default">) + lit<":"> +
-                   assign<&ast::CaseClause::value>(ref<Expression>))> {};
+      : rule<(assign<&ast::CaseClause::test>(ref<Expression>) + lit<":"> +
+              assign<&ast::CaseClause::value>(ref<Expression>))  //
+             | (flag<&ast::CaseClause::isDefault>(kw<"default">) + lit<":"> +
+                assign<&ast::CaseClause::value>(ref<Expression>))> {};
 
   // A name on the line of `return`, `suspend` or `break` starts its value.
   static constexpr auto NoValue = &(gap::line | !ref<ID>);
 
   struct ControlExpr
-      : rule<
-            create<ast::BreakExpr>(
-                kw<"break"> +
-                ((SameLine + assign<&ast::BreakExpr::value>(ref<Expression>)) |
+      : rule<(kw<"break"> +
+              ((SameLine + assign<&ast::BreakExpr::value>(ref<Expression>)) |
+               NoValue))  //
+             | (kw<"create"> +
+                assign<&ast::CreateExpr::value>(ref<Expression>))  //
+             | (kw<"return"> +
+                ((SameLine + assign<&ast::ReturnExpr::value>(ref<Expression>)) |
                  NoValue))  //
-            | create<ast::CreateExpr>(
-                  kw<"create"> +
-                  assign<&ast::CreateExpr::value>(ref<Expression>))  //
-            | create<ast::ReturnExpr>(
-                  kw<"return"> + ((SameLine + assign<&ast::ReturnExpr::value>(
-                                                  ref<Expression>)) |
-                                  NoValue))  //
-            | create<ast::SuspendExpr>(
-                  kw<"suspend"> +
-                  ((SameLine +
-                    assign<&ast::SuspendExpr::value>(ref<Expression>)) |
-                   NoValue) +
-                  option(kw<"do"> + assign<&ast::SuspendExpr::doClause>(
-                                        ref<Expression>)))  //
-            | create<ast::FailExpr>(kw<"fail">)             //
-            | create<ast::NextExpr>(kw<"next">)             //
-            |
-            create<ast::CaseExpr>(
-                kw<"case"> + assign<&ast::CaseExpr::selector>(ref<Expression>) +
+             |
+             (kw<"suspend"> +
+              ((SameLine + assign<&ast::SuspendExpr::value>(ref<Expression>)) |
+               NoValue) +
+              option(kw<"do"> +
+                     assign<&ast::SuspendExpr::doClause>(ref<Expression>)))  //
+             | create<ast::FailExpr>(kw<"fail">)                             //
+             | create<ast::NextExpr>(kw<"next">)                             //
+             | (kw<"case"> + assign<&ast::CaseExpr::selector>(ref<Expression>) +
                 kw<"of"> + LBrace +
                 some(append<&ast::CaseExpr::clauses>(ref<CaseClause>),
                      StatementBreak) +
                 RBrace)  //
-            |
-            create<ast::IfExpr>(
-                kw<"if"> + assign<&ast::IfExpr::cond>(ref<Expression>) +
+             | (kw<"if"> + assign<&ast::IfExpr::cond>(ref<Expression>) +
                 kw<"then"> + assign<&ast::IfExpr::thenValue>(ref<Expression>) +
                 option(kw<"else"> +
                        assign<&ast::IfExpr::elseValue>(ref<Expression>)))  //
-            | create<ast::RepeatExpr>(
-                  kw<"repeat"> +
-                  assign<&ast::RepeatExpr::body>(ref<Expression>))  //
-            | create<ast::WhileExpr>(
-                  kw<"while"> + assign<&ast::WhileExpr::cond>(ref<Expression>) +
-                  option(kw<"do"> + assign<&ast::WhileExpr::doClause>(
-                                        ref<Expression>)))  //
-            | create<ast::UntilExpr>(
-                  kw<"until"> + assign<&ast::UntilExpr::cond>(ref<Expression>) +
-                  option(kw<"do"> + assign<&ast::UntilExpr::doClause>(
-                                        ref<Expression>)))  //
-            | create<ast::EveryExpr>(
-                  kw<"every"> +
-                  assign<&ast::EveryExpr::generator>(ref<Expression>) +
-                  option(kw<"do"> + assign<&ast::EveryExpr::doClause>(
-                                        ref<Expression>)))  //
-            > {};
+             | (kw<"repeat"> +
+                assign<&ast::RepeatExpr::body>(ref<Expression>))  //
+             | (kw<"while"> + assign<&ast::WhileExpr::cond>(ref<Expression>) +
+                option(kw<"do"> +
+                       assign<&ast::WhileExpr::doClause>(ref<Expression>)))  //
+             | (kw<"until"> + assign<&ast::UntilExpr::cond>(ref<Expression>) +
+                option(kw<"do"> +
+                       assign<&ast::UntilExpr::doClause>(ref<Expression>)))  //
+             | (kw<"every"> +
+                assign<&ast::EveryExpr::generator>(ref<Expression>) +
+                option(kw<"do"> +
+                       assign<&ast::EveryExpr::doClause>(ref<Expression>)))  //
+             > {};
 
   struct Parameter
-      : rule<create<ast::Parameter>(
-            assign<&ast::Parameter::name>(ref<ID>) +
-            option(flag<&ast::Parameter::vararg>(LBracket + RBracket)))> {};
+      : rule<assign<&ast::Parameter::name>(ref<ID>) +
+             option(flag<&ast::Parameter::vararg>(LBracket + RBracket))> {};
 
   struct LocalDecl
-      : rule<create<ast::LocalDecl>(
-            (kw<"local"> | flag<&ast::LocalDecl::isStatic>(kw<"static">)) +
-            some(append<&ast::LocalDecl::names>(ref<ID>), lit<",">))> {};
+      : rule<(kw<"local"> | flag<&ast::LocalDecl::isStatic>(kw<"static">)) +
+             some(append<&ast::LocalDecl::names>(ref<ID>), lit<",">)> {};
 
   struct Procedure
       : rule<kw<"procedure"> + assign<&ast::Procedure::name>(ref<ID>) +
@@ -362,8 +329,7 @@ struct Icon : cursiv::GrammarSpec {
                             ref<Procedure> | ref<InvocableDecl>> {};
 
   struct Program
-      : rule<create<ast::Program> +
-             many(append<&ast::Program::declarations>(ref<Declaration>))> {};
+      : rule<many(append<&ast::Program::declarations>(ref<Declaration>))> {};
 
   using entry = Program;
   using ignored = WS;

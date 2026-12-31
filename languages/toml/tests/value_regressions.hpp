@@ -203,8 +203,21 @@ inline void run() {
     CHECK(clean(r) && cursiv::test::validationHelper(language.language, source)
                           .diagnostics.empty());
   }
-  for (const auto* source : {"[ [a]]\nx=1\n", "[[a] ]\nx=1\n"})
+  for (const auto* source : {"[ [a]]\nx=1\n", "[[a] ]\nx=1\n",
+                             "v=[,]\n", "v=[# empty\n,]\n",
+                             "v=[1, # gap\n,2]\n", "v={x=1,}\n"})
     CHECK(!clean(language.language.parser->parse(source, cursiv::kNoCancel)));
+  {
+    const auto parsed = language.language.parser->parse(
+        "v=[# start\n1 # first\n, # gap\n2, # end\n]\n", cursiv::kNoCancel);
+    REQUIRE(clean(parsed));
+    const auto* kv = entry(parsed);
+    REQUIRE(kv);
+    auto* const* list = std::get_if<ast::Array*>(&kv->value);
+    REQUIRE(list && *list && (*list)->items.size() == 2);
+    CHECK(std::get<std::int64_t>((*list)->items[0]) == 1);
+    CHECK(std::get<std::int64_t>((*list)->items[1]) == 2);
+  }
   for (const char* source : {"a=1\na=2\n",
                              "a=1\n\"\\u0061\"=2\n",
                              "a=1\na.b=2\n",
@@ -213,6 +226,9 @@ inline void run() {
                              "[a]\nx=1\n[a]\ny=2\n",
                              "[a]\nx=1\n[[a]]\ny=2\n",
                              "a.b=1\n[a]\nc=2\n",
+                             "[a.b]\nx=1\n[[a]]\n",
+                             "[[a]]\nx=1\n[[a]]\nx=2\nx=3\n",
+                             "[[a]]\n[a.b]\ny=1\n[a.b]\n",
                              "v=2023-02-29\n",
                              "v=2024-13-01\n",
                              "v=25:00:00\n",

@@ -1,9 +1,12 @@
 #pragma once
 
+#include <algorithm>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
 
+#include "cursiv/text/scalar_at.hpp"
 #include "cursiv/text/unicode/UnicodeRanges.hpp"
 
 namespace fen {
@@ -15,47 +18,36 @@ inline std::optional<std::string> counter_value(std::string_view text) {
   }
   std::string result;
   bool digit = false;
-  for (std::size_t i = 0; i < text.size();) {
-    const auto b = static_cast<unsigned char>(text[i++]);
+  const auto* range = std::begin(cursiv::unicode::kNd);
+  while (!text.empty()) {
+    const auto b = static_cast<unsigned char>(text.front());
     if (b == '_') {
       if (!digit) return {};
+      text.remove_prefix(1);
       digit = false;
       continue;
     }
-    char32_t cp = b;
-    if (b >= 0x80) {
-      if (b > 0xf4) return {};
-      const unsigned more = b >= 0xf0 ? 3 : b >= 0xe0 ? 2 : b >= 0xc2 ? 1 : 4;
-      if (more > 3 || i + more > text.size()) return {};
-      cp &= (1u << (6 - more)) - 1;
-      for (unsigned k = 0; k < more; ++k) {
-        const auto c = static_cast<unsigned char>(text[i++]);
-        if ((c & 0xc0) != 0x80) return {};
-        cp = (cp << 6) | (c & 0x3f);
+    std::size_t length = 1;
+    if (b >= '0' && b <= '9') {
+      result += static_cast<char>(b);
+    } else {
+      if (b < 0x80) return {};
+      const auto cp = cursiv::scalarAt(text.data(), text.size(), length);
+      if (cp < range->lo || cp > range->hi) {
+        range = std::ranges::lower_bound(cursiv::unicode::kNd, cp, {},
+                                         &cursiv::unicode::Range::hi);
+        if (range == std::end(cursiv::unicode::kNd) || cp < range->lo) return {};
       }
-      if ((more == 1 && cp < 0x80) || (more == 2 && cp < 0x800) ||
-          (more == 3 && cp < 0x10000) || cp > 0x10ffff ||
-          (cp >= 0xd800 && cp <= 0xdfff))
-        return {};
+      result += static_cast<char>('0' + (cp - range->lo) % 10);
     }
-    int value = -1;
-    if (cp >= '0' && cp <= '9')
-      value = cp - '0';
-    else
-      for (const auto range : cursiv::unicode::kNd)
-        if (cp >= range.lo && cp <= range.hi) {
-          value = (cp - range.lo) % 10;
-          break;
-        }
-    if (value < 0) return {};
-    result += char('0' + value);
+    text.remove_prefix(length);
     digit = true;
   }
   if (!digit) return {};
   const auto start = result.find_first_not_of('0');
   if (start == result.npos) return std::string("0");
   if (negative) return {};
-  result.erase(0, start);
+  if (start) result.erase(0, start);
   return result;
 }
 }  // namespace fen

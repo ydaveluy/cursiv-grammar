@@ -45,90 +45,140 @@ ProtobufImports::ProtobufImports(const cursiv::CoreServices& services)
 
 void ProtobufImports::onReset(const cursiv::Document& document,
                               cursiv::DocumentState state) {
-  if (state != cursiv::DocumentState::Changed) return;
+  if (state > cursiv::DocumentState::ComputedScopes) return;
   const std::scoped_lock lock(_mutex);
-  _candidates.erase(document.id);
+  _linked.erase(document.id);
 }
 
 void ProtobufImports::onUpdate(std::span<const std::string_view> changed,
                                std::span<const std::string_view> deleted) {
   if (changed.empty() && deleted.empty()) return;
-  std::vector<cursiv::DocumentId> affected;
+  std::vector<cursiv::DocumentId> stale;
   {
     const std::scoped_lock lock(_mutex);
-    if (_candidates.empty()) return;
+    if (_linked.empty()) return;
     std::unordered_set<std::string_view> updates(changed.begin(),
                                                  changed.end());
     updates.insert(deleted.begin(), deleted.end());
-    for (const auto& [id, imports] : _candidates)
-      if (std::ranges::any_of(
-              imports, [&](const auto& uri) { return updates.contains(uri); }))
-        affected.push_back(id);
+    std::erase_if(_linked, [&](const auto& entry) {
+      if (std::ranges::none_of(entry.second->tried, [&](const auto& uri) {
+            return updates.contains(uri);
+          }))
+        return false;
+      stale.push_back(entry.first);
+      return true;
+    });
   }
-  for (const auto id : affected)
+  for (const auto id : stale)
     if (auto d = shared.documents->getDocument(id);
-        d && d->state.load() == cursiv::DocumentState::Validated)
+        d && d->state.load() > cursiv::DocumentState::ComputedScopes)
       shared.documentBuilder->resetToState(
-          *d, cursiv::DocumentState::IndexedReferences);
+          *d, cursiv::DocumentState::ComputedScopes);
 }
 
-std::vector<std::shared_ptr<const cursiv::Document>> ProtobufImports::load(
+bool ProtobufImports::visit(
     const cursiv::Document& document, const ast::Document& node,
+    cursiv::FunctionRef<Source(const std::string&)> find,
+    cursiv::FunctionRef<const ast::Document*(Source, bool ambiguous)> use,
     const cursiv::CancellationToken& token) const {
-  if (node.imports.empty()) return {};
-  std::vector<std::shared_ptr<const cursiv::Document>> imported;
+  if (node.imports.empty()) return true;
   std::vector<std::filesystem::path> roots;
+  if (const auto path = cursiv::fileUriToPath(document.uri))
+    for (auto folder = std::filesystem::path(*path);
+         folder != folder.parent_path();)
+      roots.push_back(folder = folder.parent_path());
   for (const auto& folder : shared.workspaceManager->workspaceFolders())
     if (const auto path = cursiv::fileUriToPath(folder.uri))
       roots.emplace_back(*path);
-  if (roots.empty())
-    if (const auto path = cursiv::fileUriToPath(document.uri))
-      roots.push_back(std::filesystem::path(*path).parent_path());
 
+  bool complete = true;
   std::unordered_set<std::string_view> visited;
-  std::vector<std::string> candidates;
   std::vector<const ast::Import*> pending(node.imports.begin(),
                                           node.imports.end());
   for (std::size_t next = 0; next < pending.size(); ++next) {
     cursiv::throwIfCancelled(token);
     const std::string_view path = pending[next]->path;
-    if (!visited.insert(path).second || !validImportPath(path)) continue;
-    for (const auto& root : roots) {
-      const auto uri =
+    if (!visited.insert(path).second) continue;
+    const std::span<const std::filesystem::path> folders =
+        validImportPath(path) ? std::span(roots) : std::span(roots).first(0);
+    Source nearest;
+    std::string chosen;
+    bool self = false, ambiguous = false;
+    for (const auto& root : folders) {
+      auto uri =
           cursiv::pathToFileUri((root / std::filesystem::path(path)).string());
-      if (uri == document.uri) break;
-      candidates.push_back(uri);
-      auto source = shared.documents->getDocument(uri);
-      if (!source) {
+      self |= uri == document.uri;
+      // A workspace folder is often also a folder above the file.
+      if (uri == document.uri || uri == chosen) continue;
+      auto source = find(uri);
+      if (!source) continue;
+      ambiguous = nearest != nullptr;
+      if (ambiguous) break;
+      nearest = std::move(source);
+      chosen = std::move(uri);
+    }
+    complete &= !ambiguous && (nearest != nullptr || self);
+    if (!nearest) continue;
+    if (const auto* target = use(std::move(nearest), ambiguous))
+      for (const auto* dependency : target->imports)
+        if (dependency->isPublic) pending.push_back(dependency);
+  }
+  return complete;
+}
+
+std::vector<std::shared_ptr<const cursiv::Document>> ProtobufImports::load(
+    const cursiv::Document& document, const ast::Document& node,
+    const cursiv::CancellationToken& token) const {
+  std::vector<Source> imported;
+  visit(
+      document, node,
+      [&](const std::string& uri) -> Source {
+        if (auto source = shared.documents->getDocument(uri)) return source;
         std::string text;
         try {
           text = shared.fileSystemProvider->readFile(uri);
         } catch (const cursiv::FileSystemError&) {
-          continue;
+          return nullptr;
         }
-        source = shared.documentFactory->fromTextDocument(
+        return shared.documentFactory->fromTextDocument(
             cursiv::TextDocument::create(
                 uri, services.languageMetaData.languageId, 0, std::move(text)),
             token);
-      }
-      const auto* target = source->parseResult.valueAs<ast::Document>();
-      if (target && source->parseResult.accepted && !source->parseRecovered()) {
-        for (const auto* dependency : target->imports)
-          if (dependency->isPublic) pending.push_back(dependency);
+      },
+      [&](Source source, bool ambiguous) -> const ast::Document* {
+        const auto* target = source->parseResult.valueAs<ast::Document>();
+        if (ambiguous || !target || !source->parseResult.accepted ||
+            source->parseRecovered())
+          return nullptr;
         imported.push_back(std::move(source));
-      }
-      break;
-    }
-  }
-  // A file that appears in an earlier root can replace the current match.
-  if (document.id != cursiv::kNoDocument) {
-    const std::scoped_lock lock(_mutex);
-    if (candidates.empty())
-      _candidates.erase(document.id);
-    else
-      _candidates.insert_or_assign(document.id, std::move(candidates));
-  }
+        return target;
+      },
+      token);
   return imported;
+}
+
+std::shared_ptr<const ProtobufImports::Linked> ProtobufImports::linked(
+    const cursiv::Document& document) const {
+  {
+    const std::scoped_lock lock(_mutex);
+    if (const auto at = _linked.find(document.id); at != _linked.end())
+      return at->second;
+  }
+  auto result = std::make_shared<Linked>();
+  if (const auto* const node = document.parseResult.valueAs<ast::Document>())
+    result->complete = visit(
+        document, *node,
+        [&](const std::string& uri) -> Source {
+          result->tried.push_back(uri);
+          return shared.documents->getDocument(uri);
+        },
+        [&](Source source, bool) {
+          result->documents.push_back(source->id);
+          return source->parseResult.valueAs<ast::Document>();
+        },
+        cursiv::kNoCancel);
+  const std::scoped_lock lock(_mutex);
+  return _linked.insert_or_assign(document.id, std::move(result)).first->second;
 }
 
 }  // namespace protobuf

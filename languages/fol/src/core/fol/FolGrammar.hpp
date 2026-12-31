@@ -39,9 +39,8 @@ struct Fol : cursiv::GrammarSpec {
 
   struct FuncCall;
 
-  struct Term : rule<create<ast::IndConstant>(
-                         assign<&ast::IndConstant::name>(ref<IND_CONSTANT>))  //
-                     | ref<Variable>                                          //
+  struct Term : rule<assign<&ast::IndConstant::name>(ref<IND_CONSTANT>)  //
+                     | ref<Variable>                                     //
                      | ref<FuncCall>> {};
 
   struct FuncCall
@@ -53,10 +52,9 @@ struct Fol : cursiv::GrammarSpec {
                                      as<ast::BinOp::impl>(lit<"->">) |
                                      as<ast::BinOp::bicond>(lit<"<->">);
   template <class Right>
-  static constexpr auto Joined =
-      nest<ast::BinaryFormula, &ast::BinaryFormula::left>(
-          assign<&ast::BinaryFormula::op>(Connective) +
-          assign<&ast::BinaryFormula::right>(ref<Right>));
+  static constexpr auto Joined = nest<&ast::BinaryFormula::left>(
+      assign<&ast::BinaryFormula::op>(Connective) +
+      assign<&ast::BinaryFormula::right>(ref<Right>));
 
   template <class Scope>
   static constexpr auto Quantified =
@@ -86,15 +84,12 @@ struct Fol : cursiv::GrammarSpec {
              ref<Tail>> {};
 
   struct Atom
-      : rule<create<ast::PredicateAtom>(
-                 assign<&ast::PredicateAtom::pred>(ref<PRED_CONSTANT>) +
-                 lit<"("> +
-                 some(append<&ast::PredicateAtom::args>(ref<Term>),
-                      lit<",">) +
-                 lit<")">)  //
-             | create<ast::EqualityAtom>(
-                   assign<&ast::EqualityAtom::left>(ref<Term>) + lit<"="> +
-                   assign<&ast::EqualityAtom::right>(ref<Term>))> {};
+      : rule<(assign<&ast::PredicateAtom::pred>(ref<PRED_CONSTANT>) + lit<"("> +
+              some(append<&ast::PredicateAtom::args>(ref<Term>),
+                   lit<",">) +
+              lit<")">)  //
+             | (assign<&ast::EqualityAtom::left>(ref<Term>) + lit<"="> +
+                assign<&ast::EqualityAtom::right>(ref<Term>))> {};
 
   struct Condition : rule<some(append<&ast::Condition::formulas>(ref<Formula>),
                                ref<ENDLINE>) +

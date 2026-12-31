@@ -127,9 +127,12 @@ void the_examples_parse() {
       }
     REQUIRE(incomplete);
     REQUIRE(wide);
-    const auto invalid =
-        cursiv::test::validationHelper(audit_language.language, "[1e,1e+]");
-    CHECK(invalid.diagnostics.size() == 2);
+    const auto invalid = cursiv::test::validationHelper(
+        audit_language.language, "[1e,1e+,-.2E-,0.E]");
+    CHECK(invalid.diagnostics.size() == 4);
+    const auto valid = cursiv::test::validationHelper(
+        audit_language.language, "[0xE,-0Xfe,+0xEE,1e+2,-.2E-3,0.E2]");
+    CHECK(valid.diagnostics.empty());
   }
 
   const auto language = cursiv::createLanguage<json5::Json5CoreServices,

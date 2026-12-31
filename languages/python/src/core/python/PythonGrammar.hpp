@@ -43,22 +43,9 @@ struct Python : cursiv::GrammarSpec {
   struct ReplacementFieldRule;
   using ReplacementField = ReplacementFieldRule<false>;
   struct Expression;
-  struct Lambda;
-  struct Disjunction;
   struct Conjunction;
-  struct Inversion;
-  struct Comparison;
-  struct BitwiseOr;
-  struct AwaitPrimary;
-  struct Primary;
-  struct Atom;
   struct StarredExpr;
-  struct StarExpression;
-  struct StarNamedExpression;
-  struct StarExpressions;
-  struct StarNamedExpressions;
   struct NamedExpression;
-  struct YieldExpr;
   struct AnnotatedRhs;
   struct Tuple;
   struct Group;
@@ -69,70 +56,16 @@ struct Python : cursiv::GrammarSpec {
   struct Dict;
   struct DictComp;
   struct GenExp;
-  struct CompClause;
   struct KeywordArg;
-  struct SliceItem;
   struct Slices;
-  struct ParamItem;
   struct Params;
-  struct LambdaParam;
   struct LambdaParams;
   struct TypeParamItem;
-  struct Strings;
   struct SimpleStmt;
   struct CompoundStmt;
-  struct Assignment;
-  struct AugAssign;
-  struct AnnAssign;
-  struct TypeAlias;
-  struct ReturnStmt;
   struct ImportStmt;
-  struct DottedName;
-  struct RaiseStmt;
-  struct PassStmt;
-  struct DelStmt;
-  struct AssertStmt;
-  struct BreakStmt;
-  struct ContinueStmt;
-  struct GlobalStmt;
-  struct NonlocalStmt;
-  struct ExprStmt;
-  struct ElifChain;
   struct IfStmt;
-  struct WhileStmt;
-  struct ForStmt;
-  struct WithItem;
-  struct WithStmt;
-  struct ExprList;
-  struct ExceptHandler;
-  struct TryStmt;
-  struct FunctionDef;
-  struct ClassDef;
   struct Pattern;
-  struct ClosedPattern;
-  struct OrPattern;
-  struct PatternsTop;
-  struct MaybeStarPattern;
-  struct StarPattern;
-  struct CapturePattern;
-  struct WildcardPattern;
-  struct ValuePattern;
-  struct GroupPattern;
-  struct SequencePatternBracket;
-  struct SequencePatternParen;
-  struct MappingPattern;
-  struct ClassPattern;
-  struct KeyValuePattern;
-  struct KeywordPattern;
-  struct AttrChain;
-  struct NameOrAttr;
-  struct LiteralExprBare;
-  struct LiteralPattern;
-  struct ComplexNumberPattern;
-  struct SignedNumber;
-  struct SignedRealNumber;
-  struct CaseBlock;
-  struct MatchStmt;
 
   // A rule with no directive of its own, `some(BodyPtr, sep)`'d into the
   // caller's own body: a compound statement's same-line suite is a
@@ -140,15 +73,15 @@ struct Python : cursiv::GrammarSpec {
   // one alternative `block` offers besides an indented suite.
   template <auto BodyPtr>
   static constexpr auto sameLineBlock =
-      some(append<BodyPtr>(ref<SimpleStmt>), lit<";">) + option(lit<";">) +
+      some(append<BodyPtr>(ref<SimpleStmt>), lit<";">, trailing) +
       (ref<NEWLINE> | eof);
 
   template <auto BodyPtr>
   static constexpr auto indentedBlock =
       ref<NEWLINE> + indent +
       some(append<BodyPtr>(ref<CompoundStmt>)  //
-           | (some(append<BodyPtr>(ref<SimpleStmt>), lit<";">) +
-              option(lit<";">) + (ref<NEWLINE> | eof))) +
+           | (some(append<BodyPtr>(ref<SimpleStmt>), lit<";">, trailing) +
+              (ref<NEWLINE> | eof))) +
       dedent;
 
   template <auto BodyPtr>
@@ -159,20 +92,19 @@ struct Python : cursiv::GrammarSpec {
 
   template <auto TypeParamsPtr>
   static constexpr auto typeParamsGroup =
-      lit<"["> + some(append<TypeParamsPtr>(ref<TypeParamItem>), lit<",">) +
-      option(lit<",">) + lit<"]">;
+      lit<"["> +
+      some(append<TypeParamsPtr>(ref<TypeParamItem>), lit<",">, trailing) +
+      lit<"]">;
 
   // NAMES AND KEYWORDS
   // ==================
 
   static constexpr auto hard_keyword =
-      kw<"False"> | kw<"None"> | kw<"True"> | kw<"and"> | kw<"as"> |
-      kw<"assert"> | kw<"async"> | kw<"await"> | kw<"break"> | kw<"class"> |
-      kw<"continue"> | kw<"def"> | kw<"del"> | kw<"elif"> | kw<"else"> |
-      kw<"except"> | kw<"finally"> | kw<"for"> | kw<"from"> | kw<"global"> |
-      kw<"if"> | kw<"import"> | kw<"in"> | kw<"is"> | kw<"lambda"> |
-      kw<"nonlocal"> | kw<"not"> | kw<"or"> | kw<"pass"> | kw<"raise"> |
-      kw<"return"> | kw<"try"> | kw<"while"> | kw<"with"> | kw<"yield">;
+      kw<"False", "None", "True", "and", "as", "assert", "async", "await",
+         "break", "class", "continue", "def", "del", "elif", "else", "except",
+         "finally", "for", "from", "global", "if", "import", "in", "is",
+         "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try",
+         "while", "with", "yield">;
   struct ID : terminal<!hard_keyword +
                        (uc::XID_Start | cr<"_">)+many(uc::XID_Continue)> {};
 
@@ -314,7 +246,7 @@ struct Python : cursiv::GrammarSpec {
   // A field reads blanks and comments as code does, up to its format spec.
   template <bool Raw>
   struct ReplacementFieldRule
-      : rule<create<ast::ReplField>(skip(
+      : rule<skip(
             ignore<WS>, hide<COMMENT>,
             lit<"{"> + assign<&ast::ReplField::value>(ref<AnnotatedRhs>) +
                 option(flag<&ast::ReplField::debug>(lit<"=">)) +
@@ -324,7 +256,7 @@ struct Python : cursiv::GrammarSpec {
                      lit<":"> +
                      many(append<&ast::ReplField::formatSpec>(replPart<Raw>)) +
                      lit<"}">) |
-                 lit<"}">)))> {};
+                 lit<"}">))> {};
 
   // Between its quotes a string has no blanks or comments of its own.
   template <auto Start, auto RawStart, class Mid, class RawMid, auto End>
@@ -377,44 +309,43 @@ struct Python : cursiv::GrammarSpec {
   // EXPRESSIONS: ATOMS AND POSTFIX CHAIN
   // =====================================
 
-  struct Atom
-      : rule<ref<Name>                                                       //
-             | create<ast::BoolLit>(flag<&ast::BoolLit::value>(kw<"True">))  //
-             | create<ast::BoolLit>(kw<"False">)                             //
-             | create<ast::NoneLit>(kw<"None">)                              //
-             | ref<Strings>                                                  //
-             | ref<FloatLit>                                                 //
-             | ref<ImagLit>                                                  //
-             | ref<IntLit>                                                   //
-             | ref<Tuple> | ref<GenExp> | ref<Group>                         //
-             | ref<List> | ref<ListComp>                                     //
-             | ref<Dict> | ref<Set> | ref<DictComp> | ref<SetComp>           //
-             | create<ast::EllipsisLit>(lit<"...">)> {};
+  struct Atom : rule<ref<Name>                                              //
+                     | flag<&ast::BoolLit::value>(kw<"True">)               //
+                     | create<ast::BoolLit>(kw<"False">)                    //
+                     | create<ast::NoneLit>(kw<"None">)                     //
+                     | ref<Strings>                                         //
+                     | ref<FloatLit>                                        //
+                     | ref<ImagLit>                                         //
+                     | ref<IntLit>                                          //
+                     | ref<Tuple> | ref<GenExp> | ref<Group>                //
+                     | ref<List> | ref<ListComp>                            //
+                     | ref<Dict> | ref<Set> | ref<DictComp> | ref<SetComp>  //
+                     | create<ast::EllipsisLit>(lit<"...">)> {};
+
+  template <auto Args, auto Keywords>
+  static constexpr auto arguments =
+      lit<"("> +
+      many(append<Keywords>(ref<KeywordArg>) |
+               append<Args>(ref<StarredExpr> | ref<NamedExpression>),
+           lit<",">, trailing) +
+      lit<")">;
 
   struct Primary
       : rule<ref<Atom> +
-             many(nest<ast::Attribute, &ast::Attribute::value>(
+             many(nest<&ast::Attribute::value>(
                       lit<"."> + assign<&ast::Attribute::attr>(ref<Ident>))  //
-                  | nest<ast::CallExpr, &ast::CallExpr::func>(
+                  | nest<&ast::CallExpr::func>(
                         append<&ast::CallExpr::args>(ref<GenExp>))  //
-                  | nest<ast::CallExpr, &ast::CallExpr::func>(
-                        lit<"("> +
-                        option(some(append<&ast::CallExpr::keywords>(
-                                        ref<KeywordArg>) |
-                                        append<&ast::CallExpr::args>(
-                                            ref<StarredExpr>) |
-                                        append<&ast::CallExpr::args>(
-                                            ref<NamedExpression>),
-                                    lit<",">) +
-                               option(lit<",">)) +
-                        lit<")">)  //
-                  | nest<ast::Subscript, &ast::Subscript::value>(
+                  |
+                  nest<&ast::CallExpr::func>(
+                      arguments<&ast::CallExpr::args,
+                                &ast::CallExpr::keywords>)  //
+                  | nest<&ast::Subscript::value>(
                         lit<"["> + assign<&ast::Subscript::slice>(ref<Slices>) +
                         lit<"]">))> {};
 
   struct AwaitPrimary
-      : rule<create<ast::AwaitExpr>(
-                 kw<"await"> + assign<&ast::AwaitExpr::value>(ref<Primary>))  //
+      : rule<(kw<"await"> + assign<&ast::AwaitExpr::value>(ref<Primary>))  //
              | ref<Primary>> {};
 
   // PRECEDENCE TABLE A: power .. bitwise_or
@@ -448,18 +379,15 @@ struct Python : cursiv::GrammarSpec {
       lit<"=="> | lit<"!="> | lit<"<="> | lit<"<"> | lit<">="> | lit<">"> |
       ref<NotInOp> | kw<"in"> | ref<IsNotOp> | kw<"is">;
 
-  struct Comparison : rule<create<ast::CompareExpr>(
-                               assign<&ast::CompareExpr::left>(ref<BitwiseOr>) +
-                               some(append<&ast::CompareExpr::ops>(CompareOp) +
-                                    append<&ast::CompareExpr::comparators>(
-                                        ref<BitwiseOr>)))  //
-                           | ref<BitwiseOr>> {};
+  struct Comparison
+      : rule<(assign<&ast::CompareExpr::left>(ref<BitwiseOr>) +
+              some(append<&ast::CompareExpr::ops>(CompareOp) +
+                   append<&ast::CompareExpr::comparators>(ref<BitwiseOr>)))  //
+             | ref<BitwiseOr>> {};
 
-  struct Inversion
-      : rule<create<ast::UnaryOp>(
-                 assign<&ast::UnaryOp::op>(kw<"not">) +
-                 assign<&ast::UnaryOp::operand>(ref<Inversion>))  //
-             | ref<Comparison>> {};
+  struct Inversion : rule<(assign<&ast::UnaryOp::op>(kw<"not">) +
+                           assign<&ast::UnaryOp::operand>(ref<Inversion>))  //
+                          | ref<Comparison>> {};
 
   // PRECEDENCE TABLE B: and, or
   // ============================
@@ -474,28 +402,24 @@ struct Python : cursiv::GrammarSpec {
   // ====================
 
   struct Lambda
-      : rule<create<ast::Lambda>(
-            kw<"lambda"> + assign<&ast::Lambda::params>(ref<LambdaParams>) +
-            lit<":"> + assign<&ast::Lambda::body>(ref<Expression>))> {};
+      : rule<kw<"lambda"> + assign<&ast::Lambda::params>(ref<LambdaParams>) +
+             lit<":"> + assign<&ast::Lambda::body>(ref<Expression>)> {};
 
   struct Expression
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::body>(ref<Disjunction>) + kw<"if"> +
-                 assign<&ast::CondExpr::test>(ref<Disjunction>) + kw<"else"> +
-                 assign<&ast::CondExpr::orelse>(ref<Expression>))  //
-             | ref<Lambda>                                         //
+      : rule<(assign<&ast::CondExpr::body>(ref<Disjunction>) + kw<"if"> +
+              assign<&ast::CondExpr::test>(ref<Disjunction>) + kw<"else"> +
+              assign<&ast::CondExpr::orelse>(ref<Expression>))  //
+             | ref<Lambda>                                      //
              | ref<Disjunction>> {};
 
   struct NamedExprNode
-      : rule<create<ast::NamedExpr>(
-            assign<&ast::NamedExpr::target>(ref<Name>) + lit<":="> +
-            assign<&ast::NamedExpr::value>(ref<Expression>))> {};
+      : rule<assign<&ast::NamedExpr::target>(ref<Name>) + lit<":="> +
+             assign<&ast::NamedExpr::value>(ref<Expression>)> {};
 
   struct NamedExpression : rule<ref<NamedExprNode> | ref<Expression>> {};
 
   struct StarredExpr
-      : rule<create<ast::StarredExpr>(
-            lit<"*"> + assign<&ast::StarredExpr::value>(ref<Expression>))> {};
+      : rule<lit<"*"> + assign<&ast::StarredExpr::value>(ref<Expression>)> {};
 
   struct StarExpression : rule<ref<StarredExpr> | ref<Expression>> {};
   struct StarNamedExpression : rule<ref<StarredExpr> | ref<NamedExpression>> {};
@@ -504,36 +428,28 @@ struct Python : cursiv::GrammarSpec {
   // around it the moment a comma is written -- `x = 1` is an int, `x = 1,`
   // is a 1-tuple.
   struct StarExpressions
-      : rule<create<ast::TupleExpr>(
-                 append<&ast::TupleExpr::elts>(ref<StarExpression>) + lit<","> +
-                 option(some(append<&ast::TupleExpr::elts>(ref<StarExpression>),
-                             lit<",">) +
-                        option(lit<",">)))  //
+      : rule<(append<&ast::TupleExpr::elts>(ref<StarExpression>) + lit<","> +
+              many(append<&ast::TupleExpr::elts>(ref<StarExpression>), lit<",">,
+                   trailing))  //
              | ref<StarExpression>> {};
 
   struct StarNamedExpressions
-      : rule<create<ast::TupleExpr>(
-                 append<&ast::TupleExpr::elts>(ref<StarNamedExpression>) +
-                 lit<","> +
-                 option(some(append<&ast::TupleExpr::elts>(
-                                 ref<StarNamedExpression>),
-                             lit<",">) +
-                        option(lit<",">))) |
+      : rule<(append<&ast::TupleExpr::elts>(ref<StarNamedExpression>) +
+              lit<","> +
+              many(append<&ast::TupleExpr::elts>(ref<StarNamedExpression>),
+                   lit<",">, trailing)) |
              ref<StarNamedExpression>> {};
 
   // The target of a `for`: operands below the comparisons, so the `in` that
   // follows it is the clause's own and never a comparison's.
-  struct StarTarget : rule<create<ast::StarredExpr>(
-                               lit<"*"> + assign<&ast::StarredExpr::value>(
-                                              ref<BitwiseOr>))  //
-                           | ref<BitwiseOr>> {};
+  struct StarTarget
+      : rule<(lit<"*"> + assign<&ast::StarredExpr::value>(ref<BitwiseOr>))  //
+             | ref<BitwiseOr>> {};
 
   struct TargetList
-      : rule<create<ast::TupleExpr>(
-                 append<&ast::TupleExpr::elts>(ref<StarTarget>) + lit<","> +
-                 option(some(append<&ast::TupleExpr::elts>(ref<StarTarget>),
-                             lit<",">) +
-                        option(lit<",">)))  //
+      : rule<(append<&ast::TupleExpr::elts>(ref<StarTarget>) + lit<","> +
+              many(append<&ast::TupleExpr::elts>(ref<StarTarget>), lit<",">,
+                   trailing))  //
              | ref<StarTarget>> {};
 
   struct YieldExpr
@@ -567,12 +483,11 @@ struct Python : cursiv::GrammarSpec {
 
   struct Tuple
       : rule<lit<"("> +
-             option(append<&ast::TupleExpr::elts>(ref<StarNamedExpression>) +
-                    lit<","> +
-                    option(some(append<&ast::TupleExpr::elts>(
-                                    ref<StarNamedExpression>),
-                                lit<",">) +
-                           option(lit<",">))) +
+             option(
+                 append<&ast::TupleExpr::elts>(ref<StarNamedExpression>) +
+                 lit<","> +
+                 many(append<&ast::TupleExpr::elts>(ref<StarNamedExpression>),
+                      lit<",">, trailing)) +
              lit<")">> {};
 
   // A parenthesized expression: adopts what it wraps, same as examples/c's
@@ -582,9 +497,8 @@ struct Python : cursiv::GrammarSpec {
 
   struct List
       : rule<lit<"["> +
-             option(some(append<&ast::ListExpr::elts>(ref<StarNamedExpression>),
-                         lit<",">) +
-                    option(lit<",">)) +
+             many(append<&ast::ListExpr::elts>(ref<StarNamedExpression>),
+                  lit<",">, trailing) +
              lit<"]">> {};
 
   struct ListComp
@@ -594,8 +508,8 @@ struct Python : cursiv::GrammarSpec {
 
   struct Set : rule<lit<"{"> +
                     some(append<&ast::SetExpr::elts>(ref<StarNamedExpression>),
-                         lit<",">) +
-                    option(lit<",">) + lit<"}">> {};
+                         lit<",">, trailing) +
+                    lit<"}">> {};
 
   struct SetComp
       : rule<lit<"{"> + assign<&ast::SetComp::elt>(ref<NamedExpression>) +
@@ -603,16 +517,13 @@ struct Python : cursiv::GrammarSpec {
              lit<"}">> {};
 
   struct DictItem
-      : rule<create<ast::DictItem>(
-                 lit<"**"> + assign<&ast::DictItem::value>(ref<BitwiseOr>))  //
-             | create<ast::DictItem>(
-                   assign<&ast::DictItem::key>(ref<Expression>) + lit<":"> +
-                   assign<&ast::DictItem::value>(ref<Expression>))> {};
+      : rule<(lit<"**"> + assign<&ast::DictItem::value>(ref<BitwiseOr>))  //
+             | (assign<&ast::DictItem::key>(ref<Expression>) + lit<":"> +
+                assign<&ast::DictItem::value>(ref<Expression>))> {};
 
   struct Dict : rule<lit<"{"> +
-                     option(some(append<&ast::DictExpr::items>(ref<DictItem>),
-                                 lit<",">) +
-                            option(lit<",">)) +
+                     many(append<&ast::DictExpr::items>(ref<DictItem>),
+                          lit<",">, trailing) +
                      lit<"}">> {};
 
   struct DictComp
@@ -625,33 +536,27 @@ struct Python : cursiv::GrammarSpec {
   // ======
 
   struct SliceItem
-      : rule<create<ast::SliceExpr>(
-                 option(assign<&ast::SliceExpr::lower>(ref<Expression>)) +
-                 lit<":"> +
-                 option(assign<&ast::SliceExpr::upper>(ref<Expression>)) +
-                 option(lit<":"> + option(assign<&ast::SliceExpr::step>(
-                                       ref<Expression>))))  //
-             | ref<StarredExpr>                             //
+      : rule<(option(assign<&ast::SliceExpr::lower>(ref<Expression>)) +
+              lit<":"> +
+              option(assign<&ast::SliceExpr::upper>(ref<Expression>)) +
+              option(lit<":"> + option(assign<&ast::SliceExpr::step>(
+                                    ref<Expression>))))  //
+             | ref<StarredExpr>                          //
              | ref<NamedExpression>> {};
 
   struct Slices
-      : rule<create<ast::TupleExpr>(
-                 append<&ast::TupleExpr::elts>(ref<SliceItem>) + lit<","> +
-                 option(some(append<&ast::TupleExpr::elts>(ref<SliceItem>),
-                             lit<",">) +
-                        option(lit<",">)))  //
+      : rule<(append<&ast::TupleExpr::elts>(ref<SliceItem>) + lit<","> +
+              many(append<&ast::TupleExpr::elts>(ref<SliceItem>), lit<",">,
+                   trailing))  //
              | ref<SliceItem>> {};
 
   // CALL ARGUMENTS
   // ==============
 
   struct KeywordArg
-      : rule<create<ast::Keyword>(
-                 assign<&ast::Keyword::arg>(ref<Ident>) + lit<"="> +
-                 assign<&ast::Keyword::value>(ref<Expression>))  //
-             | create<ast::Keyword>(
-                   lit<"**"> + assign<&ast::Keyword::value>(ref<Expression>))> {
-  };
+      : rule<(assign<&ast::Keyword::arg>(ref<Ident>) + lit<"="> +
+              assign<&ast::Keyword::value>(ref<Expression>))  //
+             | (lit<"**"> + assign<&ast::Keyword::value>(ref<Expression>))> {};
 
   // Parameter sections keep positional-only, ordinary and keyword-only
   // arguments separate, including the two variadic parameters.
@@ -701,39 +606,35 @@ struct Python : cursiv::GrammarSpec {
                lit<","> + lit<"/"> + option(lit<","> + RegularParams<Item>)) |
               RegularParams<Item>)+option(lit<",">));
 
-  struct Params : rule<create<ast::Params>(ParamsOf<ParamItem>)> {};
-  struct LambdaParams : rule<create<ast::Params>(ParamsOf<LambdaParam>)> {};
+  struct Params : rule<ParamsOf<ParamItem>> {};
+  struct LambdaParams : rule<ParamsOf<LambdaParam>> {};
 
   // TYPE PARAMETERS (PEP 695)
   // ==========================
 
   struct TypeParamItem
-      : rule<create<ast::TypeParam>(
-                 flag<&ast::TypeParam::isParamSpec>(lit<"**">) +
-                 assign<&ast::TypeParam::name>(ref<Ident>) +
-                 option(lit<"="> + assign<&ast::TypeParam::defaultValue>(
-                                       ref<Expression>)))  //
-             | create<ast::TypeParam>(
-                   flag<&ast::TypeParam::isVarTuple>(lit<"*">) +
-                   assign<&ast::TypeParam::name>(ref<Ident>) +
-                   option(lit<"="> + assign<&ast::TypeParam::defaultValue>(
-                                         ref<StarExpression>)))  //
-             | create<ast::TypeParam>(
-                   assign<&ast::TypeParam::name>(ref<Ident>) +
-                   option(lit<":"> +
-                          assign<&ast::TypeParam::bound>(ref<Expression>)) +
-                   option(lit<"="> + assign<&ast::TypeParam::defaultValue>(
-                                         ref<Expression>)))> {};
+      : rule<(flag<&ast::TypeParam::isParamSpec>(lit<"**">) +
+              assign<&ast::TypeParam::name>(ref<Ident>) +
+              option(lit<"="> + assign<&ast::TypeParam::defaultValue>(
+                                    ref<Expression>)))  //
+             | (flag<&ast::TypeParam::isVarTuple>(lit<"*">) +
+                assign<&ast::TypeParam::name>(ref<Ident>) +
+                option(lit<"="> + assign<&ast::TypeParam::defaultValue>(
+                                      ref<StarExpression>)))  //
+             | (assign<&ast::TypeParam::name>(ref<Ident>) +
+                option(lit<":"> +
+                       assign<&ast::TypeParam::bound>(ref<Expression>)) +
+                option(lit<"="> + assign<&ast::TypeParam::defaultValue>(
+                                      ref<Expression>)))> {};
 
   // SIMPLE STATEMENTS
   // =================
 
   struct AnnAssign
-      : rule<create<ast::AnnAssignStmt>(
-            assign<&ast::AnnAssignStmt::target>(ref<Expression>) + lit<":"> +
-            assign<&ast::AnnAssignStmt::annotation>(ref<Expression>) +
-            option(lit<"="> +
-                   assign<&ast::AnnAssignStmt::value>(ref<AnnotatedRhs>)))> {};
+      : rule<assign<&ast::AnnAssignStmt::target>(ref<Expression>) + lit<":"> +
+             assign<&ast::AnnAssignStmt::annotation>(ref<Expression>) +
+             option(lit<"="> +
+                    assign<&ast::AnnAssignStmt::value>(ref<AnnotatedRhs>))> {};
 
   static constexpr auto AugOp = lit<"+="> | lit<"-="> | lit<"*="> | lit<"@="> |
                                 lit<"/="> | lit<"%="> | lit<"&="> | lit<"|="> |
@@ -741,31 +642,27 @@ struct Python : cursiv::GrammarSpec {
                                 lit<"**="> | lit<"//=">;
 
   struct AugAssign
-      : rule<create<ast::AugAssignStmt>(
-            assign<&ast::AugAssignStmt::target>(ref<Expression>) +
-            assign<&ast::AugAssignStmt::op>(AugOp) +
-            assign<&ast::AugAssignStmt::value>(ref<AnnotatedRhs>))> {};
+      : rule<assign<&ast::AugAssignStmt::target>(ref<Expression>) +
+             assign<&ast::AugAssignStmt::op>(AugOp) +
+             assign<&ast::AugAssignStmt::value>(ref<AnnotatedRhs>)> {};
 
   struct Assignment
-      : rule<create<ast::AssignStmt>(
-            some(append<&ast::AssignStmt::targets>(ref<StarExpressions>) +
-                 lit<"=">) +
-            assign<&ast::AssignStmt::value>(ref<AnnotatedRhs>))> {};
+      : rule<some(append<&ast::AssignStmt::targets>(ref<StarExpressions>) +
+                  lit<"=">) +
+             assign<&ast::AssignStmt::value>(ref<AnnotatedRhs>)> {};
 
   // `type` is a soft keyword, kept as `kw<>`, not guarded: a guard can
   // only test one class right after the match, not skip spaces to look
   // further ahead, so `type = 5` vs `type X = ...` cannot be told apart
   // lexically.
   struct TypeAlias
-      : rule<create<ast::TypeAliasStmt>(
-            ref<TypeKwTerm> + assign<&ast::TypeAliasStmt::name>(ref<Ident>) +
-            option(typeParamsGroup<&ast::TypeAliasStmt::typeParams>) +
-            lit<"="> + assign<&ast::TypeAliasStmt::value>(ref<Expression>))> {};
+      : rule<ref<TypeKwTerm> + assign<&ast::TypeAliasStmt::name>(ref<Ident>) +
+             option(typeParamsGroup<&ast::TypeAliasStmt::typeParams>) +
+             lit<"="> + assign<&ast::TypeAliasStmt::value>(ref<Expression>)> {};
 
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt>(
-            kw<"return"> +
-            option(assign<&ast::ReturnStmt::value>(ref<StarExpressions>)))> {};
+      : rule<kw<"return"> +
+             option(assign<&ast::ReturnStmt::value>(ref<StarExpressions>))> {};
 
   struct DottedName : rule<some(ref<Ident>, lit<".">)> {};
 
@@ -780,63 +677,57 @@ struct Python : cursiv::GrammarSpec {
   };
 
   struct ImportName
-      : rule<create<ast::ImportStmt>(
-            kw<"import"> +
-            some(append<&ast::ImportStmt::names>(ref<ImportAliasFromDotted>),
-                 lit<",">))> {};
+      : rule<kw<"import"> +
+             some(append<&ast::ImportStmt::names>(ref<ImportAliasFromDotted>),
+                  lit<",">)> {};
 
   struct Dots : rule<some(lit<"..."> | lit<".">)> {};
 
   struct ImportFrom
-      : rule<create<ast::ImportFromStmt>(
-            kw<"from"> +
-            ((option(assign<&ast::ImportFromStmt::dots>(ref<Dots>)) +
-              assign<&ast::ImportFromStmt::module>(ref<DottedName>))  //
-             | assign<&ast::ImportFromStmt::dots>(ref<Dots>)) +
-            kw<"import"> +
-            (flag<&ast::ImportFromStmt::isStar>(lit<"*">)  //
-             | (lit<"("> +
-                some(append<&ast::ImportFromStmt::names>(ref<ImportAliasPlain>),
-                     lit<",">) +
-                option(lit<",">) + lit<")">)  //
-             | some(append<&ast::ImportFromStmt::names>(ref<ImportAliasPlain>),
-                    lit<",">)))> {};
+      : rule<kw<"from"> +
+             ((option(assign<&ast::ImportFromStmt::dots>(ref<Dots>)) +
+               assign<&ast::ImportFromStmt::module>(ref<DottedName>))  //
+              | assign<&ast::ImportFromStmt::dots>(ref<Dots>)) +
+             kw<"import"> +
+             (flag<&ast::ImportFromStmt::isStar>(lit<"*">)  //
+              |
+              (lit<"("> +
+               some(append<&ast::ImportFromStmt::names>(ref<ImportAliasPlain>),
+                    lit<",">, trailing) +
+               lit<")">)  //
+              | some(append<&ast::ImportFromStmt::names>(ref<ImportAliasPlain>),
+                     lit<",">))> {};
 
   struct ImportStmt : rule<ref<ImportName> | ref<ImportFrom>> {};
 
   struct RaiseStmt
-      : rule<create<ast::RaiseStmt>(
-            kw<"raise"> +
-            option(assign<&ast::RaiseStmt::exc>(ref<Expression>) +
-                   option(kw<"from"> +
-                          assign<&ast::RaiseStmt::cause>(ref<Expression>))))> {
+      : rule<kw<"raise"> +
+             option(assign<&ast::RaiseStmt::exc>(ref<Expression>) +
+                    option(kw<"from"> +
+                           assign<&ast::RaiseStmt::cause>(ref<Expression>)))> {
   };
 
   struct PassStmt : rule<create<ast::PassStmt>(kw<"pass">)> {};
   struct BreakStmt : rule<create<ast::BreakStmt>(kw<"break">)> {};
   struct ContinueStmt : rule<create<ast::ContinueStmt>(kw<"continue">)> {};
 
-  struct DelStmt : rule<create<ast::DelStmt>(
-                       kw<"del"> +
-                       some(append<&ast::DelStmt::targets>(ref<StarExpression>),
-                            lit<",">) +
-                       option(lit<",">))> {};
+  struct DelStmt
+      : rule<kw<"del"> +
+             some(append<&ast::DelStmt::targets>(ref<StarExpression>), lit<",">,
+                  trailing)> {};
 
   struct AssertStmt
-      : rule<create<ast::AssertStmt>(
-            kw<"assert"> + assign<&ast::AssertStmt::test>(ref<Expression>) +
-            option(lit<","> +
-                   assign<&ast::AssertStmt::msg>(ref<Expression>)))> {};
+      : rule<kw<"assert"> + assign<&ast::AssertStmt::test>(ref<Expression>) +
+             option(lit<","> +
+                    assign<&ast::AssertStmt::msg>(ref<Expression>))> {};
 
   struct GlobalStmt
-      : rule<create<ast::GlobalStmt>(
-            kw<"global"> +
-            some(append<&ast::GlobalStmt::names>(ref<Ident>), lit<",">))> {};
+      : rule<kw<"global"> +
+             some(append<&ast::GlobalStmt::names>(ref<Ident>), lit<",">)> {};
 
   struct NonlocalStmt
-      : rule<create<ast::NonlocalStmt>(
-            kw<"nonlocal"> +
-            some(append<&ast::NonlocalStmt::names>(ref<Ident>), lit<",">))> {};
+      : rule<kw<"nonlocal"> +
+             some(append<&ast::NonlocalStmt::names>(ref<Ident>), lit<",">)> {};
 
   struct SimpleStmt
       : rule<ref<Assignment> | ref<AnnAssign> | ref<AugAssign> |
@@ -882,8 +773,9 @@ struct Python : cursiv::GrammarSpec {
   struct WithStmt
       : rule<option(flag<&ast::WithStmt::isAsync>(kw<"async">)) + kw<"with"> +
              ((lit<"("> +
-               some(append<&ast::WithStmt::items>(ref<WithItem>), lit<",">) +
-               option(lit<",">) + lit<")">)  //
+               some(append<&ast::WithStmt::items>(ref<WithItem>), lit<",">,
+                    trailing) +
+               lit<")">)  //
               | some(append<&ast::WithStmt::items>(ref<WithItem>), lit<",">)) +
              lit<":"> + suite<&ast::WithStmt::body>> {};
 
@@ -891,11 +783,9 @@ struct Python : cursiv::GrammarSpec {
   // (PEP 758) -- reuse the same "adopt bare, wrap in TupleExpr once a comma
   // appears" shape as every other comma list here.
   struct ExprList
-      : rule<create<ast::TupleExpr>(
-            append<&ast::TupleExpr::elts>(ref<Expression>) + lit<","> +
-            option(
-                some(append<&ast::TupleExpr::elts>(ref<Expression>), lit<",">) +
-                option(lit<",">)))> {};
+      : rule<append<&ast::TupleExpr::elts>(ref<Expression>) + lit<","> +
+             many(append<&ast::TupleExpr::elts>(ref<Expression>), lit<",">,
+                  trailing)> {};
 
   struct ExceptHandler
       : rule<kw<"except"> +
@@ -929,14 +819,8 @@ struct Python : cursiv::GrammarSpec {
       : rule<many(append<&ast::ClassDef::decorators>(DecoratorItem)) +
              kw<"class"> + assign<&ast::ClassDef::name>(ref<Ident>) +
              option(typeParamsGroup<&ast::ClassDef::typeParams>) +
-             option(
-                 lit<"("> +
-                 option(some(append<&ast::ClassDef::keywords>(ref<KeywordArg>) |
-                                 append<&ast::ClassDef::bases>(
-                                     ref<StarredExpr> | ref<Expression>),
-                             lit<",">) +
-                        option(lit<",">)) +
-                 lit<")">) +
+             option(arguments<&ast::ClassDef::bases,
+                              &ast::ClassDef::keywords>) +
              lit<":"> + suite<&ast::ClassDef::body>> {};
 
   // MATCH STATEMENT AND PATTERNS
@@ -946,41 +830,38 @@ struct Python : cursiv::GrammarSpec {
   // (`Color.RED`) apart from a bare capture_pattern (`Color`).
   struct AttrChain
       : rule<ref<Name> +
-             some(nest<ast::Attribute, &ast::Attribute::value>(
+             some(nest<&ast::Attribute::value>(
                  lit<"."> + assign<&ast::Attribute::attr>(ref<Ident>)))> {};
 
   // `name_or_attr`: the same chain, zero dots allowed -- a class pattern's
   // own name.
   struct NameOrAttr
       : rule<ref<Name> +
-             many(nest<ast::Attribute, &ast::Attribute::value>(
+             many(nest<&ast::Attribute::value>(
                  lit<"."> + assign<&ast::Attribute::attr>(ref<Ident>)))> {};
 
   struct SignedRealNumber
-      : rule<create<ast::UnaryOp>(assign<&ast::UnaryOp::op>(lit<"-">) +
-                                  assign<&ast::UnaryOp::operand>(
-                                      ref<FloatLit> | ref<IntLit>))  //
+      : rule<(assign<&ast::UnaryOp::op>(lit<"-">) +
+              assign<&ast::UnaryOp::operand>(ref<FloatLit> | ref<IntLit>))  //
              | ref<FloatLit> | ref<IntLit>> {};
 
   struct SignedNumber
-      : rule<create<ast::UnaryOp>(
-                 assign<&ast::UnaryOp::op>(lit<"-">) +
-                 assign<&ast::UnaryOp::operand>(ref<FloatLit> | ref<ImagLit> |
-                                                ref<IntLit>))  //
+      : rule<(assign<&ast::UnaryOp::op>(lit<"-">) +
+              assign<&ast::UnaryOp::operand>(ref<FloatLit> | ref<ImagLit> |
+                                             ref<IntLit>))  //
              | ref<FloatLit> | ref<ImagLit> | ref<IntLit>> {};
 
   struct ComplexNumberPattern
-      : rule<create<ast::BinOp>(
-            assign<&ast::BinOp::left>(ref<SignedRealNumber>) +
-            assign<&ast::BinOp::op>(lit<"+"> | lit<"-">) +
-            assign<&ast::BinOp::right>(ref<ImagLit>))> {};
+      : rule<assign<&ast::BinOp::left>(ref<SignedRealNumber>) +
+             assign<&ast::BinOp::op>(lit<"+"> | lit<"-">) +
+             assign<&ast::BinOp::right>(ref<ImagLit>)> {};
 
   // `literal_expr`: the bare value, reused both wrapped (literal_pattern)
   // and bare (a mapping pattern's key).
   struct LiteralExprBare
-      : rule<ref<ComplexNumberPattern> | ref<SignedNumber> | ref<Strings>    //
-             | create<ast::NoneLit>(kw<"None">)                              //
-             | create<ast::BoolLit>(flag<&ast::BoolLit::value>(kw<"True">))  //
+      : rule<ref<ComplexNumberPattern> | ref<SignedNumber> | ref<Strings>  //
+             | create<ast::NoneLit>(kw<"None">)                            //
+             | flag<&ast::BoolLit::value>(kw<"True">)                      //
              | create<ast::BoolLit>(kw<"False">)> {};
 
   struct LiteralPattern
@@ -999,76 +880,65 @@ struct Python : cursiv::GrammarSpec {
 
   // `*name` inside a sequence pattern; `name` may be the wildcard (`*_`).
   struct StarPattern
-      : rule<create<ast::MatchStar>(
-            lit<"*"> + (ref<WildcardKwTerm> |
-                        assign<&ast::MatchStar::name>(ref<NameNotWildcard>)))> {
+      : rule<lit<"*"> + (ref<WildcardKwTerm> |
+                         assign<&ast::MatchStar::name>(ref<NameNotWildcard>))> {
   };
 
   struct MaybeStarPattern : rule<ref<StarPattern> | ref<Pattern>> {};
 
   struct SequencePatternBracket
-      : rule<create<ast::MatchSequence>(
-            lit<"["> +
-            option(
-                some(append<&ast::MatchSequence::items>(ref<MaybeStarPattern>),
-                     lit<",">) +
-                option(lit<",">)) +
-            lit<"]">)> {};
+      : rule<lit<"["> +
+             many(append<&ast::MatchSequence::items>(ref<MaybeStarPattern>),
+                  lit<",">, trailing) +
+             lit<"]">> {};
 
   // `'(' open_sequence_pattern? ')'`: unlike group_pattern, the single-item
   // form needs its own trailing comma to tell `(pattern)` (a group) apart
   // from `(pattern,)` (a one-element sequence).
   struct SequencePatternParen
-      : rule<create<ast::MatchSequence>(
-            lit<"("> +
-            option(append<&ast::MatchSequence::items>(ref<MaybeStarPattern>) +
-                   lit<","> +
-                   option(some(append<&ast::MatchSequence::items>(
-                                   ref<MaybeStarPattern>),
-                               lit<",">) +
-                          option(lit<",">))) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             option(
+                 append<&ast::MatchSequence::items>(ref<MaybeStarPattern>) +
+                 lit<","> +
+                 many(append<&ast::MatchSequence::items>(ref<MaybeStarPattern>),
+                      lit<",">, trailing)) +
+             lit<")">> {};
 
   struct KeyValuePattern
-      : rule<create<ast::MatchMappingItem>(
-            assign<&ast::MatchMappingItem::key>(ref<LiteralExprBare> |
-                                                ref<AttrChain>) +
-            lit<":"> + assign<&ast::MatchMappingItem::value>(ref<Pattern>))> {};
+      : rule<assign<&ast::MatchMappingItem::key>(ref<LiteralExprBare> |
+                                                 ref<AttrChain>) +
+             lit<":"> + assign<&ast::MatchMappingItem::value>(ref<Pattern>)> {};
 
   struct MappingPattern
-      : rule<create<ast::MatchMapping>(
-            lit<"{"> +
-            option(
-                (some(append<&ast::MatchMapping::items>(ref<KeyValuePattern>),
-                      lit<",">) +
-                 option(lit<","> + option(lit<"**"> +
-                                          assign<&ast::MatchMapping::rest>(
-                                              ref<NameNotWildcard>) +
-                                          option(lit<",">))))  //
-                | (lit<"**"> +
-                   assign<&ast::MatchMapping::rest>(ref<NameNotWildcard>) +
-                   option(lit<",">))) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             option(
+                 (some(append<&ast::MatchMapping::items>(ref<KeyValuePattern>),
+                       lit<",">) +
+                  option(lit<","> + option(lit<"**"> +
+                                           assign<&ast::MatchMapping::rest>(
+                                               ref<NameNotWildcard>) +
+                                           option(lit<",">))))  //
+                 | (lit<"**"> +
+                    assign<&ast::MatchMapping::rest>(ref<NameNotWildcard>) +
+                    option(lit<",">))) +
+             lit<"}">> {};
 
   struct KeywordPattern
-      : rule<create<ast::MatchKeywordPattern>(
-            assign<&ast::MatchKeywordPattern::name>(ref<Ident>) + lit<"="> +
-            assign<&ast::MatchKeywordPattern::value>(ref<Pattern>))> {};
+      : rule<assign<&ast::MatchKeywordPattern::name>(ref<Ident>) + lit<"="> +
+             assign<&ast::MatchKeywordPattern::value>(ref<Pattern>)> {};
 
   struct ClassPattern
-      : rule<create<ast::MatchClass>(
-            assign<&ast::MatchClass::cls>(ref<NameOrAttr>) + lit<"("> +
-            option(
-                (some(append<&ast::MatchClass::positional>(ref<Pattern>),
-                      lit<",">) +
-                 option(lit<","> + some(append<&ast::MatchClass::keywords>(
-                                            ref<KeywordPattern>),
-                                        lit<",">)) +
-                 option(lit<",">))  //
-                | (some(append<&ast::MatchClass::keywords>(ref<KeywordPattern>),
-                        lit<",">) +
-                   option(lit<",">))) +
-            lit<")">)> {};
+      : rule<assign<&ast::MatchClass::cls>(ref<NameOrAttr>) + lit<"("> +
+             option((some(append<&ast::MatchClass::positional>(ref<Pattern>),
+                          lit<",">) +
+                     option(lit<","> + some(append<&ast::MatchClass::keywords>(
+                                                ref<KeywordPattern>),
+                                            lit<",">)) +
+                     option(lit<",">))  //
+                    | (some(append<&ast::MatchClass::keywords>(
+                                ref<KeywordPattern>),
+                            lit<",">, trailing))) +
+             lit<")">> {};
 
   struct ClosedPattern
       : rule<ref<LiteralPattern> | ref<ValuePattern> | ref<ClassPattern> |
@@ -1077,51 +947,40 @@ struct Python : cursiv::GrammarSpec {
              ref<MappingPattern>> {};
 
   struct OrPattern
-      : rule<create<ast::MatchOr>(
-                 append<&ast::MatchOr::patterns>(ref<ClosedPattern>) +
-                 lit<"|"> +
-                 some(append<&ast::MatchOr::patterns>(ref<ClosedPattern>),
-                      lit<"|">))  //
+      : rule<(append<&ast::MatchOr::patterns>(ref<ClosedPattern>) + lit<"|"> +
+              some(append<&ast::MatchOr::patterns>(ref<ClosedPattern>),
+                   lit<"|">))  //
              | ref<ClosedPattern>> {};
 
-  // `as_pattern` is folded directly into `Pattern` rather than kept as its
-  // own referenced rule: `GroupPattern` recurses back into `Pattern`
-  // through `ClosedPattern`/`OrPattern`, and a rule reached only by bare
-  // `ref<>`s all the way round a cycle has nothing of its own to close the
-  // cycle on -- deduction needs a `create<>` directly in `Pattern`'s own
-  // body, not one level away behind a reference.
+  // `as_pattern` is folded into `Pattern`: `GroupPattern` recurses back into
+  // `Pattern`, and a cycle made only of bare `ref<>`s would leave the node
+  // type with nothing to be deduced from.
   struct Pattern
-      : rule<create<ast::MatchAs>(
-                 assign<&ast::MatchAs::pattern>(ref<OrPattern>) + kw<"as"> +
-                 assign<&ast::MatchAs::name>(ref<NameNotWildcard>))  //
+      : rule<(assign<&ast::MatchAs::pattern>(ref<OrPattern>) + kw<"as"> +
+              assign<&ast::MatchAs::name>(ref<NameNotWildcard>))  //
              | ref<OrPattern>> {};
 
   // `patterns`: a case_block's own top level also allows a bare,
   // unparenthesized sequence (`case a, b:`).
   struct PatternsTop
-      : rule<create<ast::MatchSequence>(
-                 append<&ast::MatchSequence::items>(ref<MaybeStarPattern>) +
-                 lit<","> +
-                 option(some(append<&ast::MatchSequence::items>(
-                                 ref<MaybeStarPattern>),
-                             lit<",">) +
-                        option(lit<",">)))  //
+      : rule<(append<&ast::MatchSequence::items>(ref<MaybeStarPattern>) +
+              lit<","> +
+              many(append<&ast::MatchSequence::items>(ref<MaybeStarPattern>),
+                   lit<",">, trailing))  //
              | ref<Pattern>> {};
 
-  struct CaseBlock : rule<create<ast::MatchCase>(
-                         ref<CaseKwTerm> +
-                         assign<&ast::MatchCase::pattern>(ref<PatternsTop>) +
-                         option(kw<"if"> + assign<&ast::MatchCase::guard>(
-                                               ref<NamedExpression>)) +
-                         lit<":"> + suite<&ast::MatchCase::body>)> {};
+  struct CaseBlock : rule<ref<CaseKwTerm> +
+                          assign<&ast::MatchCase::pattern>(ref<PatternsTop>) +
+                          option(kw<"if"> + assign<&ast::MatchCase::guard>(
+                                                ref<NamedExpression>)) +
+                          lit<":"> + suite<&ast::MatchCase::body>> {};
 
   // `match` always opens an indented block of cases: no same-line form.
   struct MatchStmt
-      : rule<create<ast::MatchStmt>(
-            ref<MatchKwTerm> +
-            assign<&ast::MatchStmt::subject>(ref<StarNamedExpressions>) +
-            lit<":"> + ref<NEWLINE> + indent +
-            some(append<&ast::MatchStmt::cases>(ref<CaseBlock>)) + dedent)> {};
+      : rule<ref<MatchKwTerm> +
+             assign<&ast::MatchStmt::subject>(ref<StarNamedExpressions>) +
+             lit<":"> + ref<NEWLINE> + indent +
+             some(append<&ast::MatchStmt::cases>(ref<CaseBlock>)) + dedent> {};
 
   struct CompoundStmt
       : rule<ref<IfStmt> | ref<WhileStmt> | ref<ForStmt> | ref<WithStmt> |
@@ -1132,10 +991,9 @@ struct Python : cursiv::GrammarSpec {
   // ======
 
   // The blank and comment lines before the first statement end with a NEWLINE.
-  struct Module : rule<create<ast::Module>(
-                      option(ref<NEWLINE>) +
-                      many(append<&ast::Module::body>(ref<CompoundStmt>) |
-                           sameLineBlock<&ast::Module::body>))> {};
+  struct Module : rule<option(ref<NEWLINE>) +
+                       many(append<&ast::Module::body>(ref<CompoundStmt>) |
+                            sameLineBlock<&ast::Module::body>)> {};
 
   using entry = Module;
   using ignored = WS;

@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
 #include <variant>
 
 #include "cursiv/Check.hpp"
@@ -102,6 +103,19 @@ inline void native_inline_regressions() {
     check(cursiv::test::expectCleanParse(*language.language.parser, source,
                                          source));
     check(cursiv::test::expectCleanParse(*factory, source, source));
+  }
+  for (const auto& [text, link] :
+       {std::pair{"`ref`_abc", false}, {"`ref`_été", false},
+        {"`ref`_九", false}, {"`ref`_٣", false}, {"`ref`_.", true}}) {
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.language.parser, text);
+    const auto* document = parsed.valueAs<ast::Document>();
+    REQUIRE(document && document->blocks.size() == 1);
+    const auto* paragraph = std::get_if<ast::Paragraph*>(&document->blocks[0]);
+    REQUIRE(paragraph && *paragraph && !(*paragraph)->spans.empty());
+    const auto& first = (*paragraph)->spans.front();
+    CHECK(std::holds_alternative<ast::Hyperlink*>(first) == link);
+    CHECK(std::holds_alternative<ast::InterpretedText*>(first) == !link);
   }
   const std::string source = "`first` and `second`.\n";
   const auto r =

@@ -27,7 +27,7 @@ inline void native_regressions(const auto& services) {
   if (root && root->items.size() == 3) {
     const auto* d = cursiv::ast_cast<ast::Declaration>(root->items[0]);
     CHECK(d && d->name == "start" && d->modifiers == "!?" && !d->terminal &&
-          d->params.size() == 1 && d->params[0] == "item" &&
+          d->params.size() == 1 && d->params[0]->name == "item" &&
           d->priority == "123456789012345678901234567890");
     CHECK(d && d->body && d->body->alternatives.size() == 2);
     if (d && d->body && d->body->alternatives.size() == 2) {
@@ -50,11 +50,11 @@ inline void native_regressions(const auto& services) {
     const auto* import = cursiv::ast_cast<ast::ImportStmt>(root->items[1]);
     CHECK(import && import->relative && import->path.size() == 2 &&
           import->path[0] == "foo" && import->path[1] == "bar" &&
-          import->names.size() == 2 && import->names[0] == "A" &&
-          import->names[1] == "b");
+          import->names.size() == 2 && import->names[0]->name == "A" &&
+          import->names[1]->name == "b");
     const auto* declared = cursiv::ast_cast<ast::DeclareStmt>(root->items[2]);
     CHECK(declared && declared->names.size() == 2 &&
-          declared->names[0] == "X" && declared->names[1] == "Y");
+          declared->names[0]->name == "X" && declared->names[1]->name == "Y");
   }
   struct RuntimeCase {
     const char* text;
@@ -68,7 +68,7 @@ inline void native_regressions(const auto& services) {
                         {"start: \"\"\n", "empty terminal"},
                         {"start: /a\nb/\n", "x flag"},
                         {"A{item}: item\n", "template parameters"},
-                        {"start: A{\"x\"}\n", "template must"},
+                        {"start: A{\"x\"}\nA: \"a\"\n", "template must"},
                         {"start: \"x\" -> A\n", "alias must"},
                         {"!!start: \"x\"\n", "only once"},
                         {"!A: \"x\"\n", "Only rules"},

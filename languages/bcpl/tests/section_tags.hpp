@@ -148,7 +148,12 @@ inline void run(const auto& services) {
         "LET dollar() = '$'", "LET brace() = '}'", "LET start() BE $( RETURN }",
         "LET start() BE { RETURN $)", "LET start() BE { LET x=1 }",
         "MANIFEST $(M x=1; $)M\nSTATIC $(S y=2; $)S\nGLOBAL $(G z:3; $)G",
-        "SECTION \"$(fake $)fake\"\nLET start() BE { RETURN }"}) {
+        "SECTION \"$(fake $)fake\"\nLET start() BE { RETURN }",
+        "SECTION \"*#u\"$)fake\"\nLET f() BE { RETURN }",
+        "SECTION \"*#G\"$)fake\"\nLET f() BE { RETURN }",
+        "SECTION \"* // comment\n *\"$)fake\"\nLET f() BE { RETURN }",
+        "SECTION \"*\r\"$)fake\"\nLET f() BE { RETURN }",
+        "LET quote() = '''\nLET f() BE $(A $(B RETURN $)A"}) {
     const auto result = read(text);
     REQUIRE(result.accepted);
     REQUIRE(!result.cst().recovered());
@@ -160,7 +165,8 @@ inline void run(const auto& services) {
   // frontend's outermost recovery is not established as an invalidity oracle.
   for (const char* text :
        {"LET start() BE $(A RETURN }", "LET start() BE $(A RETURN $)B",
-        "LET start() BE $(A RETURN $)a"}) {
+        "LET start() BE $(A RETURN $)a",
+        "LET f() BE $(A x:= '*#u''; RETURN $)B"}) {
     const std::string source(text);
     const auto at = source.rfind("$)");
     const auto closer = at == std::string::npos ? source.rfind('}') : at;

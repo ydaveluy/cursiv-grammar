@@ -185,11 +185,66 @@ static void audit_regression() {
     REQUIRE(multi);
     CHECK(multi->moreConditions.size() == 1);
   }
+  {
+    const auto r = parse(
+        "r\n QUIT c\n DO c\n KILL c\n NEW c\n Q:c c\n Q ;end\n"
+        " H c\n H:c  Q\n");
+    const auto* doc = r.valueAs<mumps::ast::Document>();
+    REQUIRE(doc && doc->lines.size() == 9);
+    const auto& lines = doc->lines;
+    const auto command = [&](std::size_t i) -> const mumps::ast::Command* {
+      const auto* line = cursiv::ast_cast<mumps::ast::CodeLine>(lines[i]);
+      return line && line->commands.size() == 1 ? line->commands[0] : nullptr;
+    };
+    const auto* quit = cursiv::ast_cast<mumps::ast::QuitCommand>(command(1));
+    const auto* call = cursiv::ast_cast<mumps::ast::DoCommand>(command(2));
+    const auto* kill = cursiv::ast_cast<mumps::ast::KillCommand>(command(3));
+    const auto* local = cursiv::ast_cast<mumps::ast::NewCommand>(command(4));
+    const auto* conditional =
+        cursiv::ast_cast<mumps::ast::QuitCommand>(command(5));
+    const auto* bare = cursiv::ast_cast<mumps::ast::QuitCommand>(command(6));
+    REQUIRE(quit);
+    const auto* value = cursiv::ast_cast<mumps::ast::Variable>(quit->value);
+    CHECK(value && value->name == "c");
+    CHECK(call && call->name == "c");
+    CHECK(kill && kill->args.size() == 1);
+    CHECK(local && local->args.size() == 1);
+    CHECK(conditional && conditional->postcondition && conditional->value);
+    CHECK(bare && !bare->value);
+    const auto* hang = cursiv::ast_cast<mumps::ast::HangCommand>(command(7));
+    REQUIRE(hang);
+    const auto* duration =
+        cursiv::ast_cast<mumps::ast::Variable>(hang->duration);
+    CHECK(duration && duration->name == "c");
+    const auto* last = cursiv::ast_cast<mumps::ast::CodeLine>(lines[8]);
+    REQUIRE(last && last->commands.size() == 2);
+    const auto* halt =
+        cursiv::ast_cast<mumps::ast::HaltCommand>(last->commands[0]);
+    CHECK(halt && halt->postcondition);
+    CHECK(cursiv::ast_cast<mumps::ast::QuitCommand>(last->commands[1]));
+  }
+  // One space comes before the value of a QUIT, two before the next command.
+  {
+    const auto r = parse("r\n Q x\n Q  Q\n");
+    std::string found;
+    for (const auto* node : r.nodes())
+      if (const auto* quit = cursiv::ast_cast<mumps::ast::QuitCommand>(node))
+        found += quit->value ? "value " : "alone ";
+    CHECK(found == "value alone alone ");
+  }
   for (const auto source :
        {"r\n W 1'=2,1'[2,1']2,1']]2,1'&0,1'!0\n", "r\n F i=1:1:3 I i>1 W i\n",
         "r\n F d=1:1:3 W d\n", "r\n F  D  Q\n", "r\n D ^%R(1+2) Q 1+2\n",
-        "r\n H 1+2\n"}) {
+        "r\n H 1+2\n", "r\n Q:c  W 1\n D  G lab\n NEW  W 1\n KILL  G lab\n",
+        "r\n Q \tc\n Q \t;end\n"}) {
     parse(source);
+  }
+  for (const auto source : {"r\n Q:c W 1\n", "r\n D G lab\n", "r\n NEW W 1\n",
+                            "r\n KILL G lab\n"}) {
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
   }
 }
 

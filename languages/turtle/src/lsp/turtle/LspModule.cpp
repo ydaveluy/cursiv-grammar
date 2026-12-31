@@ -1,11 +1,16 @@
 #include "turtle/LspModule.hpp"
 
+#include <memory>
+
 #include "cursiv/services/LspLanguage.hpp"
 #include "turtle/CoreServices.hpp"
+#include "turtle/TurtleRenameProvider.hpp"
 
 namespace turtle {
 
-void install_lsp_module(TurtleServices& /*services*/) {}
+void install_lsp_module(TurtleServices& services) {
+  services.renameProvider = std::make_unique<TurtleRenameProvider>(services);
+}
 
 // Creates the services of this language for the language server: the
 // defaults, then the core module, then the LSP module.

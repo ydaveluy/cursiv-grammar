@@ -40,7 +40,7 @@ static void audit_regression() {
 
     REQUIRE(file);
     REQUIRE(file->admin);
-    CHECK(file->admin->head == "1.1");
+    CHECK(file->admin->head.refText == "1.1");
     REQUIRE(file->deltas.size() == 1);
     CHECK(file->deltas[0]->author == "bob");
     CHECK(file->deltas[0]->state == "Exp");
@@ -102,7 +102,7 @@ void the_examples_parse() {
 
   const rcs::ast::Admin* const admin = file->admin;
   REQUIRE(admin != nullptr);
-  CHECK(admin->head == "1.3");
+  CHECK(admin->head.refText == "1.3");
   REQUIRE(admin->branch.has_value());
   CHECK(*admin->branch == "1.1.1");
   REQUIRE(admin->access.size() == 2);
@@ -124,25 +124,24 @@ void the_examples_parse() {
   CHECK(admin->newphrases[0]->words[0] == "vendor-tag");
   CHECK(admin->newphrases[0]->words[1] == "SUN");
 
-  REQUIRE(file->deltas.size() == 3);
+  REQUIRE(file->deltas.size() == 4);
   const rcs::ast::Delta& d13 = *file->deltas[0];
-  CHECK(d13.revision == "1.3");
+  CHECK(d13.name == "1.3");
   CHECK(d13.author == "joe");
   CHECK(d13.state == "Exp");
   CHECK(d13.branches.empty());
-  REQUIRE(d13.next.has_value());
-  CHECK(*d13.next == "1.2");
+  CHECK(d13.next.refText == "1.2");
   const rcs::ast::Delta& d12 = *file->deltas[1];
   REQUIRE(d12.branches.size() == 1);
-  CHECK(d12.branches[0] == "1.1.1.1");
+  CHECK(d12.branches[0].refText == "1.2.1.1");
   REQUIRE(d12.newphrases.size() == 1);
   CHECK(d12.newphrases[0]->words[0] == "merge-source");
   const rcs::ast::Delta& d11 = *file->deltas[2];
-  REQUIRE(!d11.next.has_value());
+  REQUIRE(d11.next.refText.empty());
 
   REQUIRE(!file->desc.empty());
 
-  REQUIRE(file->deltatexts.size() == 3);
+  REQUIRE(file->deltatexts.size() == 4);
   const rcs::ast::DeltaText& t13 = *file->deltatexts[0];
   CHECK(t13.log == "Fixed the off-by-one bug in the @ handler.");
   REQUIRE(t13.newphrases.size() == 1);

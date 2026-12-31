@@ -355,6 +355,8 @@ $}
             x->proof);
       if (auto x = cursiv::ast_cast<ast::UncompressedProof>(node))
         for (const auto& value : x->steps) visit(value);
+      if (auto x = cursiv::ast_cast<ast::ProofStep>(node); x && x->label)
+        self(self, x->label, node);
       if (auto x = cursiv::ast_cast<ast::CompressedProof>(node)) {
         for (const auto& value : x->labels) visit(value);
         for (const auto& value : x->blocks) visit(value);
@@ -380,9 +382,23 @@ $}
                      database->stmts[index])
                : nullptr;
   };
-  auto symbol = [](const ast::MathItem& item, std::string_view expected) {
-    auto text = std::get_if<std::string_view>(&item);
-    return text && *text == expected;
+  // Whether `item` spells `expected`.
+  auto symbol = [](const auto& item, std::string_view expected) {
+    return std::visit(
+        [&](const auto& part) {
+          using Part = std::remove_cvref_t<decltype(part)>;
+          if constexpr (std::is_same_v<Part, std::string_view>)
+            return part == expected;
+          else if constexpr (std::is_same_v<Part, ast::Symbol*>)
+            return part->name == expected;
+          else if constexpr (std::is_same_v<Part, ast::SymbolRef*>)
+            return part->symbol.refText == expected;
+          else if constexpr (std::is_same_v<Part, ast::LabelRef*>)
+            return part->target.refText == expected;
+          else
+            return false;
+        },
+        item);
   };
   {
     auto result =
@@ -392,9 +408,9 @@ $}
     auto axiom = cursiv::ast_cast<ast::AxiomStmt>(statement(result, 3));
     CHECK(constant && constant->math.size() == 2 &&
           symbol(constant->math[0], "wff") && symbol(constant->math[1], "|-"));
-    CHECK(floating && floating->label == "wph" && floating->math.size() == 2 &&
+    CHECK(floating && floating->name == "wph" && floating->math.size() == 2 &&
           symbol(floating->math[0], "wff") && symbol(floating->math[1], "ph"));
-    CHECK(axiom && axiom->label == "ax" && axiom->math.size() == 2 &&
+    CHECK(axiom && axiom->name == "ax" && axiom->math.size() == 2 &&
           symbol(axiom->math[0], "|-") && symbol(axiom->math[1], "ph"));
     CHECK(axiom && axiom->parent == root(result) && floating &&
           floating->parent == root(result));
@@ -439,10 +455,11 @@ $}
                     ? std::get_if<ast::ProofStep*>(&(*proof)->steps[2])
                     : nullptr;
     CHECK(proof && *proof && (*proof)->steps.size() == 5 &&
-          std::get<std::string_view>((*proof)->steps[0]) == "wph" &&
-          std::get<std::string_view>((*proof)->steps[3]) == "local");
-    CHECK(step && *step && (*step)->local == "local" &&
-          (*step)->label == "ax" && (*step)->target.empty());
+          symbol((*proof)->steps[0], "wph") &&
+          symbol((*proof)->steps[3], "local"));
+    CHECK(step && *step && (*step)->name == "local" &&
+          (*step)->label->target.refText == "ax" &&
+          (*step)->target.refText.empty());
     CHECK(proof && *proof && (*proof)->parent == theorem && step && *step &&
           (*step)->parent == *proof);
   }
@@ -457,9 +474,10 @@ $}
     auto last = proof && *proof && (*proof)->steps.size() == 2
                     ? std::get_if<ast::ProofStep*>(&(*proof)->steps[1])
                     : nullptr;
-    CHECK(first && *first && (*first)->target == "wph" &&
-          (*first)->label == "wph" && (*first)->local.empty() && last &&
-          *last && (*last)->target == "th" && (*last)->label == "ax");
+    CHECK(first && *first && (*first)->target.refText == "wph" &&
+          (*first)->label->target.refText == "wph" && (*first)->name.empty() &&
+          last && *last && (*last)->target.refText == "th" &&
+          (*last)->label->target.refText == "ax");
   }
   {
     auto result = parse(
@@ -509,8 +527,7 @@ $}
     CHECK(axiom && axiom->math.size() == 4 && symbol(axiom->math[0], "a") &&
           symbol(axiom->math[2], "|-") && symbol(axiom->math[3], "ph"));
     CHECK(proof && *proof && (*proof)->parent == theorem &&
-          (*proof)->steps.size() == 2 &&
-          std::get<std::string_view>((*proof)->steps[0]) == "wph");
+          (*proof)->steps.size() == 2 && symbol((*proof)->steps[0], "wph"));
   }
   {
     auto result = parse("$[ constants.inc $] $c u $.");

@@ -22,8 +22,18 @@ bool has_modifier(const std::vector<T>& values, T wanted) {
 }
 
 struct Var : cursiv::Extends<cursiv::AstNode> {
-  string name;
+  string name;   // with its `$`, as the uses write it
   string value;  // unquoted
+};
+
+struct TableRule;
+
+// A `$name` or a `<name>` that stands for its declaration.
+struct MacroRef : cursiv::Extends<cursiv::AstNode> {
+  reference<Var> macro;
+};
+struct TableRef : cursiv::Extends<cursiv::AstNode> {
+  multi_reference<TableRule> table;
 };
 
 struct Include : cursiv::Extends<cursiv::AstNode> {
@@ -54,7 +64,8 @@ struct StateOpt : cursiv::Extends<cursiv::AstNode> {
   Timeout* timeout = nullptr;  // kind == "timeout"
   optional<std::int64_t> num1;
   optional<std::int64_t> num2;
-  string text;  // source-track's rule/global, overload's table name
+  string text;                // source-track's rule/global
+  TableRef* table = nullptr;  // overload
   bool flush = false;
   bool global = false;
 };
@@ -69,11 +80,13 @@ struct Option : cursiv::Extends<cursiv::AstNode> {
   bool noDf = false;
   vector<LimitItem*> limits;
   vector<StateOpt*> stateOpts;      // state-defaults
+  MacroRef* macro = nullptr;        // instead of `word`, for loginterface
   string file;                      // fingerprints filename, unquoted
   struct IfSpec* ifspec = nullptr;  // skip on
 };
 
 struct IfaceRef : cursiv::Extends<cursiv::AstNode> {
+  MacroRef* macro = nullptr;  // instead of `name`
   bool negated = false;
   string name;
 };
@@ -86,8 +99,9 @@ struct IfSpec : cursiv::Extends<cursiv::AstNode> {
 
 struct Host : cursiv::Extends<cursiv::AstNode> {
   bool negated = false;
-  bool iface = false;  // address written `(name)`: route through it
-  bool table = false;  // address written `<name>`: a table reference
+  bool iface = false;         // address written `(name)`: route through it
+  TableRef* table = nullptr;  // address written `<name>`
+  MacroRef* macro = nullptr;  // instead of `address`
   string address;
   optional<std::int64_t> maskBits;
   optional<std::int64_t> weight;
@@ -95,14 +109,17 @@ struct Host : cursiv::Extends<cursiv::AstNode> {
 
 struct RedirHost : cursiv::Extends<cursiv::AstNode> {
   bool iface = false;
+  MacroRef* macro = nullptr;  // instead of `address`
   string address;
-  string routeInterface;  // route target (interface [gateway])
+  string routeInterface;           // route target (interface [gateway])
+  MacroRef* routeMacro = nullptr;  // instead of `routeInterface`
   optional<std::int64_t> weight;
   optional<std::int64_t> maskBits;
 };
 
 struct PortItem : cursiv::Extends<cursiv::AstNode> {
   string_view op;  // "", "=", "!=", "<", "<=", ">", ">=", "<>", "><", ":"
+  MacroRef* macro = nullptr;  // instead of `value1`
   string value1;
   string_view value2;  // set only for a two-operand (range) comparison
 };
@@ -115,6 +132,7 @@ struct OpSpec : cursiv::Extends<cursiv::AstNode> {
 
 struct OsSpec : cursiv::Extends<cursiv::AstNode> {
   vector<string> names;  // unquoted
+  vector<MacroRef*> macros;
 };
 
 struct FromSpec : cursiv::Extends<cursiv::AstNode> {
@@ -141,6 +159,8 @@ struct Hosts : cursiv::Extends<cursiv::AstNode> {
 struct IcmpTypeCode : cursiv::Extends<cursiv::AstNode> {
   string type;
   string code;
+  MacroRef* macro = nullptr;      // instead of `type`
+  MacroRef* codeMacro = nullptr;  // instead of `code`
 };
 
 struct ScrubOpt : cursiv::Extends<cursiv::AstNode> {
@@ -149,8 +169,10 @@ struct ScrubOpt : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct PortSpec : cursiv::Extends<cursiv::AstNode> {
-  string value1;  // NUMBER or name
-  string value2;  // '*', NUMBER or name
+  string value1;                 // NUMBER or name
+  string value2;                 // '*', NUMBER or name
+  MacroRef* macro = nullptr;     // instead of `value1`
+  MacroRef* endMacro = nullptr;  // instead of `value2`
 };
 
 // The long tail of filter options: ~25 keyword-led clauses. One class,
@@ -182,16 +204,19 @@ struct FilterOpt : cursiv::Extends<cursiv::AstNode> {
   PortSpec* portspec = nullptr;
   bool staticPort = false;
   bool stickyAddress = false;
-  vector<string> words;  // set queue/set prio's 1-2 names or numbers
+  vector<string> words;      // set queue/set prio's 1-2 names or numbers
+  vector<MacroRef*> macros;  // tag/tagged/received-on/set queue names
 };
 
 struct Protospec : cursiv::Extends<cursiv::AstNode> {
   vector<string> protos;
+  vector<MacroRef*> macros;
 };
 
 struct LogOpt : cursiv::Extends<cursiv::AstNode> {
-  string_view kind;  // all, matches, user, to
-  string iface;      // kind == "to"
+  string_view kind;           // all, matches, user, to
+  string iface;               // kind == "to"
+  MacroRef* macro = nullptr;  // instead of `iface`
 };
 
 struct Rule : cursiv::Extends<cursiv::AstNode> {
@@ -201,7 +226,9 @@ struct Rule : cursiv::Extends<cursiv::AstNode> {
   optional<std::int64_t> returnTtl;
   string returnIcmpCode1;
   string returnIcmpCode2;
-  string_view direction;  // in, out
+  MacroRef* returnIcmpMacro1 = nullptr;  // instead of `returnIcmpCode1`
+  MacroRef* returnIcmpMacro2 = nullptr;  // instead of `returnIcmpCode2`
+  string_view direction;                 // in, out
   bool log() const { return has_modifier(modifiers, RuleModifier::log); }
   vector<LogOpt*> logOpts;
   bool quick() const { return has_modifier(modifiers, RuleModifier::quick); }
@@ -223,8 +250,9 @@ struct AntispoofRule : cursiv::Extends<cursiv::AstNode> {
 
 struct TableAddr : cursiv::Extends<cursiv::AstNode> {
   bool negated = false;
-  string text;               // hostname, self, ipv4 or ipv6 spelling
-  IfSpec* ifspec = nullptr;  // the `{ ... }` interface-list form
+  string text;                // hostname, self, ipv4 or ipv6 spelling
+  MacroRef* macro = nullptr;  // instead of `text`
+  IfSpec* ifspec = nullptr;   // the `{ ... }` interface-list form
   optional<std::int64_t> maskBits;
 };
 
@@ -260,6 +288,7 @@ struct QueueOpt : cursiv::Extends<cursiv::AstNode> {
 struct QueueRule : cursiv::Extends<cursiv::AstNode> {
   string name;
   string iface;
+  MacroRef* macro = nullptr;  // instead of `iface`
   vector<QueueOpt*> opts;
 };
 

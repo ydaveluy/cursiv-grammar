@@ -12,6 +12,8 @@
 namespace asn::ast {
 
 struct Constraint;
+struct Decl;
+struct Parameter;
 
 // Every concrete type ends with zero or more trailing constraints; each
 // alternative below appends into this inherited member rather than wrapping
@@ -257,15 +259,15 @@ struct ActualParameter : cursiv::Extends<cursiv::AstNode> {
 };
 struct ReferencedType : cursiv::Extends<Type> {
   string_view moduleRef;  // empty when unqualified
-  string_view name;
+  reference<Decl, Parameter> name;
   vector<ActualParameter*> actualParameters;
 };
 
 struct DefinedObjectClassRef : cursiv::Extends<ObjectClass> {
-  string_view moduleRef;   // empty when unqualified
-  string_view name;        // empty for the two useful-class keywords below
-  boolean typeIdentifier;  // TYPE-Identifier
-  boolean abstractSyntax;  // ABSTRACT-SYNTAX
+  string_view moduleRef;            // empty when unqualified
+  reference<Decl, Parameter> name;  // unset for the two keywords below
+  boolean typeIdentifier;           // TYPE-Identifier
+  boolean abstractSyntax;           // ABSTRACT-SYNTAX
 };
 struct FieldNameRef : cursiv::Extends<cursiv::AstNode> {
   vector<string_view> path;  // one entry per `&Ident`
@@ -344,7 +346,7 @@ struct ParameterizedAssignment : cursiv::Extends<Decl> {
 };
 
 struct Symbol : cursiv::Extends<cursiv::AstNode> {
-  string_view name;
+  reference<Decl> name;
 };
 struct ImportsFromModule : cursiv::Extends<cursiv::AstNode> {
   vector<Symbol*> symbols;

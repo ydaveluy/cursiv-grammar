@@ -33,7 +33,7 @@ inline constexpr auto unescape_block = [](std::string_view t) {
 };
 
 struct Velocity : cursiv::GrammarSpec {
-  static constexpr auto word_boundary = cr<"a-zA-Z0-9_">;
+  static constexpr auto word_boundary = w;
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
   struct LINE_COMMENT : terminal<lit<"##"> + many(cr<R"(^\r\n)">)> {};
   struct BLOCK_COMMENT : terminal<through(lit<"#*">, lit<"*#">)> {};
@@ -56,7 +56,7 @@ struct Velocity : cursiv::GrammarSpec {
   };
 
   static constexpr auto IdStart = cr<"a-zA-Z_">;
-  struct Id : terminal<IdStart + many(cr<"a-zA-Z0-9_">)> {};
+  struct Id : terminal<IdStart + many(w)> {};
   struct LiteralDollar : terminal<lit<"$!{", !IdStart> | lit<"${", !IdStart> |
                                   lit<"$!", !(IdStart | lit<"{">)> |
                                   lit<"$", !(IdStart | cr<"{!">)>> {};
@@ -96,17 +96,16 @@ struct Velocity : cursiv::GrammarSpec {
   // even a blank line) between them -- without it, a lone `$x.` at the end
   // of a paragraph reaches across the gap and grabs the next paragraph's
   // first word as a property name.
-  static constexpr auto Call = nest<ast::CallAccess, &ast::CallAccess::object>(
+  static constexpr auto Call = nest<&ast::CallAccess::object>(
       gap::none + lit<"("> +
-      option(some(append<&ast::CallAccess::args>(ref<Expression>),
-                  SP + lit<",">)) +
+      many(append<&ast::CallAccess::args>(ref<Expression>), SP + lit<",">) +
       SP + lit<")">);
   static constexpr auto ChainStep =
-      (nest<ast::PropertyAccess, &ast::PropertyAccess::object>(
+      (nest<&ast::PropertyAccess::object>(
            gap::none + lit<"."> + gap::none +
            assign<&ast::PropertyAccess::name>(ref<Id>)) +
        (Call | !lit<"(">)) |
-      nest<ast::IndexAccess, &ast::IndexAccess::object>(
+      nest<&ast::IndexAccess::object>(
           gap::none + lit<"["> +
           assign<&ast::IndexAccess::index>(ref<Expression>) + SP + lit<"]">);
 
@@ -126,7 +125,7 @@ struct Velocity : cursiv::GrammarSpec {
 
   struct FormalRef
       : rule<ref<FormalRefBase> + many(ChainStep) +
-             option(nest<ast::DefaultExpr, &ast::DefaultExpr::reference>(
+             option(nest<&ast::DefaultExpr::reference>(
                  SP + lit<"|"> +
                  assign<&ast::DefaultExpr::fallback>(ref<Expression>))) +
              SP + lit<"}">> {};
@@ -143,19 +142,16 @@ struct Velocity : cursiv::GrammarSpec {
 
   struct RangeBound
       : rule<(SP + ref<VariableRefChain>) | (SP + ref<FormalRef>) |
-             create<ast::UnaryExpr>(
-                 SP +
-                 assign<&ast::UnaryExpr::op>(
-                     as<ast::Operator::negate>(lit<"-">)) +
-                 assign<&ast::UnaryExpr::operand>(ref<IntLit>)) |
+             (SP +
+              assign<&ast::UnaryExpr::op>(as<ast::Operator::negate>(lit<"-">)) +
+              assign<&ast::UnaryExpr::operand>(ref<IntLit>)) |
              ref<IntLit>> {};
-  struct RangeValue : rule<create<ast::BinaryExpr>(
-                          assign<&ast::BinaryExpr::left>(ref<RangeBound>) +
-                          assign<&ast::BinaryExpr::op>(
-                              as<ast::Operator::range>(SP + lit<"..">)) +
-                          assign<&ast::BinaryExpr::right>(ref<RangeBound>))> {};
+  struct RangeValue : rule<assign<&ast::BinaryExpr::left>(ref<RangeBound>) +
+                           assign<&ast::BinaryExpr::op>(
+                               as<ast::Operator::range>(SP + lit<"..">)) +
+                           assign<&ast::BinaryExpr::right>(ref<RangeBound>)> {};
   struct ListLit
-      : rule<create<ast::ListLit> + SP + lit<"["> +
+      : rule<SP + lit<"["> +
              option(append<&ast::ListLit::items>(ref<RangeValue>) |
                     some(append<&ast::ListLit::items>(ref<Expression>),
                          SP + lit<",">)) +
@@ -165,11 +161,10 @@ struct Velocity : cursiv::GrammarSpec {
       : rule<assign<&ast::MapEntry::key>(ref<Expression>) +
              (SP + lit<":">)+assign<&ast::MapEntry::value>(ref<Expression>)> {};
 
-  struct MapLit : rule<create<ast::MapLit> +
-                       (SP + lit<"{">)+option(
-                           some(append<&ast::MapLit::entries>(ref<MapEntry>),
-                                (SP + lit<",">))) +
-                       (SP + lit<"}">)> {};
+  struct MapLit
+      : rule<(SP + lit<"{">)+many(append<&ast::MapLit::entries>(ref<MapEntry>),
+                                  (SP + lit<",">)) +
+             (SP + lit<"}">)> {};
 
   struct Primary
       : rule<((SP + lit<"(">)+ref<Expression> + (SP + lit<")">)) |
@@ -179,13 +174,12 @@ struct Velocity : cursiv::GrammarSpec {
 
   // Unary operations bind more tightly than every infix level.
   struct UnaryExpr
-      : rule<create<ast::UnaryExpr>(
-                 (SP + assign<&ast::UnaryExpr::op>(
-                           as<ast::Operator::logical_not>(
-                               option(ref<WS>) + (lit<"!"> | kw<"not">)) |
-                           as<ast::Operator::negate>(option(ref<WS>) +
-                                                     (lit<"-">)))) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>)) |
+      : rule<((SP +
+               assign<&ast::UnaryExpr::op>(
+                   as<ast::Operator::logical_not>(option(ref<WS>) +
+                                                  (lit<"!"> | kw<"not">)) |
+                   as<ast::Operator::negate>(option(ref<WS>) + (lit<"-">)))) +
+              assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>)) |
              (ref<Primary> + some(ChainStep)) | ref<Primary>> {};
 
   // VTL expression precedence; a range is recognized only inside brackets.
@@ -280,19 +274,17 @@ struct Velocity : cursiv::GrammarSpec {
                              (SP + lit<")">)> {};
 
   // A macro default may be a bare word such as `null`, but not an operator.
-  struct WORD : terminal<cr<"a-zA-Z_@"> + many(cr<"a-zA-Z0-9_">)> {};
-  static constexpr auto OperatorWord = kw<"not"> | kw<"and"> | kw<"or"> |
-                                       kw<"eq"> | kw<"ne"> | kw<"lt"> |
-                                       kw<"le"> | kw<"gt"> | kw<"ge">;
+  struct WORD : terminal<cr<"a-zA-Z_@"> + many(w)> {};
+  static constexpr auto OperatorWord =
+      kw<"not", "and", "or", "eq", "ne", "lt", "le", "gt", "ge">;
   struct BareWord
       : rule<SP + !OperatorWord + assign<&ast::IdExpr::name>(ref<WORD>)> {};
 
-  struct MacroParameter
-      : rule<(SP + ref<VariableRefChain>)+option(
-            nest<ast::DefaultExpr, &ast::DefaultExpr::reference>(
-                SP + lit<"="> +
-                assign<&ast::DefaultExpr::fallback>(ref<Expression> |
-                                                    ref<BareWord>)))> {};
+  struct MacroParameter : rule<(SP + ref<VariableRefChain>)+option(
+                              nest<&ast::DefaultExpr::reference>(
+                                  SP + lit<"="> +
+                                  assign<&ast::DefaultExpr::fallback>(
+                                      ref<Expression> | ref<BareWord>)))> {};
   struct MacroDirective
       : rule<lit<"#"> + KwMacro + SP + lit<"("> +
              append<&ast::MacroDirective::params>(ref<IdExpr>) +
@@ -329,9 +321,8 @@ struct Velocity : cursiv::GrammarSpec {
              (SP + lit<")">)> {};
 
   struct MacroCallDirective
-      : rule<lit<"#"> +
-             (SP + lit<"@">)+(SP +
-                              assign<&ast::MacroCallDirective::name>(ref<Id>)) +
+      : rule<lit<"#"> + lit<"@"> +
+             assign<&ast::MacroCallDirective::name>(ref<Id>) +
              (SP + lit<"(">)+many(
                  option(SP + lit<",">) +
                  append<&ast::MacroCallDirective::args>(ref<Expression>)) +
@@ -344,11 +335,8 @@ struct Velocity : cursiv::GrammarSpec {
   // followed by one named `end`, and the readings multiply across siblings:
   // eight of them took 23 s before, 10 ms after.
   static constexpr auto BuiltinDirectiveName =
-      (SP + kw<"if">) | (SP + kw<"elseif">) | (SP + kw<"else">) |
-      (SP + kw<"end">) | (SP + kw<"set">) | (SP + kw<"foreach">) |
-      (SP + kw<"break">) | (SP + kw<"stop">) | (SP + kw<"macro">) |
-      (SP + kw<"parse">) | (SP + kw<"define">) | (SP + kw<"include">) |
-      (SP + kw<"evaluate">);
+      kw<"if", "elseif", "else", "end", "set", "foreach", "break", "stop",
+         "macro", "parse", "define", "include", "evaluate">;
 
   // A custom directive's name and parenthesized arguments, with no body:
   // Velocity spells a body-taking call `#@d(..)body#end`, so the bodyless
@@ -356,7 +344,7 @@ struct Velocity : cursiv::GrammarSpec {
   // terminate.
   struct CustomDirective
       : rule<lit<"#"> + !BuiltinDirectiveName +
-             (SP + assign<&ast::CustomDirective::name>(ref<Id>)) +
+             assign<&ast::CustomDirective::name>(ref<Id>) +
              (((SP + lit<"(">)+many(
                    option(SP + lit<",">) +
                    append<&ast::CustomDirective::args>(ref<Expression>)) +

@@ -61,7 +61,8 @@ inline void run() {
         const auto* a = cursiv::ast_cast<ast::Assignment>(group->elements[0]);
         const auto* call =
             a ? cursiv::ast_cast<ast::RuleCall>(a->terminal) : nullptr;
-        CHECK(a && a->feature == "returns" && call && call->rule == "ID" &&
+        CHECK(a && a->feature == "returns" && call &&
+              call->rule.refText == "ID" &&
               cursiv::ast_cast<ast::EndOfFile>(group->elements[1]));
       }
       const auto* t = cursiv::ast_cast<ast::TerminalRule>(g->rules[1]);
@@ -79,10 +80,10 @@ inline void run() {
                         ? cursiv::ast_cast<ast::InfixRule>(g->rules[0])
                         : nullptr;
     CHECK(n && n->name == "Expr" && n->parameters.size() == 1 &&
-          n->parameters[0]->name == "a" && n->call && n->call->rule == "Atom" &&
-          n->call->arguments.size() == 1 && n->inferredType &&
-          n->inferredType->name == "Binary" && n->operators &&
-          n->operators->precedences.size() == 3);
+          n->parameters[0]->name == "a" && n->call &&
+          n->call->rule.refText == "Atom" && n->call->arguments.size() == 1 &&
+          n->inferredType && n->inferredType->name == "Binary" &&
+          n->operators && n->operators->precedences.size() == 3);
     if (n && n->call && n->call->arguments.size() == 1) {
       const auto* b =
           cursiv::ast_cast<ast::BooleanLiteral>(n->call->arguments[0]->value);
@@ -112,7 +113,7 @@ inline void run() {
         p ? cursiv::ast_cast<ast::Assignment>(p->definition) : nullptr;
     const auto* cr =
         a ? cursiv::ast_cast<ast::CrossReference>(a->terminal) : nullptr;
-    CHECK(cr && cr->isMulti && cr->type == "Thing");
+    CHECK(cr && cr->isMulti && cr->type.refText == "Thing");
     if (g && g->interfaces.size() == 1 &&
         g->interfaces[0]->attributes.size() == 1) {
       const auto* ref = cursiv::ast_cast<ast::ReferenceType>(
@@ -128,8 +129,9 @@ inline void run() {
     if (g && g->rules.size() == 3) {
       const auto* data = cursiv::ast_cast<ast::ParserRule>(g->rules[1]);
       const auto* text = cursiv::ast_cast<ast::ParserRule>(g->rules[2]);
-      CHECK(data && data->returnType == "string" && data->dataType.empty() &&
-            text && text->dataType == "string" && text->returnType.empty());
+      CHECK(data && data->returnType.refText == "string" &&
+            data->dataType.empty() && text && text->dataType == "string" &&
+            text->returnType.refText.empty());
     } else
       CHECK(!"return declarations");
   }

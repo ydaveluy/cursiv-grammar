@@ -47,6 +47,7 @@ struct Iteration;
 struct Loop;
 struct Conditional;
 struct Instruction;
+struct Definition;
 
 // Namespace scope, so the AstNode vocabulary is out of reach here and the
 // std spelling is the only one.
@@ -74,10 +75,10 @@ struct Conditional : cursiv::Extends<cursiv::AstNode> {
   optional<Statement> elseBranch;
 };
 
-// A fixed verb, or a call: the name of some DEFINEd statement. There is no
-// symbol table here, so the name is text, not a reference.
+// A fixed verb in `op`, or else a call of a DEFINEd statement.
 struct Instruction : cursiv::Extends<cursiv::AstNode> {
-  variant<Instr, string_view> op;
+  optional<Instr> op;
+  reference<Definition> call;
 };
 
 struct Definition : cursiv::Extends<cursiv::AstNode> {

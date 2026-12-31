@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/spass/SpassGrammar.hpp` |
 | The AST | `src/core/spass/ast.hpp` |
+| Which names a use can link to | `src/core/spass/references/` |
 | Validation checks | `src/core/spass/validation/` |
 | Services of your own | `src/core/spass/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/spass/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -67,6 +68,11 @@ A SPASS problem file (`example/sort_decls.spass`) declares sorts, functions
 and predicates, states them as first-order declarations and formulae, and
 closes with `end_problem.`. `{* ... *}` is free text: a name, an author, a
 comment, read verbatim up to the closing `*}`.
+
+A name in a formula links to the predicate, sort, function or variable it
+stands for, and an unknown one is an error. A clause written with `||` declares
+its variables, which have no link: renaming one changes that occurrence only. A
+file without a list of symbols reports nothing.
 
 ## The command line
 

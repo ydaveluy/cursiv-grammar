@@ -72,8 +72,7 @@ struct Cql3 : cursiv::GrammarSpec {
                              lit<"-"> + Hex4 + lit<"-"> + Hex4 + Hex4 + Hex4> {
   };
 
-  struct SPECIAL_FLOAT
-      : terminal<option(lit<"-">) + (ikw<"NaN"> | ikw<"Infinity">)> {};
+  struct SPECIAL_FLOAT : terminal<option(lit<"-">) + ikw<"NaN", "Infinity">> {};
   static constexpr auto duration_unit =
       (cr<"mM"> + cr<"oO">) | (cr<"mM"> + cr<"sS">) | (cr<"uUµnN"> + cr<"sS">) |
       cr<"yYwWdDhHmMsS">;
@@ -144,27 +143,19 @@ struct Cql3 : cursiv::GrammarSpec {
   struct ListLit;
   struct TupleLit;
   struct Expression;
-  struct SimpleTerm;
-  struct TermGroup;
   struct Selection;
-  struct SelectionBase;
-  struct SelectionPostfix;
-  struct SelectionUnary;
   struct ColumnType;
   struct NativeCastType;
-  struct UdtLit;
 
   static constexpr auto SelectionKeyword =
-      ikw<"CAST"> | ikw<"TTL"> | ikw<"WRITETIME"> | ikw<"MAXWRITETIME"> |
-      ikw<"COUNT"> | ikw<"UUID">;
+      ikw<"CAST", "TTL", "WRITETIME", "MAXWRITETIME", "COUNT", "UUID">;
   struct ColumnIdentifier : rule<ref<ID> | as<unquote_cql>(SelectionKeyword)> {
   };
   struct ColumnRef
       : rule<assign<&ast::ColumnRef::name>(ref<ColumnIdentifier>)> {};
   struct FunctionIdentifier
-      : rule<(!(ikw<"CAST"> | ikw<"TTL"> | ikw<"WRITETIME"> |
-                ikw<"MAXWRITETIME">)+ref<ID>) |
-             as<unquote_cql>(ikw<"TOKEN"> | ikw<"COUNT"> | ikw<"UUID">)> {};
+      : rule<(!ikw<"CAST", "TTL", "WRITETIME", "MAXWRITETIME"> + ref<ID>) |
+             as<unquote_cql>(ikw<"TOKEN", "COUNT", "UUID">)> {};
   static constexpr auto Arg = ref<Expression>;
   template <auto Argument>
   static constexpr auto function_call =
@@ -239,21 +230,20 @@ struct Cql3 : cursiv::GrammarSpec {
   struct Expression : infix<TermGroup, ast::BinaryExpr, ArithmeticLevels> {};
 
   static constexpr auto SelectionTail =
-      nest<ast::FieldExpr, &ast::FieldExpr::object>(
-          lit<"."> + assign<&ast::FieldExpr::field>(ref<ID>)) |
-      nest<ast::SliceExpr, &ast::SliceExpr::object>(
+      nest<&ast::FieldExpr::object>(lit<"."> +
+                                    assign<&ast::FieldExpr::field>(ref<ID>)) |
+      nest<&ast::SliceExpr::object>(
           lit<"["> +
           ((assign<&ast::SliceExpr::from>(ref<Expression>) + lit<".."> +
             option(assign<&ast::SliceExpr::to>(ref<Expression>))) |
            (lit<".."> + assign<&ast::SliceExpr::to>(ref<Expression>))) +
           lit<"]">) |
-      nest<ast::ElementExpr, &ast::ElementExpr::object>(
+      nest<&ast::ElementExpr::object>(
           lit<"["> + assign<&ast::ElementExpr::index>(ref<Expression>) +
           lit<"]">);
   struct SelectionMetadataArg : rule<ref<ColumnRef> + many(SelectionTail)> {};
   struct MetadataFunctionName
-      : rule<as<unquote_cql>(ikw<"TTL"> | ikw<"WRITETIME"> |
-                             ikw<"MAXWRITETIME">)> {};
+      : rule<as<unquote_cql>(ikw<"TTL", "WRITETIME", "MAXWRITETIME">)> {};
   struct CountFunctionName : rule<as<unquote_cql>(ikw<"COUNT">)> {};
   struct SelectionFuncCall
       : rule<(assign<&ast::FuncCall::name>(ref<CountFunctionName>) + lit<"("> +
@@ -314,7 +304,7 @@ struct Cql3 : cursiv::GrammarSpec {
       : rule<assign<&ast::InRelation::column>(ref<ID>) + ikw<"IN"> +
              (assign<&ast::InRelation::marker>(ref<BindMarker>) |
               (lit<"("> +
-               option(some(append<&ast::InRelation::values>(Arg), lit<",">)) +
+               many(append<&ast::InRelation::values>(Arg), lit<",">) +
                lit<")">))> {};
 
   struct TupleInRelation
@@ -361,17 +351,15 @@ struct Cql3 : cursiv::GrammarSpec {
   // Each built-in type keyword is soft, spelled once alongside ID: also a
   // plain name wherever no type is expected.
   static constexpr auto NativeTypeName =
-      ikw<"ASCII"> | ikw<"BIGINT"> | ikw<"BLOB"> | ikw<"BOOLEAN"> |
-      ikw<"COUNTER"> | ikw<"DATE"> | ikw<"DECIMAL"> | ikw<"DOUBLE"> |
-      ikw<"DURATION"> | ikw<"FLOAT"> | ikw<"INET"> | ikw<"INT"> |
-      ikw<"SMALLINT"> | ikw<"TEXT"> | ikw<"TIME"> | ikw<"TIMESTAMP"> |
-      ikw<"TIMEUUID"> | ikw<"TINYINT"> | ikw<"UUID"> | ikw<"VARCHAR"> |
-      ikw<"VARINT">;
+      ikw<"ASCII", "BIGINT", "BLOB", "BOOLEAN", "COUNTER", "DATE", "DECIMAL",
+          "DOUBLE", "DURATION", "FLOAT", "INET", "INT", "SMALLINT", "TEXT",
+          "TIME", "TIMESTAMP", "TIMEUUID", "TINYINT", "UUID", "VARCHAR",
+          "VARINT">;
   struct NativeCastType : rule<assign<&ast::ColumnType::name>(NativeTypeName)> {
   };
   static constexpr auto DataTypeNameAlt =
-      ref<UNQUOTED_ID> | NativeTypeName | ikw<"SET"> | ikw<"FROZEN"> |
-      ikw<"LIST"> | ikw<"MAP"> | ikw<"TUPLE"> | ikw<"VECTOR">;
+      ref<UNQUOTED_ID> | NativeTypeName |
+      ikw<"SET", "FROZEN", "LIST", "MAP", "TUPLE", "VECTOR">;
 
   struct ColumnType
       : rule<(flag<&ast::ColumnType::quoted>(
@@ -394,7 +382,7 @@ struct Cql3 : cursiv::GrammarSpec {
              (flag<&ast::ColumnMask::isDefault>(ikw<"DEFAULT">) |
               (option(assign<&ast::ColumnMask::keyspace>(ref<ID>) + lit<".">) +
                assign<&ast::ColumnMask::function>(ref<ID>) + lit<"("> +
-               option(some(append<&ast::ColumnMask::args>(Arg), lit<",">)) +
+               many(append<&ast::ColumnMask::args>(Arg), lit<",">) +
                lit<")">))> {};
 
   struct ColumnDef
@@ -455,11 +443,11 @@ struct Cql3 : cursiv::GrammarSpec {
       append<&ast::TableOptions::clusteringOrders>(ref<ClusteringOrder>) |
       append<&ast::TableOptions::options>(ref<TableOptionItem>);
 
-  struct TableOptions : rule<create<ast::TableOptions> + TableOptionAtom +
-                             many(ikw<"AND"> + TableOptionAtom)> {};
+  struct TableOptions
+      : rule<TableOptionAtom + many(ikw<"AND"> + TableOptionAtom)> {};
 
   struct Batch
-      : rule<create<ast::Batch> + ikw<"BEGIN"> +
+      : rule<ikw<"BEGIN"> +
              option(assign<&ast::Batch::kind>(
                  as<ast::BatchKind::logged>(ikw<"LOGGED">) |
                  as<ast::BatchKind::unlogged>(ikw<"UNLOGGED">))) +
@@ -468,7 +456,7 @@ struct Cql3 : cursiv::GrammarSpec {
                     assign<&ast::Batch::timestamp>(ref<IntegerValue>))> {};
 
   struct Using
-      : rule<create<ast::Using> + ikw<"USING"> +
+      : rule<ikw<"USING"> +
              ((ikw<"TTL"> + assign<&ast::Using::ttl>(ref<IntegerValue>) +
                option(ikw<"AND"> + ikw<"TIMESTAMP"> +
                       assign<&ast::Using::timestamp>(ref<IntegerValue>))) |
@@ -492,8 +480,7 @@ struct Cql3 : cursiv::GrammarSpec {
   // ---- roles ---------------------------------------------------------------
 
   struct RoleOption
-      : rule<create<ast::RoleOption> +
-             ((assign<&ast::RoleOption::kind>(
+      : rule<((assign<&ast::RoleOption::kind>(
                    as<ast::RoleOptionKind::password>(ikw<"PASSWORD">)) +
                lit<"="> +
                assign<&ast::RoleOption::stringValue>(ref<STRING_LITERAL>)) |
@@ -507,7 +494,7 @@ struct Cql3 : cursiv::GrammarSpec {
                    as<ast::RoleOptionKind::options>(ikw<"OPTIONS">)) +
                lit<"="> + HashInto<&ast::RoleOption::hash>))> {};
 
-  struct RoleWith : rule<create<ast::RoleWith> + ikw<"WITH"> +
+  struct RoleWith : rule<ikw<"WITH"> +
                          some(append<&ast::RoleWith::options>(ref<RoleOption>),
                               ikw<"AND">)> {};
 
@@ -526,8 +513,7 @@ struct Cql3 : cursiv::GrammarSpec {
       as<ast::Privilege::select>(ikw<"SELECT">);
 
   struct Resource
-      : rule<create<ast::Resource> +
-             ((assign<&ast::Resource::kind>(
+      : rule<((assign<&ast::Resource::kind>(
                    as<ast::ResourceKind::allFunctionsInKeyspace>(
                        ikw<"ALL"> + ikw<"FUNCTIONS">)) +
                ikw<"IN"> + ikw<"KEYSPACE"> +
@@ -558,8 +544,7 @@ struct Cql3 : cursiv::GrammarSpec {
                               ikw<"IS"> + ikw<"NOT"> + ikw<"NULL">> {};
 
   struct IndexColumnSpec
-      : rule<create<ast::IndexColumnSpec> +
-             ((assign<&ast::IndexColumnSpec::kind>(
+      : rule<((assign<&ast::IndexColumnSpec::kind>(
                    as<ast::IndexSpecKind::values>(ikw<"VALUES">) |
                    as<ast::IndexSpecKind::keys>(ikw<"KEYS">) |
                    as<ast::IndexSpecKind::entries>(ikw<"ENTRIES">) |
@@ -572,7 +557,7 @@ struct Cql3 : cursiv::GrammarSpec {
                            assign<&ast::TypeMember::type>(ref<ColumnType>)> {};
 
   struct AlterColumnMask
-      : rule<create<ast::AlterColumnMask> + ikw<"ALTER"> +
+      : rule<ikw<"ALTER"> +
              option(flag<&ast::AlterColumnMask::ifExists>(ikw<"IF"> +
                                                           ikw<"EXISTS">)) +
              assign<&ast::AlterColumnMask::column>(ref<ID>) +
@@ -584,8 +569,7 @@ struct Cql3 : cursiv::GrammarSpec {
       as<ast::ArithOp::plus>(lit<"+">) | as<ast::ArithOp::minus>(lit<"-">);
 
   struct CounterOp
-      : rule<create<ast::CounterOp> +
-             ((assign<&ast::CounterOp::nameOperand>(ref<ColumnIdentifier>) +
+      : rule<((assign<&ast::CounterOp::nameOperand>(ref<ColumnIdentifier>) +
                assign<&ast::CounterOp::op>(ArithOpAlt) +
                assign<&ast::CounterOp::deltaOperand>(ref<Expression>)) |
               (flag<&ast::CounterOp::deltaFirst>(
@@ -631,7 +615,7 @@ struct Cql3 : cursiv::GrammarSpec {
   // ---- statements ---------------------------------------------------------
 
   struct AlterKeyspace
-      : rule<create<ast::AlterKeyspace> + ikw<"ALTER"> + ikw<"KEYSPACE"> +
+      : rule<ikw<"ALTER"> + ikw<"KEYSPACE"> +
              assign<&ast::AlterKeyspace::name>(ref<ID>) + ikw<"WITH"> +
              ikw<"REPLICATION"> + lit<"="> + lit<"{"> +
              some(append<&ast::AlterKeyspace::replication>(
@@ -643,8 +627,7 @@ struct Cql3 : cursiv::GrammarSpec {
   };
 
   struct AlterMaterializedView
-      : rule<create<ast::AlterMaterializedView> + ikw<"ALTER"> +
-             ikw<"MATERIALIZED"> + ikw<"VIEW"> +
+      : rule<ikw<"ALTER"> + ikw<"MATERIALIZED"> + ikw<"VIEW"> +
              option(assign<&ast::AlterMaterializedView::keyspace>(ref<ID>) +
                     lit<".">) +
              assign<&ast::AlterMaterializedView::name>(ref<ID>) +
@@ -652,12 +635,12 @@ struct Cql3 : cursiv::GrammarSpec {
                                       ref<TableOptions>))> {};
 
   struct AlterRole
-      : rule<create<ast::AlterRole> + ikw<"ALTER"> + ikw<"ROLE"> +
+      : rule<ikw<"ALTER"> + ikw<"ROLE"> +
              assign<&ast::AlterRole::role>(ref<ID>) +
              option(assign<&ast::AlterRole::with>(ref<RoleWith>))> {};
 
   struct AlterTable
-      : rule<create<ast::AlterTable> + ikw<"ALTER"> + ikw<"TABLE"> +
+      : rule<ikw<"ALTER"> + ikw<"TABLE"> +
              option(
                  flag<&ast::AlterTable::ifExists>(ikw<"IF"> + ikw<"EXISTS">)) +
              option(assign<&ast::AlterTable::keyspace>(ref<ID>) + lit<".">) +
@@ -683,7 +666,7 @@ struct Cql3 : cursiv::GrammarSpec {
                assign<&ast::AlterTable::withOptions>(ref<TableOptions>)))> {};
 
   struct AlterType
-      : rule<create<ast::AlterType> + ikw<"ALTER"> + ikw<"TYPE"> +
+      : rule<ikw<"ALTER"> + ikw<"TYPE"> +
              option(assign<&ast::AlterType::keyspace>(ref<ID>) + lit<".">) +
              assign<&ast::AlterType::name>(ref<ID>) +
              ((ikw<"ALTER"> + assign<&ast::AlterType::alterColumn>(ref<ID>) +
@@ -700,7 +683,7 @@ struct Cql3 : cursiv::GrammarSpec {
       as<true>(ikw<"SUPERUSER">) | as<false>(ikw<"NOSUPERUSER">);
 
   struct AlterUser
-      : rule<create<ast::AlterUser> + ikw<"ALTER"> + ikw<"USER"> +
+      : rule<ikw<"ALTER"> + ikw<"USER"> +
              assign<&ast::AlterUser::user>(ref<ID>) + ikw<"WITH"> +
              ikw<"PASSWORD"> +
              assign<&ast::AlterUser::password>(ref<STRING_LITERAL>) +
@@ -710,7 +693,7 @@ struct Cql3 : cursiv::GrammarSpec {
       : rule<create<ast::ApplyBatch> + ikw<"APPLY"> + ikw<"BATCH">> {};
 
   struct CreateAggregate
-      : rule<create<ast::CreateAggregate> + ikw<"CREATE"> +
+      : rule<ikw<"CREATE"> +
              option(flag<&ast::CreateAggregate::orReplace>(ikw<"OR"> +
                                                            ikw<"REPLACE">)) +
              ikw<"AGGREGATE"> +
@@ -719,9 +702,8 @@ struct Cql3 : cursiv::GrammarSpec {
              option(assign<&ast::CreateAggregate::keyspace>(ref<ID>) +
                     lit<".">) +
              assign<&ast::CreateAggregate::name>(ref<ID>) + lit<"("> +
-             option(
-                 some(append<&ast::CreateAggregate::argTypes>(ref<ColumnType>),
-                      lit<",">)) +
+             many(append<&ast::CreateAggregate::argTypes>(ref<ColumnType>),
+                  lit<",">) +
              lit<")"> + ikw<"SFUNC"> +
              assign<&ast::CreateAggregate::sfunc>(ref<ID>) + ikw<"STYPE"> +
              assign<&ast::CreateAggregate::stype>(ref<ColumnType>) +
@@ -731,7 +713,7 @@ struct Cql3 : cursiv::GrammarSpec {
                                           ref<InitCondDefinition>))> {};
 
   struct CreateFunction
-      : rule<create<ast::CreateFunction> + ikw<"CREATE"> +
+      : rule<ikw<"CREATE"> +
              option(flag<&ast::CreateFunction::orReplace>(ikw<"OR"> +
                                                           ikw<"REPLACE">)) +
              ikw<"FUNCTION"> +
@@ -740,8 +722,7 @@ struct Cql3 : cursiv::GrammarSpec {
              option(assign<&ast::CreateFunction::keyspace>(ref<ID>) +
                     lit<".">) +
              assign<&ast::CreateFunction::name>(ref<ID>) + lit<"("> +
-             option(some(append<&ast::CreateFunction::params>(ref<Param>),
-                         lit<",">)) +
+             many(append<&ast::CreateFunction::params>(ref<Param>), lit<",">) +
              lit<")"> +
              (flag<&ast::CreateFunction::calledOnNullInput>(ikw<"CALLED">) |
               (ikw<"RETURNS"> + ikw<"NULL">)) +
@@ -753,7 +734,7 @@ struct Cql3 : cursiv::GrammarSpec {
                                                 ref<STRING_LITERAL>)> {};
 
   struct CreateIndex
-      : rule<create<ast::CreateIndex> + ikw<"CREATE"> +
+      : rule<ikw<"CREATE"> +
              option(flag<&ast::CreateIndex::custom>(ikw<"CUSTOM">)) +
              ikw<"INDEX"> +
              option(flag<&ast::CreateIndex::ifNotExists>(
@@ -763,8 +744,8 @@ struct Cql3 : cursiv::GrammarSpec {
              ikw<"ON"> +
              option(assign<&ast::CreateIndex::keyspace>(ref<ID>) + lit<".">) +
              assign<&ast::CreateIndex::table>(ref<ID>) + lit<"("> +
-             option(some(append<&ast::CreateIndex::specs>(ref<IndexColumnSpec>),
-                         lit<",">)) +
+             many(append<&ast::CreateIndex::specs>(ref<IndexColumnSpec>),
+                  lit<",">) +
              lit<")"> +
              option(ikw<"USING"> + assign<&ast::CreateIndex::usingClass>(
                                        ref<STRING_LITERAL>)) +
@@ -772,7 +753,7 @@ struct Cql3 : cursiv::GrammarSpec {
                     assign<&ast::CreateIndex::options>(ref<TableOptions>))> {};
 
   struct CreateKeyspace
-      : rule<create<ast::CreateKeyspace> + ikw<"CREATE"> + ikw<"KEYSPACE"> +
+      : rule<ikw<"CREATE"> + ikw<"KEYSPACE"> +
              option(flag<&ast::CreateKeyspace::ifNotExists>(
                  ikw<"IF"> + ikw<"NOT"> + ikw<"EXISTS">)) +
              assign<&ast::CreateKeyspace::name>(ref<ID>) + ikw<"WITH"> +
@@ -786,8 +767,7 @@ struct Cql3 : cursiv::GrammarSpec {
                  assign<&ast::CreateKeyspace::durableWrites>(BooleanValue))> {};
 
   struct CreateMaterializedView
-      : rule<create<ast::CreateMaterializedView> + ikw<"CREATE"> +
-             ikw<"MATERIALIZED"> + ikw<"VIEW"> +
+      : rule<ikw<"CREATE"> + ikw<"MATERIALIZED"> + ikw<"VIEW"> +
              option(flag<&ast::CreateMaterializedView::ifNotExists>(
                  ikw<"IF"> + ikw<"NOT"> + ikw<"EXISTS">)) +
              option(assign<&ast::CreateMaterializedView::keyspace>(ref<ID>) +
@@ -817,14 +797,14 @@ struct Cql3 : cursiv::GrammarSpec {
                                       ref<TableOptions>))> {};
 
   struct CreateRole
-      : rule<create<ast::CreateRole> + ikw<"CREATE"> + ikw<"ROLE"> +
+      : rule<ikw<"CREATE"> + ikw<"ROLE"> +
              option(flag<&ast::CreateRole::ifNotExists>(ikw<"IF"> + ikw<"NOT"> +
                                                         ikw<"EXISTS">)) +
              assign<&ast::CreateRole::role>(ref<ID>) +
              option(assign<&ast::CreateRole::with>(ref<RoleWith>))> {};
 
   struct CreateTable
-      : rule<create<ast::CreateTable> + ikw<"CREATE"> + ikw<"TABLE"> +
+      : rule<ikw<"CREATE"> + ikw<"TABLE"> +
              option(flag<&ast::CreateTable::ifNotExists>(
                  ikw<"IF"> + ikw<"NOT"> + ikw<"EXISTS">)) +
              option(assign<&ast::CreateTable::keyspace>(ref<ID>) + lit<".">) +
@@ -838,7 +818,7 @@ struct Cql3 : cursiv::GrammarSpec {
                     assign<&ast::CreateTable::with>(ref<TableOptions>))> {};
 
   struct CreateTrigger
-      : rule<create<ast::CreateTrigger> + ikw<"CREATE"> + ikw<"TRIGGER"> +
+      : rule<ikw<"CREATE"> + ikw<"TRIGGER"> +
              option(flag<&ast::CreateTrigger::ifNotExists>(
                  ikw<"IF"> + ikw<"NOT"> + ikw<"EXISTS">)) +
              option(assign<&ast::CreateTrigger::keyspace>(ref<ID>) + lit<".">) +
@@ -851,7 +831,7 @@ struct Cql3 : cursiv::GrammarSpec {
              assign<&ast::CreateTrigger::usingClass>(ref<STRING_LITERAL>)> {};
 
   struct CreateType
-      : rule<create<ast::CreateType> + ikw<"CREATE"> + ikw<"TYPE"> +
+      : rule<ikw<"CREATE"> + ikw<"TYPE"> +
              option(flag<&ast::CreateType::ifNotExists>(ikw<"IF"> + ikw<"NOT"> +
                                                         ikw<"EXISTS">)) +
              option(assign<&ast::CreateType::keyspace>(ref<ID>) + lit<".">) +
@@ -861,7 +841,7 @@ struct Cql3 : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct CreateUser
-      : rule<create<ast::CreateUser> + ikw<"CREATE"> + ikw<"USER"> +
+      : rule<ikw<"CREATE"> + ikw<"USER"> +
              option(flag<&ast::CreateUser::ifNotExists>(ikw<"IF"> + ikw<"NOT"> +
                                                         ikw<"EXISTS">)) +
              assign<&ast::CreateUser::user>(ref<ID>) + ikw<"WITH"> +
@@ -870,10 +850,8 @@ struct Cql3 : cursiv::GrammarSpec {
              option(assign<&ast::CreateUser::superuser>(SuperUserFlag))> {};
 
   struct Delete
-      : rule<create<ast::Delete> +
-             option(assign<&ast::Delete::batch>(ref<Batch>)) + ikw<"DELETE"> +
-             option(some(append<&ast::Delete::columns>(ref<DeleteItem>),
-                         lit<",">)) +
+      : rule<option(assign<&ast::Delete::batch>(ref<Batch>)) + ikw<"DELETE"> +
+             many(append<&ast::Delete::columns>(ref<DeleteItem>), lit<",">) +
              ikw<"FROM"> +
              option(assign<&ast::Delete::keyspace>(ref<ID>) + lit<".">) +
              assign<&ast::Delete::table>(ref<ID>) +
@@ -899,7 +877,7 @@ struct Cql3 : cursiv::GrammarSpec {
       as<ast::DropKind::user>(ikw<"USER">);
 
   struct Drop
-      : rule<create<ast::Drop> + ikw<"DROP"> +
+      : rule<ikw<"DROP"> +
              ((assign<&ast::Drop::kind>(DropQualifiedKind) +
                option(flag<&ast::Drop::ifExists>(ikw<"IF"> + ikw<"EXISTS">)) +
                option(assign<&ast::Drop::keyspace>(ref<ID>) + lit<".">) +
@@ -909,21 +887,20 @@ struct Cql3 : cursiv::GrammarSpec {
                assign<&ast::Drop::name>(ref<ID>)))> {};
 
   struct DropTrigger
-      : rule<create<ast::DropTrigger> + ikw<"DROP"> + ikw<"TRIGGER"> +
+      : rule<ikw<"DROP"> + ikw<"TRIGGER"> +
              option(
                  flag<&ast::DropTrigger::ifExists>(ikw<"IF"> + ikw<"EXISTS">)) +
              assign<&ast::DropTrigger::name>(ref<ID>) + ikw<"ON"> +
              option(assign<&ast::DropTrigger::onKeyspace>(ref<ID>) + lit<".">) +
              assign<&ast::DropTrigger::onTable>(ref<ID>)> {};
 
-  struct Grant : rule<create<ast::Grant> + ikw<"GRANT"> +
-                      assign<&ast::Grant::privilege>(PrivilegeAlt) + ikw<"ON"> +
-                      assign<&ast::Grant::resource>(ref<Resource>) + ikw<"TO"> +
-                      assign<&ast::Grant::role>(ref<ID>)> {};
+  struct Grant
+      : rule<ikw<"GRANT"> + assign<&ast::Grant::privilege>(PrivilegeAlt) +
+             ikw<"ON"> + assign<&ast::Grant::resource>(ref<Resource>) +
+             ikw<"TO"> + assign<&ast::Grant::role>(ref<ID>)> {};
 
   struct Insert
-      : rule<create<ast::Insert> +
-             option(assign<&ast::Insert::batch>(ref<Batch>)) + ikw<"INSERT"> +
+      : rule<option(assign<&ast::Insert::batch>(ref<Batch>)) + ikw<"INSERT"> +
              ikw<"INTO"> +
              option(assign<&ast::Insert::keyspace>(ref<ID>) + lit<".">) +
              assign<&ast::Insert::table>(ref<ID>) +
@@ -944,7 +921,7 @@ struct Cql3 : cursiv::GrammarSpec {
              option(assign<&ast::Insert::using_>(ref<Using>))> {};
 
   struct ListPermissions
-      : rule<create<ast::ListPermissions> + ikw<"LIST"> +
+      : rule<ikw<"LIST"> +
              assign<&ast::ListPermissions::privilege>(PrivilegeAlt) +
              option(ikw<"ON"> +
                     assign<&ast::ListPermissions::resource>(ref<Resource>)) +
@@ -952,19 +929,17 @@ struct Cql3 : cursiv::GrammarSpec {
                     assign<&ast::ListPermissions::ofRole>(ref<ID>))> {};
 
   struct ListRoles
-      : rule<create<ast::ListRoles> + ikw<"LIST"> + ikw<"ROLES"> +
+      : rule<ikw<"LIST"> + ikw<"ROLES"> +
              option(ikw<"OF"> + assign<&ast::ListRoles::ofRole>(ref<ID>)) +
              option(flag<&ast::ListRoles::norecursive>(ikw<"NORECURSIVE">))> {};
 
   struct Revoke
-      : rule<create<ast::Revoke> + ikw<"REVOKE"> +
-             assign<&ast::Revoke::privilege>(PrivilegeAlt) + ikw<"ON"> +
-             assign<&ast::Revoke::resource>(ref<Resource>) + ikw<"FROM"> +
-             assign<&ast::Revoke::role>(ref<ID>)> {};
+      : rule<ikw<"REVOKE"> + assign<&ast::Revoke::privilege>(PrivilegeAlt) +
+             ikw<"ON"> + assign<&ast::Revoke::resource>(ref<Resource>) +
+             ikw<"FROM"> + assign<&ast::Revoke::role>(ref<ID>)> {};
 
   struct Select
-      : rule<create<ast::Select> + ikw<"SELECT"> +
-             option(flag<&ast::Select::json>(ikw<"JSON">)) +
+      : rule<ikw<"SELECT"> + option(flag<&ast::Select::json>(ikw<"JSON">)) +
              option(flag<&ast::Select::distinct>(ikw<"DISTINCT">)) +
              (flag<&ast::Select::star>(lit<"*">) |
               some(append<&ast::Select::elements>(ref<SelectElement>),
@@ -989,13 +964,12 @@ struct Cql3 : cursiv::GrammarSpec {
                                                        ikw<"FILTERING">))> {};
 
   struct Truncate
-      : rule<create<ast::Truncate> + ikw<"TRUNCATE"> + option(ikw<"TABLE">) +
+      : rule<ikw<"TRUNCATE"> + option(ikw<"TABLE">) +
              option(assign<&ast::Truncate::keyspace>(ref<ID>) + lit<".">) +
              assign<&ast::Truncate::table>(ref<ID>)> {};
 
   struct Update
-      : rule<create<ast::Update> +
-             option(assign<&ast::Update::batch>(ref<Batch>)) + ikw<"UPDATE"> +
+      : rule<option(assign<&ast::Update::batch>(ref<Batch>)) + ikw<"UPDATE"> +
              option(assign<&ast::Update::keyspace>(ref<ID>) + lit<".">) +
              assign<&ast::Update::table>(ref<ID>) +
              option(assign<&ast::Update::using_>(ref<Using>)) + ikw<"SET"> +
@@ -1008,8 +982,7 @@ struct Cql3 : cursiv::GrammarSpec {
                      some(append<&ast::Update::ifConditions>(ref<IfCondition>),
                           ikw<"AND">)))> {};
 
-  struct Use : rule<create<ast::Use> + ikw<"USE"> +
-                    assign<&ast::Use::keyspace>(ref<ID>)> {};
+  struct Use : rule<ikw<"USE"> + assign<&ast::Use::keyspace>(ref<ID>)> {};
 
   static constexpr auto CqlAlt =
       ref<AlterKeyspace> | ref<AlterMaterializedView> | ref<AlterRole> |
@@ -1022,7 +995,7 @@ struct Cql3 : cursiv::GrammarSpec {
       ref<Revoke> | ref<Select> | ref<Truncate> | ref<Update> | ref<Use>;
 
   // Statements have semicolon boundaries; only the final one may omit it.
-  struct Root : rule<create<ast::Root> + many(lit<";">) +
+  struct Root : rule<many(lit<";">) +
                      many(append<&ast::Root::statements>(CqlAlt) + lit<";"> +
                           many(lit<";">)) +
                      option(append<&ast::Root::statements>(CqlAlt))> {};

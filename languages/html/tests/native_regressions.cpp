@@ -443,6 +443,49 @@ void the_examples_parse() {
     const auto result = cursiv::test::validationHelper(language.language, text);
     CHECK(result.diagnostics.size() == 1);
   }
+  for (const char* text : {"<div a='x'b></div>", "<img x=\"1\"y=\"2\">",
+                           "<textarea a='x'\u00a0b='y'></textarea>",
+                           "<pre x=''hidden></pre>", "<p id=\"é\"lang=fr></p>",
+                           "<custom-tag a='1'b></custom-tag>"}) {
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+    const auto* doc = parsed.valueAs<html::ast::Document>();
+    REQUIRE(doc && doc->content.size() == 1);
+    const auto* node = std::get_if<html::ast::Element*>(&doc->content.front());
+    REQUIRE(node && *node);
+    const auto* el = *node;
+    REQUIRE(el->attributes.size() == 2);
+    const auto* first = el->attributes[0];
+    const auto* second = el->attributes[1];
+    REQUIRE(first && first->value && second);
+    CHECK(first->parent == el && second->parent == el);
+    const auto result = cursiv::test::validationHelper(language.language, text);
+    REQUIRE(result.diagnostics.size() == 1);
+    const auto& issue = result.diagnostics.front();
+    CHECK(issue.severity == cursiv::DiagnosticSeverity::Error);
+    CHECK(issue.code && *issue.code == "html.attribute-separator");
+    const auto [begin, end] = issue.range;
+    CHECK(begin == parsed.cst()[first->cstNodeId].end);
+    CHECK(begin == parsed.cst()[second->cstNodeId].begin);
+    CHECK(std::string_view(text).substr(begin, end - begin) == second->name);
+  }
+  {
+    const auto result = cursiv::test::validationHelper(
+        language.language, "<img a='1'b='2'c>");
+    REQUIRE(result.diagnostics.size() == 2);
+    for (const cursiv::TextOffset offset : {10, 15})
+      cursiv::test::expectIssue(
+          result, {.severity = cursiv::DiagnosticSeverity::Error,
+                   .offset = offset,
+                   .length = 1,
+                   .code = cursiv::DiagnosticCode("html.attribute-separator")});
+  }
+  for (const char* text : {"<div a='x'\tb></div>", "<img a=\"x\"/>",
+                           "<p a='x'\fb=y></p>", "<pre a='x'\nb></pre>",
+                           "<textarea a=\"\"\rb></textarea>",
+                           "<custom-tag a='x' b></custom-tag>"})
+    CHECK(cursiv::test::validationHelper(language.language, text)
+              .diagnostics.empty());
   // `<style>` is the text of the title: `</style>` closes nothing.
   cursiv::test::expectIssue(
       cursiv::test::validationHelper(language.language,

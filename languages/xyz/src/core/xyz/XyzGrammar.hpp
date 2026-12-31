@@ -38,8 +38,7 @@ struct Xyz : cursiv::GrammarSpec {
                       line_end + many(append<&ast::Frame::atoms>(ref<Atom>))> {
   };
 
-  struct Doc : rule<create<ast::Document> +
-                    many(append<&ast::Document::frames>(ref<Frame>))> {};
+  struct Doc : rule<many(append<&ast::Document::frames>(ref<Frame>))> {};
 
   using entry = Doc;
   using ignored = WS;

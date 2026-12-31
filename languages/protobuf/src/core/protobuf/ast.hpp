@@ -1,6 +1,5 @@
-// Protobuf proto2/proto3 declarations: one node per grammar shape; a
-// scalar field type and a named (message/enum) type share one text slot,
-// since nothing short of a symbol table tells them apart.
+// Protobuf proto2/proto3 declarations: one node per grammar shape. A scalar
+// field type is text, a named one a reference to its declaration.
 #pragma once
 
 #include <cstdint>
@@ -28,8 +27,10 @@ struct NumberLiteral : cursiv::Extends<cursiv::AstNode> {
   string_view text;
   boolean floating;
 };
+struct EnumDef;
 struct ExtendDef;
 struct Group;
+struct MessageDef;
 
 using ConstantValue =
     std::variant<std::monostate, NumberLiteral*, bool, std::string, IdentRef*,
@@ -72,15 +73,16 @@ enum class FieldLabel : std::uint8_t { optional_, repeated_, required_ };
 
 struct Field : cursiv::Extends<cursiv::AstNode> {
   optional<FieldLabel> label;
-  string_view type;  // a scalar keyword, or a (possibly dotted, possibly
-                     // leading-dot) message/enum type name
+  string_view scalarType;               // empty for a named type
+  reference<MessageDef, EnumDef> type;  // dotted, optional leading dot
   string_view name;
   string_view number;
   vector<FieldOption*> options;
 };
 
 struct OneofField : cursiv::Extends<cursiv::AstNode> {
-  string_view type;
+  string_view scalarType;
+  reference<MessageDef, EnumDef> type;
   string_view name;
   string_view number;
   vector<FieldOption*> options;
@@ -95,7 +97,8 @@ struct Oneof : cursiv::Extends<cursiv::AstNode> {
 
 struct MapField : cursiv::Extends<cursiv::AstNode> {
   string_view keyType;
-  string_view valueType;
+  string_view scalarValueType;
+  reference<MessageDef, EnumDef> valueType;
   string_view name;
   string_view number;
   vector<FieldOption*> options;
@@ -154,7 +157,7 @@ struct Group : cursiv::Extends<MessageDef> {
 };
 
 struct ExtendDef : cursiv::Extends<cursiv::AstNode> {
-  string_view target;  // messageType, dotted, optional leading dot
+  reference<MessageDef> target;
   vector<Field*> fields;
   vector<Group*> groups;
 };
@@ -162,9 +165,9 @@ struct ExtendDef : cursiv::Extends<cursiv::AstNode> {
 struct Rpc : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   boolean requestStream;
-  string_view requestType;
+  reference<MessageDef> requestType;
   boolean responseStream;
-  string_view responseType;
+  reference<MessageDef> responseType;
   vector<OptionDecl*> options;
 };
 

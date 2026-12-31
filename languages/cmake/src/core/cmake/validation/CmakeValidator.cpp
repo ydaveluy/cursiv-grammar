@@ -47,36 +47,32 @@ void CmakeValidator::checkArgument(const ast::Argument& argument,
                                    cursiv::ValidationAcceptor& accept) const {
   // Bracket arguments and comments require a separator before an adjacent
   // argument.
-  if (!cursiv::ast_cast<ast::CompoundArgument>(&argument)) {
-    if (const auto* document = argument.getDocument();
-        document && argument.cstNodeId != cursiv::kNoNode) {
-      const auto& cst = document->parseResult.cst();
-      const auto first = cst.subtreeBegin(argument.cstNodeId);
-      if (first != 0) {
-        const auto previous = cst.leafBefore(first);
-        const auto& token = cst[previous];
-        if (token.end == cst[first].begin &&
-            (token.isHidden() ||
-             (cst.grammar() && cst.grammar()->recordRule(token) == "BRACKET") ||
-             (cursiv::ast_cast<ast::BracketArgument>(&argument) &&
-              cst.text(previous) != "(")))
-          accept.error(
-              argument,
-              "Argument not separated from preceding token by whitespace.",
-              "cmake.argument-separation");
-      }
+  if (cursiv::ast_cast<ast::CompoundArgument>(&argument)) return;
+  const auto& cst = accept.document().parseResult.cst();
+  if (argument.cstNodeId != cursiv::kNoNode) {
+    const auto first = cst.subtreeBegin(argument.cstNodeId);
+    if (first != 0) {
+      const auto previous = cst.leafBefore(first);
+      const auto& token = cst[previous];
+      if (token.end == cst[first].begin &&
+          (token.isHidden() ||
+           (cst.grammar() && cst.grammar()->recordRule(token) == "BRACKET") ||
+           (cursiv::ast_cast<ast::BracketArgument>(&argument) &&
+            cst.text(previous) != "(")))
+        accept.error(
+            argument,
+            "Argument not separated from preceding token by whitespace.",
+            "cmake.argument-separation");
     }
   }
   std::string_view text;
   if (const auto* value = cursiv::ast_cast<ast::UnquotedArgument>(&argument)) {
     text = value->text;
-    auto source = text;
-    if (const auto* document = argument.getDocument();
-        document && argument.cstNodeId != cursiv::kNoNode) {
-      const auto& cst = document->parseResult.cst();
-      source = cst.text().substr(cst[argument.cstNodeId].begin);
-    }
-    if (source.starts_with('[')) {
+    if (text.starts_with('[')) {
+      const auto source =
+          argument.cstNodeId == cursiv::kNoNode
+              ? text
+              : cst.text().substr(cst[argument.cstNodeId].begin);
       std::size_t end = 1;
       while (end < source.size() && source[end] == '=') ++end;
       if (end < source.size() && source[end] == '[')
@@ -89,15 +85,44 @@ void CmakeValidator::checkArgument(const ast::Argument& argument,
     text = value->text;
   else
     return;
+  if (text.find('$') == text.npos && text.find('\\') == text.npos) return;
+  const auto alnum = [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+           (c >= '0' && c <= '9');
+  };
+  const auto nameChar = [&](char c) {
+    return alnum(c) || c == '_' || c == '.' || c == '/' || c == '+' || c == '-';
+  };
+  std::size_t depth = 0;
   for (std::size_t i = 0; i < text.size(); ++i) {
-    if (text[i] != '\\' || ++i == text.size()) continue;
-    const char c = text[i];
-    if (((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-         (c >= '0' && c <= '9')) &&
-        c != 't' && c != 'r' && c != 'n')
-      accept.error(argument, "Invalid character escape: \\" + std::string(1, c),
-                   "cmake.escape");
+    if (text[i] == '\\') {
+      if (++i == text.size()) break;
+      const char c = text[i];
+      if (alnum(c) && c != 't' && c != 'r' && c != 'n')
+        accept.error(argument,
+                     "Invalid character escape: \\" + std::string(1, c),
+                     "cmake.escape");
+    } else if (text[i] == '$') {
+      const auto begin = i + 1;
+      while (i + 1 < text.size() && nameChar(text[i + 1])) ++i;
+      if (i + 1 == text.size() || text[i + 1] != '{') continue;
+      const auto prefix = text.substr(begin, i + 1 - begin);
+      if (!prefix.empty() && prefix != "ENV" && prefix != "CACHE") {
+        accept.error(argument, "Invalid variable reference prefix.",
+                     "cmake.variable");
+        return;
+      }
+      ++i;
+      ++depth;
+    } else if (depth && text[i] == '}') {
+      --depth;
+    } else if (depth && text[i] != '\n' && !nameChar(text[i])) {
+      accept.error(argument, "Invalid variable name.", "cmake.variable");
+      return;
+    }
   }
+  if (depth)
+    accept.error(argument, "Unclosed variable reference.", "cmake.variable");
 }
 
 void CmakeValidator::checkFile(const ast::File& file,

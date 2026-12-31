@@ -67,7 +67,7 @@ inline void dgs_regressions() {
     const auto* add = root && root->events.size() == 1
                           ? cursiv::ast_cast<ast::AddNode>(root->events[0])
                           : nullptr;
-    CHECK(add && add->id == "001" && add->parent == root &&
+    CHECK(add && add->name == "001" && add->parent == root &&
           add->attributes.size() == 6);
     if (add && add->attributes.size() == 6) {
       bool valuesPresent = true;
@@ -112,9 +112,9 @@ inline void dgs_regressions() {
     const auto* edge = root && root->events.size() == 3
                            ? cursiv::ast_cast<ast::AddEdge>(root->events[2])
                            : nullptr;
-    CHECK(edge && edge->id == "000" && edge->source == "+n" &&
-          edge->target == "_n" && edge->direction == ast::Direction::Backward &&
-          edge->parent == root);
+    CHECK(edge && edge->name == "000" && edge->source.refText == "+n" &&
+          edge->target.refText == "_n" &&
+          edge->direction == ast::Direction::Backward && edge->parent == root);
   }
   {
     const std::string source = "DGS004\n\nst .5\nst 0x1p2\nst \"1.5\"\nst NaN";
@@ -146,8 +146,8 @@ inline void dgs_regressions() {
       const auto* edge = cursiv::ast_cast<ast::ChangeEdge>(root->events[1]);
       const auto* graph = cursiv::ast_cast<ast::ChangeGraph>(root->events[2]);
       const auto* add = cursiv::ast_cast<ast::AddNode>(root->events[3]);
-      CHECK(node && node->id == "n" && node->attributes.empty());
-      CHECK(edge && edge->id == "e" && edge->attributes.empty());
+      CHECK(node && node->id.refText == "n" && node->attributes.empty());
+      CHECK(edge && edge->id.refText == "e" && edge->attributes.empty());
       CHECK(graph && graph->attributes.empty());
       CHECK(add && add->attributes.size() == 2);
       if (add && add->attributes.size() == 2 &&

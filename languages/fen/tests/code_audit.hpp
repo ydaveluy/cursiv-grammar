@@ -94,6 +94,9 @@ inline void run() {
           !fen::counter_value("1__0") && !fen::counter_value("1_") &&
           !fen::counter_value("1.5") &&
           !fen::counter_value("\xf8\x9d\x9f\x8e"));
+    CHECK(fen::counter_value("+𝟎_𝟡_٧") == "97");
+    CHECK(!fen::counter_value("\xc0\xb0") && !fen::counter_value("1\xe0") &&
+          !fen::counter_value("\xed\xa0\x80") && !fen::counter_value("0²"));
   }
   {
     const auto r = parse("8/8/8/8/8/8/8/r\t6K w - - 0 1");

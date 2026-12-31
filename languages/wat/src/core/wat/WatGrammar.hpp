@@ -128,12 +128,14 @@ struct Wat : cursiv::GrammarSpec {
   static constexpr auto SymbolChar = cr<R"(.+*/\\^~=<>!?@#$%&|:'`-)">;
   struct VAR : terminal<lit<"$"> + some(Letter | d | lit<"_"> | SymbolChar)> {};
 
+  struct Use : rule<assign<&ast::Use::target>(ref<VAR>)> {};
+  struct BindName : rule<assign<&ast::Declaration::name>(ref<VAR>)> {};
+
   struct VALUE_TYPE
-      : terminal<kw<"i32"> | kw<"i64"> | kw<"f32"> | kw<"f64"> | kw<"v128"> |
-                 kw<"funcref"> | kw<"externref"> | kw<"exnref"> | kw<"anyref"> |
-                 kw<"eqref"> | kw<"i31ref"> | kw<"structref"> | kw<"arrayref"> |
-                 kw<"nullref"> | kw<"nullfuncref"> | kw<"nullexternref"> |
-                 kw<"nullexnref"> | kw<"contref"> | kw<"nullcontref">> {};
+      : terminal<kw<"i32", "i64", "f32", "f64", "v128", "funcref", "externref",
+                    "exnref", "anyref", "eqref", "i31ref", "structref",
+                    "arrayref", "nullref", "nullfuncref", "nullexternref",
+                    "nullexnref", "contref", "nullcontref">> {};
   struct OPCODE
       : terminal<option(lit<"@">) + cr<"a-z"> + many(cr<"a-z0-9_.">)> {};
   struct CONST : terminal<(lit<"i32"> | lit<"i64"> | lit<"f32"> | lit<"f64"> |
@@ -141,9 +143,8 @@ struct Wat : cursiv::GrammarSpec {
   struct NAN_EXPECTED
       : terminal<lit<"nan:"> + (lit<"canonical"> | lit<"arithmetic">)> {};
   static constexpr auto AbstractHeapType =
-      kw<"func"> | kw<"extern"> | kw<"exn"> | kw<"any"> | kw<"eq"> | kw<"i31"> |
-      kw<"struct"> | kw<"array"> | kw<"none"> | kw<"nofunc"> | kw<"noextern"> |
-      kw<"noexn"> | kw<"cont"> | kw<"nocont">;
+      kw<"func", "extern", "exn", "any", "eq", "i31", "struct", "array", "none",
+         "nofunc", "noextern", "noexn", "cont", "nocont">;
   struct HeapType
       : rule<as<std::string_view>(
             ref<VAR> | ref<NAT> | AbstractHeapType |
@@ -154,18 +155,17 @@ struct Wat : cursiv::GrammarSpec {
   struct ValueType
       : rule<as<std::string_view>(ref<VALUE_TYPE> | ref<RefType>)> {};
   struct StorageType
-      : rule<as<std::string_view>(kw<"i8"> | kw<"i16"> | ref<ValueType>)> {};
+      : rule<as<std::string_view>(kw<"i8", "i16"> | ref<ValueType>)> {};
 
   static constexpr auto varExpr = ref<NAT> | ref<VAR>;
+  // A `varExpr` whose name links to its declaration.
+  static constexpr auto useExpr = ref<NAT> | ref<Use>;
   static constexpr auto literalExpr =
       ref<NAT> | ref<INT> | ref<FLOAT> | ref<NAN_EXPECTED>;
 
   struct Instr;
   struct Expr;
-  struct FlatInstr;
 
-  struct Wconst;
-  struct InlineImport;
   struct TypeDef;
   struct RecGroup;
   struct Global;
@@ -177,12 +177,6 @@ struct Wat : cursiv::GrammarSpec {
   struct Start;
   struct Import;
   struct Export;
-  struct Module;
-  struct BinQuoteModule;
-  struct Action;
-  struct Assertion;
-  struct Register;
-  struct Script;
   struct Tag;
 
   static constexpr auto addArg = append<&ast::Instr::args>;
@@ -211,60 +205,53 @@ struct Wat : cursiv::GrammarSpec {
         ref<Memory> | ref<Func> | ref<Elem> | ref<Data> | ref<Start> | \
         ref<Import> | ref<Export> | ref<Tag> | ref<Annotation>)
 
-  struct Clause;
-  struct FlatMarker;
-  struct Delegate;
-  struct Annotation;
   static constexpr auto ImmediateWord =
-      kw<"i8x16"> | kw<"i16x8"> | kw<"i32x4"> | kw<"i64x2"> | kw<"f32x4"> |
-      kw<"f64x2"> | AbstractHeapType;
-  struct PlainOpcode
-      : rule<as<std::string_view>(!(kw<"block"> | kw<"loop"> | kw<"if"> |
-                                    kw<"try"> | kw<"try_table"> | kw<"end"> |
-                                    kw<"else"> | kw<"catch"> | kw<"catch_all"> |
-                                    kw<"delegate">)+ref<OPCODE>)> {};
+      kw<"i8x16", "i16x8", "i32x4", "i64x2", "f32x4", "f64x2"> |
+      AbstractHeapType;
+  struct PlainOpcode : rule<as<std::string_view>(
+                           !kw<"block", "loop", "if", "try", "try_table", "end",
+                               "else", "catch", "catch_all", "delegate"> +
+                           ref<OPCODE>)> {};
   static constexpr auto ImmediateToken =
-      literalExpr | ref<VAR> | ref<OFFSET_EQ_NAT> | ref<ALIGN_EQ_NAT> |
+      literalExpr | ref<Use> | ref<OFFSET_EQ_NAT> | ref<ALIGN_EQ_NAT> |
       ref<STRING_> | ImmediateWord | ref<VALUE_TYPE>;
   static constexpr auto Immediate = ImmediateToken | ref<RefType>;
-  struct Clause
-      : rule<flag<&ast::Instr::folded>(lit<"(">) +
-             assign<&ast::Instr::op>(kw<"type"> | kw<"param"> | kw<"result"> |
-                                     kw<"memory"> | kw<"table">) +
-             many(addArg(Immediate | ref<ValueType>)) + lit<")">> {};
+  struct Clause : rule<flag<&ast::Instr::folded>(lit<"(">) +
+                       assign<&ast::Instr::op>(
+                           kw<"type", "param", "result", "memory", "table">) +
+                       many(addArg(Immediate | ref<ValueType>)) + lit<")">> {};
   // An instruction takes every immediate that follows it.
   static constexpr auto PlainInstr = assign<&ast::Instr::op>(ref<PlainOpcode>) +
                                      many(addArg(Immediate | ref<Clause>)) +
                                      !ImmediateToken;
-  struct FlatMarker
-      : rule<(assign<&ast::Instr::op>(kw<"else">) +
-              option(assign<&ast::Instr::label>(ref<VAR>)) +
-              many(addArg(ref<Instr>))) |
-             (assign<&ast::Instr::op>(kw<"catch"> | kw<"catch_all">) +
-              many(addArg(varExpr)) + many(addArg(ref<Instr>)))> {};
+  struct FlatMarker : rule<(assign<&ast::Instr::op>(kw<"else">) +
+                            option(assign<&ast::Instr::endLabel>(ref<Use>)) +
+                            many(addArg(ref<Instr>))) |
+                           (assign<&ast::Instr::op>(kw<"catch", "catch_all">) +
+                            many(addArg(useExpr)) + many(addArg(ref<Instr>)))> {
+  };
   struct Delegate
-      : rule<assign<&ast::Instr::op>(kw<"delegate">) + addArg(varExpr)> {};
+      : rule<assign<&ast::Instr::op>(kw<"delegate">) + addArg(useExpr)> {};
   struct FlatInstr
-      : rule<(assign<&ast::Instr::op>(kw<"block"> | kw<"loop"> | kw<"if"> |
-                                      kw<"try"> | kw<"try_table">) +
-              option(assign<&ast::Instr::label>(ref<VAR>)) +
+      : rule<(assign<&ast::Instr::op>(
+                  kw<"block", "loop", "if", "try", "try_table">) +
+              option(assign<&ast::Instr::name>(ref<VAR>)) +
               many(addArg(ref<Instr>)) + many(addArg(ref<FlatMarker>)) +
-              ((kw<"end"> + option(assign<&ast::Instr::endLabel>(ref<VAR>))) |
+              ((kw<"end"> + option(assign<&ast::Instr::endLabel>(ref<Use>))) |
                addArg(ref<Delegate>))) |
              PlainInstr> {};
   struct ExprOpcode
       : rule<as<std::string_view>(!(kw<"ref"> + !lit<".">)+ref<OPCODE>)> {};
-  struct Expr
-      : rule<flag<&ast::Instr::folded>(lit<"(">) +
-             ((assign<&ast::Instr::op>(kw<"block"> | kw<"loop"> | kw<"if"> |
-                                       kw<"try"> | kw<"try_table">) +
-               (assign<&ast::Instr::label>(ref<VAR>) | !ref<VAR>)) |
-              assign<&ast::Instr::op>(ref<ExprOpcode>)) +
-             many(addArg(Immediate | ref<Instr>)) + lit<")">> {};
+  struct Expr : rule<flag<&ast::Instr::folded>(lit<"(">) +
+                     ((assign<&ast::Instr::op>(
+                           kw<"block", "loop", "if", "try", "try_table">) +
+                       (assign<&ast::Instr::name>(ref<VAR>) | !ref<VAR>)) |
+                      assign<&ast::Instr::op>(ref<ExprOpcode>)) +
+                     many(addArg(Immediate | ref<Instr>)) + lit<")">> {};
   struct ANNOTATION : terminal<lit<"@"> + cr<"a-z"> + many(cr<"a-z0-9_.">)> {};
   struct AnnotationPosition
       : rule<flag<&ast::Instr::folded>(lit<"(">) +
-             assign<&ast::Instr::op>(kw<"before"> | kw<"after">) +
+             assign<&ast::Instr::op>(kw<"before", "after">) +
              addArg(ref<OPCODE>) + lit<")">> {};
   struct Annotation
       : rule<flag<&ast::Instr::folded>(lit<"(">) +
@@ -332,13 +319,13 @@ struct Wat : cursiv::GrammarSpec {
              lit<")">> {};
 
   static constexpr auto TableLimits =
-      option(assign<&ast::Table::indexType>(kw<"i32"> | kw<"i64">)) +
+      option(assign<&ast::Table::indexType>(kw<"i32", "i64">)) +
       assign<&ast::Table::min>(ref<NAT>) +
       option(assign<&ast::Table::max>(ref<NAT>)) +
       option(flag<&ast::Table::shared>(kw<"shared">)) +
       assign<&ast::Table::elemType>(ref<ValueType>);
   static constexpr auto ImportTableLimits =
-      option(assign<&ast::Import::indexType>(kw<"i32"> | kw<"i64">)) +
+      option(assign<&ast::Import::indexType>(kw<"i32", "i64">)) +
       assign<&ast::Import::min>(ref<NAT>) +
       option(assign<&ast::Import::max>(ref<NAT>)) +
       option(flag<&ast::Import::shared>(kw<"shared">)) +
@@ -352,19 +339,19 @@ struct Wat : cursiv::GrammarSpec {
               TableLimits |
               (assign<&ast::Table::elemType>(kw<"funcref">) + lit<"("> +
                kw<"elem"> +
-               many(append<&ast::Table::inlineElems>(varExpr) |
+               many(append<&ast::Table::inlineElems>(useExpr) |
                     append<&ast::Table::inlineExprs>(ref<Expr>)) +
                lit<")">)) +
              lit<")">> {};
 
   static constexpr auto MemoryLimits =
-      option(assign<&ast::Memory::indexType>(kw<"i32"> | kw<"i64">)) +
+      option(assign<&ast::Memory::indexType>(kw<"i32", "i64">)) +
       WAT_MEMORY_TYPE(&ast::Memory::min, &ast::Memory::max) +
       option(flag<&ast::Memory::shared>(kw<"shared">)) +
       option(lit<"("> + kw<"pagesize"> +
              assign<&ast::Memory::pageSize>(ref<NAT>) + lit<")">);
   static constexpr auto ImportMemoryLimits =
-      option(assign<&ast::Import::indexType>(kw<"i32"> | kw<"i64">)) +
+      option(assign<&ast::Import::indexType>(kw<"i32", "i64">)) +
       WAT_MEMORY_TYPE(&ast::Import::min, &ast::Import::max) +
       option(flag<&ast::Import::shared>(kw<"shared">)) +
       option(lit<"("> + kw<"pagesize"> +
@@ -377,7 +364,7 @@ struct Wat : cursiv::GrammarSpec {
              ((assign<&ast::Memory::import_>(ref<InlineImport>) +
                MemoryLimits) |
               MemoryLimits |
-              (option(assign<&ast::Memory::indexType>(kw<"i32"> | kw<"i64">)) +
+              (option(assign<&ast::Memory::indexType>(kw<"i32", "i64">)) +
                lit<"("> + kw<"data"> +
                many(append<&ast::Memory::inlineData>(ref<STRING_>)) +
                lit<")">)) +
@@ -410,7 +397,7 @@ struct Wat : cursiv::GrammarSpec {
                     assign<&ast::Elem::tableVar>(ref<NAT>)) +
              option(WAT_OFFSET(append<&ast::Elem::offset>)) +
              option(assign<&ast::Elem::elemType>(ref<ValueType>) | kw<"func">) +
-             many(append<&ast::Elem::funcVars>(varExpr) |
+             many(append<&ast::Elem::funcVars>(useExpr) |
                   append<&ast::Elem::expressions>(ref<Expr>)) +
              lit<")">> {};
   struct Data
@@ -434,14 +421,14 @@ struct Wat : cursiv::GrammarSpec {
   };
 
   struct Start : rule<lit<"("> + kw<"start"> +
-                      assign<&ast::Start::func>(varExpr) + lit<")">> {};
+                      assign<&ast::Start::func>(useExpr) + lit<")">> {};
 
   struct Import
       : rule<lit<"("> + kw<"import"> +
              assign<&ast::Import::module_>(ref<STRING_>) +
              assign<&ast::Import::name>(ref<STRING_>) +
-             ((lit<"("> + assign<&ast::Import::kind>(kw<"func"> | kw<"tag">) +
-               option(assign<&ast::Import::bindVar>(ref<VAR>)) +
+             ((lit<"("> + assign<&ast::Import::kind>(kw<"func", "tag">) +
+               option(assign<&ast::Import::bindVar>(ref<BindName>)) +
                (option(lit<"("> + kw<"type"> +
                        assign<&ast::Import::typeUse>(varExpr) + lit<")">) +
                 (many(WAT_TYPED_CLAUSE(kw<"param">,
@@ -449,13 +436,13 @@ struct Wat : cursiv::GrammarSpec {
                  many(WAT_RESULT_CLAUSE(append<&ast::Import::results>)))) +
                lit<")">) |
               (lit<"("> + assign<&ast::Import::kind>(kw<"table">) +
-               option(assign<&ast::Import::bindVar>(ref<VAR>)) +
+               option(assign<&ast::Import::bindVar>(ref<BindName>)) +
                ImportTableLimits + lit<")">) |
               (lit<"("> + assign<&ast::Import::kind>(kw<"memory">) +
-               option(assign<&ast::Import::bindVar>(ref<VAR>)) +
+               option(assign<&ast::Import::bindVar>(ref<BindName>)) +
                ImportMemoryLimits + lit<")">) |
               (lit<"("> + assign<&ast::Import::kind>(kw<"global">) +
-               option(assign<&ast::Import::bindVar>(ref<VAR>)) +
+               option(assign<&ast::Import::bindVar>(ref<BindName>)) +
                WAT_GLOBAL_TYPE(&ast::Import::valueType,
                                &ast::Import::mutable_) +
                lit<")">)) +
@@ -467,8 +454,8 @@ struct Wat : cursiv::GrammarSpec {
              (assign<&ast::Export::kind>(kw<"func">) |
               assign<&ast::Export::kind>(kw<"table">) |
               assign<&ast::Export::kind>(kw<"memory">) |
-              assign<&ast::Export::kind>(kw<"global"> | kw<"tag">)) +
-             assign<&ast::Export::var_>(varExpr) + lit<")"> + lit<")">> {};
+              assign<&ast::Export::kind>(kw<"global", "tag">)) +
+             assign<&ast::Export::var_>(useExpr) + lit<")"> + lit<")">> {};
 
   struct Module
       : rule<lit<"("> + kw<"module"> +
@@ -497,9 +484,9 @@ struct Wat : cursiv::GrammarSpec {
 
   struct Assertion
       : rule<lit<"("> +
-             ((assign<&ast::Assertion::kind>(kw<"assert_malformed"> |
-                                             kw<"assert_invalid"> |
-                                             kw<"assert_unlinkable">) +
+             ((assign<&ast::Assertion::kind>(
+                   kw<"assert_malformed", "assert_invalid",
+                      "assert_unlinkable">) +
                assign<&ast::Assertion::module_>(scriptModuleExpr) +
                assign<&ast::Assertion::message>(ref<STRING_>)) |
               (assign<&ast::Assertion::kind>(kw<"assert_trap">) +

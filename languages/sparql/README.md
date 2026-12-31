@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/sparql/SparqlGrammar.hpp` |
 | The AST | `src/core/sparql/ast.hpp` |
+| How a prefix links to its declaration | `src/core/sparql/references/` |
 | Validation checks | `src/core/sparql/validation/` |
 | Services of your own | `src/core/sparql/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/sparql/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Rename | `src/lsp/sparql/SparqlRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -48,9 +50,11 @@ LIMIT 3
 A SPARQL 1.0 query: a prologue of `BASE`/`PREFIX` declarations, then one of
 `SELECT`/`CONSTRUCT`/`DESCRIBE`/`ASK`, a `WHERE` graph pattern of triples,
 `OPTIONAL`/`UNION`/`GRAPH`/`FILTER`, and a solution modifier (`ORDER BY`,
-`LIMIT`, `OFFSET`). A `PrefixedTerm` such as `dc:title` is not a cross
-reference to a definition site (SPARQL has none): the validator instead
-walks the tree by hand and flags a prefix that no `PREFIX` declared.
+`LIMIT`, `OFFSET`).
+
+The prefix of a prefixed name, such as `dc:` or `:`, links to the `PREFIX` of
+the same query that declares it; an unknown one is an error. Variables are plain
+text.
 
 ## The command line
 

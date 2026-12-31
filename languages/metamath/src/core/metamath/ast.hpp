@@ -11,7 +11,15 @@ struct IncludeStmt : cursiv::Extends<cursiv::AstNode> {
   string_view filename;
 };
 
-using MathItem = std::variant<std::string_view, IncludeStmt*>;
+// A math symbol that `$c` or `$v` declares, and a use of one.
+struct Symbol : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+};
+struct SymbolRef : cursiv::Extends<cursiv::AstNode> {
+  reference<Symbol> symbol;
+};
+
+using MathItem = std::variant<Symbol*, SymbolRef*, IncludeStmt*>;
 
 struct MathStatement : cursiv::Extends<cursiv::AstNode> {
   vector<MathItem> math;
@@ -21,24 +29,37 @@ struct VariableStmt : cursiv::Extends<MathStatement> {};
 struct DisjointStmt : cursiv::Extends<MathStatement> {};
 
 struct LabeledStatement : cursiv::Extends<MathStatement> {
-  string_view label;
+  string_view name;
 };
 struct FloatingStmt : cursiv::Extends<LabeledStatement> {};
 struct EssentialStmt : cursiv::Extends<LabeledStatement> {};
 struct AxiomStmt : cursiv::Extends<LabeledStatement> {};
 
+struct LabelRef;
+
+// A step with a tag or a target: `target` is the hypothesis or the theorem that
+// it proves, `name` the tag that later steps of the proof repeat. `label` is
+// absent for `?`.
 struct ProofStep : cursiv::Extends<cursiv::AstNode> {
-  string_view target;
-  string_view local;
-  string_view label;
+  reference<LabeledStatement> target;
+  string_view name;
+  LabelRef* label;
 };
-using ProofItem = std::variant<std::string_view, ProofStep*, IncludeStmt*>;
+// A label of a statement or of a step, named in a proof.
+struct LabelRef : cursiv::Extends<cursiv::AstNode> {
+  reference<LabeledStatement, ProofStep> target;
+};
+// The text is `?`.
+using ProofItem =
+    std::variant<std::string_view, LabelRef*, ProofStep*, IncludeStmt*>;
 struct UncompressedProof : cursiv::Extends<cursiv::AstNode> {
   vector<ProofItem> steps;
 };
+using LabelItem = std::variant<LabelRef*, IncludeStmt*>;
+using BlockItem = std::variant<std::string_view, IncludeStmt*>;
 struct CompressedProof : cursiv::Extends<cursiv::AstNode> {
-  vector<MathItem> labels;
-  vector<MathItem> blocks;
+  vector<LabelItem> labels;
+  vector<BlockItem> blocks;
 };
 using Proof = std::variant<UncompressedProof*, CompressedProof*>;
 struct ProvableStmt : cursiv::Extends<LabeledStatement> {

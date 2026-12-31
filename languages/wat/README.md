@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/wat/WatGrammar.hpp` |
 | The AST | `src/core/wat/ast.hpp` |
+| What a `$name` can link to | `src/core/wat/references/` |
 | Validation checks | `src/core/wat/validation/` |
 | Services of your own | `src/core/wat/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/wat/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -51,9 +52,11 @@ Generated files live under `build/src/generated-src/`; do not edit them.
 ```
 
 WAT is WebAssembly's text format: S-expressions throughout, so a module, an
-instruction and a script command are all `(keyword ...)`. There is no name
-resolution here — a module is self-contained, and its `$name`s are read as
-plain text rather than as cross references.
+instruction and a script command are all `(keyword ...)`. The `$name`s of
+functions and globals link to their declaration in the module, those of
+parameters and locals in the function, and labels in their block; an unknown
+one is an error. The names of types, tables, memories, tags, segments and
+fields are not linked.
 
 ## The command line
 

@@ -215,12 +215,12 @@ void modern_cases(const Language& language) {
     auto reference = ys ? cursiv::ast_cast<ast::RuleRef>(ys->value) : nullptr;
     CHECK(xs && xs->name == "xs" && xs->isList &&
           xs->suffix == ast::EbnfKind::plus && xs->nonGreedy);
-    CHECK(token && token->name == "ID" &&
+    CHECK(token && token->token.refText == "ID" &&
           token->suffix == ast::EbnfKind::none && token->parent == xs);
     CHECK(ys && ys->name == "ys" && !ys->isList &&
           ys->suffix == ast::EbnfKind::star && reference &&
-          reference->name == "s" && reference->suffix == ast::EbnfKind::none &&
-          reference->parent == ys);
+          reference->rule.refText == "s" &&
+          reference->suffix == ast::EbnfKind::none && reference->parent == ys);
     CHECK(xs && alt && xs->parent == alt && alt->parent == rule &&
           rule->parent == root(result));
   }
@@ -252,8 +252,8 @@ void modern_cases(const Language& language) {
                       ? cursiv::ast_cast<ast::StringLit>(second->items[0])
                       : nullptr;
     CHECK(first && first->suffix == ast::EbnfKind::plus && token &&
-          token->name == "ID" && token->suffix == ast::EbnfKind::none &&
-          token->parent == first);
+          token->token.refText == "ID" &&
+          token->suffix == ast::EbnfKind::none && token->parent == first);
     CHECK(second && second->suffix == ast::EbnfKind::star && string &&
           string->text == "'x'" && string->suffix == ast::EbnfKind::none &&
           string->parent == second);
@@ -377,8 +377,8 @@ void modern_cases(const Language& language) {
     auto block = cursiv::ast_cast<ast::Block>(firstElement(result));
     CHECK(grammar && grammar->imports.size() == 2 &&
           grammar->imports[0]->label == "local" &&
-          grammar->imports[0]->name == "Missing" &&
-          grammar->imports[1]->name == "Other" &&
+          grammar->imports[0]->grammar.refText == "Missing" &&
+          grammar->imports[1]->grammar.refText == "Other" &&
           grammar->imports[0]->parent == grammar);
     CHECK(grammar && grammar->actions.size() == 1 &&
           grammar->actions[0]->scope == "parser" &&

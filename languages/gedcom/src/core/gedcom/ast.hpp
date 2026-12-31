@@ -7,7 +7,9 @@ struct Line : cursiv::Extends<cursiv::AstNode> {
   string_view level;
   string_view name;
   string_view tag;
+  // A value is either text or a pointer to the line with that `name`.
   string_view value;
+  reference<Line> pointer;
   boolean hasValue = false;
 };
 

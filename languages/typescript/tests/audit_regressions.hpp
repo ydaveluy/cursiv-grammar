@@ -74,5 +74,23 @@ inline void run() {
                        : nullptr;
   CHECK(asserted && !asserted->declarations.empty() &&
         as<ast::AsExpr>(asserted->declarations[0]->init));
+
+  // `>` ends type arguments only where it is not part of an operator.
+  const auto call = [&](const std::string& text) {
+    const auto r = cursiv::test::expectCleanParse(*parser, text);
+    const auto* program = as<ast::Program>(r.value);
+    const auto* statement = program && program->body.size() == 1
+                                ? as<ast::ExprStmt>(program->body[0])
+                                : nullptr;
+    const auto* made =
+        statement ? as<ast::CallExpr>(statement->expression) : nullptr;
+    return made ? made->args.size() : 0;
+  };
+  for (const std::string text :
+       {"f(a<b, c>=d);", "f(a<b, c>>d);", "f(a < b, c > -d);",
+        "f(a < b, c > +d);", "f(a<b, c>d);"})
+    CHECK(call(text) == 2);
+  CHECK(call("f(a<b, c>(d));") == 1);
+  CHECK(call("f(a<b<c>>(d));") == 1);
 }
 }  // namespace audit_regressions

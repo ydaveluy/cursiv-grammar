@@ -99,7 +99,7 @@ void example2_reads_back(const Language& language) {
   snobol::ast::StringLiteral* pattern =
       as<snobol::ast::StringLiteral>(love->pattern);
   CHECK(pattern != nullptr && pattern->value == "J");
-  CHECK(love->transfer->mode == "S" && love->transfer->label == "LOVE");
+  CHECK(love->transfer->mode == "S" && love->transfer->label.refText == "LOVE");
 
   bool sawToEnd = false;
   for (snobol::ast::Line* line : program->lines) {

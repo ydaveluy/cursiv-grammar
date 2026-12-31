@@ -36,8 +36,7 @@ struct Graphemes : cursiv::GrammarSpec {
   struct GraphemeCluster
       : rule<assign<&ast::GraphemeCluster::text>(ref<CLUSTER>)> {};
   struct Doc
-      : rule<create<ast::Document> +
-             many(append<&ast::Document::clusters>(ref<GraphemeCluster>))> {};
+      : rule<many(append<&ast::Document::clusters>(ref<GraphemeCluster>))> {};
   using entry = Doc;
 };
 }  // namespace graphemes

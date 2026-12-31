@@ -56,6 +56,8 @@ inline void run(const objc::ObjcCoreServices& services) {
            {"g((b)(c), b)", 1},
            {"g(b)", 0},
            {"(b) && c", 0},
+           {"(b /* name */) /* gap */ && (int)c", 1},
+           {"(b)&&c", 0},
            {"(b) += c", 0},
            {"(b)->c", 0},
            {"(b)--", 0},

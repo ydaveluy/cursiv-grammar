@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <vector>
+#include <utility>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "json/CoreServices.hpp"
@@ -13,15 +13,17 @@ namespace json {
 
 void JsonValidator::checkUniqueMemberNames(
     const ast::Object& object, cursiv::ValidationAcceptor& accept) const {
-  std::unordered_map<std::string_view, std::vector<const ast::Member*>> names;
-  for (const ast::Member* const member : object.members)
-    if (member != nullptr) names[member->name].push_back(member);
-
-  for (const auto& [name, members] : names) {
-    if (members.size() <= 1) continue;
-    const std::string message = "Duplicate object key: " + std::string(name);
-    for (const ast::Member* const member : members)
-      accept.warning(*member, message).property<&ast::Member::name>();
+  if (object.members.size() < 2) return;
+  std::unordered_map<std::string_view, const ast::Member*> names;
+  names.reserve(object.members.size());
+  for (const auto* member : object.members) {
+    if (!member) continue;
+    const auto [it, inserted] = names.try_emplace(member->name, member);
+    if (inserted) continue;
+    const std::string message = "Duplicate object key: " + member->name;
+    if (const auto* first = std::exchange(it->second, nullptr))
+      accept.warning(*first, message).property<&ast::Member::name>();
+    accept.warning(*member, message).property<&ast::Member::name>();
   }
 }
 

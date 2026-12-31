@@ -63,53 +63,60 @@ struct Pf : cursiv::GrammarSpec {
   static constexpr auto quoted =
       (lit<"\""> + many((lit<"\\"> + lit<"\"">) | cr<R"(^")">) + lit<"\"">) |
       (lit<"'"> + many((lit<"\\"> + lit<"'">) | cr<"^'">) + lit<"'">);
+  struct MACRO : terminal<lit<"$"> + cr<"a-zA-Z_"> + many(NameCont)> {};
   struct STRING
       : terminal<as<unquote>(
             (option(lit<"$">) + cr<"a-zA-Z_"> + many(NameCont)) | quoted)> {};
   struct QUOTED_STRING : terminal<as<unquote>(quoted)> {};
 
+  struct MacroRef : rule<assign<&ast::MacroRef::macro>(ref<MACRO>)> {};
+  struct TableRef : rule<assign<&ast::TableRef::table>(ref<STRING>)> {};
+
+  struct MacroName
+      : rule<as<[](std::string_view text) { return "$" + unquote(text); }>(
+            ref<STRING>)> {};
+
   // --- ifspec: one interface, or a `{ ... }` list; an antispoof target
   // and an onspec both take this shape. ---
   struct IfaceRef : rule<option(flag<&ast::IfaceRef::negated>(lit<"!">)) +
-                         assign<&ast::IfaceRef::name>(ref<STRING>)> {};
+                         (assign<&ast::IfaceRef::macro>(ref<MacroRef>) |
+                          assign<&ast::IfaceRef::name>(ref<STRING>))> {};
 
   static constexpr auto ifaceItem = ref<IfaceRef>;
 
   struct IfSpec
       : rule<append<&ast::IfSpec::ifaces>(ifaceItem) |
-             (lit<"{"> + append<&ast::IfSpec::ifaces>(ifaceItem) +
-              many(option(lit<",">) + append<&ast::IfSpec::ifaces>(ifaceItem)) +
+             (lit<"{"> +
+              some(append<&ast::IfSpec::ifaces>(ifaceItem), option(lit<",">)) +
               lit<"}">)> {};
 
   // --- timeout / limit_item: a name plus a number, shared by `set` and a
   // state option. ---
   struct Timeout
-      : rule<assign<&ast::Timeout::name>(
-                 kw<"tcp.first"> | kw<"tcp.opening"> | kw<"tcp.established"> |
-                 kw<"tcp.closing"> | kw<"tcp.finwait"> | kw<"tcp.closed"> |
-                 kw<"udp.first"> | kw<"udp.single"> | kw<"udp.multiple"> |
-                 kw<"icmp.first"> | kw<"icmp.error"> | kw<"other.first"> |
-                 kw<"other.single"> | kw<"other.multiple"> | kw<"frag"> |
-                 kw<"interval"> | kw<"src.track"> | kw<"adaptive.start"> |
-                 kw<"adaptive.end">) +
-             assign<&ast::Timeout::value>(ref<NUMBER>)> {};
+      : rule<
+            assign<&ast::Timeout::name>(
+                kw<"tcp.first", "tcp.opening", "tcp.established", "tcp.closing",
+                   "tcp.finwait", "tcp.closed", "udp.first", "udp.single",
+                   "udp.multiple", "icmp.first", "icmp.error", "other.first",
+                   "other.single", "other.multiple", "frag", "interval",
+                   "src.track", "adaptive.start", "adaptive.end">) +
+            assign<&ast::Timeout::value>(ref<NUMBER>)> {};
 
-  struct LimitItem : rule<assign<&ast::LimitItem::name>(
-                              kw<"states"> | kw<"frags"> | kw<"src-nodes"> |
-                              kw<"tables"> | kw<"table-entries">) +
-                          assign<&ast::LimitItem::value>(ref<NUMBER>)> {};
+  struct LimitItem
+      : rule<assign<&ast::LimitItem::name>(kw<"states", "frags", "src-nodes",
+                                              "tables", "table-entries">) +
+             assign<&ast::LimitItem::value>(ref<NUMBER>)> {};
 
   // --- state_opt / state_opts ---
   struct StateOpt
       : rule<(assign<&ast::StateOpt::kind>(kw<"max">) +
               assign<&ast::StateOpt::num1>(ref<NUMBER>)) |
              assign<&ast::StateOpt::kind>(kw<"no-sync">) |
-             (create<ast::StateOpt> +
-              assign<&ast::StateOpt::timeout>(ref<Timeout>)) |
+             (assign<&ast::StateOpt::timeout>(ref<Timeout>)) |
              assign<&ast::StateOpt::kind>(kw<"sloppy">) |
              assign<&ast::StateOpt::kind>(kw<"pflow">) |
              (assign<&ast::StateOpt::kind>(kw<"source-track">) +
-              option(assign<&ast::StateOpt::text>(kw<"rule"> | kw<"global">))) |
+              option(assign<&ast::StateOpt::text>(kw<"rule", "global">))) |
              (assign<&ast::StateOpt::kind>(kw<"max-src-nodes">) +
               assign<&ast::StateOpt::num1>(ref<NUMBER>)) |
              (assign<&ast::StateOpt::kind>(kw<"max-src-states">) +
@@ -120,16 +127,14 @@ struct Pf : cursiv::GrammarSpec {
              (assign<&ast::StateOpt::kind>(kw<"max-src-conn">) +
               assign<&ast::StateOpt::num1>(ref<NUMBER>)) |
              (assign<&ast::StateOpt::kind>(kw<"overload">) + lit<"<"> +
-              assign<&ast::StateOpt::text>(ref<STRING>) + lit<">"> +
+              assign<&ast::StateOpt::table>(ref<TableRef>) + lit<">"> +
               option(flag<&ast::StateOpt::flush>(kw<"flush">) +
                      option(flag<&ast::StateOpt::global>(kw<"global">)))) |
              assign<&ast::StateOpt::kind>(kw<"if-bound">) |
              assign<&ast::StateOpt::kind>(kw<"floating">)> {};
 
   static constexpr auto stateOptsList =
-      append<&ast::FilterOpt::stateOpts>(ref<StateOpt>) +
-      many(option(lit<",">) +
-           append<&ast::FilterOpt::stateOpts>(ref<StateOpt>));
+      some(append<&ast::FilterOpt::stateOpts>(ref<StateOpt>), option(lit<",">));
 
   // --- an unbounded run of scrub options, like state options and filter
   // options, not capped at two (Deviation). ---
@@ -143,24 +148,28 @@ struct Pf : cursiv::GrammarSpec {
              assign<&ast::ScrubOpt::kind>(kw<"random-id">)> {};
 
   static constexpr auto scrubOptsList =
-      append<&ast::FilterOpt::scrubOpts>(ref<ScrubOpt>) +
-      many(option(lit<",">) +
-           append<&ast::FilterOpt::scrubOpts>(ref<ScrubOpt>));
+      some(append<&ast::FilterOpt::scrubOpts>(ref<ScrubOpt>), option(lit<",">));
 
   // --- host / redirhost / address ---
   struct Host
       : rule<option(flag<&ast::Host::negated>(lit<"!">)) +
              ((flag<&ast::Host::iface>(lit<"(">) +
-               assign<&ast::Host::address>(ref<STRING>) + lit<")">) |
+               (assign<&ast::Host::macro>(ref<MacroRef>) |
+                assign<&ast::Host::address>(ref<STRING>)) +
+               lit<")">) |
+              assign<&ast::Host::macro>(ref<MacroRef>) |
               assign<&ast::Host::address>(ref<STRING> | ref<IPV4> | ref<IPV6>) |
-              (flag<&ast::Host::table>(lit<"<">) +
-               assign<&ast::Host::address>(ref<STRING>) + lit<">">)) +
+              (lit<"<"> + assign<&ast::Host::table>(ref<TableRef>) +
+               lit<">">)) +
              option(lit<"/"> + assign<&ast::Host::maskBits>(ref<NUMBER>)) +
              option(kw<"weight"> + assign<&ast::Host::weight>(ref<NUMBER>))> {};
 
   struct RedirHost
       : rule<((flag<&ast::RedirHost::iface>(lit<"(">) +
-               assign<&ast::RedirHost::address>(ref<STRING>) + lit<")">) |
+               (assign<&ast::RedirHost::macro>(ref<MacroRef>) |
+                assign<&ast::RedirHost::address>(ref<STRING>)) +
+               lit<")">) |
+              assign<&ast::RedirHost::macro>(ref<MacroRef>) |
               assign<&ast::RedirHost::address>(ref<STRING> | ref<IPV4> |
                                                ref<IPV6>)) +
              option(lit<"/"> +
@@ -168,37 +177,40 @@ struct Pf : cursiv::GrammarSpec {
 
   struct RouteHost
       : rule<((flag<&ast::RedirHost::iface>(lit<"(">) +
-               assign<&ast::RedirHost::routeInterface>(ref<STRING>) +
-               option(assign<&ast::RedirHost::address>(ref<STRING> | ref<IPV4> |
-                                                       ref<IPV6>) +
+               (assign<&ast::RedirHost::routeMacro>(ref<MacroRef>) |
+                assign<&ast::RedirHost::routeInterface>(ref<STRING>)) +
+               option((assign<&ast::RedirHost::macro>(ref<MacroRef>) |
+                       assign<&ast::RedirHost::address>(
+                           ref<STRING> | ref<IPV4> | ref<IPV6>)) +
                       option(lit<"/"> +
                              assign<&ast::RedirHost::maskBits>(ref<NUMBER>))) +
                lit<")">) |
-              (assign<&ast::RedirHost::address>(ref<STRING> | ref<IPV4> |
-                                                ref<IPV6>) +
+              ((assign<&ast::RedirHost::macro>(ref<MacroRef>) |
+                assign<&ast::RedirHost::address>(ref<STRING> | ref<IPV4> |
+                                                 ref<IPV6>)) +
                option(lit<"/"> +
                       assign<&ast::RedirHost::maskBits>(ref<NUMBER>)))) +
              option(kw<"weight"> +
                     assign<&ast::RedirHost::weight>(ref<NUMBER>))> {};
   static constexpr auto routeHostList =
       append<&ast::FilterOpt::targets>(ref<RouteHost>) |
-      (lit<"{"> + append<&ast::FilterOpt::targets>(ref<RouteHost>) +
-       many(option(lit<",">) +
-            append<&ast::FilterOpt::targets>(ref<RouteHost>)) +
+      (lit<"{"> +
+       some(append<&ast::FilterOpt::targets>(ref<RouteHost>),
+            option(lit<",">)) +
        lit<"}">);
 
   static constexpr auto redirHostList =
       append<&ast::FilterOpt::targets>(ref<RedirHost>) |
-      (lit<"{"> + append<&ast::FilterOpt::targets>(ref<RedirHost>) +
-       many(option(lit<",">) +
-            append<&ast::FilterOpt::targets>(ref<RedirHost>)) +
+      (lit<"{"> +
+       some(append<&ast::FilterOpt::targets>(ref<RedirHost>),
+            option(lit<",">)) +
        lit<"}">);
 
   static constexpr auto redirHostList2 =
       append<&ast::FilterOpt::targets2>(ref<RedirHost>) |
-      (lit<"{"> + append<&ast::FilterOpt::targets2>(ref<RedirHost>) +
-       many(option(lit<",">) +
-            append<&ast::FilterOpt::targets2>(ref<RedirHost>)) +
+      (lit<"{"> +
+       some(append<&ast::FilterOpt::targets2>(ref<RedirHost>),
+            option(lit<",">)) +
        lit<"}">);
 
   // --- unary_op / binary_op / op_list -- port, user, group all read this
@@ -207,7 +219,8 @@ struct Pf : cursiv::GrammarSpec {
       : rule<option(assign<&ast::PortItem::op>(lit<"!="> | lit<"<="> |
                                                lit<">="> | lit<"="> | lit<"<"> |
                                                lit<">">)) +
-             assign<&ast::PortItem::value1>(ref<STRING> | ref<NUMBER>)> {};
+             (assign<&ast::PortItem::macro>(ref<MacroRef>) |
+              assign<&ast::PortItem::value1>(ref<STRING> | ref<NUMBER>))> {};
 
   struct BinaryOp
       : rule<assign<&ast::PortItem::value1>(ref<NUMBER>) +
@@ -218,39 +231,45 @@ struct Pf : cursiv::GrammarSpec {
 
   struct OpSpec
       : rule<append<&ast::OpSpec::items>(opListItem) |
-             (lit<"{"> + append<&ast::OpSpec::items>(opListItem) +
-              many(option(lit<",">) + append<&ast::OpSpec::items>(opListItem)) +
+             (lit<"{"> +
+              some(append<&ast::OpSpec::items>(opListItem), option(lit<",">)) +
               lit<"}">)> {};
 
   // --- os / os_list ---
-  struct OsSpec
-      : rule<kw<"os"> + (append<&ast::OsSpec::names>(ref<STRING>) |
-                         (lit<"{"> + append<&ast::OsSpec::names>(ref<STRING>) +
-                          many(option(lit<",">) +
-                               append<&ast::OsSpec::names>(ref<STRING>)) +
-                          lit<"}">))> {};
+  static constexpr auto osName = append<&ast::OsSpec::macros>(ref<MacroRef>) |
+                                 append<&ast::OsSpec::names>(ref<STRING>);
+
+  struct OsSpec : rule<kw<"os"> + (osName | (lit<"{"> + osName +
+                                             many(option(lit<",">) + osName) +
+                                             lit<"}">))> {};
 
   // --- portspec: `port` NUMBER-or-name (`:` `*`-or-NUMBER-or-name)? ---
   struct PortSpec
       : rule<kw<"port"> +
-             assign<&ast::PortSpec::value1>(ref<STRING> | ref<NUMBER>) +
-             option(lit<":"> + assign<&ast::PortSpec::value2>(
-                                   lit<"*"> | ref<STRING> | ref<NUMBER>))> {};
+             (assign<&ast::PortSpec::macro>(ref<MacroRef>) |
+              assign<&ast::PortSpec::value1>(ref<STRING> | ref<NUMBER>)) +
+             option(lit<":"> +
+                    (assign<&ast::PortSpec::endMacro>(ref<MacroRef>) |
+                     assign<&ast::PortSpec::value2>(lit<"*"> | ref<STRING> |
+                                                    ref<NUMBER>)))> {};
 
   // --- flags ---
   struct FLAGCHARS : terminal<some(cr<"FSRPAUEW">)> {};
 
   // --- icmp_type_code / icmp_list ---
   struct IcmpTypeCode
-      : rule<assign<&ast::IcmpTypeCode::type>(ref<STRING> | ref<NUMBER>) +
-             option(kw<"code"> + assign<&ast::IcmpTypeCode::code>(
-                                     ref<STRING> | ref<NUMBER>))> {};
+      : rule<(assign<&ast::IcmpTypeCode::macro>(ref<MacroRef>) |
+              assign<&ast::IcmpTypeCode::type>(ref<STRING> | ref<NUMBER>)) +
+             option(kw<"code"> +
+                    (assign<&ast::IcmpTypeCode::codeMacro>(ref<MacroRef>) |
+                     assign<&ast::IcmpTypeCode::code>(ref<STRING> |
+                                                      ref<NUMBER>)))> {};
 
   static constexpr auto icmpList =
       append<&ast::FilterOpt::icmpCodes>(ref<IcmpTypeCode>) |
-      (lit<"{"> + append<&ast::FilterOpt::icmpCodes>(ref<IcmpTypeCode>) +
-       many(option(lit<",">) +
-            append<&ast::FilterOpt::icmpCodes>(ref<IcmpTypeCode>)) +
+      (lit<"{"> +
+       some(append<&ast::FilterOpt::icmpCodes>(ref<IcmpTypeCode>),
+            option(lit<",">)) +
        lit<"}">);
 
   // --- pooltype ---
@@ -264,6 +283,14 @@ struct Pf : cursiv::GrammarSpec {
 
   static constexpr auto stickyAddressOpt =
       option(flag<&ast::FilterOpt::stickyAddress>(kw<"sticky-address">));
+
+  // A name of a filter option or of `set queue`, or a macro.
+  static constexpr auto filterName =
+      append<&ast::FilterOpt::macros>(ref<MacroRef>) |
+      assign<&ast::FilterOpt::text1>(ref<STRING>);
+  static constexpr auto queueName =
+      append<&ast::FilterOpt::macros>(ref<MacroRef>) |
+      append<&ast::FilterOpt::words>(ref<STRING>);
 
   // --- the long tail of filter options: ~25 keyword-led clauses. One
   // class, `kind` names the clause. `divert-packet`/`divert-to` read a
@@ -283,10 +310,10 @@ struct Pf : cursiv::GrammarSpec {
              (assign<&ast::FilterOpt::kind>(kw<"icmp-type">) + icmpList) |
              (assign<&ast::FilterOpt::kind>(kw<"icmp6-type">) + icmpList) |
              (assign<&ast::FilterOpt::kind>(kw<"tos">) +
-              assign<&ast::FilterOpt::tos>(kw<"lowdelay"> | kw<"throughput"> |
-                                           kw<"reliability"> | ref<TOSNUM>)) |
-             (assign<&ast::FilterOpt::kind>(kw<"no"> | kw<"keep"> |
-                                            kw<"modulate"> | kw<"synproxy">) +
+              assign<&ast::FilterOpt::tos>(
+                  kw<"lowdelay", "throughput", "reliability"> | ref<TOSNUM>)) |
+             (assign<&ast::FilterOpt::kind>(
+                  kw<"no", "keep", "modulate", "synproxy">) +
               kw<"state"> + option(lit<"("> + stateOptsList + lit<")">)) |
              (assign<&ast::FilterOpt::kind>(kw<"scrub">) + lit<"("> +
               scrubOptsList + lit<")">) |
@@ -301,11 +328,9 @@ struct Pf : cursiv::GrammarSpec {
               assign<&ast::FilterOpt::portspec>(ref<PortSpec>)) |
              (assign<&ast::FilterOpt::kind>(kw<"label">) +
               assign<&ast::FilterOpt::text1>(ref<QUOTED_STRING>)) |
-             (assign<&ast::FilterOpt::kind>(kw<"tag">) +
-              assign<&ast::FilterOpt::text1>(ref<STRING>)) |
+             (assign<&ast::FilterOpt::kind>(kw<"tag">) + filterName) |
              (option(flag<&ast::FilterOpt::negated>(lit<"!">)) +
-              assign<&ast::FilterOpt::kind>(kw<"tagged">) +
-              assign<&ast::FilterOpt::text1>(ref<STRING>)) |
+              assign<&ast::FilterOpt::kind>(kw<"tagged">) + filterName) |
              (assign<&ast::FilterOpt::kind>(kw<"max-pkt-rate">) +
               assign<&ast::FilterOpt::num1>(ref<NUMBER>) + lit<"/"> +
               assign<&ast::FilterOpt::num2>(ref<NUMBER>)) |
@@ -321,11 +346,8 @@ struct Pf : cursiv::GrammarSpec {
                 lit<")">))) |
              (flag<&ast::FilterOpt::viaSet>(kw<"set">) +
               assign<&ast::FilterOpt::kind>(kw<"queue">) +
-              (append<&ast::FilterOpt::words>(ref<STRING>) |
-               (lit<"("> + append<&ast::FilterOpt::words>(ref<STRING>) +
-                option(option(lit<",">) +
-                       append<&ast::FilterOpt::words>(ref<STRING>)) +
-                lit<")">))) |
+              (queueName | (lit<"("> + queueName +
+                            option(option(lit<",">) + queueName) + lit<")">))) |
              (assign<&ast::FilterOpt::kind>(kw<"rtable">) +
               assign<&ast::FilterOpt::num1>(ref<NUMBER>)) |
              (assign<&ast::FilterOpt::kind>(kw<"probability">) +
@@ -333,8 +355,8 @@ struct Pf : cursiv::GrammarSpec {
              (assign<&ast::FilterOpt::kind>(kw<"prio">) +
               assign<&ast::FilterOpt::num1>(ref<NUMBER>)) |
              (assign<&ast::FilterOpt::kind>(kw<"af-to">) +
-              assign<&ast::FilterOpt::text1>(kw<"inet"> | kw<"inet6">) +
-              kw<"from"> + redirHostList + option(kw<"to"> + redirHostList2)) |
+              assign<&ast::FilterOpt::text1>(kw<"inet", "inet6">) + kw<"from"> +
+              redirHostList + option(kw<"to"> + redirHostList2)) |
              (assign<&ast::FilterOpt::kind>(kw<"binat-to">) + redirHostList +
               option(assign<&ast::FilterOpt::portspec>(ref<PortSpec>)) +
               option(pooltypeClause) + stickyAddressOpt) |
@@ -353,33 +375,30 @@ struct Pf : cursiv::GrammarSpec {
               option(pooltypeClause) + stickyAddressOpt) |
              (flag<&ast::FilterOpt::viaSet>(kw<"set">) +
               assign<&ast::FilterOpt::kind>(kw<"tos">) +
-              assign<&ast::FilterOpt::tos>(kw<"lowdelay"> | kw<"throughput"> |
-                                           kw<"reliability"> | ref<TOSNUM>)) |
+              assign<&ast::FilterOpt::tos>(
+                  kw<"lowdelay", "throughput", "reliability"> | ref<TOSNUM>)) |
              (option(flag<&ast::FilterOpt::negated>(lit<"!">)) +
-              assign<&ast::FilterOpt::kind>(kw<"received-on">) +
-              assign<&ast::FilterOpt::text1>(ref<STRING>))> {};
+              assign<&ast::FilterOpt::kind>(kw<"received-on">) + filterName)> {
+  };
 
   static constexpr auto filterOptsList =
-      append<&ast::Rule::filterOpts>(ref<FilterOpt>) +
-      many(option(lit<",">) + append<&ast::Rule::filterOpts>(ref<FilterOpt>));
+      some(append<&ast::Rule::filterOpts>(ref<FilterOpt>), option(lit<",">));
 
-  static constexpr auto anchorFilterOptsList =
-      append<&ast::AnchorRule::filterOpts>(ref<FilterOpt>) +
-      many(option(lit<",">) +
-           append<&ast::AnchorRule::filterOpts>(ref<FilterOpt>));
+  static constexpr auto anchorFilterOptsList = some(
+      append<&ast::AnchorRule::filterOpts>(ref<FilterOpt>), option(lit<",">));
 
   // --- protospec / proto_list ---
+  static constexpr auto protoName =
+      append<&ast::Protospec::macros>(ref<MacroRef>) |
+      append<&ast::Protospec::protos>(ref<STRING> | ref<NUMBER>);
+
   struct Protospec
       : rule<kw<"proto"> +
-             (append<&ast::Protospec::protos>(ref<STRING> | ref<NUMBER>) |
-              (lit<"{"> +
-               append<&ast::Protospec::protos>(ref<STRING> | ref<NUMBER>) +
-               many(option(lit<",">) + append<&ast::Protospec::protos>(
-                                           ref<STRING> | ref<NUMBER>)) +
-               lit<"}">))> {};
+             (protoName | (lit<"{"> + protoName +
+                           many(option(lit<",">) + protoName) + lit<"}">))> {};
 
   // --- af ---
-  static constexpr auto afWord = kw<"inet"> | kw<"inet6">;
+  static constexpr auto afWord = kw<"inet", "inet6">;
 
   // --- hosts: fromspec? tospec?, or `all` ---
   static constexpr auto fromspecOs =
@@ -387,12 +406,12 @@ struct Pf : cursiv::GrammarSpec {
 
   struct FromSpec
       : rule<kw<"from"> +
-             ((assign<&ast::FromSpec::kind>(kw<"any"> | kw<"no-route"> |
-                                            kw<"urpf-failed"> | kw<"self">)) |
+             ((assign<&ast::FromSpec::kind>(
+                  kw<"any", "no-route", "urpf-failed", "self">)) |
               append<&ast::FromSpec::hosts>(ref<Host>) |
-              (lit<"{"> + append<&ast::FromSpec::hosts>(ref<Host>) +
-               many(option(lit<",">) +
-                    append<&ast::FromSpec::hosts>(ref<Host>)) +
+              (lit<"{"> +
+               some(append<&ast::FromSpec::hosts>(ref<Host>),
+                    option(lit<",">)) +
                lit<"}">) |
               (assign<&ast::FromSpec::kind>(kw<"route">) +
                assign<&ast::FromSpec::routeName>(ref<STRING>))) +
@@ -401,11 +420,10 @@ struct Pf : cursiv::GrammarSpec {
 
   struct ToSpec
       : rule<kw<"to"> +
-             ((assign<&ast::ToSpec::kind>(kw<"any"> | kw<"no-route"> |
-                                          kw<"self">)) |
+             ((assign<&ast::ToSpec::kind>(kw<"any", "no-route", "self">)) |
               append<&ast::ToSpec::hosts>(ref<Host>) |
-              (lit<"{"> + append<&ast::ToSpec::hosts>(ref<Host>) +
-               many(option(lit<",">) + append<&ast::ToSpec::hosts>(ref<Host>)) +
+              (lit<"{"> +
+               some(append<&ast::ToSpec::hosts>(ref<Host>), option(lit<",">)) +
                lit<"}">) |
               (assign<&ast::ToSpec::kind>(kw<"route">) +
                assign<&ast::ToSpec::routeName>(ref<STRING>))) +
@@ -416,6 +434,10 @@ struct Pf : cursiv::GrammarSpec {
                        option(assign<&ast::Hosts::to>(ref<ToSpec>)))> {};
 
   // --- action / return ---
+  static constexpr auto returnCode1 =
+      assign<&ast::Rule::returnIcmpMacro1>(ref<MacroRef>) |
+      assign<&ast::Rule::returnIcmpCode1>(ref<STRING> | ref<NUMBER>);
+
   static constexpr auto returnClause =
       assign<&ast::Rule::blockReturn>(kw<"drop">) |
       assign<&ast::Rule::blockReturn>(kw<"return">) |
@@ -423,15 +445,14 @@ struct Pf : cursiv::GrammarSpec {
        option(lit<"("> + kw<"ttl"> +
               assign<&ast::Rule::returnTtl>(ref<NUMBER>) + lit<")">)) |
       (assign<&ast::Rule::blockReturn>(kw<"return-icmp">) +
-       option(lit<"("> +
-              assign<&ast::Rule::returnIcmpCode1>(ref<STRING> | ref<NUMBER>) +
-              option(option(lit<",">) + assign<&ast::Rule::returnIcmpCode2>(
-                                            ref<STRING> | ref<NUMBER>)) +
+       option(lit<"("> + returnCode1 +
+              option(option(lit<",">) +
+                     (assign<&ast::Rule::returnIcmpMacro2>(ref<MacroRef>) |
+                      assign<&ast::Rule::returnIcmpCode2>(ref<STRING> |
+                                                          ref<NUMBER>))) +
               lit<")">)) |
       (assign<&ast::Rule::blockReturn>(kw<"return-icmp6">) +
-       option(lit<"("> +
-              assign<&ast::Rule::returnIcmpCode1>(ref<STRING> | ref<NUMBER>) +
-              lit<")">));
+       option(lit<"("> + returnCode1 + lit<")">));
 
   static constexpr auto actionExpr =
       assign<&ast::Rule::action>(kw<"pass">) |
@@ -441,15 +462,16 @@ struct Pf : cursiv::GrammarSpec {
 
   // --- logging / logopts: no trailing NUMBER after the list -- real
   // pf.conf logging options (`log(all)`) carry none (Deviation). ---
-  struct LogOpt : rule<assign<&ast::LogOpt::kind>(kw<"all"> | kw<"matches"> |
-                                                  kw<"user">) |
-                       (assign<&ast::LogOpt::kind>(kw<"to">) +
-                        assign<&ast::LogOpt::iface>(ref<STRING>))> {};
+  struct LogOpt
+      : rule<assign<&ast::LogOpt::kind>(kw<"all", "matches", "user">) |
+             (assign<&ast::LogOpt::kind>(kw<"to">) +
+              (assign<&ast::LogOpt::macro>(ref<MacroRef>) |
+               assign<&ast::LogOpt::iface>(ref<STRING>)))> {};
 
   static constexpr auto loggingClause =
       append<&ast::Rule::modifiers>(as<ast::RuleModifier::log>(kw<"log">)) +
-      option(lit<"("> + append<&ast::Rule::logOpts>(ref<LogOpt>) +
-             many(option(lit<",">) + append<&ast::Rule::logOpts>(ref<LogOpt>)) +
+      option(lit<"("> +
+             some(append<&ast::Rule::logOpts>(ref<LogOpt>), option(lit<",">)) +
              lit<")">);
 
   // --- onspec ---
@@ -460,7 +482,7 @@ struct Pf : cursiv::GrammarSpec {
   // --- pf_rule ---
   struct Rule
       : rule<actionExpr +
-             option(assign<&ast::Rule::direction>(kw<"in"> | kw<"out">)) +
+             option(assign<&ast::Rule::direction>(kw<"in", "out">)) +
              many(loggingClause |
                   append<&ast::Rule::modifiers>(
                       as<ast::RuleModifier::quick>(kw<"quick">))) +
@@ -484,12 +506,13 @@ struct Pf : cursiv::GrammarSpec {
   // one shape a bare name cannot also spell -- is read as an ifspec here;
   // a single interface still reads as the generic name below it.
   struct IfSpecBraced
-      : rule<lit<"{"> + append<&ast::IfSpec::ifaces>(ifaceItem) +
-             many(option(lit<",">) + append<&ast::IfSpec::ifaces>(ifaceItem)) +
+      : rule<lit<"{"> +
+             some(append<&ast::IfSpec::ifaces>(ifaceItem), option(lit<",">)) +
              lit<"}">> {};
 
   struct TableAddr : rule<option(flag<&ast::TableAddr::negated>(lit<"!">)) +
                           (assign<&ast::TableAddr::ifspec>(ref<IfSpecBraced>) |
+                           assign<&ast::TableAddr::macro>(ref<MacroRef>) |
                            assign<&ast::TableAddr::text>(kw<"self">) |
                            assign<&ast::TableAddr::text>(ref<IPV4>) |
                            assign<&ast::TableAddr::text>(ref<IPV6>) |
@@ -498,8 +521,7 @@ struct Pf : cursiv::GrammarSpec {
                                                 ref<NUMBER>))> {};
 
   static constexpr auto tableAddrsList =
-      append<&ast::TableOpt::addrs>(ref<TableAddr>) +
-      many(option(lit<",">) + append<&ast::TableOpt::addrs>(ref<TableAddr>));
+      some(append<&ast::TableOpt::addrs>(ref<TableAddr>), option(lit<",">));
 
   struct TableOpt
       : rule<flag<&ast::TableOpt::persist>(kw<"persist">) |
@@ -548,19 +570,19 @@ struct Pf : cursiv::GrammarSpec {
                           assign<&ast::QueueOpt::num>(ref<NUMBER>))> {};
 
   static constexpr auto queueOptsList =
-      append<&ast::QueueRule::opts>(ref<QueueOpt>) +
-      many(option(lit<",">) + append<&ast::QueueRule::opts>(ref<QueueOpt>));
+      some(append<&ast::QueueRule::opts>(ref<QueueOpt>), option(lit<",">));
 
   struct QueueRule
       : rule<kw<"queue"> + assign<&ast::QueueRule::name>(ref<STRING>) +
-             option(kw<"on"> + assign<&ast::QueueRule::iface>(ref<STRING>)) +
+             option(kw<"on"> + (assign<&ast::QueueRule::macro>(ref<MacroRef>) |
+                                assign<&ast::QueueRule::iface>(ref<STRING>))) +
              queueOptsList> {};
 
   // --- anchor_rule / anchor_close / load_anchor ---
   struct AnchorRule
       : rule<kw<"anchor"> +
              option(assign<&ast::AnchorRule::name>(ref<STRING>)) +
-             option(assign<&ast::AnchorRule::direction>(kw<"in"> | kw<"out">)) +
+             option(assign<&ast::AnchorRule::direction>(kw<"in", "out">)) +
              option(flag<&ast::AnchorRule::quick>(kw<"quick">)) +
              option(kw<"on"> + assign<&ast::AnchorRule::onIf>(ref<IfSpec>)) +
              option(assign<&ast::AnchorRule::af>(afWord)) +
@@ -581,7 +603,7 @@ struct Pf : cursiv::GrammarSpec {
       : rule<kw<"include"> + assign<&ast::Include::file>(ref<QUOTED_STRING>)> {
   };
 
-  struct Var : rule<assign<&ast::Var::name>(ref<STRING>) + lit<"="> +
+  struct Var : rule<assign<&ast::Var::name>(ref<MacroName>) + lit<"="> +
                     assign<&ast::Var::value>(ref<QUOTED_STRING>)> {};
 
   // --- option: the `set` statement. Real pf.conf takes exactly one clause
@@ -590,49 +612,46 @@ struct Pf : cursiv::GrammarSpec {
   // (Deviation).
   struct Option
       : rule<kw<"set"> +
-             option(
-                 (assign<&ast::Option::kind>(kw<"timeout">) +
-                  (append<&ast::Option::timeouts>(ref<Timeout>) |
-                   (lit<"{"> + append<&ast::Option::timeouts>(ref<Timeout>) +
-                    many(option(lit<",">) +
-                         append<&ast::Option::timeouts>(ref<Timeout>)) +
-                    lit<"}">))) |
-                 (assign<&ast::Option::kind>(kw<"ruleset-optimization">) +
-                  option(assign<&ast::Option::word>(kw<"none"> | kw<"basic"> |
-                                                    kw<"profile">))) |
-                 (assign<&ast::Option::kind>(kw<"optimization">) +
-                  option(assign<&ast::Option::word>(
-                      kw<"default"> | kw<"normal"> | kw<"high-latency"> |
-                      kw<"satellite"> | kw<"aggressive"> |
-                      kw<"conservative">))) |
-                 (assign<&ast::Option::kind>(kw<"limit">) +
-                  (append<&ast::Option::limits>(ref<LimitItem>) |
-                   (lit<"{"> + append<&ast::Option::limits>(ref<LimitItem>) +
-                    many(option(lit<",">) +
-                         append<&ast::Option::limits>(ref<LimitItem>)) +
-                    lit<"}">))) |
-                 (assign<&ast::Option::kind>(kw<"loginterface">) +
-                  assign<&ast::Option::word>(ref<STRING> | kw<"none">)) |
-                 (assign<&ast::Option::kind>(kw<"block-policy">) +
-                  assign<&ast::Option::word>(kw<"drop"> | kw<"return">)) |
-                 (assign<&ast::Option::kind>(kw<"state-policy">) +
-                  assign<&ast::Option::word>(kw<"if-bound"> | kw<"floating">)) |
-                 (assign<&ast::Option::kind>(kw<"state-defaults">) +
-                  append<&ast::Option::stateOpts>(ref<StateOpt>) +
-                  many(option(lit<",">) +
-                       append<&ast::Option::stateOpts>(ref<StateOpt>))) |
-                 (assign<&ast::Option::kind>(kw<"fingerprints">) +
-                  assign<&ast::Option::file>(ref<QUOTED_STRING>)) |
-                 (assign<&ast::Option::kind>(kw<"skip">) + kw<"on"> +
-                  assign<&ast::Option::ifspec>(ref<IfSpec>)) |
-                 (assign<&ast::Option::kind>(kw<"debug">) +
-                  assign<&ast::Option::word>(
-                      kw<"emerg"> | kw<"alert"> | kw<"crit"> | kw<"err"> |
-                      kw<"warning"> | kw<"notice"> | kw<"info"> | kw<"debug"> |
-                      kw<"urgent">)) |
-                 (assign<&ast::Option::kind>(kw<"reassemble">) +
-                  assign<&ast::Option::word>(kw<"yes"> | kw<"no">) +
-                  option(flag<&ast::Option::noDf>(kw<"no-df">))))> {};
+             option((assign<&ast::Option::kind>(kw<"timeout">) +
+                     (append<&ast::Option::timeouts>(ref<Timeout>) |
+                      (lit<"{"> +
+                       some(append<&ast::Option::timeouts>(ref<Timeout>),
+                            option(lit<",">)) +
+                       lit<"}">))) |
+                    (assign<&ast::Option::kind>(kw<"ruleset-optimization">) +
+                     option(assign<&ast::Option::word>(
+                         kw<"none", "basic", "profile">))) |
+                    (assign<&ast::Option::kind>(kw<"optimization">) +
+                     option(assign<&ast::Option::word>(
+                         kw<"default", "normal", "high-latency", "satellite",
+                            "aggressive", "conservative">))) |
+                    (assign<&ast::Option::kind>(kw<"limit">) +
+                     (append<&ast::Option::limits>(ref<LimitItem>) |
+                      (lit<"{"> +
+                       some(append<&ast::Option::limits>(ref<LimitItem>),
+                            option(lit<",">)) +
+                       lit<"}">))) |
+                    (assign<&ast::Option::kind>(kw<"loginterface">) +
+                     (assign<&ast::Option::macro>(ref<MacroRef>) |
+                      assign<&ast::Option::word>(ref<STRING> | kw<"none">))) |
+                    (assign<&ast::Option::kind>(kw<"block-policy">) +
+                     assign<&ast::Option::word>(kw<"drop", "return">)) |
+                    (assign<&ast::Option::kind>(kw<"state-policy">) +
+                     assign<&ast::Option::word>(kw<"if-bound", "floating">)) |
+                    (assign<&ast::Option::kind>(kw<"state-defaults">) +
+                     some(append<&ast::Option::stateOpts>(ref<StateOpt>),
+                          option(lit<",">))) |
+                    (assign<&ast::Option::kind>(kw<"fingerprints">) +
+                     assign<&ast::Option::file>(ref<QUOTED_STRING>)) |
+                    (assign<&ast::Option::kind>(kw<"skip">) + kw<"on"> +
+                     assign<&ast::Option::ifspec>(ref<IfSpec>)) |
+                    (assign<&ast::Option::kind>(kw<"debug">) +
+                     assign<&ast::Option::word>(
+                         kw<"emerg", "alert", "crit", "err", "warning",
+                            "notice", "info", "debug", "urgent">)) |
+                    (assign<&ast::Option::kind>(kw<"reassemble">) +
+                     assign<&ast::Option::word>(kw<"yes", "no">) +
+                     option(flag<&ast::Option::noDf>(kw<"no-df">))))> {};
 
   // --- line / file_ ---
   static constexpr auto lineItem =
@@ -640,8 +659,7 @@ struct Pf : cursiv::GrammarSpec {
       ref<AnchorRule> | ref<AnchorClose> | ref<LoadAnchor> | ref<TableRule> |
       ref<Include> | ref<Var>;
 
-  struct File
-      : rule<create<ast::File> + many(append<&ast::File::lines>(lineItem))> {};
+  struct File : rule<many(append<&ast::File::lines>(lineItem))> {};
 
   using entry = File;
   using ignored = list<WS, COMMENT, CONTINUATION>;

@@ -17,10 +17,7 @@ struct Cayenne : cursiv::GrammarSpec {
 
   struct Expr;
   struct Atom;
-  struct DataCtor;
-  struct Sig;
   struct Defn;
-  struct Arm;
 
   struct Ident : rule<assign<&ast::Ident::name>(ref<ID>)> {};
   struct Hash : rule<create<ast::Hash>(lit<"#">)> {};
@@ -68,13 +65,11 @@ struct Cayenne : cursiv::GrammarSpec {
                      ref<StructExpr>> {};
 
   struct Spine
-      : rule<ref<Atom> +
-             many(nest<ast::Application, &ast::Application::func>(
-                      assign<&ast::Application::arg>(ref<Atom>))  //
-                  |
-                  nest<ast::FieldAccess, &ast::FieldAccess::target>(
-                      lit<"."> + assign<&ast::FieldAccess::field>(ref<ID>)))> {
-  };
+      : rule<ref<Atom> + many(nest<&ast::Application::func>(
+                                  assign<&ast::Application::arg>(ref<Atom>))  //
+                              | nest<&ast::FieldAccess::target>(
+                                    lit<"."> + assign<&ast::FieldAccess::field>(
+                                                   ref<ID>)))> {};
 
   struct PiType
       : rule<lit<"("> + assign<&ast::PiType::param>(ref<ID>) + lit<"::"> +

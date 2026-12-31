@@ -28,11 +28,14 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/flatbuffers/FlatbuffersGrammar.hpp` |
 | The AST | `src/core/flatbuffers/ast.hpp` |
+| What a name can link to | `src/core/flatbuffers/references/` |
+| Which unknown names are reported | `src/core/flatbuffers/validation/FlatbuffersDocumentValidator.cpp` |
 | Validation checks | `src/core/flatbuffers/validation/` |
 | Services of your own | `src/core/flatbuffers/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/flatbuffers/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| How a qualified name is renamed | `src/lsp/flatbuffers/FlatbuffersRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -73,6 +76,11 @@ table Weapon {
 
 root_type Monster;
 ```
+
+The type of a field, a union member, an rpc method or `root_type` links to its
+table, struct, enum or union, read from the current namespace outwards in the
+file and in what it includes, found from the folder of the including file. An
+unknown name is an error, unless an included file is not in the workspace.
 
 ## The command line
 

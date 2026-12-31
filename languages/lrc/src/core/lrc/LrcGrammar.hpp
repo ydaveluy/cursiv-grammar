@@ -27,31 +27,26 @@ struct Lrc : cursiv::GrammarSpec {
 
   struct Fraction : rule<option(ref<FRACTION>)> {};
   struct Timestamp
-      : rule<create<ast::Timestamp>(
-            lit<"["> + assign<&ast::Timestamp::minutes>(ref<NUM>) + lit<":"> +
-            option(assign<&ast::Timestamp::seconds>(ref<SECOND>)) +
-            option(lit<"."> +
-                   assign<&ast::Timestamp::fraction>(ref<Fraction>)) +
-            lit<"]">)> {};
+      : rule<lit<"["> + assign<&ast::Timestamp::minutes>(ref<NUM>) + lit<":"> +
+             option(assign<&ast::Timestamp::seconds>(ref<SECOND>)) +
+             option(lit<"."> +
+                    assign<&ast::Timestamp::fraction>(ref<Fraction>)) +
+             lit<"]">> {};
   struct Line
-      : rule<create<ast::Line>(
-            append<&ast::Line::timestamps>(ref<Timestamp>) +
-            many((&FollowingTimeShape) +
-                 append<&ast::Line::timestamps>(ref<Timestamp>)) +
-            option(assign<&ast::Line::text>(ref<LYRIC_TEXT>)) + ref<LineEnd>)> {
+      : rule<some(append<&ast::Line::timestamps>(ref<Timestamp>),
+                  (&FollowingTimeShape)) +
+             option(assign<&ast::Line::text>(ref<LYRIC_TEXT>)) + ref<LineEnd>> {
   };
   struct Metadata
-      : rule<create<ast::Metadata>(
-            lit<"["> + assign<&ast::Metadata::key>(ref<KEY>) + lit<":"> +
-            option(assign<&ast::Metadata::value>(ref<META_VALUE>)) + lit<"]"> +
-            option(assign<&ast::Metadata::tail>(ref<REST>)) + ref<LineEnd>)> {};
+      : rule<lit<"["> + assign<&ast::Metadata::key>(ref<KEY>) + lit<":"> +
+             option(assign<&ast::Metadata::value>(ref<META_VALUE>)) + lit<"]"> +
+             option(assign<&ast::Metadata::tail>(ref<REST>)) + ref<LineEnd>> {};
   struct RawLine
       : rule<create<ast::RawLine>(
             (assign<&ast::RawLine::text>(ref<RAW_TEXT>) + ref<LineEnd>) |
             ref<EOL>)> {};
-  struct Document
-      : rule<create<ast::Document>(many(append<&ast::Document::lines>(
-            ref<Line> | ref<Metadata> | ref<RawLine>)))> {};
+  struct Document : rule<many(append<&ast::Document::lines>(
+                        ref<Line> | ref<Metadata> | ref<RawLine>))> {};
 
   using entry = Document;
 };

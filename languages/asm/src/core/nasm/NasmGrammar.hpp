@@ -62,8 +62,8 @@ struct Nasm : cursiv::GrammarSpec {
                                  some(lit<"-"> + NameHead + many(NameTail))> {};
 
   struct DECIMAL_INTEGER
-      : terminal<(cr<"0-9"> + many(cr<"0-9_">) + option(cr<"dDtT">)) |
-                 (cr<"0"> + cr<"dDtT"> + cr<"0-9"> + many(cr<"0-9_">))> {};
+      : terminal<(d + many(cr<"0-9_">) + option(cr<"dDtT">)) |
+                 (cr<"0"> + cr<"dDtT"> + d + many(cr<"0-9_">))> {};
 
   struct OCT_INTEGER
       : terminal<(cr<"0-7"> + many(cr<"0-7_">) + cr<"qQoO">) |
@@ -112,72 +112,45 @@ struct Nasm : cursiv::GrammarSpec {
   // Instruction names are open; ISA and macro resolution belong to the runtime.
   static constexpr auto Mnemonic = ref<NAME>;
 
-  static constexpr auto RegisterName =
-      ikw<"al"> | ikw<"ah"> | ikw<"ax"> | ikw<"eax"> | ikw<"rax"> | ikw<"bl"> |
-      ikw<"bh"> | ikw<"bx"> | ikw<"ebx"> | ikw<"rbx"> | ikw<"cl"> | ikw<"ch"> |
-      ikw<"cx"> | ikw<"ecx"> | ikw<"rcx"> | ikw<"dl"> | ikw<"dh"> | ikw<"dx"> |
-      ikw<"edx"> | ikw<"rdx"> | ikw<"spl"> | ikw<"sp"> | ikw<"esp"> |
-      ikw<"rsp"> | ikw<"bpl"> | ikw<"bp"> | ikw<"ebp"> | ikw<"rbp"> |
-      ikw<"sil"> | ikw<"si"> | ikw<"esi"> | ikw<"rsi"> | ikw<"dil"> |
-      ikw<"di"> | ikw<"edi"> | ikw<"rdi"> | ikw<"r8b"> | ikw<"r9b"> |
-      ikw<"r10b"> | ikw<"r11b"> | ikw<"r12b"> | ikw<"r13b"> | ikw<"r14b"> |
-      ikw<"r15b"> | ikw<"r8w"> | ikw<"r9w"> | ikw<"r10w"> | ikw<"r11w"> |
-      ikw<"r12w"> | ikw<"r13w"> | ikw<"r14w"> | ikw<"r15w"> | ikw<"r8d"> |
-      ikw<"r9d"> | ikw<"r10d"> | ikw<"r11d"> | ikw<"r12d"> | ikw<"r13d"> |
-      ikw<"r14d"> | ikw<"r15d"> | ikw<"r8"> | ikw<"r9"> | ikw<"r10"> |
-      ikw<"r11"> | ikw<"r12"> | ikw<"r13"> | ikw<"r14"> | ikw<"r15"> |
-      ikw<"ip"> | ikw<"eip"> | ikw<"rip"> | ikw<"es"> | ikw<"cs"> | ikw<"ss"> |
-      ikw<"ds"> | ikw<"fs"> | ikw<"gs"> | ikw<"segr6"> | ikw<"segr7"> |
-      ikw<"cr0"> | ikw<"cr1"> | ikw<"cr2"> | ikw<"cr3"> | ikw<"cr4"> |
-      ikw<"cr5"> | ikw<"cr6"> | ikw<"cr7"> | ikw<"cr8"> | ikw<"cr9"> |
-      ikw<"cr10"> | ikw<"cr11"> | ikw<"cr12"> | ikw<"cr13"> | ikw<"cr14"> |
-      ikw<"cr15"> | ikw<"dr0"> | ikw<"dr1"> | ikw<"dr2"> | ikw<"dr3"> |
-      ikw<"dr4"> | ikw<"dr5"> | ikw<"dr6"> | ikw<"dr7"> | ikw<"dr8"> |
-      ikw<"dr9"> | ikw<"dr10"> | ikw<"dr11"> | ikw<"dr12"> | ikw<"dr13"> |
-      ikw<"dr14"> | ikw<"dr15"> | ikw<"tr0"> | ikw<"tr1"> | ikw<"tr2"> |
-      ikw<"tr3"> | ikw<"tr4"> | ikw<"tr5"> | ikw<"tr6"> | ikw<"tr7"> |
-      ikw<"st0"> | ikw<"st1"> | ikw<"st2"> | ikw<"st3"> | ikw<"st4"> |
-      ikw<"st5"> | ikw<"st6"> | ikw<"st7"> | ikw<"mm0"> | ikw<"mm1"> |
-      ikw<"mm2"> | ikw<"mm3"> | ikw<"mm4"> | ikw<"mm5"> | ikw<"mm6"> |
-      ikw<"mm7"> | ikw<"xmm0"> | ikw<"xmm1"> | ikw<"xmm2"> | ikw<"xmm3"> |
-      ikw<"xmm4"> | ikw<"xmm5"> | ikw<"xmm6"> | ikw<"xmm7"> | ikw<"xmm8"> |
-      ikw<"xmm9"> | ikw<"xmm10"> | ikw<"xmm11"> | ikw<"xmm12"> | ikw<"xmm13"> |
-      ikw<"xmm14"> | ikw<"xmm15"> | ikw<"xmm16"> | ikw<"xmm17"> | ikw<"xmm18"> |
-      ikw<"xmm19"> | ikw<"xmm20"> | ikw<"xmm21"> | ikw<"xmm22"> | ikw<"xmm23"> |
-      ikw<"xmm24"> | ikw<"xmm25"> | ikw<"xmm26"> | ikw<"xmm27"> | ikw<"xmm28"> |
-      ikw<"xmm29"> | ikw<"xmm30"> | ikw<"xmm31"> | ikw<"ymm0"> | ikw<"ymm1"> |
-      ikw<"ymm2"> | ikw<"ymm3"> | ikw<"ymm4"> | ikw<"ymm5"> | ikw<"ymm6"> |
-      ikw<"ymm7"> | ikw<"ymm8"> | ikw<"ymm9"> | ikw<"ymm10"> | ikw<"ymm11"> |
-      ikw<"ymm12"> | ikw<"ymm13"> | ikw<"ymm14"> | ikw<"ymm15"> | ikw<"ymm16"> |
-      ikw<"ymm17"> | ikw<"ymm18"> | ikw<"ymm19"> | ikw<"ymm20"> | ikw<"ymm21"> |
-      ikw<"ymm22"> | ikw<"ymm23"> | ikw<"ymm24"> | ikw<"ymm25"> | ikw<"ymm26"> |
-      ikw<"ymm27"> | ikw<"ymm28"> | ikw<"ymm29"> | ikw<"ymm30"> | ikw<"ymm31"> |
-      ikw<"zmm0"> | ikw<"zmm1"> | ikw<"zmm2"> | ikw<"zmm3"> | ikw<"zmm4"> |
-      ikw<"zmm5"> | ikw<"zmm6"> | ikw<"zmm7"> | ikw<"zmm8"> | ikw<"zmm9"> |
-      ikw<"zmm10"> | ikw<"zmm11"> | ikw<"zmm12"> | ikw<"zmm13"> | ikw<"zmm14"> |
-      ikw<"zmm15"> | ikw<"zmm16"> | ikw<"zmm17"> | ikw<"zmm18"> | ikw<"zmm19"> |
-      ikw<"zmm20"> | ikw<"zmm21"> | ikw<"zmm22"> | ikw<"zmm23"> | ikw<"zmm24"> |
-      ikw<"zmm25"> | ikw<"zmm26"> | ikw<"zmm27"> | ikw<"zmm28"> | ikw<"zmm29"> |
-      ikw<"zmm30"> | ikw<"zmm31"> | ikw<"tmm0"> | ikw<"tmm1"> | ikw<"tmm2"> |
-      ikw<"tmm3"> | ikw<"tmm4"> | ikw<"tmm5"> | ikw<"tmm6"> | ikw<"tmm7"> |
-      ikw<"k0"> | ikw<"k1"> | ikw<"k2"> | ikw<"k3"> | ikw<"k4"> | ikw<"k5"> |
-      ikw<"k6"> | ikw<"k7"> | ikw<"bnd0"> | ikw<"bnd1"> | ikw<"bnd2"> |
-      ikw<"bnd3">;
+  static constexpr auto RegisterName = ikw<
+      "al", "ah", "ax", "eax", "rax", "bl", "bh", "bx", "ebx", "rbx", "cl",
+      "ch", "cx", "ecx", "rcx", "dl", "dh", "dx", "edx", "rdx", "spl", "sp",
+      "esp", "rsp", "bpl", "bp", "ebp", "rbp", "sil", "si", "esi", "rsi", "dil",
+      "di", "edi", "rdi", "r8b", "r9b", "r10b", "r11b", "r12b", "r13b", "r14b",
+      "r15b", "r8w", "r9w", "r10w", "r11w", "r12w", "r13w", "r14w", "r15w",
+      "r8d", "r9d", "r10d", "r11d", "r12d", "r13d", "r14d", "r15d", "r8", "r9",
+      "r10", "r11", "r12", "r13", "r14", "r15", "ip", "eip", "rip", "es", "cs",
+      "ss", "ds", "fs", "gs", "segr6", "segr7", "cr0", "cr1", "cr2", "cr3",
+      "cr4", "cr5", "cr6", "cr7", "cr8", "cr9", "cr10", "cr11", "cr12", "cr13",
+      "cr14", "cr15", "dr0", "dr1", "dr2", "dr3", "dr4", "dr5", "dr6", "dr7",
+      "dr8", "dr9", "dr10", "dr11", "dr12", "dr13", "dr14", "dr15", "tr0",
+      "tr1", "tr2", "tr3", "tr4", "tr5", "tr6", "tr7", "st0", "st1", "st2",
+      "st3", "st4", "st5", "st6", "st7", "mm0", "mm1", "mm2", "mm3", "mm4",
+      "mm5", "mm6", "mm7", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5",
+      "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13",
+      "xmm14", "xmm15", "xmm16", "xmm17", "xmm18", "xmm19", "xmm20", "xmm21",
+      "xmm22", "xmm23", "xmm24", "xmm25", "xmm26", "xmm27", "xmm28", "xmm29",
+      "xmm30", "xmm31", "ymm0", "ymm1", "ymm2", "ymm3", "ymm4", "ymm5", "ymm6",
+      "ymm7", "ymm8", "ymm9", "ymm10", "ymm11", "ymm12", "ymm13", "ymm14",
+      "ymm15", "ymm16", "ymm17", "ymm18", "ymm19", "ymm20", "ymm21", "ymm22",
+      "ymm23", "ymm24", "ymm25", "ymm26", "ymm27", "ymm28", "ymm29", "ymm30",
+      "ymm31", "zmm0", "zmm1", "zmm2", "zmm3", "zmm4", "zmm5", "zmm6", "zmm7",
+      "zmm8", "zmm9", "zmm10", "zmm11", "zmm12", "zmm13", "zmm14", "zmm15",
+      "zmm16", "zmm17", "zmm18", "zmm19", "zmm20", "zmm21", "zmm22", "zmm23",
+      "zmm24", "zmm25", "zmm26", "zmm27", "zmm28", "zmm29", "zmm30", "zmm31",
+      "tmm0", "tmm1", "tmm2", "tmm3", "tmm4", "tmm5", "tmm6", "tmm7", "k0",
+      "k1", "k2", "k3", "k4", "k5", "k6", "k7", "bnd0", "bnd1", "bnd2", "bnd3">;
 
-  static constexpr auto SizeKw = ikw<"byte"> | ikw<"word"> | ikw<"dword"> |
-                                 ikw<"qword"> | ikw<"tword"> | ikw<"oword"> |
-                                 ikw<"yword"> | ikw<"zword">;
+  static constexpr auto SizeKw =
+      ikw<"byte", "word", "dword", "qword", "tword", "oword", "yword", "zword">;
 
-  static constexpr auto DxKw = ikw<"db"> | ikw<"dw"> | ikw<"dd"> | ikw<"dq"> |
-                               ikw<"dt"> | ikw<"do"> | ikw<"dy"> | ikw<"dz">;
+  static constexpr auto DxKw =
+      ikw<"db", "dw", "dd", "dq", "dt", "do", "dy", "dz">;
 
-  static constexpr auto ResxKw = ikw<"resb"> | ikw<"resw"> | ikw<"resd"> |
-                                 ikw<"resq"> | ikw<"rest"> | ikw<"reso"> |
-                                 ikw<"resy"> | ikw<"resz">;
+  static constexpr auto ResxKw =
+      ikw<"resb", "resw", "resd", "resq", "rest", "reso", "resy", "resz">;
 
   struct Expression;
-  struct Primary;
-  struct BinaryLadder;
   struct Value;
 
   struct IntegerLiteral : rule<assign<&ast::IntegerLit::text>(
@@ -203,21 +176,18 @@ struct Nasm : cursiv::GrammarSpec {
   // rather than an optional prefix on the bare cases, so a plain register or
   // name is not wrapped for nothing.
   struct Primary
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-"> | lit<"~"> |
-                                             lit<"!">) +
-                 assign<&ast::UnaryExpr::operand>(ref<Primary>))  //
-             | (lit<"("> + ref<Expression> + lit<")">)            //
-             | ref<IntegerLiteral>                                //
-             |
-             create<ast::QualifiedName>(
-                 assign<&ast::QualifiedName::segment>(RegisterName) + lit<":"> +
-                 assign<&ast::QualifiedName::target>(ref<RegisterRef> |
-                                                     ref<NameRef>))  //
-             | ref<RegisterRef>                                      //
-             | ref<NameRef>                                          //
-             | ref<StringLiteral>                                    //
-             | ref<FloatLiteral>                                     //
+      : rule<(assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-"> | lit<"~"> |
+                                          lit<"!">) +
+              assign<&ast::UnaryExpr::operand>(ref<Primary>))  //
+             | (lit<"("> + ref<Expression> + lit<")">)         //
+             | ref<IntegerLiteral>                             //
+             | (assign<&ast::QualifiedName::segment>(RegisterName) + lit<":"> +
+                assign<&ast::QualifiedName::target>(ref<RegisterRef> |
+                                                    ref<NameRef>))  //
+             | ref<RegisterRef>                                     //
+             | ref<NameRef>                                         //
+             | ref<StringLiteral>                                   //
+             | ref<FloatLiteral>                                    //
              | create<ast::DollarExpr>(
                    flag<&ast::DollarExpr::section>(lit<"$$">) | lit<"$">)> {};
 
@@ -254,60 +224,48 @@ struct Nasm : cursiv::GrammarSpec {
 
   // Both ternary branches are expressions and preserve nested conditionals.
   struct Expression
-      : rule<create<ast::ConditionalExpr>(
-                 assign<&ast::ConditionalExpr::cond>(ref<BinaryLadder>) +
-                 lit<"?"> +
-                 assign<&ast::ConditionalExpr::then_>(ref<Expression>) +
-                 lit<":"> +
-                 assign<&ast::ConditionalExpr::else_>(ref<Expression>))  //
+      : rule<(assign<&ast::ConditionalExpr::cond>(ref<BinaryLadder>) +
+              lit<"?"> + assign<&ast::ConditionalExpr::then_>(ref<Expression>) +
+              lit<":"> +
+              assign<&ast::ConditionalExpr::else_>(ref<Expression>))  //
              | ref<BinaryLadder>> {};
 
   // The size-wrap and list-of-values shapes on top of Atom/Expression:
   // `size value`, `dup(...)`, and `%(...)`.
   static constexpr auto ParList =
-      lit<"("> + append<&ast::ValueList::items>(ref<Value>) +
-      many(lit<","> + append<&ast::ValueList::items>(ref<Value>)) + lit<")">;
+      lit<"("> + some(append<&ast::ValueList::items>(ref<Value>), lit<",">) +
+      lit<")">;
 
   struct ValueList
-      : rule<create<ast::ValueList>(
-                 assign<&ast::ValueList::dupCount>(ref<Expression>) +
-                 ikw<"dup"> + option(assign<&ast::ValueList::size>(SizeKw)) +
-                 option(flag<&ast::ValueList::percent>(lit<"%">)) + ParList)  //
-             | create<ast::ValueList>(flag<&ast::ValueList::percent>(lit<"%">) +
-                                      ParList)  //
-             |
-             create<ast::ValueList>(
-                 assign<&ast::ValueList::size>(SizeKw) +
-                 option(flag<&ast::ValueList::percent>(lit<"%">)) + ParList)> {
-  };
+      : rule<(assign<&ast::ValueList::dupCount>(ref<Expression>) + ikw<"dup"> +
+              option(assign<&ast::ValueList::size>(SizeKw)) +
+              option(flag<&ast::ValueList::percent>(lit<"%">)) + ParList)  //
+             | (flag<&ast::ValueList::percent>(lit<"%">) + ParList)        //
+             | (assign<&ast::ValueList::size>(SizeKw) +
+                option(flag<&ast::ValueList::percent>(lit<"%">)) + ParList)> {};
 
-  struct Value
-      : rule<create<ast::Value>(assign<&ast::Value::size>(SizeKw) +
-                                assign<&ast::Value::inner>(ref<Value>))       //
-             | create<ast::Value>(assign<&ast::Value::list>(ref<ValueList>))  //
-             | create<ast::Value>(assign<&ast::Value::atom>(ref<Atom>))> {};
+  struct Value : rule<(assign<&ast::Value::size>(SizeKw) +
+                       assign<&ast::Value::inner>(ref<Value>))     //
+                      | assign<&ast::Value::list>(ref<ValueList>)  //
+                      | assign<&ast::Value::atom>(ref<Atom>)> {};
 
   // An operand's non-bracket forms are all subsets of Expression, so they
   // collapse to one shape here.
   struct Operand
-      : rule<create<ast::Operand>(
-            option(flag<&ast::Operand::strict>(ikw<"strict">)) +
-            option(assign<&ast::Operand::size>(SizeKw)) +
-            ((lit<"["> + append<&ast::Operand::memory>(ref<Expression>) +
-              many(lit<","> + append<&ast::Operand::memory>(ref<Expression>)) +
-              lit<"]">)  //
-             | assign<&ast::Operand::value>(ref<Expression>)))> {};
+      : rule<option(flag<&ast::Operand::strict>(ikw<"strict">)) +
+             option(assign<&ast::Operand::size>(SizeKw)) +
+             ((lit<"["> +
+               some(append<&ast::Operand::memory>(ref<Expression>), lit<",">) +
+               lit<"]">)  //
+              | assign<&ast::Operand::value>(ref<Expression>))> {};
 
   static constexpr auto TimesPrefix =
       option(ikw<"times"> + assign<&ast::Repeatable::times>(ref<Expression>));
 
   struct InstructionRule
-      : rule<create<ast::Instruction>(
-            TimesPrefix + assign<&ast::Instruction::mnemonic>(Mnemonic) +
-            option(append<&ast::Instruction::operands>(ref<Operand>) +
-                   many(lit<","> +
-                        append<&ast::Instruction::operands>(ref<Operand>))))> {
-  };
+      : rule<TimesPrefix + assign<&ast::Instruction::mnemonic>(Mnemonic) +
+             many(append<&ast::Instruction::operands>(ref<Operand>),
+                  lit<",">)> {};
 
   struct MacroParam : rule<ref<StringLiteral> | ref<NameRef> |
                            ref<IntegerLiteral> | ref<FloatLiteral>> {};
@@ -324,64 +282,54 @@ struct Nasm : cursiv::GrammarSpec {
   // `foo a, b` and `foo (a)` are read as an instruction. Only a macro takes
   // `foo ()`, `foo (a, b)` or a size word alone, as in `foo a, byte`.
   struct MacroCall
-      : rule<create<ast::MacroCall>(
-            TimesPrefix + assign<&ast::MacroCall::name>(ref<NAME>) +
-            ((lit<"("> + option(MacroArg + some(lit<","> + MacroArg)) +
-              lit<")">) |
-             (some(MacroArg + lit<",">) + MacroWordArg +
-              many(lit<","> + (MacroArg | MacroWordArg)))))> {};
+      : rule<TimesPrefix + assign<&ast::MacroCall::name>(ref<NAME>) +
+             ((lit<"("> + option(MacroArg + some(lit<","> + MacroArg)) +
+               lit<")">) |
+              (some(MacroArg + lit<",">) + MacroWordArg +
+               many(lit<","> + (MacroArg | MacroWordArg))))> {};
 
   struct DataDecl
-      : rule<create<ast::DataDecl>(
-            TimesPrefix + option(assign<&ast::DataDecl::label>(ref<NAME>)) +
-            assign<&ast::DataDecl::kind>(DxKw) +
-            append<&ast::DataDecl::values>(ref<Value>) +
-            many(lit<","> + append<&ast::DataDecl::values>(ref<Value>)))> {};
+      : rule<TimesPrefix + option(assign<&ast::DataDecl::label>(ref<NAME>)) +
+             assign<&ast::DataDecl::kind>(DxKw) +
+             some(append<&ast::DataDecl::values>(ref<Value>), lit<",">)> {};
 
   struct ReserveDecl
-      : rule<create<ast::ReserveDecl>(
-            TimesPrefix + option(assign<&ast::ReserveDecl::label>(ref<NAME>)) +
-            assign<&ast::ReserveDecl::kind>(ResxKw) +
-            assign<&ast::ReserveDecl::count>(ref<Expression>))> {};
+      : rule<TimesPrefix + option(assign<&ast::ReserveDecl::label>(ref<NAME>)) +
+             assign<&ast::ReserveDecl::kind>(ResxKw) +
+             assign<&ast::ReserveDecl::count>(ref<Expression>)> {};
 
   struct IncbinDecl
-      : rule<create<ast::IncbinDecl>(
-            TimesPrefix + option(assign<&ast::IncbinDecl::label>(ref<NAME>)) +
-            ikw<"incbin"> + append<&ast::IncbinDecl::args>(ref<Atom>) +
-            many(lit<","> + append<&ast::IncbinDecl::args>(ref<Atom>)))> {};
+      : rule<TimesPrefix + option(assign<&ast::IncbinDecl::label>(ref<NAME>)) +
+             ikw<"incbin"> +
+             some(append<&ast::IncbinDecl::args>(ref<Atom>), lit<",">)> {};
 
   struct EquDecl
-      : rule<create<ast::EquDecl>(
-            TimesPrefix + option(assign<&ast::EquDecl::label>(ref<NAME>)) +
-            ikw<"equ"> + assign<&ast::EquDecl::value>(ref<Expression>))> {};
+      : rule<TimesPrefix + option(assign<&ast::EquDecl::label>(ref<NAME>)) +
+             ikw<"equ"> + assign<&ast::EquDecl::value>(ref<Expression>)> {};
 
   // Every directive shape feeds the same ast::Directive; `kind` says which,
   // `names`/`values` collect the sub-clauses positionally rather than one
   // field per clause.
   static constexpr auto SectionAttribute =
-      ikw<"private"> | ikw<"public"> | ikw<"common"> | ikw<"stack">;
+      ikw<"private", "public", "common", "stack">;
   static constexpr auto SectionType =
-      ikw<"code"> | ikw<"text"> | ikw<"data"> | ikw<"bss"> | ikw<"rdata"> |
-      ikw<"info"> | ikw<"mixed"> | ikw<"zerofill"> | ikw<"no_dead_strip"> |
-      ikw<"live_support"> | ikw<"strip_static_syms"> | ikw<"debug">;
+      ikw<"code", "text", "data", "bss", "rdata", "info", "mixed", "zerofill",
+          "no_dead_strip", "live_support", "strip_static_syms", "debug">;
   static constexpr auto SectionDesignation =
-      ikw<"progbits"> | ikw<"nobits"> | ikw<"note"> | ikw<"preinit_array"> |
-      ikw<"init_array"> | ikw<"fini_array">;
-  static constexpr auto SectionAllocation = ikw<"alloc"> | ikw<"noalloc">;
-  static constexpr auto SectionExecution = ikw<"exec"> | ikw<"noexec">;
-  static constexpr auto SectionWriting = ikw<"write"> | ikw<"nowrite">;
-  static constexpr auto GlobalTypeKw =
-      ikw<"function"> | ikw<"data"> | ikw<"object">;
+      ikw<"progbits", "nobits", "note", "preinit_array", "init_array",
+          "fini_array">;
+  static constexpr auto SectionAllocation = ikw<"alloc", "noalloc">;
+  static constexpr auto SectionExecution = ikw<"exec", "noexec">;
+  static constexpr auto SectionWriting = ikw<"write", "nowrite">;
+  static constexpr auto GlobalTypeKw = ikw<"function", "data", "object">;
   static constexpr auto VisibilityKw =
-      ikw<"default"> | ikw<"internal"> | ikw<"hidden"> | ikw<"protected">;
-  static constexpr auto BindingKw = ikw<"weak"> | ikw<"strong">;
-  static constexpr auto FloatParamsKw = ikw<"daz"> | ikw<"nodaz"> |
-                                        ikw<"near"> | ikw<"up"> | ikw<"down"> |
-                                        ikw<"zero"> | ikw<"default">;
+      ikw<"default", "internal", "hidden", "protected">;
+  static constexpr auto BindingKw = ikw<"weak", "strong">;
+  static constexpr auto FloatParamsKw =
+      ikw<"daz", "nodaz", "near", "up", "down", "zero", "default">;
   static constexpr auto WarningStateKw = lit<"+"> | lit<"-"> | lit<"*">;
-  static constexpr auto MapTypeKw = ikw<"all"> | ikw<"brief"> |
-                                    ikw<"sections"> | ikw<"segments"> |
-                                    ikw<"symbols">;
+  static constexpr auto MapTypeKw =
+      ikw<"all", "brief", "sections", "segments", "symbols">;
 
   static constexpr auto SectionParams =
       append<&ast::Directive::names>(ref<NAME>) +
@@ -397,13 +345,13 @@ struct Nasm : cursiv::GrammarSpec {
       option(append<&ast::Directive::names>(SectionWriting)) +
       option(ikw<"vstart"> + lit<"="> +
              append<&ast::Directive::values>(ref<IntegerLiteral>)) +
-      option((ikw<"follows"> | ikw<"vfollows">)+lit<"="> +
+      option(ikw<"follows", "vfollows"> + lit<"="> +
              append<&ast::Directive::names>(ref<NAME>)) +
-      option(append<&ast::Directive::names>(ikw<"use16"> | ikw<"use32">)) +
+      option(append<&ast::Directive::names>(ikw<"use16", "use32">)) +
       option(append<&ast::Directive::names>(ikw<"flat">)) +
       option((ikw<"absolute"> + lit<"="> +
               append<&ast::Directive::values>(ref<IntegerLiteral>)) |
-             ((ikw<"align"> | ikw<"start">)+lit<"="> +
+             (ikw<"align", "start"> + lit<"="> +
               append<&ast::Directive::values>(ref<IntegerLiteral>)) |
              append<&ast::Directive::names>(ikw<"pointer">)) +
       option(ikw<"comdat"> + lit<"="> +
@@ -434,7 +382,7 @@ struct Nasm : cursiv::GrammarSpec {
       append<&ast::Directive::names>(ref<NAME>) +
       some(append<&ast::Directive::values>(ref<IntegerLiteral>) +
            option(lit<":"> +
-                  (append<&ast::Directive::names>(ikw<"near"> | ikw<"far">) |
+                  (append<&ast::Directive::names>(ikw<"near", "far">) |
                    WrtClause |
                    append<&ast::Directive::values>(ref<IntegerLiteral>)))) +
       option(append<&ast::Directive::values>(ref<IntegerLiteral>));
@@ -442,59 +390,58 @@ struct Nasm : cursiv::GrammarSpec {
   static constexpr auto ExportParams =
       append<&ast::Directive::names>(ref<NAME>) +
       option(append<&ast::Directive::names>(ref<NAME>)) +
-      many(append<&ast::Directive::names>(ikw<"resident"> | ikw<"nodata">) |
+      many(append<&ast::Directive::names>(ikw<"resident", "nodata">) |
            (ikw<"parm"> + lit<"="> +
             append<&ast::Directive::values>(ref<IntegerLiteral>)) |
            append<&ast::Directive::values>(ref<IntegerLiteral>));
 
   struct Directive
-      : rule<create<ast::Directive>(
-            (assign<&ast::Directive::kind>(ikw<"bits">) +
-             append<&ast::Directive::values>(ref<IntegerLiteral>))  //
-            | assign<&ast::Directive::kind>(ikw<"use16">)           //
-            | assign<&ast::Directive::kind>(ikw<"use32">)           //
-            | (assign<&ast::Directive::kind>(ikw<"default">) +
-               append<&ast::Directive::names>(ikw<"rel"> | ikw<"abs"> |
-                                              ikw<"bnd"> | ikw<"nobnd">))  //
-            | (assign<&ast::Directive::kind>(ikw<"section"> | ikw<"segment">) +
-               SectionParams)  //
-            | (assign<&ast::Directive::kind>(ikw<"absolute">) +
-               (append<&ast::Directive::values>(ref<IntegerLiteral>) |
-                append<&ast::Directive::names>(ref<NAME>)))  //
-            | (assign<&ast::Directive::kind>(ikw<"extern"> | ikw<"required">) +
-               ExternParams)                                                 //
-            | (assign<&ast::Directive::kind>(ikw<"global">) + GlobalParams)  //
-            | (assign<&ast::Directive::kind>(ikw<"common">) + CommonParams)  //
-            | (assign<&ast::Directive::kind>(ikw<"static">) +
-               append<&ast::Directive::names>(ref<NAME>))  //
-            | (assign<&ast::Directive::kind>(ikw<"cpu">) +
-               (append<&ast::Directive::values>(ref<IntegerLiteral>) |
-                append<&ast::Directive::names>(ref<NAME>)))  //
-            | (assign<&ast::Directive::kind>(ikw<"float">) +
-               append<&ast::Directive::names>(FloatParamsKw))  //
-            | (lit<"["> +
-               ((assign<&ast::Directive::kind>(ikw<"warning">) +
-                 option(append<&ast::Directive::names>(WarningStateKw)) +
-                 (append<&ast::Directive::names>(ref<WARNING_NAME>) |
-                  append<&ast::Directive::names>(ref<NAME>) |
-                  append<&ast::Directive::names>(ikw<"push"> | ikw<"pop">)))  //
-                | (assign<&ast::Directive::kind>(ikw<"map">) +
-                   append<&ast::Directive::names>(MapTypeKw) +
-                   append<&ast::Directive::names>(ref<NAME>))) +
-               lit<"]">)  //
-            | (assign<&ast::Directive::kind>(ikw<"org">) +
-               append<&ast::Directive::values>(ref<IntegerLiteral>))  //
-            | (((assign<&ast::Directive::kind>(ikw<"group">) +
-                 append<&ast::Directive::names>(ref<NAME>) +
-                 append<&ast::Directive::names>(ref<NAME>)) |
-                assign<&ast::Directive::kind>(ikw<"import">)) +
-               some(append<&ast::Directive::names>(ref<NAME>)))              //
-            | assign<&ast::Directive::kind>(ikw<"uppercase">)                //
-            | (assign<&ast::Directive::kind>(ikw<"export">) + ExportParams)  //
-            | (assign<&ast::Directive::kind>(ikw<"safeseh">) +
-               append<&ast::Directive::names>(ref<NAME>))  //
-            | (assign<&ast::Directive::kind>(ikw<"osabi">) +
-               append<&ast::Directive::values>(ref<IntegerLiteral>)))> {};
+      : rule<(assign<&ast::Directive::kind>(ikw<"bits">) +
+              append<&ast::Directive::values>(ref<IntegerLiteral>))  //
+             | assign<&ast::Directive::kind>(ikw<"use16">)           //
+             | assign<&ast::Directive::kind>(ikw<"use32">)           //
+             | (assign<&ast::Directive::kind>(ikw<"default">) +
+                append<&ast::Directive::names>(
+                    ikw<"rel", "abs", "bnd", "nobnd">))  //
+             | (assign<&ast::Directive::kind>(ikw<"section", "segment">) +
+                SectionParams)  //
+             | (assign<&ast::Directive::kind>(ikw<"absolute">) +
+                (append<&ast::Directive::values>(ref<IntegerLiteral>) |
+                 append<&ast::Directive::names>(ref<NAME>)))  //
+             | (assign<&ast::Directive::kind>(ikw<"extern", "required">) +
+                ExternParams)                                                 //
+             | (assign<&ast::Directive::kind>(ikw<"global">) + GlobalParams)  //
+             | (assign<&ast::Directive::kind>(ikw<"common">) + CommonParams)  //
+             | (assign<&ast::Directive::kind>(ikw<"static">) +
+                append<&ast::Directive::names>(ref<NAME>))  //
+             | (assign<&ast::Directive::kind>(ikw<"cpu">) +
+                (append<&ast::Directive::values>(ref<IntegerLiteral>) |
+                 append<&ast::Directive::names>(ref<NAME>)))  //
+             | (assign<&ast::Directive::kind>(ikw<"float">) +
+                append<&ast::Directive::names>(FloatParamsKw))  //
+             | (lit<"["> +
+                ((assign<&ast::Directive::kind>(ikw<"warning">) +
+                  option(append<&ast::Directive::names>(WarningStateKw)) +
+                  (append<&ast::Directive::names>(ref<WARNING_NAME>) |
+                   append<&ast::Directive::names>(ref<NAME>) |
+                   append<&ast::Directive::names>(ikw<"push", "pop">)))  //
+                 | (assign<&ast::Directive::kind>(ikw<"map">) +
+                    append<&ast::Directive::names>(MapTypeKw) +
+                    append<&ast::Directive::names>(ref<NAME>))) +
+                lit<"]">)  //
+             | (assign<&ast::Directive::kind>(ikw<"org">) +
+                append<&ast::Directive::values>(ref<IntegerLiteral>))  //
+             | (((assign<&ast::Directive::kind>(ikw<"group">) +
+                  append<&ast::Directive::names>(ref<NAME>) +
+                  append<&ast::Directive::names>(ref<NAME>)) |
+                 assign<&ast::Directive::kind>(ikw<"import">)) +
+                some(append<&ast::Directive::names>(ref<NAME>)))              //
+             | assign<&ast::Directive::kind>(ikw<"uppercase">)                //
+             | (assign<&ast::Directive::kind>(ikw<"export">) + ExportParams)  //
+             | (assign<&ast::Directive::kind>(ikw<"safeseh">) +
+                append<&ast::Directive::names>(ref<NAME>))  //
+             | (assign<&ast::Directive::kind>(ikw<"osabi">) +
+                append<&ast::Directive::values>(ref<IntegerLiteral>))> {};
 
   static constexpr auto LineStatement = assign<&ast::Line::stmt>(
       ref<Directive> | (lit<"["> + ref<Directive> + lit<"]">) | ref<DataDecl> |
@@ -507,8 +454,7 @@ struct Nasm : cursiv::GrammarSpec {
                                         (ref<EOL> | eof)) |
                                        ref<EOL>)> {};
 
-  struct Program : rule<create<ast::Program> +
-                        many(append<&ast::Program::lines>(ref<Line>))> {};
+  struct Program : rule<many(append<&ast::Program::lines>(ref<Line>))> {};
 
   using entry = Program;
   using ignored = list<WS, COMMENT, PREPROC, MACROBLOCK>;

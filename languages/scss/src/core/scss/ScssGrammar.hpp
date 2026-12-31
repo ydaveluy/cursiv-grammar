@@ -113,9 +113,9 @@ struct Scss : cursiv::GrammarSpec {
 
   // A name the language also uses as a fixed keyword elsewhere (`@for`'s
   // `from`/`to`): spelled once, as the soft-keyword idiom asks.
-  static constexpr auto IdentLike = ref<IDENT> | kw<"from"> | kw<"to"> |
-                                    kw<"calc"> | kw<"rgba"> | kw<"repeat"> |
-                                    kw<"url"> | kw<"format"> | kw<"if">;
+  static constexpr auto OrdinaryName =
+      ref<IDENT> | kw<"from", "to", "calc", "rgba", "url", "format", "if">;
+  static constexpr auto IdentLike = OrdinaryName | kw<"repeat">;
 
   // A `:` that touches a name or an interpolation may begin a pseudo-class,
   // any other `:` only a value.
@@ -130,18 +130,11 @@ struct Scss : cursiv::GrammarSpec {
   // a call; a block holds statements, a statement can hold a block).
   struct ComponentValueAlt;
   struct Expression;
-  struct Interpolation;
-  struct IfExpr;
-  struct FunctionCall;
   struct ListValue;
   struct NestedListItem;
   struct MapDeclaration;
   struct Parameter;
-  struct TypeRef;
   struct PseudoSelector;
-  struct ClassSelector;
-  struct AttribSelector;
-  struct IdSelector;
   struct BlockRule;
   struct NestedPropertyBlock;
   struct Ruleset;
@@ -193,9 +186,8 @@ struct Scss : cursiv::GrammarSpec {
   struct ParentRef : rule<create<ast::ParentRef>(lit<"&">)> {};
 
   // A leading `not` on one operand; wraps only when the word is present.
-  struct NotExpr
-      : rule<create<ast::NotExpr>(kw<"not"> + assign<&ast::NotExpr::operand>(
-                                                  ref<ComponentValueAlt>))> {};
+  struct NotExpr : rule<kw<"not"> + assign<&ast::NotExpr::operand>(
+                                        ref<ComponentValueAlt>)> {};
 
   // An item after a blank never opens on a sign the item before takes as
   // its operator: `+` never, `-` only before a name, or before a number with
@@ -223,60 +215,53 @@ struct Scss : cursiv::GrammarSpec {
                              lit<")">);
 
   struct ParenGroup
-      : rule<create<ast::ParenGroup>(
-            option(flag<&ast::ParenGroup::negative>(lit<"-">) | lit<"+">) +
-            lit<"("> +
-            option(assign<&ast::ParenGroup::inner>(Value | BracketList |
-                                                   ParenList)) +
-            lit<")">)> {};
+      : rule<option(flag<&ast::ParenGroup::negative>(lit<"-">) | lit<"+">) +
+             lit<"("> +
+             option(assign<&ast::ParenGroup::inner>(Value | BracketList |
+                                                    ParenList)) +
+             lit<")">> {};
 
   // -- Calls --------------------------------------------------------------
 
-  struct CalcExpr : rule<create<ast::CalcExpr>(
-                        kw<"calc"> + gap::none + lit<"("> +
-                        assign<&ast::CalcExpr::sum>(Value) + lit<")">)> {};
+  struct CalcExpr : rule<kw<"calc"> + gap::none + lit<"("> +
+                         assign<&ast::CalcExpr::sum>(Value) + lit<")">> {};
 
   // rgba() keeps its own shape: args may run with no separating comma
   // (`rgba(200 200 200 / 0.3)`), which a generic call never allows.
   struct RgbaCall
-      : rule<create<ast::RgbaCall>(
-            kw<"rgba"> + gap::none + lit<"("> +
-            append<&ast::RgbaCall::args>(Value) +
-            many(option(lit<",">) + append<&ast::RgbaCall::args>(Value)) +
-            lit<")">)> {};
+      : rule<kw<"rgba"> + gap::none + lit<"("> +
+             some(append<&ast::RgbaCall::args>(Value), option(lit<",">)) +
+             lit<")">> {};
 
-  struct RepeatCall : rule<create<ast::RepeatCall>(
-                          kw<"repeat"> + gap::none + lit<"("> +
-                          assign<&ast::RepeatCall::value>(Value) + lit<","> +
-                          assign<&ast::RepeatCall::count>(ref<NumberLit>) +
-                          assign<&ast::RepeatCall::freqUnit>(
-                              kw<"hz"> | kw<"khz"> | kw<"fr">) +
-                          lit<")">)> {};
+  struct RepeatCall
+      : rule<kw<"repeat"> + gap::none + lit<"("> +
+             assign<&ast::RepeatCall::value>(Value) + lit<","> +
+             assign<&ast::RepeatCall::count>(ref<NumberLit>) +
+             assign<&ast::RepeatCall::freqUnit>(kw<"hz", "khz", "fr">) +
+             lit<")">> {};
 
-  struct UrlRef
-      : rule<create<ast::UrlRef>(kw<"url"> + gap::none +
-                                 tight(lit<"("> +
-                                       option(assign<&ast::UrlRef::value>(
-                                           ref<URL_QUOTED> | ref<URL_RAW>)) +
-                                       lit<")">))> {};
+  struct UrlRef : rule<kw<"url"> + gap::none +
+                       tight(lit<"("> +
+                             option(assign<&ast::UrlRef::value>(
+                                 ref<URL_QUOTED> | ref<URL_RAW>)) +
+                             lit<")">)> {};
 
   struct FormatRef
-      : rule<create<ast::FormatRef>(
-            kw<"format"> + gap::none + lit<"("> +
-            assign<&ast::FormatRef::value>(ref<STRING>) + lit<")">)> {};
+      : rule<kw<"format"> + gap::none + lit<"("> +
+             assign<&ast::FormatRef::value>(ref<STRING>) + lit<")">> {};
 
   template <auto Member>
   static constexpr auto Arguments =
-      option(some(append<Member>(ref<Parameter>), lit<",">) + option(lit<",">));
+      many(append<Member>(ref<Parameter>), lit<",">, trailing);
 
-  // A generic call: `ns.name(args)`. Also covers `var()`/`rotate()`, whose
-  // arguments already fit this shape once per-state lexing removes the need
-  // for merged lookahead tokens.
+  // Only an unqualified repeat with matching arguments makes a RepeatCall.
   struct FunctionCall
-      : rule<option(assign<&ast::FunctionCall::nsPrefix>(ref<IDENT>) +
-                    lit<".">) +
-             assign<&ast::FunctionCall::name>(IdentLike) + gap::none +
-             lit<"("> + Arguments<&ast::FunctionCall::args> + lit<")">> {};
+      : rule<((assign<&ast::FunctionCall::nsPrefix>(ref<IDENT>) + lit<"."> +
+               assign<&ast::FunctionCall::name>(IdentLike)) |
+              assign<&ast::FunctionCall::name>(
+                  OrdinaryName | (!ref<RepeatCall> + kw<"repeat">))) +
+             gap::none + lit<"("> + Arguments<&ast::FunctionCall::args> +
+             lit<")">> {};
 
   struct PrioValue : rule<create<ast::PrioValue>(
                          flag<&ast::PrioValue::isDefault>(
@@ -286,14 +271,13 @@ struct Scss : cursiv::GrammarSpec {
   static constexpr auto ValueOrPrio = Value | ref<PrioValue>;
 
   struct IfExpr
-      : rule<create<ast::IfExpr>(
-            kw<"if"> + gap::none + lit<"("> +
-            assign<&ast::IfExpr::condition>(ValueOrPrio) + lit<","> +
-            assign<&ast::IfExpr::thenValue>(ValueOrPrio) + lit<","> +
-            assign<&ast::IfExpr::elseValue>(ValueOrPrio) + lit<")"> +
-            option(assign<&ast::IfExpr::trailingUnit>(ref<IDENT>)) +
-            // !default belongs to the surrounding declaration/configuration.
-            option(assign<&ast::IfExpr::prio>(ref<IMPORTANT_TOK>)))> {};
+      : rule<kw<"if"> + gap::none + lit<"("> +
+             assign<&ast::IfExpr::condition>(ValueOrPrio) + lit<","> +
+             assign<&ast::IfExpr::thenValue>(ValueOrPrio) + lit<","> +
+             assign<&ast::IfExpr::elseValue>(ValueOrPrio) + lit<")"> +
+             option(assign<&ast::IfExpr::trailingUnit>(ref<IDENT>)) +
+             // !default belongs to the surrounding declaration/configuration.
+             option(assign<&ast::IfExpr::prio>(ref<IMPORTANT_TOK>))> {};
 
   // `#{ ... }`; a unit or a bare `%` glued right after `}` (`#{$v}px`,
   // `#{$i * 10}%` -- the keyframe-step idiom) reads as an ordinary
@@ -308,8 +292,9 @@ struct Scss : cursiv::GrammarSpec {
              option(assign<&ast::Interpolation::innerNsPrefix>(ref<IDENT>) +
                     lit<".">) +
              assign<&ast::Interpolation::inner>(Value) + lit<"}"> +
-             option(gap::none + assign<&ast::Interpolation::trailingUnit>(
-                                    ref<IDENT> | lit<"%">))> {};
+             ((gap::none + assign<&ast::Interpolation::trailingUnit>(
+                               ref<IDENT> | lit<"%">)) |
+              (!gap::none) | !(ref<IDENT> | lit<"%">))> {};
 
   // A name glued to `(` is a call: read as a name then a group, it never
   // wins.
@@ -356,28 +341,25 @@ struct Scss : cursiv::GrammarSpec {
   // A bare, unwrapped list needs 2+ items: with exactly one, `Value` alone
   // already matches, and requiring a second item here keeps the two from
   // ever competing over the same input.
-  struct BareListValue
-      : rule<create<ast::ListValue>(ListItem + some(NextListItem))> {};
+  struct BareListValue : rule<ListItem + some(NextListItem)> {};
 
   struct ListValue : rule<BracketList | ParenList | ref<BareListValue>> {};
 
   // A value that a comma ends, in a map or among arguments: a bare list there
   // is separated by spaces only.
-  struct SpaceListValue
-      : rule<create<ast::ListValue>(ListItem + some(SpaceNext + ListItem))> {};
+  struct SpaceListValue : rule<ListItem + some(SpaceNext + ListItem)> {};
   static constexpr auto ValueUntilComma =
       ref<SpaceListValue> | ref<NestedListItem>;
 
   struct MapEntry
-      : rule<create<ast::MapEntry>(
-            assign<&ast::MapEntry::key>(ValueUntilComma) + lit<":"> +
-            assign<&ast::MapEntry::value>(ValueUntilComma))> {};
+      : rule<assign<&ast::MapEntry::key>(ValueUntilComma) + lit<":"> +
+             assign<&ast::MapEntry::value>(ValueUntilComma)> {};
 
   struct MapDeclaration
-      : rule<create<ast::MapValue>(
-            lit<"("> + append<&ast::MapValue::entries>(ref<MapEntry>) +
-            many(lit<","> + append<&ast::MapValue::entries>(ref<MapEntry>)) +
-            option(lit<",">) + lit<")">)> {};
+      : rule<lit<"("> +
+             some(append<&ast::MapValue::entries>(ref<MapEntry>), lit<",">,
+                  trailing) +
+             lit<")">> {};
 
   // -- Selectors ----------------------------------------------------------
   // Every fragment below shares `ComponentValue` (ast.hpp), so a functional
@@ -395,38 +377,34 @@ struct Scss : cursiv::GrammarSpec {
       ref<IdentValue> | ref<Interpolation> | DashName;
 
   struct ClassSelector
-      : rule<create<ast::ClassSelector>(
-            lit<"."> + append<&ast::ClassSelector::parts>(ClassNamePart) +
-            many(gap::none +
-                 append<&ast::ClassSelector::parts>(ClassNamePart)))> {};
+      : rule<lit<"."> + some(append<&ast::ClassSelector::parts>(ClassNamePart),
+                             gap::none)> {};
 
   struct AttribSelector
-      : rule<create<ast::AttribSelector>(
-            lit<"["> +
-            option(option(assign<&ast::AttribSelector::nsPrefix>(IdentLike |
-                                                                 lit<"*">)) +
-                   flag<&ast::AttribSelector::hasNsPrefix>(lit<"|">)) +
-            assign<&ast::AttribSelector::name>(IdentLike) +
-            option(
-                assign<&ast::AttribSelector::op>(AttribOpAlt) +
-                assign<&ast::AttribSelector::value>(ref<IDENT> | ref<STRING>)) +
-            lit<"]">)> {};
+      : rule<lit<"["> +
+             option(option(assign<&ast::AttribSelector::nsPrefix>(IdentLike |
+                                                                  lit<"*">)) +
+                    flag<&ast::AttribSelector::hasNsPrefix>(lit<"|">)) +
+             assign<&ast::AttribSelector::name>(IdentLike) +
+             option(assign<&ast::AttribSelector::op>(AttribOpAlt) +
+                    assign<&ast::AttribSelector::value>(ref<IDENT> |
+                                                        ref<STRING>)) +
+             lit<"]">> {};
 
   static constexpr auto IdentOrVarAlt = ref<IdentValue> | ref<VariableRef>;
 
   struct TypeRef
-      : rule<create<ast::TypeRef>(
-            option(
-                option(assign<&ast::TypeRef::nsPrefix>(IdentLike | lit<"*">)) +
-                flag<&ast::TypeRef::hasNsPrefix>(lit<"|">)) +
-            ((option(flag<&ast::TypeRef::isPlaceholder>(lit<"%">) |
-                     (flag<&ast::TypeRef::hasParentRefPrefix>(lit<"&">) +
-                      gap::none)) +
-              (flag<&ast::TypeRef::universal>(lit<"*">) |
-               assign<&ast::TypeRef::name>(IdentOrVarAlt))) |
-             flag<&ast::TypeRef::hasParentRefPrefix>(
-                 assign<&ast::TypeRef::name>(create<ast::IdentValue>(
-                     assign<&ast::IdentValue::name>(ref<PARENT_SUFFIX>))))))> {
+      : rule<option(
+                 option(assign<&ast::TypeRef::nsPrefix>(IdentLike | lit<"*">)) +
+                 flag<&ast::TypeRef::hasNsPrefix>(lit<"|">)) +
+             ((option(flag<&ast::TypeRef::isPlaceholder>(lit<"%">) |
+                      (flag<&ast::TypeRef::hasParentRefPrefix>(lit<"&">) +
+                       gap::none)) +
+               (flag<&ast::TypeRef::universal>(lit<"*">) |
+                assign<&ast::TypeRef::name>(IdentOrVarAlt))) |
+              flag<&ast::TypeRef::hasParentRefPrefix>(
+                  assign<&ast::TypeRef::name>(create<ast::IdentValue>(
+                      assign<&ast::IdentValue::name>(ref<PARENT_SUFFIX>)))))> {
   };
 
   static constexpr auto PseudoArgAlt = ref<AttribSelector> | ref<TypeRef> |
@@ -447,20 +425,19 @@ struct Scss : cursiv::GrammarSpec {
   // their keyword tokens available as pseudo names, so `a:not(...)`
   // stays a selector rather than a nested property declaration.
   static constexpr auto PseudoName =
-      IdentLike | kw<"not"> | kw<"true"> | kw<"false"> | kw<"null">;
+      IdentLike | kw<"not", "true", "false", "null">;
 
   // Glued to its colon: `a: b` is never a pseudo-class.
   struct PseudoSelector
-      : rule<create<ast::PseudoSelector>(
-            (ref<PSEUDO_COLON> |
-             flag<&ast::PseudoSelector::isElement>(lit<"::">)) +
-            gap::none +
-            (assign<&ast::PseudoSelector::interp>(ref<Interpolation>) |
-             (assign<&ast::PseudoSelector::name>(PseudoName) +
-              option(flag<&ast::PseudoSelector::isFunctional>(gap::none +
-                                                              lit<"(">) +
-                     PseudoArg + many(PseudoArgSeparator + PseudoArg) +
-                     option(lit<",">) + lit<")">))))> {};
+      : rule<(ref<PSEUDO_COLON> |
+              flag<&ast::PseudoSelector::isElement>(lit<"::">)) +
+             gap::none +
+             (assign<&ast::PseudoSelector::interp>(ref<Interpolation>) |
+              (assign<&ast::PseudoSelector::name>(PseudoName) +
+               option(flag<&ast::PseudoSelector::isFunctional>(gap::none +
+                                                               lit<"(">) +
+                      PseudoArg + many(PseudoArgSeparator + PseudoArg) +
+                      option(lit<",">) + lit<")">)))> {};
 
   // `VariableRef` here: a bare `$name` glued right after another item
   // with no separator (`#{$sel}$y`) is its own sequence item, not folded
@@ -485,41 +462,35 @@ struct Scss : cursiv::GrammarSpec {
   // is what tells `body.cls` (one compound selector) apart from `body .cls`
   // (two).
   struct SimpleSelectorSequence
-      : rule<create<ast::SimpleSelectorSequence>(
-            option(assign<&ast::SimpleSelectorSequence::combinator>(
-                CombinatorAlt)) +
-            ((assign<&ast::SimpleSelectorSequence::type>(ref<TypeRef>) +
-              NameFragments) |
-             (option(append<&ast::SimpleSelectorSequence::items>(DashName) +
-                     gap::none) +
-              append<&ast::SimpleSelectorSequence::items>(ref<Interpolation>) +
-              NameFragments) |
-             SelectorUnit) +
-            many(gap::none + SelectorUnit))> {};
+      : rule<option(assign<&ast::SimpleSelectorSequence::combinator>(
+                 CombinatorAlt)) +
+             ((assign<&ast::SimpleSelectorSequence::type>(ref<TypeRef>) +
+               NameFragments) |
+              (option(append<&ast::SimpleSelectorSequence::items>(DashName) +
+                      gap::none) +
+               append<&ast::SimpleSelectorSequence::items>(ref<Interpolation>) +
+               NameFragments) |
+              SelectorUnit) +
+             many(gap::none + SelectorUnit)> {};
 
   // A sequence glued to the one before it is never a descendant.
-  struct Selector
-      : rule<create<ast::Selector>(
-            append<&ast::Selector::sequences>(ref<SimpleSelectorSequence>) +
-            many(((!gap::none) | &cr<">+~">)+append<&ast::Selector::sequences>(
-                ref<SimpleSelectorSequence>)))> {};
+  struct Selector : rule<some(append<&ast::Selector::sequences>(
+                                  ref<SimpleSelectorSequence>),
+                              ((!gap::none) | &cr<">+~">))> {};
 
   struct SelectorGroup
-      : rule<create<ast::SelectorGroup>(
-            append<&ast::SelectorGroup::selectors>(ref<Selector>) +
-            many(lit<","> +
-                 append<&ast::SelectorGroup::selectors>(ref<Selector>)))> {};
+      : rule<some(append<&ast::SelectorGroup::selectors>(ref<Selector>),
+                  lit<",">)> {};
 
   // -- Parameters -----------------------------------------------------
 
   // A signature or call-site argument: `$image`, `$x: 50%`, `$rest...`.
   struct Parameter
-      : rule<create<ast::Parameter>(
-            assign<&ast::Parameter::value>(ValueUntilComma) +
-            option(lit<":"> +
-                   assign<&ast::Parameter::defaultValue>(ValueUntilComma)) +
-            option(flag<&ast::Parameter::isRest>(lit<"...">)) +
-            option(assign<&ast::Parameter::prio>(PrioAlt)))> {};
+      : rule<assign<&ast::Parameter::value>(ValueUntilComma) +
+             option(lit<":"> +
+                    assign<&ast::Parameter::defaultValue>(ValueUntilComma)) +
+             option(flag<&ast::Parameter::isRest>(lit<"...">)) +
+             option(assign<&ast::Parameter::prio>(PrioAlt))> {};
 
   // -- Declarations -----------------------------------------------------
 
@@ -612,11 +583,10 @@ struct Scss : cursiv::GrammarSpec {
   };
   template <int Tail>
   struct RawCustomInterpolationAt
-      : rule<create<ast::Interpolation>(
-            ref<RAW_CUSTOM_INTERPOLATION_OPEN> +
-            skip(ignore<SPACE, SL_COMMENT, ML_COMMENT>, hide<>,
-                 assign<&ast::Interpolation::inner>(ValueOrListOrMap) +
-                     ref<typename RawCustomSeal<Tail>::interpolation>))> {};
+      : rule<ref<RAW_CUSTOM_INTERPOLATION_OPEN> +
+             skip(ignore<SPACE, SL_COMMENT, ML_COMMENT>, hide<>,
+                  assign<&ast::Interpolation::inner>(ValueOrListOrMap) +
+                      ref<typename RawCustomSeal<Tail>::interpolation>)> {};
   using RawCustomInterpolation = RawCustomInterpolationAt<0>;
   struct RawCustomDqPart
       : rule<ref<RawCustomText<RAW_CUSTOM_DQ>> | ref<RawCustomInterpolation>> {
@@ -659,11 +629,11 @@ struct Scss : cursiv::GrammarSpec {
   struct RAW_CUSTOM_COLON
       : terminal<lit<":", !(lit<";"> | lit<"}"> | lit<"{"> | eof)>> {};
   struct RawCustomValue
-      : rule<create<ast::RawCustomValue>(
+      : rule<
             // Native atEndOfStatement treats an immediate { after : as empty.
             ref<RAW_CUSTOM_COLON> +
             many(append<&ast::RawCustomValue::parts>(ref<RawCustomPartAt<1>>)) +
-            append<&ast::RawCustomValue::parts>(ref<RawCustomPartAt<2>>))> {};
+            append<&ast::RawCustomValue::parts>(ref<RawCustomPartAt<2>>)> {};
 
   static constexpr auto CustomPropertyHead =
       flag<&ast::VariableDeclaration::isCustomProperty>(lit<"--">) +
@@ -743,22 +713,20 @@ struct Scss : cursiv::GrammarSpec {
   static constexpr auto ForwardListItem =
       append<&ast::ListValue::items>(ForwardValueItem);
   struct ForwardSpaceList
-      : rule<create<ast::ListValue>(ForwardListItem +
-                                    some(SpaceNext + ForwardListItem))> {};
+      : rule<ForwardListItem + some(SpaceNext + ForwardListItem)> {};
 
   struct ForwardConfigurationValue
-      : rule<ref<MapDeclaration> | ref<ForwardSpaceList> | ForwardValueItem> {};
+      : rule<ref<MapDeclaration> | ForwardValueItem | ref<ForwardSpaceList>> {};
 
   struct ForwardConfiguredVariable
-      : rule<create<ast::Parameter>(
-            assign<&ast::Parameter::value>(create<ast::VariableRef>(
-                lit<"$"> + gap::none +
-                assign<&ast::VariableRef::name>(IdentLike))) +
-            lit<":"> +
-            assign<&ast::Parameter::defaultValue>(
-                ref<ForwardConfigurationValue>) +
-            option(assign<&ast::Parameter::prio>(
-                as<ast::Prio::default_>(lit<"!default">))))> {};
+      : rule<assign<&ast::Parameter::value>(create<ast::VariableRef>(
+                 lit<"$"> + gap::none +
+                 assign<&ast::VariableRef::name>(IdentLike))) +
+             lit<":"> +
+             assign<&ast::Parameter::defaultValue>(
+                 ref<ForwardConfigurationValue>) +
+             option(assign<&ast::Parameter::prio>(
+                 as<ast::Prio::default_>(lit<"!default">)))> {};
 
   static constexpr auto ForwardMember =
       append<&ast::ImportDeclaration::forwardedNames>(IdentLike) |
@@ -777,11 +745,10 @@ struct Scss : cursiv::GrammarSpec {
                  as<ast::ForwardVisibility::hide>(ikw<"hide">)) +
              some(ForwardMember, lit<",">)) +
       option(flag<&ast::ImportDeclaration::hasWith>(ikw<"with">) + lit<"("> +
-             append<&ast::ImportDeclaration::withArgs>(
-                 ref<ForwardConfiguredVariable>) +
-             many(lit<","> + append<&ast::ImportDeclaration::withArgs>(
-                                 ref<ForwardConfiguredVariable>)) +
-             option(lit<",">) + lit<")">) +
+             some(append<&ast::ImportDeclaration::withArgs>(
+                      ref<ForwardConfiguredVariable>),
+                  lit<",">, trailing) +
+             lit<")">) +
       StatementEnd;
 
   struct ImportDeclaration
@@ -810,10 +777,9 @@ struct Scss : cursiv::GrammarSpec {
   // -- Media --------------------------------------------------------------
 
   struct MediaExpression
-      : rule<create<ast::MediaExpression>(
-            lit<"("> + assign<&ast::MediaExpression::feature>(IdentLike) +
-            option(lit<":"> + assign<&ast::MediaExpression::value>(Value)) +
-            lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::MediaExpression::feature>(IdentLike) +
+             option(lit<":"> + assign<&ast::MediaExpression::value>(Value)) +
+             lit<")">> {};
 
   static constexpr auto MediaCondition =
       append<&ast::MediaQuery::expressions>(ref<MediaExpression>) |
@@ -822,21 +788,20 @@ struct Scss : cursiv::GrammarSpec {
   // A media type is a name or an interpolation: `not`/`only` flag the query
   // and `and`/`or` join its conditions, never as Sass operators.
   struct MediaQuery
-      : rule<create<ast::MediaQuery>(
-            (option(flag<&ast::MediaQuery::isOnly>(kw<"only">) |
-                    flag<&ast::MediaQuery::isNot>(kw<"not">)) +
-             assign<&ast::MediaQuery::typeOrValue>(ref<IdentValue> |
-                                                   ref<Interpolation>) +
-             option(kw<"and"> +
-                    ((flag<&ast::MediaQuery::conditionNot>(kw<"not">) +
-                      MediaCondition) |
-                     some(MediaCondition, kw<"and">)))) |
-            (option(flag<&ast::MediaQuery::isNot>(kw<"not">)) +
-             append<&ast::MediaQuery::expressions>(ref<MediaExpression>) +
-             many(kw<"and"> + MediaCondition)) |
-            (append<&ast::MediaQuery::expressions>(ref<MediaExpression>) +
-             flag<&ast::MediaQuery::joinedByOr>(
-                 some(kw<"or"> + MediaCondition))))> {};
+      : rule<(option(flag<&ast::MediaQuery::isOnly>(kw<"only">) |
+                     flag<&ast::MediaQuery::isNot>(kw<"not">)) +
+              assign<&ast::MediaQuery::typeOrValue>(ref<IdentValue> |
+                                                    ref<Interpolation>) +
+              option(kw<"and"> +
+                     ((flag<&ast::MediaQuery::conditionNot>(kw<"not">) +
+                       MediaCondition) |
+                      some(MediaCondition, kw<"and">)))) |
+             (option(flag<&ast::MediaQuery::isNot>(kw<"not">)) +
+              append<&ast::MediaQuery::expressions>(ref<MediaExpression>) +
+              many(kw<"and"> + MediaCondition)) |
+             (append<&ast::MediaQuery::expressions>(ref<MediaExpression>) +
+              flag<&ast::MediaQuery::joinedByOr>(
+                  some(kw<"or"> + MediaCondition)))> {};
 
   struct MediaDeclaration
       : rule<kw<"@media"> +
@@ -903,7 +868,7 @@ struct Scss : cursiv::GrammarSpec {
   static constexpr auto OptionalEscape =
       lit<"\\"> +
       ((repeat<1, 6>(cr<"0-9a-fA-F">) + option(cr<R"( \t\r\n\f)">)) |
-       (!cr<"0-9a-fA-F"> + ~cr<R"(\r\n\f)">));
+       ~cr<R"(\r\n\f)">);
   struct EXTEND_OPTIONAL
       : terminal<as<extend_optional>(
             lit<"!"> + (OptionalEscape | (!lit<"\\"> + IdentStart)) +
@@ -917,11 +882,8 @@ struct Scss : cursiv::GrammarSpec {
   // Reuse selectors; Sass's selector-list reader tolerates empty comma
   // segments after its first selector and a final comma.
   struct ExtendSelectorGroup
-      : rule<create<ast::SelectorGroup>(
-            append<&ast::SelectorGroup::selectors>(ref<Selector>) +
-            many(some(lit<",">) +
-                 append<&ast::SelectorGroup::selectors>(ref<Selector>)) +
-            option(some(lit<",">)))> {};
+      : rule<some(append<&ast::SelectorGroup::selectors>(ref<Selector>),
+                  some(lit<",">), trailing)> {};
 
   struct ExtendDeclaration
       : rule<ExtendKeyword +
@@ -950,9 +912,8 @@ struct Scss : cursiv::GrammarSpec {
 
   // No unit glued after `}`: what follows is the value's next text.
   struct AtValueInterpolation
-      : rule<create<ast::Interpolation>(
-            lit<"#"> + lit<"{"> + assign<&ast::Interpolation::inner>(Value) +
-            lit<"}">)> {};
+      : rule<lit<"#"> + lit<"{"> + assign<&ast::Interpolation::inner>(Value) +
+             lit<"}">> {};
 
   struct AtStatementDeclaration
       : rule<!kw<"@forward"> + !ExtendKeyword + lit<"@"> +
@@ -981,10 +942,9 @@ struct Scss : cursiv::GrammarSpec {
 
   template <class BodyBlock>
   struct ElseIfClause_
-      : rule<create<ast::ElseIfClause>(
-            kw<"@else"> + kw<"if"> +
-            assign<&ast::ElseIfClause::condition>(Value) +
-            assign<&ast::ElseIfClause::body>(ref<BodyBlock>))> {};
+      : rule<kw<"@else"> + kw<"if"> +
+             assign<&ast::ElseIfClause::condition>(Value) +
+             assign<&ast::ElseIfClause::body>(ref<BodyBlock>)> {};
 
   template <class BodyBlock>
   struct IfDeclaration_
@@ -1035,14 +995,12 @@ struct Scss : cursiv::GrammarSpec {
   // -- Statements, blocks -------------------------------------------------
 
   struct ExprStatement
-      : rule<create<ast::ExprStatement>(
-            assign<&ast::ExprStatement::expr>(Value) + lit<";">)> {};
+      : rule<assign<&ast::ExprStatement::expr>(Value) + lit<";">> {};
 
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt>(
-            kw<"@return"> +
-            some(append<&ast::ReturnStmt::values>(Value), lit<",">) +
-            StatementEnd)> {};
+      : rule<kw<"@return"> +
+             some(append<&ast::ReturnStmt::values>(Value), lit<",">) +
+             StatementEnd> {};
 
   struct NestedStatementAlt
       : rule<ref<SassVariableDeclaration> | ref<NestedCustomDeclaration> |
@@ -1085,9 +1043,8 @@ struct Scss : cursiv::GrammarSpec {
 
   // `@charset` builds nothing, as dart-sass drops it from the stylesheet.
   struct Stylesheet
-      : rule<create<ast::Stylesheet>(
-            many(append<&ast::Stylesheet::statements>(ref<StatementAlt>) |
-                 lit<";"> | (kw<"@charset"> + ref<STRING>)))> {};
+      : rule<many(append<&ast::Stylesheet::statements>(ref<StatementAlt>) |
+                  lit<";"> | (kw<"@charset"> + ref<STRING>))> {};
 
   using entry = Stylesheet;
   using ignored = list<SPACE, SL_COMMENT, ML_COMMENT>;

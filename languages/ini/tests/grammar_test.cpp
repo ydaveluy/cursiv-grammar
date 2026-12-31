@@ -103,13 +103,15 @@ void the_examples_parse() {
             CHECK(r.issues.empty() && r.sections[0].entries[0].key == "x" &&
                   r.sections[0].entries[0].value == "value\nmore");
           });
-  inspect("flag\n  continuation\n=value\n",
+  const auto broken =
+      cursiv::test::readFile(CURSIV_EXAMPLE_DIR "/example/broken.ini");
+  inspect(broken,
           [&](const auto& r, const auto&) { CHECK(r.issues.size() == 2); });
   inspect("", [&](const auto& r, const auto& d) {
     CHECK(r.sections.empty() && d.lines.empty());
   });
-  const auto invalid = cursiv::test::validationHelper(
-      language.language, "flag\n  continuation\n=value\n");
+  const auto invalid =
+      cursiv::test::validationHelper(language.language, broken);
   const auto valid = cursiv::test::validationHelper(
       language.language, "x=bare value\n  continuation\n");
   CHECK(invalid.diagnostics.size() == 2 && valid.diagnostics.empty());

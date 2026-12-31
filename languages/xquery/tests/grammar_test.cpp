@@ -210,6 +210,11 @@ void check_reserved_function_names(const auto& language) {
       {"node()", false, "node()"},
       {"map{\"a\":1}", false, "map{...}"},
       {"fn:true()", true, "a call qualified by the fn: prefix"},
+      {"element:local()", true, "a kind test name as a namespace prefix"},
+      {"count()", true, "a non-reserved keyword used as a function"},
+      {"Q{urn:t}element()", true,
+       "an expanded name with a reserved local part"},
+      {"element-test()", true, "a hyphen inside an NCName"},
       {"elementCount()", true, "a call merely starting with a reserved word"},
   };
 
@@ -220,6 +225,11 @@ void check_reserved_function_names(const auto& language) {
     const bool isCall = as<xquery::ast::CallExpr>(first) != nullptr;
     CHECK(first != nullptr);
     if (first != nullptr) CHECK(isCall == p.wantCall);
+  }
+
+  for (const auto* text : {"fn()", "/fn()", "1 ! fn()", "array()"}) {
+    const auto r = language.language.parser->parse(text, cursiv::kNoCancel);
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
 }
 

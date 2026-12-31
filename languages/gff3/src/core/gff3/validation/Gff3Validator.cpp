@@ -144,25 +144,37 @@ void Gff3Validator::checkAttribute(const ast::Attribute& attribute,
   if (!attribute.hasEquals)
     accept.error(attribute, "A GFF3 attribute needs '=' and a value.",
                  "gff3.attribute");
-  if (attribute.values.size() == 1 && attribute.values[0].empty())
+  const auto* const id = cursiv::ast_cast<ast::FeatureId>(&attribute);
+  const bool noValue =
+      id ? id->name.empty() && attribute.values.empty()
+         : attribute.values.empty() ||
+               (attribute.values.size() == 1 && attribute.values[0].empty());
+  if (attribute.hasEquals && attribute.parents.empty() && noValue)
     accept.error(attribute, "A GFF3 attribute value is empty.",
                  "gff3.attribute");
-  for (auto value : attribute.values) {
+  const auto check = [&]<auto Member>(const auto& node,
+                                      std::string_view value) {
     if (!encoded_field(value))
       accept
-          .error(attribute,
+          .error(node,
                  "Control characters must be encoded and percent escapes need "
                  "two hexadecimal digits.",
                  "gff3.escape")
-          .property<&ast::Attribute::values>();
+          .template property<Member>();
     if (value.find_first_of("=&") != value.npos)
       accept
-          .error(attribute,
+          .error(node,
                  "An '=' or '&' inside an attribute value must be "
                  "percent-encoded.",
                  "gff3.attribute-value")
-          .property<&ast::Attribute::values>();
-  }
+          .template property<Member>();
+  };
+  if (id) check.template operator()<&ast::FeatureId::name>(*id, id->name);
+  for (const auto value : attribute.values)
+    check.template operator()<&ast::Attribute::values>(attribute, value);
+  for (const auto& parent : attribute.parents)
+    check.template operator()<&ast::Attribute::parents>(attribute,
+                                                        parent.refText);
   // Reserved attribute names are case-sensitive, including when escaped.
   const auto key = attribute_value(attribute.key);
   if (!key || (*key != "Target" && *key != "Gap")) return;

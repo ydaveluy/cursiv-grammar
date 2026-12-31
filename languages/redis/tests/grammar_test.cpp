@@ -56,7 +56,46 @@ void the_examples_parse() {
       "Get test",
       "gEt test",
       "set test val nx ex 60"};
-  for (auto* s : valid) CHECK(clean(s));
+  for (auto* s : valid) {
+    CHECK(clean(s));
+    const auto v = cursiv::test::validationHelper(language.language, s);
+    CHECK(v.diagnostics.empty());
+  }
+  for (const auto text : {"SMOVE a b \"\"", "\"ACL\" \"CAT\"",
+                          "EXPIREAT k 10 XX GT", "pexpire k 0 xx lt",
+                          "SET k v NX GET PX 1", "SET k v ex \"12\"",
+                          "GETEX k PERSIST", "GETEX k EXAT 123",
+                          "SETEX k 1 v", "PSETEX k 123 v"}) {
+    const auto v = cursiv::test::validationHelper(language.language, text);
+    CHECK(v.diagnostics.empty());
+  }
+  struct Invalid {
+    const char* text;
+    const char* code;
+  };
+  for (const auto test : {
+           Invalid{"SMOVE a b", "redis.arity"},
+           Invalid{"\"ACL CAT\" category", "redis.command"},
+           Invalid{"\"CLIENT ID\" arg", "redis.command"},
+           Invalid{"EXPIRE key 10 NX GT", "redis.option"},
+           Invalid{"EXPIREAT key 10 xx nx", "redis.option"},
+           Invalid{"PEXPIRE key 10 GT LT", "redis.option"},
+           Invalid{"PEXPIREAT key 10 bad", "redis.option"},
+           Invalid{"SET k v NX XX", "redis.option"},
+           Invalid{"SET k v EX 1 KEEPTTL", "redis.option"},
+           Invalid{"SET k v KEEPTTL PX 2", "redis.option"},
+           Invalid{"SET k v EX", "redis.option"},
+           Invalid{"SET k v PX 2 EXAT 3", "redis.option"},
+           Invalid{"SET k v EX x", "redis.integer"},
+           Invalid{"SETEX k 0 v", "redis.integer"},
+           Invalid{"PSETEX k -1 v", "redis.integer"},
+           Invalid{"GETEX k EX 01", "redis.integer"},
+           Invalid{"GETEX k PXAT 0", "redis.integer"},
+           Invalid{"GETEX k PERSIST PX 1", "redis.option"},
+           Invalid{"GETEX k GET", "redis.option"}}) {
+    const auto v = cursiv::test::validationHelper(language.language, test.text);
+    CHECK(v.diagnostics.size() == 1 && v.diagnostics[0].code == test.code);
+  }
   const char* const runtimeInvalid[] = {"GET",
                                         "SET a",
                                         "NOTACOMMAND a b",

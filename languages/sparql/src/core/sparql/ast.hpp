@@ -44,8 +44,12 @@ struct IriRef : cursiv::Extends<Term> {
   string_view value;
 };
 
+struct PrefixDecl;
+
+// `ex:Type`, `:x` or `ex:`.
 struct PrefixedTerm : cursiv::Extends<Term> {
-  string_view value;  // `prefix:local` as one view, split on the first ':'
+  reference<PrefixDecl> prefix;  // `ex:`, colon included
+  string_view local;             // empty for `ex:`
 };
 
 struct BlankNode : cursiv::Extends<Term> {
@@ -180,7 +184,7 @@ struct SolutionModifier : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct PrefixDecl : cursiv::Extends<cursiv::AstNode> {
-  string_view prefix;  // PNAME_NS text, ':' dropped
+  string_view name;  // `ex:`, colon included
   string_view iri;
 };
 

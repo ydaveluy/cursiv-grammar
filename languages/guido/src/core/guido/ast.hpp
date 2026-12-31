@@ -6,6 +6,8 @@
 
 namespace guido::ast {
 
+struct VariableDecl;
+
 struct SequenceItem : cursiv::Extends<cursiv::AstNode> {};
 
 struct Number : cursiv::Extends<cursiv::AstNode> {
@@ -54,7 +56,7 @@ struct Parameter : cursiv::Extends<cursiv::AstNode> {
   boolean quoted = false;
   boolean real = false;
   boolean bare = false;
-  boolean variable = false;
+  optional<reference<VariableDecl>> variable;  // then `text` is empty
 };
 
 struct Tag : cursiv::Extends<SequenceItem> {
@@ -67,7 +69,7 @@ struct Tag : cursiv::Extends<SequenceItem> {
 };
 
 struct VariableRef : cursiv::Extends<SequenceItem> {
-  string_view name;
+  reference<VariableDecl> variable;
 };
 
 struct VariableDecl : cursiv::Extends<cursiv::AstNode> {

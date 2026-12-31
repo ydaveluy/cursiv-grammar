@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/guido/GuidoGrammar.hpp` |
 | The AST | `src/core/guido/ast.hpp` |
+| Which declaration a variable links to | `src/core/guido/references/` |
 | Validation checks | `src/core/guido/validation/` |
 | Services of your own | `src/core/guido/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/guido/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Rename | `src/lsp/guido/GuidoRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -52,6 +54,11 @@ denominator) and optional dots. A tag (`\clef<"treble">`) names a property
 and takes parameters between `<` `>`; some carry a parenthesised note list of
 their own (`\t<"Cm7", 13> ({e&1*1, g1})`), a chord annotated with a chord
 symbol. Braces group several bracketed sequences into a segment — a staff.
+
+A `$variable` in a voice or in a tag parameter links to the declaration of that
+name at the start of the same file; of two, the last counts. As in GuidoLib, an
+unknown variable is an error. A `$variable` written inside the string of another
+is not linked, but a rename rewrites it too.
 
 ## The command line
 

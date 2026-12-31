@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/gff3/Gff3Grammar.hpp` |
 | The AST | `src/core/gff3/ast.hpp` |
+| What an `ID` names and `Parent` links to | `src/core/gff3/references/` |
 | Validation checks | `src/core/gff3/validation/` |
 | Services of your own | `src/core/gff3/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/gff3/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -48,6 +49,11 @@ kept verbatim, or a tab-separated feature with nine columns and a `;`-list of
 `key=value` attributes. Every field is text — GFF3 spells a missing value as
 a literal `.`, so `start`, `end`, `score`, `strand` and `phase` stay
 `string_view` rather than a typed number that `.` could not hold.
+
+The values of `Parent` and `Derives_from` link to the features of that `ID` in
+the file, before or after them. Blanks may stand before these three names. A
+missing `Parent` is an error, a missing `Derives_from` a warning. The lines that
+share an `ID` are one feature and are renamed together.
 
 ## The command line
 

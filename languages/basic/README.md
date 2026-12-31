@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/basic/BasicGrammar.hpp` |
 | The AST | `src/core/basic/ast.hpp` |
+| Which lines a jump can link to | `src/core/basic/references/` |
 | Validation checks | `src/core/basic/validation/` |
 | Services of your own | `src/core/basic/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/basic/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -41,10 +42,9 @@ Generated files live under `build/src/generated-src/`; do not edit them.
 ```
 
 jvmBASIC ([source](https://github.com/teverett/jvmBASIC)) is a line-numbered
-BASIC: every line starts with a `NUMBER`, and `GOTO`/`GOSUB` jump to one --
-there is no symbol table, so nothing here is a cross reference. Whitespace,
-newlines included, is insignificant: a line boundary is wherever the next
-line number can start, not a token of its own.
+BASIC: every line starts with a `NUMBER`, and `GOTO`/`GOSUB` jump to one.
+Whitespace, newlines included, is insignificant: a line boundary is wherever the
+next line number can start, not a token of its own.
 
 ```basic
 100 FOR I = 1 TO 10
@@ -53,6 +53,11 @@ line number can start, not a token of its own.
 130 IF I > 5 THEN GOTO 200
 200 END
 ```
+
+The number after `GOTO`, `GOSUB` or `THEN` links to that line of the program. A
+missing line is an error for a `GOTO` or `GOSUB` statement and a warning for the
+other jumps; a program with an `INCLUDE` reports none. Computed `GOSUB` targets
+and `FN` names are not linked.
 
 ## The command line
 

@@ -62,9 +62,9 @@ struct Orwell : cursiv::GrammarSpec {
   static constexpr auto IdTail = cr<"a-zA-Z0-9'_">;
   static constexpr auto word_boundary = IdTail;
 
-  struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
+  struct WS : terminal<some(cr<R"( \r\n)">)> {};
 
-  static constexpr auto Reserved = kw<"if"> | kw<"otherwise"> | kw<"where">;
+  static constexpr auto Reserved = kw<"if", "otherwise", "where">;
   struct ID : terminal<!Reserved + cr<"a-zA-Z"> + many(IdTail)> {};
 
   struct INTEGER : terminal<as<std::int64_t>(some(d))> {};
@@ -72,11 +72,19 @@ struct Orwell : cursiv::GrammarSpec {
   struct FLOAT
       : terminal<as<double>(some(d) + lit<"."> + some(d) +
                             option(lit<"e"> + option(lit<"-">) + some(d)))> {};
-  static constexpr auto Escape = lit<"\\"> + (repeat<1, 3>(d) | cr<"^0-9">);
-  struct STRING : terminal<as<unquote>(
-                      lit<"\""> + many(Escape | cr<R"(^"\\)">) + lit<"\"">)> {};
-  struct CHARACTER
-      : terminal<as<unquote>(lit<"'"> + (Escape | cr<R"(^'\\)">)+lit<"'">)> {};
+  // Read at most three decimal digits. A three-digit escape must be ASCII.
+  static constexpr auto DecimalEscape =
+      (lit<"0"> + d + d) |
+      (lit<"1"> + ((cr<"01"> + d) | (lit<"2"> + cr<"0-7">))) |
+      (repeat<1, 2>(d) + !d);
+  static constexpr auto Escape =
+      lit<"\\"> + (DecimalEscape | cr<R"(^0-9\r\n\t)">);
+  struct STRING
+      : terminal<as<unquote>(lit<"\""> + many(Escape | cr<R"(^"\\\r\n\t)">) +
+                             lit<"\"">)> {};
+  struct CHARACTER : terminal<as<unquote>(
+                         lit<"'"> + (Escape | cr<R"(^'\\\r\n\t)">)+lit<"'">)> {
+  };
 
   // One byte, so `assoc DIGIT` reads a lone precedence digit; cursiv reads
   // it here because only DIGIT is legal in this position.
@@ -109,62 +117,41 @@ struct Orwell : cursiv::GrammarSpec {
 
   struct Term;
   struct Term1;
-  struct Term2;
-  struct Primary;
-  struct PrimaryName;
-  struct Section;
-  struct List;
 
   struct Pat;
   struct Pat1;
-  struct Pat2;
-  struct PatPrimary;
-  struct PatPrimaryName;
-  struct PatSection;
 
   struct Type;
   struct TyTerm1;
-  struct TyTerm2;
-  struct TyPrimary;
-  struct TyPrimaryName;
-  struct TySection;
   struct TyLhs;
-  struct TyLhs1Rule;
-  struct TyLhsPrimary;
-  struct TyLhsSection;
 
-  struct DefRule;
   struct Decl;
   struct LastDecl;
 
   // ---- terms -------------------------------------------------------------
 
   struct ListForm
-      : rule<create<ast::ListTerm>(
-            lit<"["> +
-            many(append<&ast::ListTerm::items>(ref<Term>), lit<",">) +
-            lit<"]">)> {};
+      : rule<lit<"["> +
+             many(append<&ast::ListTerm::items>(ref<Term>), lit<",">) +
+             lit<"]">> {};
 
   struct Upto
-      : rule<create<ast::ListRange>(
-            lit<"["> + assign<&ast::ListRange::from>(ref<Term>) +
-            option(lit<","> + assign<&ast::ListRange::step>(ref<Term>)) +
-            DotDot + option(assign<&ast::ListRange::to>(ref<Term>)) +
-            lit<"]">)> {};
+      : rule<lit<"["> + assign<&ast::ListRange::from>(ref<Term>) +
+             option(lit<","> + assign<&ast::ListRange::step>(ref<Term>)) +
+             DotDot + option(assign<&ast::ListRange::to>(ref<Term>)) +
+             lit<"]">> {};
 
   struct GuardQualifier
       : rule<assign<&ast::GuardQualifier::condition>(ref<Term>)> {};
   struct GeneratorQualifier
-      : rule<create<ast::GeneratorQualifier>(
-            assign<&ast::GeneratorQualifier::pat>(ref<Pat>) + LArrow +
-            assign<&ast::GeneratorQualifier::source>(ref<Term>))> {};
+      : rule<assign<&ast::GeneratorQualifier::pat>(ref<Pat>) + LArrow +
+             assign<&ast::GeneratorQualifier::source>(ref<Term>)> {};
   struct Qualifier : rule<ref<GeneratorQualifier> | ref<GuardQualifier>> {};
 
   struct Comp
-      : rule<create<ast::ListComp>(
-            lit<"["> + assign<&ast::ListComp::head>(ref<Term>) + Bar +
-            many(append<&ast::ListComp::qualifiers>(ref<Qualifier>), Semi) +
-            lit<"]">)> {};
+      : rule<lit<"["> + assign<&ast::ListComp::head>(ref<Term>) + Bar +
+             some(append<&ast::ListComp::qualifiers>(ref<Qualifier>), Semi) +
+             lit<"]">> {};
 
   struct List : rule<ref<ListForm> | ref<Upto> | ref<Comp>> {};
 
@@ -181,41 +168,33 @@ struct Orwell : cursiv::GrammarSpec {
   struct VarRef : rule<assign<&ast::VarRef::name>(ref<ID>)> {};
 
   // `(+)` and `(1 +)`; `(+ 1)` is a PrefixTerm.
-  struct Section
-      : rule<create<ast::Section>(assign<&ast::Section::op>(ref<OP>))  //
-             | create<ast::Section>(
-                   assign<&ast::Section::leftOperand>(ref<Term1>) +
-                   assign<&ast::Section::op>(ref<OP>))> {};
+  struct Section : rule<assign<&ast::Section::op>(ref<OP>)  //
+                        | (assign<&ast::Section::leftOperand>(ref<Term1>) +
+                           assign<&ast::Section::op>(ref<OP>))> {};
 
   struct PrimaryName
       : rule<ref<VarRef> | (lit<"("> + (ref<Term> | ref<Section>)+lit<")">)> {};
 
   struct Primary
       : rule<ref<PrimaryName> | ref<FLiteral> |
-             (lit<"("> +
-              create<ast::TupleTerm>(
-                  append<&ast::TupleTerm::items>(ref<Term>) + lit<","> +
-                  some(append<&ast::TupleTerm::items>(ref<Term>), lit<",">)) +
+             (lit<"("> + append<&ast::TupleTerm::items>(ref<Term>) + lit<","> +
+              some(append<&ast::TupleTerm::items>(ref<Term>), lit<",">) +
               lit<")">) |
              ref<List>> {};
 
   struct Term2
-      : rule<create<ast::Apply>(
-                 assign<&ast::Apply::fn>(ref<Primary>) +
-                 some(!gap::line + append<&ast::Apply::args>(ref<Primary>)))  //
+      : rule<(assign<&ast::Apply::fn>(ref<Primary>) +
+              some(!gap::line + append<&ast::Apply::args>(ref<Primary>)))  //
              | ref<Primary>> {};
 
-  struct Term1 : rule<create<ast::PrefixTerm>(
-                          assign<&ast::PrefixTerm::op>(ref<OP>) +
-                          assign<&ast::PrefixTerm::operand>(ref<Term1>))  //
+  struct Term1 : rule<(assign<&ast::PrefixTerm::op>(ref<OP>) +
+                       assign<&ast::PrefixTerm::operand>(ref<Term1>))  //
                       | ref<Term2>> {};
 
-  struct Term
-      : rule<create<ast::BinaryTerm>(
-                 assign<&ast::BinaryTerm::left>(ref<Term1>) + !gap::line +
-                 assign<&ast::BinaryTerm::op>(ref<TermOp>) +
-                 assign<&ast::BinaryTerm::right>(ref<Term>))  //
-             | ref<Term1>> {};
+  struct Term : rule<(assign<&ast::BinaryTerm::left>(ref<Term1>) + !gap::line +
+                      assign<&ast::BinaryTerm::op>(ref<TermOp>) +
+                      assign<&ast::BinaryTerm::right>(ref<Term>))  //
+                     | ref<Term1>> {};
 
   // ---- patterns -----------------------------------------------------------
 
@@ -228,12 +207,10 @@ struct Orwell : cursiv::GrammarSpec {
   struct PatVar : rule<assign<&ast::PatVar::name>(ref<ID>)> {};
 
   struct PatSection
-      : rule<create<ast::PatSection>(
-                 assign<&ast::PatSection::op>(ref<OP>) +
-                 option(assign<&ast::PatSection::rightOperand>(ref<Pat1>)))  //
-             | create<ast::PatSection>(
-                   assign<&ast::PatSection::leftOperand>(ref<Pat1>) +
-                   assign<&ast::PatSection::op>(ref<OP>))> {};
+      : rule<(assign<&ast::PatSection::op>(ref<OP>) +
+              option(assign<&ast::PatSection::rightOperand>(ref<Pat1>)))  //
+             | (assign<&ast::PatSection::leftOperand>(ref<Pat1>) +
+                assign<&ast::PatSection::op>(ref<OP>))> {};
 
   struct PatPrimaryName
       : rule<ref<PatVar> | (lit<"("> + (ref<Pat> | ref<PatSection>)+lit<")">)> {
@@ -241,31 +218,25 @@ struct Orwell : cursiv::GrammarSpec {
 
   struct PatPrimary
       : rule<ref<PatPrimaryName> | ref<PatLiteral> |
-             (lit<"("> +
-              create<ast::PatTuple>(
-                  append<&ast::PatTuple::items>(ref<Pat>) + lit<","> +
-                  some(append<&ast::PatTuple::items>(ref<Pat>), lit<",">)) +
+             (lit<"("> + append<&ast::PatTuple::items>(ref<Pat>) + lit<","> +
+              some(append<&ast::PatTuple::items>(ref<Pat>), lit<",">) +
               lit<")">) |
              (lit<"["> +
-              create<ast::PatList>(
-                  many(append<&ast::PatList::items>(ref<Pat>), lit<",">)) +
+              many(append<&ast::PatList::items>(ref<Pat>), lit<",">) +
               lit<"]">)> {};
 
-  struct Pat2 : rule<create<ast::PatApply>(
-                         assign<&ast::PatApply::ctor>(ref<PatPrimary>) +
-                         some(!gap::line + append<&ast::PatApply::args>(
-                                               ref<PatPrimary>)))  //
+  struct Pat2 : rule<(assign<&ast::PatApply::ctor>(ref<PatPrimary>) +
+                      some(!gap::line +
+                           append<&ast::PatApply::args>(ref<PatPrimary>)))  //
                      | ref<PatPrimary>> {};
 
-  struct Pat1 : rule<create<ast::PatPrefix>(
-                         assign<&ast::PatPrefix::op>(ref<PatPrefixOp>) +
-                         assign<&ast::PatPrefix::operand>(ref<Pat1>))  //
+  struct Pat1 : rule<(assign<&ast::PatPrefix::op>(ref<PatPrefixOp>) +
+                      assign<&ast::PatPrefix::operand>(ref<Pat1>))  //
                      | ref<Pat2>> {};
 
-  struct Pat : rule<create<ast::PatBinary>(
-                        assign<&ast::PatBinary::left>(ref<Pat1>) +
-                        assign<&ast::PatBinary::op>(ref<OP>) +
-                        assign<&ast::PatBinary::right>(ref<Pat>))  //
+  struct Pat : rule<(assign<&ast::PatBinary::left>(ref<Pat1>) +
+                     assign<&ast::PatBinary::op>(ref<OP>) +
+                     assign<&ast::PatBinary::right>(ref<Pat>))  //
                     | ref<Pat1>> {};
 
   // ---- types ---------------------------------------------------------------
@@ -273,17 +244,14 @@ struct Orwell : cursiv::GrammarSpec {
   struct TypeName : rule<assign<&ast::TypeName::name>(ref<ID>)> {};
 
   struct TypeList
-      : rule<lit<"["> +
-             create<ast::TypeList>(assign<&ast::TypeList::element>(ref<Type>)) +
-             lit<"]">> {};
+      : rule<lit<"["> + assign<&ast::TypeList::element>(ref<Type>) + lit<"]">> {
+  };
 
   // `(+)` and `(a +)`; `(+ a)` is a TypePrefix.
   struct TySection
-      : rule<create<ast::TypeSection>(
-                 assign<&ast::TypeSection::op>(ref<OP>))  //
-             | create<ast::TypeSection>(
-                   assign<&ast::TypeSection::leftOperand>(ref<TyTerm1>) +
-                   assign<&ast::TypeSection::op>(ref<OP>))> {};
+      : rule<assign<&ast::TypeSection::op>(ref<OP>)  //
+             | (assign<&ast::TypeSection::leftOperand>(ref<TyTerm1>) +
+                assign<&ast::TypeSection::op>(ref<OP>))> {};
 
   struct TyPrimaryName
       : rule<ref<TypeName> |
@@ -291,28 +259,23 @@ struct Orwell : cursiv::GrammarSpec {
 
   struct TyPrimary
       : rule<ref<TyPrimaryName> |
-             (lit<"("> +
-              create<ast::TypeTuple>(
-                  append<&ast::TypeTuple::items>(ref<Type>) + lit<","> +
-                  some(append<&ast::TypeTuple::items>(ref<Type>), lit<",">)) +
+             (lit<"("> + append<&ast::TypeTuple::items>(ref<Type>) + lit<","> +
+              some(append<&ast::TypeTuple::items>(ref<Type>), lit<",">) +
               lit<")">) |
              ref<TypeList>> {};
 
-  struct TyTerm2 : rule<create<ast::TypeApply>(
-                            assign<&ast::TypeApply::head>(ref<TyPrimary>) +
-                            some(!gap::line + append<&ast::TypeApply::args>(
-                                                  ref<TyPrimary>)))  //
+  struct TyTerm2 : rule<(assign<&ast::TypeApply::head>(ref<TyPrimary>) +
+                         some(!gap::line + append<&ast::TypeApply::args>(
+                                               ref<TyPrimary>)))  //
                         | ref<TyPrimary>> {};
 
-  struct TyTerm1 : rule<create<ast::TypePrefix>(
-                            assign<&ast::TypePrefix::op>(ref<OP>) +
-                            assign<&ast::TypePrefix::operand>(ref<TyTerm1>))  //
+  struct TyTerm1 : rule<(assign<&ast::TypePrefix::op>(ref<OP>) +
+                         assign<&ast::TypePrefix::operand>(ref<TyTerm1>))  //
                         | ref<TyTerm2>> {};
 
-  struct Type : rule<create<ast::TypeBinary>(
-                         assign<&ast::TypeBinary::left>(ref<TyTerm1>) +
-                         assign<&ast::TypeBinary::op>(ref<OP>) +
-                         assign<&ast::TypeBinary::right>(ref<Type>))  //
+  struct Type : rule<(assign<&ast::TypeBinary::left>(ref<TyTerm1>) +
+                      assign<&ast::TypeBinary::op>(ref<OP>) +
+                      assign<&ast::TypeBinary::right>(ref<Type>))  //
                      | ref<TyTerm1>> {};
 
   // `tylhs` reuses the type node family: `tyvar infix tyvar` and
@@ -320,73 +283,61 @@ struct Orwell : cursiv::GrammarSpec {
   // `tylhs1` is a TyLhs1.
   // `(+)` and `(a +)`; `(+ a)` is a TypePrefix.
   struct TyLhsSection
-      : rule<create<ast::TypeSection>(
-                 assign<&ast::TypeSection::op>(ref<OP>))  //
-             | create<ast::TypeSection>(
-                   assign<&ast::TypeSection::leftOperand>(ref<TypeName>) +
-                   assign<&ast::TypeSection::op>(ref<OP>))> {};
+      : rule<assign<&ast::TypeSection::op>(ref<OP>)  //
+             | (assign<&ast::TypeSection::leftOperand>(ref<TypeName>) +
+                assign<&ast::TypeSection::op>(ref<OP>))> {};
 
-  struct TyLhsPrimary
-      : rule<create<ast::TyLhsPrimary>(
-            assign<&ast::TyLhsPrimary::tyname>(ref<ID>) |
-            (lit<"("> +
-             assign<&ast::TyLhsPrimary::inner>(ref<TyLhs> | ref<TyLhsSection>) +
-             lit<")">))> {};
+  struct TyLhsPrimary : rule<assign<&ast::TyLhsPrimary::tyname>(ref<ID>) |
+                             (lit<"("> +
+                              assign<&ast::TyLhsPrimary::inner>(
+                                  ref<TyLhs> | ref<TyLhsSection>) +
+                              lit<")">)> {};
 
   struct TyLhs1Rule
-      : rule<create<ast::TyLhs1>(
-            assign<&ast::TyLhs1::primary>(ref<TyLhsPrimary>) +
-            many(!gap::line + append<&ast::TyLhs1::tyvars>(ref<ID>)))> {};
+      : rule<assign<&ast::TyLhs1::primary>(ref<TyLhsPrimary>) +
+             many(!gap::line + append<&ast::TyLhs1::tyvars>(ref<ID>))> {};
 
-  struct TyLhs
-      : rule<create<ast::TypeBinary>(
-                 assign<&ast::TypeBinary::left>(ref<TypeName>) +
-                 assign<&ast::TypeBinary::op>(ref<OP>) +
-                 assign<&ast::TypeBinary::right>(ref<TypeName>))  //
-             | create<ast::TypePrefix>(
-                   assign<&ast::TypePrefix::op>(ref<OP>) +
-                   assign<&ast::TypePrefix::operand>(ref<TypeName>))  //
-             | ref<TyLhs1Rule>> {};
+  struct TyLhs : rule<(assign<&ast::TypeBinary::left>(ref<TypeName>) +
+                       assign<&ast::TypeBinary::op>(ref<OP>) +
+                       assign<&ast::TypeBinary::right>(ref<TypeName>))  //
+                      | (assign<&ast::TypePrefix::op>(ref<OP>) +
+                         assign<&ast::TypePrefix::operand>(ref<TypeName>))  //
+                      | ref<TyLhs1Rule>> {};
 
   // ---- declarations ---------------------------------------------------------
 
-  struct SynDecl
-      : rule<create<ast::SynDecl>(assign<&ast::SynDecl::lhs>(ref<TyLhs>) + Eq +
-                                  assign<&ast::SynDecl::rhs>(ref<Type>))> {};
+  struct SynDecl : rule<assign<&ast::SynDecl::lhs>(ref<TyLhs>) + Eq +
+                        assign<&ast::SynDecl::rhs>(ref<Type>)> {};
 
   struct ConApply
-      : rule<create<ast::ConApply>(
-            assign<&ast::ConApply::con>(ref<ID>) +
-            many(!gap::line + append<&ast::ConApply::args>(ref<TyPrimary>)))> {
+      : rule<assign<&ast::ConApply::con>(ref<ID>) +
+             many(!gap::line + append<&ast::ConApply::args>(ref<TyPrimary>))> {
   };
-  struct ConBinary : rule<create<ast::ConBinary>(
-                         assign<&ast::ConBinary::left>(ref<TyPrimary>) +
-                         assign<&ast::ConBinary::op>(ref<OP>) +
-                         assign<&ast::ConBinary::right>(ref<TyPrimary>))> {};
-  struct ConPrefix : rule<create<ast::ConPrefix>(
-                         assign<&ast::ConPrefix::op>(ref<OP>) +
-                         assign<&ast::ConPrefix::operand>(ref<TyPrimary>))> {};
+  struct ConBinary : rule<assign<&ast::ConBinary::left>(ref<TyPrimary>) +
+                          assign<&ast::ConBinary::op>(ref<OP>) +
+                          assign<&ast::ConBinary::right>(ref<TyPrimary>)> {};
+  struct ConPrefix : rule<assign<&ast::ConPrefix::op>(ref<OP>) +
+                          assign<&ast::ConPrefix::operand>(ref<TyPrimary>)> {};
   struct Construct : rule<ref<ConApply> | ref<ConBinary> | ref<ConPrefix>> {};
 
   struct ConDecl
-      : rule<create<ast::ConDecl>(
-            assign<&ast::ConDecl::lhs>(ref<TyLhs>) + ConEq +
-            some(append<&ast::ConDecl::constructs>(ref<Construct>), Bar))> {};
+      : rule<assign<&ast::ConDecl::lhs>(ref<TyLhs>) + ConEq +
+             some(append<&ast::ConDecl::constructs>(ref<Construct>), Bar)> {};
 
-  struct Name : rule<create<ast::Name>(assign<&ast::Name::var>(ref<ID>) |
-                                       (lit<"("> +
-                                        (assign<&ast::Name::param>(ref<ID>) |
-                                         assign<&ast::Name::op>(ref<TermOp>)) +
-                                        lit<")">))> {};
+  struct Name : rule<assign<&ast::Name::var>(ref<ID>) |
+                     (lit<"("> +
+                      (assign<&ast::Name::param>(ref<ID>) |
+                       assign<&ast::Name::op>(ref<TermOp>)) +
+                      lit<")">)> {};
 
   struct TypeDecl
-      : rule<create<ast::TypeDecl>(
-            append<&ast::TypeDecl::names>(ref<Name>) +
-            many(lit<","> + append<&ast::TypeDecl::names>(ref<Name>)) + DColon +
-            assign<&ast::TypeDecl::type>(ref<Type>))> {};
+      : rule<some(append<&ast::TypeDecl::names>(ref<Name>), lit<",">) + DColon +
+             assign<&ast::TypeDecl::type>(ref<Type>)> {};
 
-  struct Assoc : rule<kw<"%left"> | kw<"%right"> | kw<"%non"> | kw<"%leftcon"> |
-                      kw<"%rightcon"> | kw<"%noncon">> {};
+  struct Assoc
+      : rule<
+            kw<"%left", "%right", "%non", "%leftcon", "%rightcon", "%noncon">> {
+  };
 
   static constexpr auto OpKind =
       (assign<&ast::OpDecl::kind>(ref<Assoc>) +
@@ -394,23 +345,19 @@ struct Orwell : cursiv::GrammarSpec {
       | assign<&ast::OpDecl::kind>(kw<"%prefix">)     //
       | assign<&ast::OpDecl::kind>(kw<"%prefixcon">);
 
-  struct OpDecl : rule<create<ast::OpDecl>(
-                      OpKind + some(append<&ast::OpDecl::ops>(ref<OP>)))> {};
+  struct OpDecl : rule<OpKind + some(append<&ast::OpDecl::ops>(ref<OP>))> {};
 
   // ---- equations
   // -------------------------------------------------------------
 
   struct IfPart
-      : rule<create<ast::GuardedResult>(
-            assign<&ast::GuardedResult::result>(ref<Term>) + lit<","> +
-            kw<"if"> + assign<&ast::GuardedResult::condition>(ref<Term>))> {};
+      : rule<assign<&ast::GuardedResult::result>(ref<Term>) + lit<","> +
+             kw<"if"> + assign<&ast::GuardedResult::condition>(ref<Term>)> {};
 
   struct Conditional
-      : rule<create<ast::Rhs>(
-            append<&ast::Rhs::guards>(ref<IfPart>) +
-            many(Assign + append<&ast::Rhs::guards>(ref<IfPart>)) +
-            option(Assign + assign<&ast::Rhs::otherwise>(ref<Term>) + lit<","> +
-                   kw<"otherwise">))> {};
+      : rule<some(append<&ast::Rhs::guards>(ref<IfPart>), Assign) +
+             option(Assign + assign<&ast::Rhs::otherwise>(ref<Term>) +
+                    lit<","> + kw<"otherwise">)> {};
 
   // A declaration starts a line of its own. A `where` block runs to the end of
   // the one that encloses it, so a declaration that opens a block is the last
@@ -429,29 +376,26 @@ struct Orwell : cursiv::GrammarSpec {
   };
 
   template <class Rhs>
-  struct Clause : rule<create<ast::DefClause>(
-                      assign<&ast::DefClause::pat>(ref<Pat>) + Assign +
-                      assign<&ast::DefClause::rhs>(ref<Rhs>))> {};
+  struct Clause : rule<assign<&ast::DefClause::pat>(ref<Pat>) + Assign +
+                       assign<&ast::DefClause::rhs>(ref<Rhs>)> {};
 
   // `%else` is mandatory here: an omitted marker makes a continuation
   // clause indistinguishable from a fresh top-level Def by any amount of
   // lookahead (both read `pat = rhs`).
   template <class Rhs>
   struct DefClause : rule<flag<&ast::DefClause::hasElse>(kw<"%else">) +
-                          create<ast::DefClause>(
-                              assign<&ast::DefClause::pat>(ref<Pat>) + Assign +
-                              assign<&ast::DefClause::rhs>(ref<Rhs>))> {};
+                          assign<&ast::DefClause::pat>(ref<Pat>) + Assign +
+                          assign<&ast::DefClause::rhs>(ref<Rhs>)> {};
 
   static constexpr auto Clauses =
       append<&ast::Def::clauses>(ref<Clause<RhsRule>>) +
       many(append<&ast::Def::clauses>(ref<DefClause<RhsRule>>));
 
-  struct DefRule : rule<create<ast::Def>(Clauses)> {};
+  struct DefRule : rule<Clauses> {};
   // Its last clause opens a block.
   struct OpenDef
-      : rule<create<ast::Def>(
-            append<&ast::Def::clauses>(ref<Clause<OpenRhs>>) |
-            (Clauses + append<&ast::Def::clauses>(ref<DefClause<OpenRhs>>)))> {
+      : rule<append<&ast::Def::clauses>(ref<Clause<OpenRhs>>) |
+             (Clauses + append<&ast::Def::clauses>(ref<DefClause<OpenRhs>>))> {
   };
 
   struct Decl : rule<ref<SynDecl> | ref<ConDecl> | ref<TypeDecl> | ref<OpDecl> |

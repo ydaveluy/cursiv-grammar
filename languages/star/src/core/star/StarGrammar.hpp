@@ -40,28 +40,23 @@ struct Star : cursiv::GrammarSpec {
   struct LITERAL : terminal<bareStart + some(cr<"^ \t\r\n\v\f[]{}">)> {};
   struct ATOM
       : terminal<bareStart + !lit<","> + some(cr<"^ \t\r\n\v\f[]{},">)> {};
-  struct String : rule<create<ast::StringLit>(assign<&ast::StringLit::raw>(
+  struct String : rule<assign<&ast::StringLit::raw>(
                       ref<TRIPLE1> | ref<TRIPLE2> | ref<STRING1> |
-                      ref<STRING2> | ref<TEXT>))> {};
+                      ref<STRING2> | ref<TEXT>)> {};
   struct Literal : rule<assign<&ast::Literal::text>(ref<LITERAL>)> {};
-  struct Value;
   struct DelimitedValue;
   struct Atom : rule<assign<&ast::Literal::text>(ref<ATOM>)> {};
-  struct Loop;
-  struct List : rule<create<ast::List>(
-                    lit<"["> +
-                    many(append<&ast::List::values>(ref<DelimitedValue>) +
-                         option(lit<",">)) +
-                    lit<"]">)> {};
-  struct TableEntry
-      : rule<create<ast::TableEntry>(
-            assign<&ast::TableEntry::key>(ref<String>) + lit<":"> +
-            option(assign<&ast::TableEntry::value>(ref<DelimitedValue>)))> {};
-  struct Table : rule<create<ast::Table>(
-                     lit<"{"> +
-                     many(append<&ast::Table::entries>(ref<TableEntry>) +
+  struct List : rule<lit<"["> +
+                     many(append<&ast::List::values>(ref<DelimitedValue>) +
                           option(lit<",">)) +
-                     lit<"}">)> {};
+                     lit<"]">> {};
+  struct TableEntry
+      : rule<assign<&ast::TableEntry::key>(ref<String>) + lit<":"> +
+             option(assign<&ast::TableEntry::value>(ref<DelimitedValue>))> {};
+  struct Table : rule<lit<"{"> +
+                      many(append<&ast::Table::entries>(ref<TableEntry>) +
+                           option(lit<",">)) +
+                      lit<"}">> {};
   struct DelimitedValue
       : rule<ref<String> | ref<Atom> | ref<List> | ref<Table>> {};
   struct Scalar : rule<ref<String> | ref<Literal> | ref<List> | ref<Table>> {};
@@ -70,34 +65,29 @@ struct Star : cursiv::GrammarSpec {
   static constexpr auto headerBody =
       ref<LOOP> +
       many(append<&ast::LoopHeader::items>(ref<DATANAME> | ref<NestedHeader>));
-  struct LoopHeader : rule<create<ast::LoopHeader>(headerBody)> {};
+  struct LoopHeader : rule<headerBody> {};
   struct NestedHeader
-      : rule<create<ast::LoopHeader>(
-            headerBody + option(flag<&ast::LoopHeader::closed>(ref<STOP>)))> {};
+      : rule<headerBody + option(flag<&ast::LoopHeader::closed>(ref<STOP>))> {};
   struct Loop
-      : rule<create<ast::Loop>(
-            assign<&ast::Loop::header>(ref<LoopHeader>) +
-            many(append<&ast::Loop::values>(ref<Scalar> | ref<Stop>)))> {};
+      : rule<assign<&ast::Loop::header>(ref<LoopHeader>) +
+             many(append<&ast::Loop::values>(ref<Scalar> | ref<Stop>))> {};
   struct Value : rule<ref<Scalar> | ref<Loop>> {};
-  struct KeyVal : rule<create<ast::KeyVal>(
-                      assign<&ast::KeyVal::name>(ref<DATANAME>) +
-                      option(assign<&ast::KeyVal::value>(ref<Value>)))> {};
+  struct KeyVal : rule<assign<&ast::KeyVal::name>(ref<DATANAME>) +
+                       option(assign<&ast::KeyVal::value>(ref<Value>))> {};
   struct SaveFrame;
   static constexpr auto element = ref<KeyVal> | ref<SaveFrame> | ref<Loop>;
   struct SaveFrame
-      : rule<create<ast::SaveFrame>(
-            assign<&ast::SaveFrame::name>(ref<SAVE>) +
-            many(append<&ast::Content::elements>(element)) +
-            option(flag<&ast::SaveFrame::closed>(ref<SAVE_END>)))> {};
-  struct DataBlock : rule<create<ast::DataBlock>(
-                         assign<&ast::DataBlock::name>(ref<DATA>) +
-                         many(append<&ast::Content::elements>(element)))> {};
+      : rule<assign<&ast::SaveFrame::name>(ref<SAVE>) +
+             many(append<&ast::Content::elements>(element)) +
+             option(flag<&ast::SaveFrame::closed>(ref<SAVE_END>))> {};
+  struct DataBlock : rule<assign<&ast::DataBlock::name>(ref<DATA>) +
+                          many(append<&ast::Content::elements>(element))> {};
   struct Global
       : rule<create<ast::Global>(
             ref<GLOBAL> + many(append<&ast::Content::elements>(element)))> {};
-  struct Doc : rule<create<ast::Doc>(many(append<&ast::Doc::blocks>(
-                        ref<DataBlock> | ref<Global>))) +
-                    eof> {};
+  struct Doc
+      : rule<many(append<&ast::Doc::blocks>(ref<DataBlock> | ref<Global>)) +
+             eof> {};
   using entry = Doc;
   using ignored = list<WS, COMMENT>;
 };

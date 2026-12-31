@@ -15,6 +15,8 @@ class BibtexValidator final : public cursiv::DefaultCoreService {
   void checkComment(const ast::Comment&, cursiv::ValidationAcceptor&) const;
   void checkField(const ast::Field&, cursiv::ValidationAcceptor&) const;
   void checkValue(const ast::Value&, cursiv::ValidationAcceptor&) const;
+  void checkStringMacro(const ast::StringMacro&,
+                        cursiv::ValidationAcceptor&) const;
 };
 struct BibtexCoreServices;
 void register_validation_checks(BibtexCoreServices&);

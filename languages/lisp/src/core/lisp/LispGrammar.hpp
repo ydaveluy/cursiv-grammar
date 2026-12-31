@@ -61,8 +61,7 @@ struct Lisp : cursiv::GrammarSpec {
       : rule<assign<&ast::Conditional::marker>(ref<CONDITIONAL>) +
              assign<&ast::Conditional::feature>(sexpr) +
              assign<&ast::Conditional::value>(sexpr)> {};
-  struct Doc
-      : rule<create<ast::Doc> + many(append<&ast::Doc::expressions>(sexpr))> {};
+  struct Doc : rule<many(append<&ast::Doc::expressions>(sexpr))> {};
   using entry = Doc;
   using ignored = WS;
   using hidden = list<COMMENT, BLOCK_COMMENT>;

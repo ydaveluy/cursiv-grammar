@@ -58,7 +58,8 @@ type Neg = -1
                 : nullptr;
   const auto* stringExtension =
       cursiv::ast_cast<a::ExtensionDecl>(root->body[3]);
-  CHECK(extension && specification && specification->name == "kubernetes" &&
+  CHECK(extension && specification &&
+        specification->symbol.refText == "kubernetes" &&
         extension->decorators.size() == 1 && extension->alias == "k8s" &&
         extension->withClause &&
         extension->withClause->properties.size() == 2 && stringExtension &&

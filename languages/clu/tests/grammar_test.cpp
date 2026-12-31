@@ -291,6 +291,16 @@ void check_calls() {
         language.language.parser->parse(invalid, cursiv::kNoCancel);
     CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
   }
+  const auto typed = cursiv::test::expectCleanParse(
+      *language.language.parser, "p = proc () g:int:=gcd() end p\n");
+  const auto* other = typed.valueAs<ast::Module>();
+  const auto* body =
+      other ? cursiv::ast_cast<ast::Routine>(other->routines[0]) : nullptr;
+  REQUIRE(body && body->statements.size() == 1);
+  const auto* init = cursiv::ast_cast<ast::VarInitStmt>(body->statements[0]);
+  REQUIRE(init);
+  CHECK(init->name == "g" && init->type);
+  CHECK(cursiv::ast_cast<ast::Call>(init->value));
 }
 
 void the_examples_parse() {

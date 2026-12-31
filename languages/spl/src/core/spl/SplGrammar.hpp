@@ -22,11 +22,10 @@ struct Spl : cursiv::GrammarSpec {
 
   // Commands with their own argument syntax have a dedicated terminal.
   struct INIT_COMMAND
-      : terminal<ikw<"datamodel"> | ikw<"datamodelsimple"> | ikw<"dbinspect"> |
-                 ikw<"eventcount"> | ikw<"from"> | ikw<"history"> |
-                 ikw<"inputcsv"> | ikw<"inputlookup"> | ikw<"makeresults"> |
-                 ikw<"metadata"> | ikw<"metasearch"> | ikw<"msearch"> |
-                 ikw<"savedsearch">> {};
+      : terminal<
+            ikw<"datamodel", "datamodelsimple", "dbinspect", "eventcount",
+                "from", "history", "inputcsv", "inputlookup", "makeresults",
+                "metadata", "metasearch", "msearch", "savedsearch">> {};
 
   struct GENTIMES : terminal<ikw<"gentimes">> {};
   struct TSTATS : terminal<ikw<"tstats">> {};
@@ -39,58 +38,43 @@ struct Spl : cursiv::GrammarSpec {
 
   struct FIELDS_KW : terminal<ikw<"fields">> {};
   struct LOOKUP_KW : terminal<ikw<"lookup">> {};
-  struct STD_COMMAND_AND_FUNCTION : terminal<ikw<"replace"> | ikw<"spath">> {};
+  struct STD_COMMAND_AND_FUNCTION : terminal<ikw<"replace", "spath">> {};
 
   struct STD_COMMAND
-      : terminal<
-            ikw<"abstract"> | ikw<"accum"> | ikw<"addcoltotals"> |
-            ikw<"addinfo"> | ikw<"addtotals"> | ikw<"analyzefields"> |
-            ikw<"anomalies"> | ikw<"anomalousvalue"> | ikw<"anomalydetection"> |
-            ikw<"append"> | ikw<"appendcols"> | ikw<"appendpipe"> |
-            ikw<"arules"> | ikw<"associate"> | ikw<"autoregress"> |
-            ikw<"awssnsalert"> | ikw<"bin"> | ikw<"bucket"> | ikw<"bucketdir"> |
-            ikw<"chart"> | ikw<"cluster"> | ikw<"cofilter"> | ikw<"collect"> |
-            ikw<"concurrency"> | ikw<"contingency"> | ikw<"convert"> |
-            ikw<"correlate"> | ikw<"ctable"> | ikw<"dbxquery"> | ikw<"dedup"> |
-            ikw<"delete"> | ikw<"delta"> | ikw<"diff"> | ikw<"entitymerge"> |
-            ikw<"erex"> | ikw<"eventstats"> | ikw<"extract"> |
-            ikw<"fieldsummary"> | ikw<"filldown"> | ikw<"fillnull"> |
-            ikw<"findtypes"> | ikw<"folderize"> | ikw<"foreach"> |
-            ikw<"format"> | ikw<"fromjson"> | ikw<"gauge"> | ikw<"geom"> |
-            ikw<"geomfilter"> | ikw<"geostats"> | ikw<"head"> |
-            ikw<"highlight"> | ikw<"iconify"> | ikw<"iplocation"> |
-            ikw<"join"> | ikw<"kmeans"> | ikw<"kvform"> | ikw<"loadjob"> |
-            ikw<"localize"> | ikw<"localop"> | ikw<"makecontinuous"> |
-            ikw<"makemv"> | ikw<"map"> | ikw<"mcollect"> |
-            ikw<"meventcollect"> | ikw<"mpreview"> | ikw<"mstats"> |
-            ikw<"multikv"> | ikw<"multisearch"> | ikw<"mvcombine"> |
-            ikw<"mvexpand"> | ikw<"nomv"> | ikw<"outlier"> | ikw<"outputcsv"> |
-            ikw<"outputlookup"> | ikw<"outputtext"> | ikw<"overlap"> |
-            ikw<"pivot"> | ikw<"predict"> | ikw<"rangemap"> | ikw<"rare"> |
-            ikw<"regex"> | ikw<"reltime"> | ikw<"rename"> | ikw<"require"> |
-            ikw<"return"> | ikw<"reverse"> | ikw<"rex"> | ikw<"rtorder"> |
-            ikw<"run"> | ikw<"script"> | ikw<"scrub"> | ikw<"searchtxn"> |
-            ikw<"selfjoin"> | ikw<"sendalert"> | ikw<"sendemail"> | ikw<"set"> |
-            ikw<"setfields"> | ikw<"sichart"> | ikw<"sirare"> | ikw<"sistats"> |
-            ikw<"sitimechart"> | ikw<"sitop"> | ikw<"snowincident"> |
-            ikw<"snowincidentstream"> | ikw<"snowevent"> |
-            ikw<"snoweventstream"> | ikw<"sort"> | ikw<"stats"> |
-            ikw<"strcat"> | ikw<"streamstats"> | ikw<"table"> | ikw<"tags"> |
-            ikw<"tail"> | ikw<"timechart"> | ikw<"timewrap"> | ikw<"tojson"> |
-            ikw<"top"> | ikw<"transaction"> | ikw<"transpose"> |
-            ikw<"trendline"> | ikw<"tscollect"> | ikw<"typeahead"> |
-            ikw<"typelearner"> | ikw<"typer"> | ikw<"union"> | ikw<"uniq"> |
-            ikw<"untable"> | ikw<"walklex"> | ikw<"x11"> | ikw<"xmlkv"> |
-            ikw<"xmlunescape"> | ikw<"xpath"> | ikw<"xyseries">> {};
+      : terminal<ikw<
+            "abstract", "accum", "addcoltotals", "addinfo", "addtotals",
+            "analyzefields", "anomalies", "anomalousvalue", "anomalydetection",
+            "append", "appendcols", "appendpipe", "arules", "associate",
+            "autoregress", "awssnsalert", "bin", "bucket", "bucketdir", "chart",
+            "cluster", "cofilter", "collect", "concurrency", "contingency",
+            "convert", "correlate", "ctable", "dbxquery", "dedup", "delete",
+            "delta", "diff", "entitymerge", "erex", "eventstats", "extract",
+            "fieldsummary", "filldown", "fillnull", "findtypes", "folderize",
+            "foreach", "format", "fromjson", "gauge", "geom", "geomfilter",
+            "geostats", "head", "highlight", "iconify", "iplocation", "join",
+            "kmeans", "kvform", "loadjob", "localize", "localop",
+            "makecontinuous", "makemv", "map", "mcollect", "meventcollect",
+            "mpreview", "mstats", "multikv", "multisearch", "mvcombine",
+            "mvexpand", "nomv", "outlier", "outputcsv", "outputlookup",
+            "outputtext", "overlap", "pivot", "predict", "rangemap", "rare",
+            "regex", "reltime", "rename", "require", "return", "reverse", "rex",
+            "rtorder", "run", "script", "scrub", "searchtxn", "selfjoin",
+            "sendalert", "sendemail", "set", "setfields", "sichart", "sirare",
+            "sistats", "sitimechart", "sitop", "snowincident",
+            "snowincidentstream", "snowevent", "snoweventstream", "sort",
+            "stats", "strcat", "streamstats", "table", "tags", "tail",
+            "timechart", "timewrap", "tojson", "top", "transaction",
+            "transpose", "trendline", "tscollect", "typeahead", "typelearner",
+            "typer", "union", "uniq", "untable", "walklex", "x11", "xmlkv",
+            "xmlunescape", "xpath", "xyseries">> {};
 
   // The commands that take expressions, which a comma or a `.` separates.
-  struct EVAL_COMMAND
-      : terminal<ikw<"eval"> | ikw<"fieldformat"> | ikw<"where">> {};
+  struct EVAL_COMMAND : terminal<ikw<"eval", "fieldformat", "where">> {};
 
-  struct MODIFIER_AND_FUNCTION : terminal<ikw<"earliest"> | ikw<"latest">> {};
+  struct MODIFIER_AND_FUNCTION : terminal<ikw<"earliest", "latest">> {};
   struct TIME_AND_FUNCTION : terminal<ikw<"now">> {};
 
-  static constexpr auto CountWord = ikw<"count"> | ikw<"c">;
+  static constexpr auto CountWord = ikw<"count", "c">;
   static constexpr auto perc = cr<"Pp"> + cr<"Ee"> + cr<"Rr"> + cr<"Cc">;
   static constexpr auto percentilePrefix =
       (cr<"Ee"> + cr<"Xx"> + cr<"Aa"> + cr<"Cc"> + cr<"Tt">) |
@@ -101,47 +85,36 @@ struct Spl : cursiv::GrammarSpec {
                       cr<"Ee">)) |
        cr<"Pp">)+some(d);
   static constexpr auto StatWords =
-      CountWord | ikw<"avg"> | ikw<"mean"> | ikw<"dc"> | ikw<"distinct_count"> |
-      ikw<"estdc"> | ikw<"max"> | ikw<"median"> | ikw<"min"> | ikw<"mode"> |
-      ikw<"range"> | ikw<"stdev"> | ikw<"stdevp"> | ikw<"sum"> | ikw<"sumsq"> |
-      ikw<"var"> | ikw<"varp"> | ikw<"first"> | ikw<"last"> | ikw<"values"> |
-      ikw<"earliest_time"> | ikw<"latest_time"> | ikw<"rate">;
+      CountWord | ikw<"avg", "mean", "dc", "distinct_count", "estdc", "max",
+                      "median", "min", "mode", "range", "stdev", "stdevp",
+                      "sum", "sumsq", "var", "varp", "first", "last", "values",
+                      "earliest_time", "latest_time", "rate">;
   // `p95`, `perc95`, `exactperc95`, `upperperc95`.
   struct PERCENTILE : terminal<percentile> {};
-  struct StatFunction : terminal<StatWords | ikw<"earliest"> | ikw<"latest">> {
-  };
+  struct StatFunction : terminal<StatWords | ikw<"earliest", "latest">> {};
 
   struct FUNCTION
       : terminal<
-            StatWords | ikw<"abs"> | ikw<"acos"> | ikw<"acosh"> | ikw<"asin"> |
-            ikw<"asinh"> | ikw<"atan"> | ikw<"atan2"> | ikw<"atanh"> |
-            ikw<"bit_and"> | ikw<"bit_or"> | ikw<"bit_not"> | ikw<"bit_xor"> |
-            ikw<"bit_shift_left"> | ikw<"bit_shift_right"> | ikw<"case"> |
-            ikw<"cidrmatch"> | ikw<"ceiling"> | ikw<"coalesce"> |
-            ikw<"commands"> | ikw<"cos"> | ikw<"cosh"> | ikw<"exact"> |
-            ikw<"exp"> | ikw<"false"> | ikw<"floor"> | ikw<"hypot"> |
-            ikw<"if"> | ikw<"in"> | ikw<"ipmask"> | ikw<"isbool"> |
-            ikw<"isint"> | ikw<"isnotnull"> | ikw<"isnull"> | ikw<"isnum"> |
-            ikw<"isstr"> | ikw<"json_append"> | ikw<"json_array"> |
-            ikw<"json_array_to_mv"> | ikw<"json_extend"> | ikw<"json_extract"> |
-            ikw<"json_extract_exact"> | ikw<"json_keys"> | ikw<"json_object"> |
-            ikw<"json_set"> | ikw<"json_set_exact"> | ikw<"json_valid"> |
-            ikw<"len"> | ikw<"ln"> | ikw<"log"> | ikw<"lower"> | ikw<"ltrim"> |
-            ikw<"match"> | ikw<"md5"> | ikw<"mvappend"> | ikw<"mvcount"> |
-            ikw<"mvdedup"> | ikw<"mvfilter"> | ikw<"mvfind"> | ikw<"mvindex"> |
-            ikw<"mvjoin"> | ikw<"mvmap"> | ikw<"mvrange"> | ikw<"mvsort"> |
-            ikw<"mvzip"> | ikw<"mv_to_json_array"> | ikw<"null"> |
-            ikw<"nullif"> | ikw<"pi"> | ikw<"pow"> | ikw<"printf"> |
-            ikw<"random"> | ikw<"relative_time"> | ikw<"round"> | ikw<"rtrim"> |
-            ikw<"searchmatch"> | ikw<"sha1"> | ikw<"sha256"> | ikw<"sha512"> |
-            ikw<"sigfig"> | ikw<"sin"> | ikw<"sinh"> | ikw<"split"> |
-            ikw<"sqrt"> | ikw<"strftime"> | ikw<"strptime"> | ikw<"substr"> |
-            ikw<"tan"> | ikw<"tanh"> | ikw<"time"> | ikw<"tonumber"> |
-            ikw<"tostring"> | ikw<"trim"> | ikw<"true"> | ikw<"typeof"> |
-            ikw<"upper"> | ikw<"urldecode"> | ikw<"validate"> |
-            ikw<"estdc_error"> | ikw<"list"> | ikw<"per_day"> |
-            ikw<"per_hour"> | ikw<"per_minute"> | ikw<"per_second"> |
-            ikw<"rate_avg"> | ikw<"rate_sum">> {};
+            StatWords |
+            ikw<"abs", "acos", "acosh", "asin", "asinh", "atan", "atan2",
+                "atanh", "bit_and", "bit_or", "bit_not", "bit_xor",
+                "bit_shift_left", "bit_shift_right", "case", "cidrmatch",
+                "ceiling", "coalesce", "commands", "cos", "cosh", "exact",
+                "exp", "false", "floor", "hypot", "if", "ipmask", "isbool",
+                "isint", "isnotnull", "isnull", "isnum", "isstr", "json_append",
+                "json_array", "json_array_to_mv", "json_extend", "json_extract",
+                "json_extract_exact", "json_keys", "json_object", "json_set",
+                "json_set_exact", "json_valid", "len", "ln", "log", "lower",
+                "ltrim", "match", "md5", "mvappend", "mvcount", "mvdedup",
+                "mvfilter", "mvfind", "mvindex", "mvjoin", "mvmap", "mvrange",
+                "mvsort", "mvzip", "mv_to_json_array", "null", "nullif", "pi",
+                "pow", "printf", "random", "relative_time", "round", "rtrim",
+                "searchmatch", "sha1", "sha256", "sha512", "sigfig", "sin",
+                "sinh", "split", "sqrt", "strftime", "strptime", "substr",
+                "tan", "tanh", "time", "tonumber", "tostring", "trim", "true",
+                "typeof", "upper", "urldecode", "validate", "estdc_error",
+                "list", "per_day", "per_hour", "per_minute", "per_second",
+                "rate_avg", "rate_sum">> {};
 
   struct AS_KW : terminal<ikw<"AS">> {};
   struct BY_KW : terminal<ikw<"BY">> {};
@@ -153,16 +126,13 @@ struct Spl : cursiv::GrammarSpec {
   // SPL1 time aliases share the same structural unit, without letter-by-letter
   // spelling.
   static constexpr auto SpanUnit =
-      ikw<"seconds"> | ikw<"second"> | ikw<"secs"> | ikw<"sec"> | ikw<"s"> |
-      ikw<"minutes"> | ikw<"minute"> | ikw<"mins"> | ikw<"min"> | ikw<"m"> |
-      ikw<"hours"> | ikw<"hour"> | ikw<"hrs"> | ikw<"hr"> | ikw<"h"> |
-      ikw<"days"> | ikw<"day"> | ikw<"d"> | ikw<"months"> | ikw<"month"> |
-      ikw<"mon">;
+      ikw<"seconds", "second", "secs", "sec", "s", "minutes", "minute", "mins",
+          "min", "m", "hours", "hour", "hrs", "hr", "h", "days", "day", "d",
+          "months", "month", "mon">;
   static constexpr auto TimeUnit =
-      SpanUnit | ikw<"weeks"> | ikw<"week"> | ikw<"w"> | ikw<"quarters"> |
-      ikw<"quarter"> | ikw<"qtrs"> | ikw<"qtr"> | ikw<"q"> | ikw<"years"> |
-      ikw<"year"> | ikw<"yrs"> | ikw<"yr"> | ikw<"y"> | ikw<"w0"> | ikw<"w1"> |
-      ikw<"w2"> | ikw<"w3"> | ikw<"w4"> | ikw<"w5"> | ikw<"w6"> | ikw<"w7">;
+      SpanUnit | ikw<"weeks", "week", "w", "quarters", "quarter", "qtrs", "qtr",
+                     "q", "years", "year", "yrs", "yr", "y", "w0", "w1", "w2",
+                     "w3", "w4", "w5", "w6", "w7">;
   static constexpr auto TimeBody =
       (cr<"+-"> + many(d) + TimeUnit + option(lit<"@"> + TimeUnit)) |
       (lit<"@"> + TimeUnit) |
@@ -183,7 +153,7 @@ struct Spl : cursiv::GrammarSpec {
   struct DottedWord : terminal<Name + lit<".", cr<R"( \t\r\n|)\],)"> | eof>> {};
 
   static constexpr auto macroWord = some(cr<R"(^,()` \t\r\n")">);
-  struct MacroName : terminal<some(cr<"A-Za-z0-9_">)> {};
+  struct MacroName : terminal<some(w)> {};
   struct MacroText
       : terminal<macroWord + many(some(cr<R"( \t\r\n)">) + macroWord)> {};
 
@@ -191,24 +161,25 @@ struct Spl : cursiv::GrammarSpec {
   static constexpr auto GenericCommand =
       ref<INIT_COMMAND> | ref<STD_COMMAND> | ref<STD_COMMAND_AND_FUNCTION>;
   static constexpr auto PipelineWord = ref<LOOKUP_KW> | ref<FIELDS_KW>;
-  static constexpr auto CommandWord = GenericCommand | ref<EVAL_COMMAND> |
-                                      GeneratingCommand | PipelineWord |
-                                      ref<SEARCH_COMMAND>;
   static constexpr auto FunctionHead =
       ref<FUNCTION> | ref<PERCENTILE> | ref<LOOKUP_KW> |
       ref<STD_COMMAND_AND_FUNCTION> | ref<MODIFIER_AND_FUNCTION> |
       ref<TIME_AND_FUNCTION> | ref<LIKE_KW>;
   // A function's name goes first: `p95(t)` is a call.
-  static constexpr auto IdWord = FunctionHead | ref<IDENTIFIER> | CommandWord;
+  struct IdWord
+      : rule<FunctionHead | ref<IN_KW> | ref<IDENTIFIER> | ref<INIT_COMMAND> |
+             ref<STD_COMMAND> | ref<EVAL_COMMAND> | GeneratingCommand |
+             ref<FIELDS_KW> | ref<SEARCH_COMMAND>> {};
 
   struct Expr;
   struct EvalExpr;
 
-  struct FuncCall : rule<create<ast::FuncCall>(
-                        assign<&ast::FuncCall::name>(FunctionHead) + lit<"("> +
-                        option(some(append<&ast::FuncCall::args>(ref<EvalExpr>),
-                                    lit<",">)) +
-                        lit<")">)> {};
+  struct FuncCall
+      : rule<((assign<&ast::FuncCall::name>(FunctionHead) + lit<"(">) |
+              (assign<&ast::FuncCall::name>(ref<IN_KW>) + lit<"("> +
+               !lit<")">)) +
+             many(append<&ast::FuncCall::args>(ref<EvalExpr>), lit<",">) +
+             lit<")">> {};
 
   struct PathExpr;
   struct DateLit;
@@ -218,16 +189,14 @@ struct Spl : cursiv::GrammarSpec {
 
   // A search macro between backticks, with the text of each argument.
   struct MacroCall
-      : rule<create<ast::MacroCall>(
-            lit<"`"> + assign<&ast::MacroCall::name>(ref<MacroName>) +
-            option(lit<"("> +
-                   option(some(append<&ast::MacroCall::args>(ref<STRING> |
-                                                             ref<MacroText>),
-                               lit<",">)) +
-                   lit<")">) +
-            lit<"`">)> {};
-  struct MacroOperation : rule<create<ast::BareExpr>(
-                              assign<&ast::BareExpr::value>(ref<MacroCall>))> {
+      : rule<lit<"`"> + assign<&ast::MacroCall::name>(ref<MacroName>) +
+             option(lit<"("> +
+                    many(append<&ast::MacroCall::args>(ref<STRING> |
+                                                       ref<MacroText>),
+                         lit<",">) +
+                    lit<")">) +
+             lit<"`">> {};
+  struct MacroOperation : rule<assign<&ast::BareExpr::value>(ref<MacroCall>)> {
   };
 
   static constexpr auto glob_operand =
@@ -238,20 +207,17 @@ struct Spl : cursiv::GrammarSpec {
   // expression -- either star alone stands for the whole thing. A closing star
   // is glued to an operand and to nothing else, not even a signed one:
   // `a*b` and `a* -1` are products.
-  struct Glob : rule<create<ast::Glob>(
-                         flag<&ast::Glob::leadingStar>(lit<"*">) +
-                         option(assign<&ast::Glob::inner>(ref<Expr>)) +
-                         option(flag<&ast::Glob::trailingStar>(lit<"*">))) |
-                     create<ast::Glob>(
-                         assign<&ast::Glob::inner>(glob_operand) + gap::none +
-                         flag<&ast::Glob::trailingStar>(
-                             lit<"*", !(some(cr<R"( \t\r\n)">) + cr<"+-">)+(
-                                          cr<R"( \t\r\n,|)])"> | eof)>))> {};
+  struct Glob : rule<(flag<&ast::Glob::leadingStar>(lit<"*">) +
+                      option(assign<&ast::Glob::inner>(ref<Expr>)) +
+                      option(flag<&ast::Glob::trailingStar>(lit<"*">))) |
+                     (assign<&ast::Glob::inner>(glob_operand) + gap::none +
+                      flag<&ast::Glob::trailingStar>(
+                          lit<"*", !(some(cr<R"( \t\r\n)">) + cr<"+-">)+(
+                                       cr<R"( \t\r\n,|)])"> | eof)>))> {};
 
   // One segment: a further `/` is a division.
-  struct PathExpr : rule<create<ast::PathExpr>(
-                        lit<"/"> + append<&ast::PathExpr::segments>(IdWord))> {
-  };
+  struct PathExpr
+      : rule<lit<"/"> + append<&ast::PathExpr::segments>(ref<IdWord>)> {};
 
   struct DateLit
       : rule<assign<&ast::DateLit::text>(ref<TIME_AND_FUNCTION>) |
@@ -260,7 +226,7 @@ struct Spl : cursiv::GrammarSpec {
              assign<&ast::DateLit::text>(ref<TIME>)> {};
 
   struct StringLit : rule<assign<&ast::StringLit::value>(ref<STRING>)> {};
-  struct NameExpr : rule<assign<&ast::NameExpr::name>(IdWord)> {};
+  struct NameExpr : rule<assign<&ast::NameExpr::name>(ref<IdWord>)> {};
   struct NumberLit : rule<option(flag<&ast::NumberLit::negative>(
                                      as<ast::ArithOp::subtract>(lit<"-">)) |
                                  as<ast::ArithOp::add>(lit<"+">)) +
@@ -283,15 +249,13 @@ struct Spl : cursiv::GrammarSpec {
       as<ast::CompareOp::le>(lit<"<=">) | as<ast::CompareOp::gt>(lit<">">) |
       as<ast::CompareOp::lt>(lit<"<">);
   struct EvalComparison
-      : rule<create<ast::ValueComparison>(
-                 assign<&ast::ValueComparison::left>(ref<Expr>) +
-                 assign<&ast::ValueComparison::op>(CompareOperator) +
-                 assign<&ast::ValueComparison::right>(ref<Expr>)) |
+      : rule<(assign<&ast::ValueComparison::left>(ref<Expr>) +
+              assign<&ast::ValueComparison::op>(CompareOperator) +
+              assign<&ast::ValueComparison::right>(ref<Expr>)) |
              (lit<"("> + ref<EvalExpr> + lit<")">) | ref<Expr>> {};
-  struct EvalNot : rule<create<ast::ValueNegation>(
-                            kw<"NOT"> + assign<&ast::ValueNegation::operand>(
-                                            ref<EvalNot>)) |
-                        ref<EvalComparison>> {};
+  struct EvalNot
+      : rule<(kw<"NOT"> + assign<&ast::ValueNegation::operand>(ref<EvalNot>)) |
+             ref<EvalComparison>> {};
   struct EvalExpr : infix<EvalNot, ast::ValueBoolean,
                           levels(left(as<ast::BoolOp::and_>(kw<"AND">)),
                                  left(as<ast::BoolOp::or_>(kw<"OR">)),
@@ -301,24 +265,21 @@ struct Spl : cursiv::GrammarSpec {
   struct SearchOperation;
 
   struct LikeTest
-      : rule<create<ast::LikeTest>(
-            assign<&ast::LikeTest::subject>(ref<Expr>) + ref<LIKE_KW> +
-            assign<&ast::LikeTest::pattern>(ref<Expr>))> {};
+      : rule<assign<&ast::LikeTest::subject>(ref<Expr>) + ref<LIKE_KW> +
+             assign<&ast::LikeTest::pattern>(ref<Expr>)> {};
 
   struct DottedName;
   struct InTest
-      : rule<create<ast::InTest>(
-            assign<&ast::InTest::subject>(ref<Expr>) + ref<IN_KW> + lit<"("> +
-            option(
-                some(append<&ast::InTest::options>(ref<Expr> | ref<DottedName>),
-                     lit<",">)) +
-            lit<")">)> {};
+      : rule<assign<&ast::InTest::subject>(ref<Expr>) + ref<IN_KW> + lit<"("> +
+             some(append<&ast::InTest::options>(ref<Expr> | ref<DottedName>),
+                  lit<",">) +
+             lit<")">> {};
 
   static constexpr auto LookupChar =
       uc::L | uc::M | uc::N | cr<"_.:-"> | lit<"/", !cr<"/*">>;
   struct LookupWord : terminal<some(LookupChar)> {};
   struct FieldWord
-      : terminal<!((ikw<"AS"> | ikw<"OUTPUT"> | ikw<"OUTPUTNEW">)+!LookupChar) +
+      : terminal<!(ikw<"AS", "OUTPUT", "OUTPUTNEW"> + !LookupChar) +
                  some(LookupChar)> {};
   static constexpr auto LookupName = ref<STRING> | ref<FieldWord>;
   struct LookupField
@@ -332,10 +293,8 @@ struct Spl : cursiv::GrammarSpec {
   template <auto Value>
   static constexpr auto scalar =
       Value | (lit<"\""> + gap::none + Value + gap::none + lit<"\"">);
-  static constexpr auto TrueWord =
-      ikw<"true"> | ikw<"t"> | ikw<"yes"> | kw<"1">;
-  static constexpr auto FalseWord =
-      ikw<"false"> | ikw<"f"> | ikw<"no"> | kw<"0">;
+  static constexpr auto TrueWord = ikw<"true", "t", "yes"> | kw<"1">;
+  static constexpr auto FalseWord = ikw<"false", "f", "no"> | kw<"0">;
   template <auto Word>
   static constexpr auto quotedWord = Word | (lit<"\""> + Word + lit<"\"">);
   struct TrueOption : terminal<quotedWord<TrueWord>> {};
@@ -364,10 +323,9 @@ struct Spl : cursiv::GrammarSpec {
 
   template <auto Key, auto Value>
   struct Parameter
-      : rule<create<ast::Comparison>(
-            assign<&ast::Comparison::field>(Key) +
-            assign<&ast::Comparison::op>(as<ast::CompareOp::eq>(lit<"=">)) +
-            assign<&ast::Comparison::value>(Value))> {};
+      : rule<assign<&ast::Comparison::field>(Key) +
+             assign<&ast::Comparison::op>(as<ast::CompareOp::eq>(lit<"=">)) +
+             assign<&ast::Comparison::value>(Value)> {};
 
   static constexpr auto dayMonth = d + option(d);
   struct Calendar : terminal<dayMonth + lit<"/"> + dayMonth + lit<"/"> +
@@ -376,10 +334,9 @@ struct Spl : cursiv::GrammarSpec {
                                     repeat<2>(d) + lit<":"> + repeat<2>(d))> {};
   struct Interval : terminal<option(cr<"+-">) + some(d) + cr<"smhd">> {};
   struct Integer : terminal<as<double>(some(d))> {};
-  struct IntegerArg : rule<create<ast::NumberLit>(
-                          option((flag<&ast::NumberLit::negative>(lit<"-">) |
-                                  lit<"+">)+gap::none) +
-                          assign<&ast::NumberLit::value>(ref<Integer>))> {};
+  struct IntegerArg : rule<option((flag<&ast::NumberLit::negative>(lit<"-">) |
+                                   lit<"+">)+gap::none) +
+                           assign<&ast::NumberLit::value>(ref<Integer>)> {};
   static constexpr auto timestampArg =
       ref<IntegerArg> |
       create<ast::DateLit>(assign<&ast::DateLit::text>(ref<Calendar>));
@@ -404,24 +361,21 @@ struct Spl : cursiv::GrammarSpec {
   static constexpr auto textArg =
       ref<StringLit> |
       create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<ArgWord>));
-  struct ArgBool : rule<create<ast::NameExpr>(
-                       assign<&ast::NameExpr::name>(TrueWord | FalseWord))> {};
+  struct ArgBool : rule<assign<&ast::NameExpr::name>(TrueWord | FalseWord)> {};
   struct ResourcePart : terminal<some(cr<R"(^/ \t\r\n\[\]|=")">)> {};
   struct ResourcePath
-      : rule<create<ast::PathExpr>(
-            lit<"/"> +
-            option(gap::none +
-                   some(append<&ast::PathExpr::segments>(ref<ResourcePart>),
-                        gap::none + lit<"/"> + gap::none) +
-                   option(gap::none + lit<"/">)))> {};
-  struct Resource : rule<create<ast::BareExpr>(assign<&ast::BareExpr::value>(
-                        scalar<ref<ResourcePath>>))> {};
-  struct RestOption : rule<ref<Parameter<ikw<"count"> | ikw<"timeout">,
-                                         scalar<ref<IntegerArg>>>> |
-                           ref<Parameter<ikw<"strict">, scalar<ref<ArgBool>>>> |
-                           ref<Parameter<!(ikw<"count"> | ikw<"timeout"> |
-                                           ikw<"strict">)+ref<IDENTIFIER>,
-                                         textArg>>> {};
+      : rule<lit<"/"> +
+             option(gap::none +
+                    some(append<&ast::PathExpr::segments>(ref<ResourcePart>),
+                         gap::none + lit<"/"> + gap::none) +
+                    option(gap::none + lit<"/">))> {};
+  struct Resource
+      : rule<assign<&ast::BareExpr::value>(scalar<ref<ResourcePath>>)> {};
+  struct RestOption
+      : rule<ref<Parameter<ikw<"count", "timeout">, scalar<ref<IntegerArg>>>> |
+             ref<Parameter<ikw<"strict">, scalar<ref<ArgBool>>>> |
+             ref<Parameter<!ikw<"count", "timeout", "strict"> + ref<IDENTIFIER>,
+                           textArg>>> {};
   template <class Command>
   static constexpr auto rest =
       assign<&Command::commandName>(ref<REST>) + !gap::none +
@@ -429,11 +383,11 @@ struct Spl : cursiv::GrammarSpec {
       append<&Command::operations>(ref<Resource>) +
       many(!gap::none + append<&Command::operations>(ref<RestOption>));
   struct IntelligenceOption
-      : rule<ref<Parameter<ikw<"fields"> | ikw<"delim_regex"> |
-                               ikw<"extract_regex"> | ikw<"ignore_regex">,
-                           textArg>> |
+      : rule<ref<Parameter<
+                 ikw<"fields", "delim_regex", "extract_regex", "ignore_regex">,
+                 textArg>> |
              ref<Parameter<ikw<"skip_header_lines">, scalar<ref<IntegerArg>>>> |
-             ref<Parameter<ikw<"include_raw"> | ikw<"append"> | ikw<"no_parse">,
+             ref<Parameter<ikw<"include_raw", "append", "no_parse">,
                            scalar<ref<ArgBool>>>>> {};
   template <class Command>
   static constexpr auto intelligence =
@@ -445,65 +399,53 @@ struct Spl : cursiv::GrammarSpec {
                   assign<&ast::NameExpr::name>(ref<LookupWord>))))) +
       many(!gap::none + append<&Command::operations>(ref<IntelligenceOption>));
   struct ByClause
-      : rule<create<ast::ByClause>(
-            ref<BY_KW> + append<&ast::ByClause::fields>(IdWord) +
-            many(option(lit<",">) + append<&ast::ByClause::fields>(IdWord)))> {
-  };
+      : rule<ref<BY_KW> + some(append<&ast::ByClause::fields>(ref<IdWord>),
+                               option(lit<",">))> {};
 
   // A field name with `*` wildcards, as `rename a.* AS *` writes it.
   struct WildName
       : terminal<many(LookupChar) + some(lit<"*"> + many(LookupChar))> {};
-  struct Alias
-      : rule<create<ast::Alias>(
-            assign<&ast::Alias::value>(ref<Expr>) + ref<AS_KW> +
-            assign<&ast::Alias::name>(IdWord | ref<STRING> | ref<WildName>))> {
-  };
+  struct Alias : rule<assign<&ast::Alias::value>(ref<Expr>) + ref<AS_KW> +
+                      assign<&ast::Alias::name>(ref<IdWord> | ref<STRING> |
+                                                ref<WildName>)> {};
 
-  struct Comparison : rule<create<ast::Comparison>(
-                          assign<&ast::Comparison::field>(IdWord) +
-                          assign<&ast::Comparison::op>(CompareOperator) +
-                          assign<&ast::Comparison::value>(ref<Expr>))> {};
+  struct Comparison : rule<assign<&ast::Comparison::field>(ref<IdWord>) +
+                           assign<&ast::Comparison::op>(CompareOperator) +
+                           assign<&ast::Comparison::value>(ref<Expr>)> {};
 
   struct BareExpr : rule<assign<&ast::BareExpr::value>(ref<Expr>)> {};
 
   // A comparison of two values, as `where a*b>c` writes it.
   struct ExprComparison
-      : rule<create<ast::BareExpr>(
-            assign<&ast::BareExpr::value>(create<ast::ValueComparison>(
-                assign<&ast::ValueComparison::left>(ref<Expr>) +
-                assign<&ast::ValueComparison::op>(CompareOperator) +
-                assign<&ast::ValueComparison::right>(ref<Expr>))))> {};
+      : rule<assign<&ast::BareExpr::value>(create<ast::ValueComparison>(
+            assign<&ast::ValueComparison::left>(ref<Expr>) +
+            assign<&ast::ValueComparison::op>(CompareOperator) +
+            assign<&ast::ValueComparison::right>(ref<Expr>)))> {};
 
   static constexpr auto SimpleOperation =
       ref<LikeTest> | ref<InTest> | ref<ByClause> | ref<Alias> |
       ref<Comparison> | ref<ExprComparison> | ref<BareExpr>;
   struct AtomOp
       : rule<SimpleOperation | (lit<"("> + ref<Operation> + lit<")">)> {};
-  struct DottedName : rule<create<ast::NameExpr>(
-                          assign<&ast::NameExpr::name>(ref<DottedWord>))> {};
+  struct DottedName : rule<assign<&ast::NameExpr::name>(ref<DottedWord>)> {};
   struct DottedOperation
-      : rule<create<ast::Comparison>(
-                 assign<&ast::Comparison::field>(IdWord) +
-                 assign<&ast::Comparison::op>(CompareOperator) +
-                 assign<&ast::Comparison::value>(ref<DottedName>)) |
-             create<ast::BareExpr>(
-                 assign<&ast::BareExpr::value>(ref<DottedName>))> {};
+      : rule<(assign<&ast::Comparison::field>(ref<IdWord>) +
+              assign<&ast::Comparison::op>(CompareOperator) +
+              assign<&ast::Comparison::value>(ref<DottedName>)) |
+             assign<&ast::BareExpr::value>(ref<DottedName>)> {};
   struct SearchAtom
       : rule<SimpleOperation | ref<DottedOperation> |
              (lit<"("> + ref<SearchOperation> +
-              many(nest<ast::BoolCombine, &ast::BoolCombine::left>(
+              many(nest<&ast::BoolCombine::left>(
                   assign<&ast::BoolCombine::op>(
                       as<ast::BoolOp::and_>(!gap::none)) +
                   assign<&ast::BoolCombine::right>(ref<SearchOperation>))) +
               lit<")">)> {};
-  struct Not
-      : rule<create<ast::Negation>(ref<NOT_KW> +
-                                   assign<&ast::Negation::operand>(ref<Not>)) |
-             ref<AtomOp>> {};
-  struct SearchNot : rule<create<ast::Negation>(
-                              ref<NOT_KW> +
-                              assign<&ast::Negation::operand>(ref<SearchNot>)) |
-                          ref<SearchAtom>> {};
+  struct Not : rule<(ref<NOT_KW> + assign<&ast::Negation::operand>(ref<Not>)) |
+                    ref<AtomOp>> {};
+  struct SearchNot
+      : rule<(ref<NOT_KW> + assign<&ast::Negation::operand>(ref<SearchNot>)) |
+             ref<SearchAtom>> {};
   struct Operation : infix<Not, ast::BoolCombine,
                            levels(left(as<ast::BoolOp::and_>(kw<"AND">)),
                                   left(as<ast::BoolOp::or_>(kw<"OR">)),
@@ -519,54 +461,45 @@ struct Spl : cursiv::GrammarSpec {
   static constexpr auto statField =
       ref<StringLit> |
       create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<LookupWord>));
-  struct Prefix : rule<create<ast::FuncCall>(
-                      assign<&ast::FuncCall::name>(ikw<"prefix">) + lit<"("> +
-                      append<&ast::FuncCall::args>(
-                          ref<StringLit> |
-                          create<ast::NameExpr>(
-                              assign<&ast::NameExpr::name>(ref<PrefixText>))) +
-                      lit<")">)> {};
+  struct Prefix : rule<assign<&ast::FuncCall::name>(ikw<"prefix">) + lit<"("> +
+                       append<&ast::FuncCall::args>(
+                           ref<StringLit> |
+                           create<ast::NameExpr>(
+                               assign<&ast::NameExpr::name>(ref<PrefixText>))) +
+                       lit<")">> {};
   struct AggregateValue
-      : rule<create<ast::FuncCall>(
-                 assign<&ast::FuncCall::name>(CountWord) +
-                 ((lit<"("> + lit<")">) |
-                  (!gap::none +
-                   !(ikw<"from"> | ikw<"where"> | ref<BY_KW> |
-                     ref<AS_KW>)+append<&ast::FuncCall::args>(statField)))) |
-             create<ast::FuncCall>(
-                 assign<&ast::FuncCall::name>(ref<StatFunction> |
-                                              ref<PERCENTILE>) +
-                 lit<"("> +
-                 append<&ast::FuncCall::args>(ref<Prefix> | statField) +
-                 lit<")">) |
-             create<ast::NameExpr>(assign<&ast::NameExpr::name>(CountWord))> {};
+      : rule<(assign<&ast::FuncCall::name>(CountWord) +
+              ((lit<"("> + lit<")">) |
+               (!gap::none +
+                !(ikw<"from", "where"> | ref<BY_KW> |
+                  ref<AS_KW>)+append<&ast::FuncCall::args>(statField)))) |
+             (assign<&ast::FuncCall::name>(ref<StatFunction> |
+                                           ref<PERCENTILE>) +
+              lit<"("> + append<&ast::FuncCall::args>(ref<Prefix> | statField) +
+              lit<")">) |
+             assign<&ast::NameExpr::name>(CountWord)> {};
   struct Aggregate
-      : rule<create<ast::Alias>(
-                 assign<&ast::Alias::value>(ref<AggregateValue>) + ref<AS_KW> +
-                 assign<&ast::Alias::name>(ref<LookupWord> | ref<STRING>)) |
-             create<ast::BareExpr>(
-                 assign<&ast::BareExpr::value>(ref<AggregateValue>))> {};
+      : rule<(assign<&ast::Alias::value>(ref<AggregateValue>) + ref<AS_KW> +
+              assign<&ast::Alias::name>(ref<LookupWord> | ref<STRING>)) |
+             assign<&ast::BareExpr::value>(ref<AggregateValue>)> {};
   template <auto K>
-  struct ClauseWord
-      : rule<create<ast::BareExpr>(assign<&ast::BareExpr::value>(
-            create<ast::NameExpr>(assign<&ast::NameExpr::name>(K))))> {};
+  struct ClauseWord : rule<assign<&ast::BareExpr::value>(create<ast::NameExpr>(
+                          assign<&ast::NameExpr::name>(K)))> {};
   struct GroupPrefix : terminal<ikw<"prefix"> + lit<"("> +
                                 (ref<PrefixText> | ref<STRING>)+lit<")">> {};
   struct StatBy
-      : rule<create<ast::ByClause>(
-            ref<BY_KW> +
-            some(append<&ast::ByClause::fields>(ref<GroupPrefix> |
-                                                ref<LookupWord> | ref<STRING>),
-                 lit<","> | !gap::none))> {};
+      : rule<ref<BY_KW> +
+             some(append<&ast::ByClause::fields>(ref<GroupPrefix> |
+                                                 ref<LookupWord> | ref<STRING>),
+                  lit<","> | !gap::none)> {};
   struct Span : terminal<ikw<"auto"> | (some(d) + SpanUnit)> {};
   struct StatOption
-      : rule<ref<Parameter<ikw<"prestats"> | ikw<"local"> | ikw<"append"> |
-                               ikw<"summariesonly"> |
-                               ikw<"include_reduced_buckets"> |
-                               ikw<"allow_old_summaries">,
-                           scalar<ref<ArgBool>>>> |
-             ref<Parameter<ikw<"chunk_size">, scalar<ref<IntegerArg>>>> |
-             ref<Parameter<ikw<"fillnull_value">, textArg>>> {};
+      : rule<
+            ref<Parameter<ikw<"prestats", "local", "append", "summariesonly",
+                              "include_reduced_buckets", "allow_old_summaries">,
+                          scalar<ref<ArgBool>>>> |
+            ref<Parameter<ikw<"chunk_size">, scalar<ref<IntegerArg>>>> |
+            ref<Parameter<ikw<"fillnull_value">, textArg>>> {};
   template <class Command>
   static constexpr auto tstats =
       assign<&Command::commandName>(ref<TSTATS>) +
@@ -622,7 +555,7 @@ struct Spl : cursiv::GrammarSpec {
 
   // `search` opens a bare search as its command. It is a name before `AS`,
   // `AND` or `OR`, and may be one before an operator or the end of the search.
-  static constexpr auto AfterSearchName = ref<AS_KW> | kw<"AND"> | kw<"OR">;
+  static constexpr auto AfterSearchName = ref<AS_KW> | kw<"AND", "OR">;
   static constexpr auto MayFollowSearchName =
       AfterSearchName | ref<IN_KW> | ref<LIKE_KW> | CompareOperator |
       cr<"*/%^+-"> | lit<"|"> | lit<"["> | lit<"]"> | eof;
@@ -651,8 +584,8 @@ struct Spl : cursiv::GrammarSpec {
   static constexpr auto NextOperations = many(
       option(lit<",">) + append<&ast::NextCommand::operations>(ref<Operation>));
   struct Concatenation
-      : rule<create<ast::BareExpr>(assign<&ast::BareExpr::value>(
-            create<ast::NameExpr>(assign<&ast::NameExpr::name>(lit<".">))))> {};
+      : rule<assign<&ast::BareExpr::value>(
+            create<ast::NameExpr>(assign<&ast::NameExpr::name>(lit<".">)))> {};
   struct NextCommand
       : rule<lookup_command<ast::NextCommand> | fields<ast::NextCommand> |
              generating<ast::NextCommand> |
@@ -660,10 +593,9 @@ struct Spl : cursiv::GrammarSpec {
                 some(append<&ast::NextCommand::operations>(
                     ref<SearchOperation>))) |
                (assign<&ast::NextCommand::commandName>(ref<EVAL_COMMAND>) +
-                option(
-                    some(append<&ast::NextCommand::operations>(ref<Operation>),
-                         lit<","> | append<&ast::NextCommand::operations>(
-                                        ref<Concatenation>)))) |
+                some(append<&ast::NextCommand::operations>(ref<Operation>),
+                     lit<","> | append<&ast::NextCommand::operations>(
+                                    ref<Concatenation>))) |
                (assign<&ast::NextCommand::commandName>(GenericCommand) +
                 !lit<","> + NextOperations) |
                (append<&ast::NextCommand::operations>(ref<MacroOperation>) +

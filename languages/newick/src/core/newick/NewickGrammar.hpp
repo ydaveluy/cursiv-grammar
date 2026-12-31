@@ -48,14 +48,12 @@ struct Newick : cursiv::GrammarSpec {
   static constexpr auto length =
       lit<":"> + assign<&ast::Clade::length>(ref<Label>);
   struct Clade
-      : rule<create<ast::Clade> +
-             option(lit<"("> +
+      : rule<option(lit<"("> +
                     some(append<&ast::Clade::children>(ref<Clade>), lit<",">) +
                     lit<")">) +
              ((option(name) + option(length)) | (length + name))> {};
   struct Tree : rule<ref<Clade> + lit<";">> {};
-  struct Forest : rule<create<ast::Forest> +
-                       some(append<&ast::Forest::trees>(ref<Tree>))> {};
+  struct Forest : rule<some(append<&ast::Forest::trees>(ref<Tree>))> {};
   using entry = Forest;
   using ignored = WS;
   using hidden = list<COMMENT>;

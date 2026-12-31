@@ -101,7 +101,7 @@ struct Pcre : cursiv::GrammarSpec {
   template <unsigned From, unsigned To, unsigned Newline>
   struct ModeTransition;
 
-  static constexpr auto Digit = cr<"0-9">;
+  static constexpr auto Digit = d;
   static constexpr auto Hex = cr<"0-9a-fA-F">;
   static constexpr auto Space = many(cr<" \t">);
   static constexpr auto Name = some(uc::L | uc::Nd | lit<"_">);
@@ -114,31 +114,35 @@ struct Pcre : cursiv::GrammarSpec {
   // PCRE2's parse-time lexical modes: normal, x, xx. A standalone option
   // persists across alternatives, whereas closing a group restores its mode.
   // Conditions inspect only the option header; parsed flag fields stay raw.
-  static constexpr auto FlagChar = cr<"aimnrsxJUDPSTW">;
-  static constexpr auto FlagOnX = option(lit<"^">) + many(FlagChar) + lit<"x">;
-  static constexpr auto FlagOnXX =
-      option(lit<"^">) + many(FlagChar) + lit<"xx">;
-  static constexpr auto FlagOffX =
-      option(lit<"^">) + many(FlagChar) + lit<"-"> + many(FlagChar) + lit<"x">;
+  static constexpr auto OtherFlag = cr<"aimnrsJUDPSTW">;
+  static constexpr auto Flags = many(OtherFlag | lit<"x">);
+  static constexpr auto NoX = many(OtherFlag);
+  // Only consecutive x flags select xx. An x after the minus sign clears both
+  // modes.
+  static constexpr auto EnableX = NoX + some(lit<"x">, some(OtherFlag)) + NoX;
+  static constexpr auto EnableXX = Flags + lit<"xx"> + Flags;
+  static constexpr auto DisableX = Flags + lit<"-"> + Flags + lit<"x"> + Flags;
+
   template <unsigned From, unsigned To, auto End>
   static constexpr auto option_mode = [] {
-    constexpr auto shape =
-        ((lit<"^"> + many(FlagChar)) |
-         (many(FlagChar) + option(lit<"-"> + many(FlagChar)))) +
-        End;
-    constexpr auto unchanged = !FlagOffX + !FlagOnX + !lit<"^">;
-    constexpr auto changed = [] {
+    constexpr auto keep = NoX + option(lit<"-"> + NoX);
+    constexpr auto change = [] {
       if constexpr (To == 0)
-        return &FlagOffX | (!FlagOnX + &lit<"^">);
-      else if constexpr (To == 1)
-        return !FlagOffX + !FlagOnXX + &FlagOnX;
-      else
-        return !FlagOffX + &FlagOnXX;
+        return (lit<"^"> + NoX) | DisableX;
+      else {
+        constexpr auto enabled = [] {
+          if constexpr (To == 1)
+            return EnableX;
+          else
+            return EnableXX;
+        }();
+        return (lit<"^"> + enabled) | (enabled + option(lit<"-"> + NoX));
+      }
     }();
     if constexpr (From == To)
-      return &shape + (changed | unchanged);
+      return (change | keep) + End;
     else
-      return &shape + changed;
+      return change + End;
   }();
 
   // Six effective newline conventions; LF is the default. Only the final
@@ -247,11 +251,11 @@ struct Pcre : cursiv::GrammarSpec {
   struct PosixCharacterClass
       : rule<create<ast::PosixCharacterClass> +
              (flag<&ast::PosixCharacterClass::negate>(ref<PosixNegOpenTerm>) |
-              ref<PosixOpenTerm>)+assign<&ast::PosixCharacterClass::
-                                             name>(ref<PosixNameTerm>) +
+              (ref<PosixOpenTerm>)) +
+             assign<&ast::PosixCharacterClass::name>(ref<PosixNameTerm>) +
              lit<":]">> {};
   static constexpr auto ClassRangeTail =
-      nest<ast::CharacterClassRange, &ast::CharacterClassRange::from>(
+      nest<&ast::CharacterClassRange::from>(
           ref<RangeDashTerm> +
           assign<&ast::CharacterClassRange::to>(ref<ClassLiteral>)) |
       !ref<RangeDashTerm>;
@@ -269,8 +273,7 @@ struct Pcre : cursiv::GrammarSpec {
                      append<&ast::CharacterClass::atoms>(ref<QuotedClassEnd>)) |
                     QuoteStop);
   struct CharacterClass
-      : rule<create<ast::CharacterClass> + lit<"["> +
-             option(flag<&ast::CharacterClass::negate>(lit<"^">)) +
+      : rule<lit<"["> + option(flag<&ast::CharacterClass::negate>(lit<"^">)) +
              option(append<&ast::CharacterClass::atoms>(ref<BracketAtom>)) +
              many(ClassQuoted | lit<"\\E"> |
                   append<&ast::CharacterClass::atoms>(ref<ClassAtom>)) +
@@ -287,7 +290,7 @@ struct Pcre : cursiv::GrammarSpec {
                                          ref<ExtendedClassPlainTerm> |
                                          ClassDash | lit<"[">)> {};
   static constexpr auto ExtendedClassRangeTail =
-      option(nest<ast::CharacterClassRange, &ast::CharacterClassRange::from>(
+      option(nest<&ast::CharacterClassRange::from>(
           ExtendedPadding + ref<RangeDashTerm> + ExtendedPadding +
           assign<&ast::CharacterClassRange::to>(ref<ExtendedClassLiteral>)));
   struct ExtendedClassAtom
@@ -304,7 +307,7 @@ struct Pcre : cursiv::GrammarSpec {
         append<&ast::CharacterClass::atoms>(ref<ExtendedQuotedClassEnd>)) |
        QuoteStop);
   struct ExtendedOrdinaryClass
-      : rule<create<ast::CharacterClass> + lit<"["> + ExtendedPadding +
+      : rule<lit<"["> + ExtendedPadding +
              option(flag<&ast::CharacterClass::negate>(lit<"^">) +
                     ExtendedPadding) +
              option(
@@ -336,65 +339,44 @@ struct Pcre : cursiv::GrammarSpec {
                   left(as<class_set_operator>((lit<"+"> | lit<"|"> | lit<"-"> |
                                                lit<"^">)+ExtendedPadding)))> {};
   struct ExtendedCharacterClass
-      : rule<create<ast::ExtendedCharacterClass> + lit<"(?["> +
-             ExtendedPadding +
+      : rule<lit<"(?["> + ExtendedPadding +
              assign<&ast::ExtendedCharacterClass::expression>(
                  ref<ClassSetExpression>) +
              lit<"])">> {};
 
-  static constexpr auto Annotations =
-      many(append<&ast::Quantified::annotations>(Annotation));
-  static constexpr auto QuantifierSuffix =
-      option(Annotations + assign<&ast::Quantified::mode>(
-                               as<ast::QuantifierMode::possessive>(lit<"+">) |
-                               as<ast::QuantifierMode::lazy>(lit<"?">)));
-  static constexpr auto QuantifierBody =
-      Annotations +
-      ((assign<&ast::Quantified::kind>(
-            as<ast::QuantifierKind::optional>(lit<"?">) |
-            as<ast::QuantifierKind::star>(lit<"*">) |
-            as<ast::QuantifierKind::plus>(lit<"+">)) +
-        QuantifierSuffix) |
-       (assign<&ast::Quantified::kind>(
-            as<ast::QuantifierKind::range>(lit<"{">)) +
-        Space +
-        ((assign<&ast::Quantified::from>(ref<DigitsTerm>) + Space +
-          option(flag<&ast::Quantified::hasComma>(lit<",">) + Space +
-                 option(assign<&ast::Quantified::to>(ref<DigitsTerm>)) +
-                 Space)) |
-         (flag<&ast::Quantified::hasComma>(lit<",">) + Space +
-          assign<&ast::Quantified::to>(ref<DigitsTerm>) + Space)) +
-        lit<"}"> + QuantifierSuffix));
-  static constexpr auto Quantifier =
-      option(nest<ast::Quantified, &ast::Quantified::operand>(QuantifierBody));
+  static constexpr auto QuantifierMode = assign<&ast::Quantified::mode>(
+      as<ast::QuantifierMode::possessive>(lit<"+">) |
+      as<ast::QuantifierMode::lazy>(lit<"?">));
+  static constexpr auto SimpleQuantifier = assign<&ast::Quantified::kind>(
+      as<ast::QuantifierKind::optional>(lit<"?">) |
+      as<ast::QuantifierKind::star>(lit<"*">) |
+      as<ast::QuantifierKind::plus>(lit<"+">));
+  static constexpr auto CountedQuantifier =
+      assign<&ast::Quantified::kind>(as<ast::QuantifierKind::range>(lit<"{">)) +
+      Space +
+      ((assign<&ast::Quantified::from>(ref<DigitsTerm>) + Space +
+        option(flag<&ast::Quantified::hasComma>(lit<",">) + Space +
+               option(assign<&ast::Quantified::to>(ref<DigitsTerm>)) + Space)) |
+       (flag<&ast::Quantified::hasComma>(lit<",">) + Space +
+        assign<&ast::Quantified::to>(ref<DigitsTerm>) + Space)) +
+      lit<"}">;
+
   template <unsigned Mode, unsigned N>
   static constexpr auto mode_quantifier = [] {
-    if constexpr (Mode == 0)
-      return Quantifier;
-    else {
-      constexpr auto annotations =
-          many(append<&ast::Quantified::annotations>(Annotation) + padding<N>);
-      constexpr auto suffix = option(
-          annotations + assign<&ast::Quantified::mode>(
-                            as<ast::QuantifierMode::possessive>(lit<"+">) |
-                            as<ast::QuantifierMode::lazy>(lit<"?">)));
-      return option(nest<ast::Quantified, &ast::Quantified::operand>(
+    constexpr auto annotation =
+        append<&ast::Quantified::annotations>(Annotation);
+    if constexpr (Mode == 0) {
+      constexpr auto annotations = many(annotation);
+      constexpr auto suffix = option(annotations + QuantifierMode);
+      return option(nest<&ast::Quantified::operand>(
+          annotations +
+          ((SimpleQuantifier + suffix) | (CountedQuantifier + suffix))));
+    } else {
+      constexpr auto annotations = many(annotation + padding<N>);
+      constexpr auto suffix = padding<N> + option(annotations + QuantifierMode);
+      return option(nest<&ast::Quantified::operand>(
           padding<N> + annotations +
-          ((assign<&ast::Quantified::kind>(
-                as<ast::QuantifierKind::optional>(lit<"?">) |
-                as<ast::QuantifierKind::star>(lit<"*">) |
-                as<ast::QuantifierKind::plus>(lit<"+">)) +
-            padding<N> + suffix) |
-           (assign<&ast::Quantified::kind>(
-                as<ast::QuantifierKind::range>(lit<"{">)) +
-            Space +
-            ((assign<&ast::Quantified::from>(ref<DigitsTerm>) + Space +
-              option(flag<&ast::Quantified::hasComma>(lit<",">) + Space +
-                     option(assign<&ast::Quantified::to>(ref<DigitsTerm>)) +
-                     Space)) |
-             (flag<&ast::Quantified::hasComma>(lit<",">) + Space +
-              assign<&ast::Quantified::to>(ref<DigitsTerm>) + Space)) +
-            lit<"}"> + padding<N> + suffix))));
+          ((SimpleQuantifier + suffix) | (CountedQuantifier + suffix))));
     }
   }();
   template <unsigned Mode, unsigned N>
@@ -519,8 +501,7 @@ struct Pcre : cursiv::GrammarSpec {
       assign<&ast::Group::kind>(as<ast::GroupKind::non_capturing>(lit<":">));
   template <unsigned Mode, unsigned N>
   struct ModeGroup
-      : rule<create<ast::Group> +
-             ((GroupHead +
+      : rule<((GroupHead +
                assign<&ast::Group::body>(ref<ModeAlternation<Mode, N>>)) |
               (ScopedGroupHead<Mode, 0> +
                assign<&ast::Group::body>(ref<ModeAlternation<0, N>>)) |
@@ -540,17 +521,17 @@ struct Pcre : cursiv::GrammarSpec {
                 assign<&ast::Backreference::number>(ref<DigitsTerm>) + Space +
                 lit<"}">) |
                (lit<"{"> + Space +
-                assign<&ast::Backreference::name>(ref<NameTerm>) + Space +
+                assign<&ast::Backreference::group>(ref<NameTerm>) + Space +
                 lit<"}">))) |
              (lit<"\\k"> +
-              ((lit<"<"> + assign<&ast::Backreference::name>(ref<NameTerm>) +
+              ((lit<"<"> + assign<&ast::Backreference::group>(ref<NameTerm>) +
                 lit<">">) |
-               (lit<"'"> + assign<&ast::Backreference::name>(ref<NameTerm>) +
+               (lit<"'"> + assign<&ast::Backreference::group>(ref<NameTerm>) +
                 lit<"'">) |
                (lit<"{"> + Space +
-                assign<&ast::Backreference::name>(ref<NameTerm>) + Space +
+                assign<&ast::Backreference::group>(ref<NameTerm>) + Space +
                 lit<"}">))) |
-             (lit<"(?P="> + assign<&ast::Backreference::name>(ref<NameTerm>) +
+             (lit<"(?P="> + assign<&ast::Backreference::group>(ref<NameTerm>) +
               lit<")">)> {};
   static constexpr auto SignedRef =
       option(assign<&ast::SubroutineReference::sign>(lit<"+"> | lit<"-">)) +
@@ -560,24 +541,35 @@ struct Pcre : cursiv::GrammarSpec {
               (flag<&ast::SubroutineReference::wholePattern>(lit<"R">) |
                SignedRef |
                (lit<"&"> +
-                assign<&ast::SubroutineReference::name>(ref<NameTerm>)) |
+                assign<&ast::SubroutineReference::group>(ref<NameTerm>)) |
                (lit<"P>"> +
-                assign<&ast::SubroutineReference::name>(ref<NameTerm>))) +
+                assign<&ast::SubroutineReference::group>(ref<NameTerm>))) +
               lit<")">) |
              (lit<"\\g"> +
               ((lit<"<"> +
                 (SignedRef |
-                 assign<&ast::SubroutineReference::name>(ref<NameTerm>)) +
+                 assign<&ast::SubroutineReference::group>(ref<NameTerm>)) +
                 lit<">">) |
                (lit<"'"> +
                 (SignedRef |
-                 assign<&ast::SubroutineReference::name>(ref<NameTerm>)) +
+                 assign<&ast::SubroutineReference::group>(ref<NameTerm>)) +
                 lit<"'">)))> {};
   struct Callout;
-  struct ConditionTerm
-      : terminal<(option(cr<"+-">) + some(Digit)) |
-                 (lit<"<"> + Name + lit<">">) | (lit<"'"> + Name + lit<"'">) |
-                 (lit<"R"> + many(Digit)) | (lit<"R&"> + Name) | Name> {};
+  // A condition names a group unless it is a number, `R` or `DEFINE`.
+  struct ConditionTerm : terminal<(option(cr<"+-">) + some(Digit)) |
+                                  (lit<"R"> + many(Digit)) | lit<"DEFINE">> {};
+  // An opening delimiter only where a name follows: `('?)` is a group.
+  template <auto Open, auto Ahead>
+  struct NameOpen : terminal<Open + &Ahead> {};
+  static constexpr auto Condition =
+      assign<&ast::ConditionalPattern::conditionText>(ref<ConditionTerm>) |
+      assign<&ast::ConditionalPattern::group>(ref<NameTerm>) |
+      (ref<NameOpen<lit<"<">, Name + lit<">">>> +
+       assign<&ast::ConditionalPattern::group>(ref<NameTerm>) + lit<">">) |
+      (ref<NameOpen<lit<"'">, Name + lit<"'">>> +
+       assign<&ast::ConditionalPattern::group>(ref<NameTerm>) + lit<"'">) |
+      (ref<NameOpen<lit<"R&">, Name>> +
+       assign<&ast::ConditionalPattern::group>(ref<NameTerm>));
   template <unsigned Mode, unsigned N, unsigned End>
   static constexpr auto conditional_branches =
       assign<&ast::ConditionalPattern::thenBranch>(
@@ -586,11 +578,8 @@ struct Pcre : cursiv::GrammarSpec {
                             ref<SequenceFrom<End, N>>));
   template <unsigned Mode, unsigned N>
   struct ModeConditionalPattern
-      : rule<create<ast::ConditionalPattern> + lit<"(?"> +
-             ((lit<"("> +
-               assign<&ast::ConditionalPattern::conditionText>(
-                   ref<ConditionTerm>) +
-               lit<")">) |
+      : rule<lit<"(?"> +
+             ((lit<"("> + Condition + lit<")">) |
               assign<&ast::ConditionalPattern::conditionNode>(
                   ref<Callout> | ref<ModeGroup<Mode, N>>)) +
              (conditional_branches<Mode, N, 0> |
@@ -651,7 +640,7 @@ struct Pcre : cursiv::GrammarSpec {
                  lit<"COMMIT"> | lit<"PRUNE"> | lit<"SKIP"> | lit<"THEN">> {};
   struct VerbTextTerm : terminal<some(cr<"^)">)> {};
   struct BacktrackingControl
-      : rule<create<ast::BacktrackingControl> + lit<"(*"> +
+      : rule<lit<"(*"> +
              option(assign<&ast::BacktrackingControl::verb>(ref<VerbTerm>)) +
              option(flag<&ast::BacktrackingControl::hasName>(lit<":">) +
                     option(assign<&ast::BacktrackingControl::name>(
@@ -662,7 +651,7 @@ struct Pcre : cursiv::GrammarSpec {
   struct CalloutText
       : terminal<as<callout_text>(
             Open + many((Close + Close) | (!Close + any)) + Close)> {};
-  struct Callout : rule<create<ast::Callout> + lit<"(?C"> +
+  struct Callout : rule<lit<"(?C"> +
                         option(assign<&ast::Callout::number>(ref<DigitsTerm>) |
                                flag<&ast::Callout::stringArgument>(
                                    assign<&ast::Callout::text>(
@@ -699,8 +688,7 @@ struct Pcre : cursiv::GrammarSpec {
              ref<ExtendedCharacterClass> | mode_class<Mode> | ref<Anchor> |
              ref<MatchPointReset> | mode_literal<Mode>> {};
   struct PcreRule
-      : rule<create<ast::Pcre> +
-             ((&lit<"(*", leading_newline<1>> +
+      : rule<((&lit<"(*", leading_newline<1>> +
                assign<&ast::Pcre::pattern>(ref<ModeAlternation<0, 1>>)) |
               (&lit<"(*", leading_newline<2>> +
                assign<&ast::Pcre::pattern>(ref<ModeAlternation<0, 2>>)) |

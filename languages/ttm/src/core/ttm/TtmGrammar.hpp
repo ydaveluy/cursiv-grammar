@@ -21,19 +21,15 @@ struct Ttm : cursiv::GrammarSpec {
   struct Neutral;
   static constexpr auto function = ref<Active> | ref<Neutral>;
   static constexpr auto part = function | ref<QUOTED> | ref<TEXT>;
-  struct Name : rule<create<ast::Argument> +
-                     some(append<&ast::Argument::parts>(part))> {};
-  struct Argument : rule<create<ast::Argument> +
-                         many(append<&ast::Argument::parts>(part))> {};
+  struct Name : rule<some(append<&ast::Argument::parts>(part))> {};
+  struct Argument : rule<many(append<&ast::Argument::parts>(part))> {};
   static constexpr auto call_body =
       assign<&ast::Call::name>(ref<Name>) +
       many(lit<";"> + append<&ast::Call::args>(ref<Argument>)) + lit<">">;
   struct Active : rule<create<ast::Active> + lit<"#<"> + call_body> {};
   struct Neutral : rule<create<ast::Neutral> + lit<"##<"> + call_body> {};
-  struct Program
-      : rule<create<ast::Program> + many(append<&ast::Program::parts>(
-                                        function | ref<QUOTED> | ref<PLAIN>))> {
-  };
+  struct Program : rule<many(append<&ast::Program::parts>(
+                       function | ref<QUOTED> | ref<PLAIN>))> {};
   using entry = Program;
 };
 }  // namespace ttm

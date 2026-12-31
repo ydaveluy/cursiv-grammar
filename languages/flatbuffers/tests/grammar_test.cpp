@@ -53,6 +53,8 @@ namespace N;
 table Request {}
 union Payload:ubyte { Request (custom:'union') }
 enum Flags:uint (bit_flags) { A=0 (custom:'enum'), B=1 }
+enum WithComma:int { A, }
+union WithCommaUnion { Request, }
 enum Empty:int {}
 union EmptyUnion {}
 table Defaults ('custom':'A\n\u0042\uD83D\uDE00\x43') {
@@ -62,7 +64,7 @@ table Defaults ('custom':'A\n\u0042\uD83D\uDE00\x43') {
 rpc_service Api(custom:'service') { Fetch(N.Request):N.Request; }
 namespace;
 root_type N.Request;
-{ "n":1 }
+{ "xs":[1,], "n":1, }
 )fbs");
   const auto result = cursiv::test::expectCleanParse(parser, source);
 
@@ -94,17 +96,19 @@ root_type N.Request;
                 u->values.size() == 1 && u->values[0]->metadata.size() == 1 &&
                 u->values[0]->metadata[0]->value == "union";
     if (const auto* rpc = cursiv::ast_cast<ast::RpcDecl>(node))
-      service =
-          rpc->metadata.size() == 1 && rpc->metadata[0]->value == "service" &&
-          rpc->methods.size() == 1 && rpc->methods[0]->argType == "N.Request" &&
-          rpc->methods[0]->returnType == "N.Request";
+      service = rpc->metadata.size() == 1 &&
+                rpc->metadata[0]->value == "service" &&
+                rpc->methods.size() == 1 &&
+                rpc->methods[0]->argType.refText == "N.Request" &&
+                rpc->methods[0]->returnType.refText == "N.Request";
     if (const auto* r = cursiv::ast_cast<ast::Root>(node))
-      root = r->name == "N.Request";
+      root = r->table.refText == "N.Request";
     if (const auto* ns = cursiv::ast_cast<ast::Namespace>(node);
         ns && ns->path.empty())
       reset = true;
-    if (const auto* kv = cursiv::ast_cast<ast::KeyValue>(node))
-      json = kv->name == "n" && std::get<std::string>(kv->value) == "1";
+    if (const auto* kv = cursiv::ast_cast<ast::KeyValue>(node);
+        kv && kv->name == "n")
+      json = std::get<std::string>(kv->value) == "1";
   }
   CHECK(payload && service && root && reset && json);
 }
@@ -135,7 +139,8 @@ void the_examples_parse() {
        {R"(attribute "\uD83D";)", R"(attribute "\uDE00";)",
         R"(attribute "\uD83Dx";)", R"(attribute "\xFF";)", R"(attribute "\v";)",
         R"(attribute "\?";)", "attribute \"raw\tcontrol\";",
-        "enum Missing { A }"}) {
+        "enum Missing { A }", "enum E:int {,}", "union U {,}", "{,}",
+        "{xs:[,]}"}) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
     CHECK(!parsed.accepted || parsed.cst().recovered() ||
@@ -179,15 +184,8 @@ void the_examples_parse() {
     const auto& schema =
         *static_cast<const flatbuffers::ast::Schema*>(result.value);
 
-    bool sawNamespace = false;
-    for (const flatbuffers::ast::Decl* decl : schema.declarations) {
-      if (decl->type != &cursiv::kAstTypeTag<flatbuffers::ast::Namespace>)
-        continue;
-      const auto& ns = *static_cast<const flatbuffers::ast::Namespace*>(decl);
-      CHECK(ns.path == "MyGame.Sample");
-      sawNamespace = true;
-    }
-    REQUIRE(sawNamespace);
+    REQUIRE(schema.namespaces.size() == 1);
+    CHECK(schema.namespaces[0]->path == "MyGame.Sample");
 
     const flatbuffers::ast::EnumDecl* const color = find_enum(schema, "Color");
     REQUIRE(color != nullptr);
@@ -220,7 +218,7 @@ void the_examples_parse() {
         find_field(*monster, "color");
     REQUIRE(color_f != nullptr);
     REQUIRE(color_f->type != nullptr);
-    CHECK(color_f->type->name == "Color");
+    CHECK(color_f->type->definition.refText == "Color");
     CHECK(color_f->defaultValue == "Blue");
 
     const flatbuffers::ast::Field* const inv =

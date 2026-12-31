@@ -5,6 +5,7 @@
 
 #include "cursiv/services/CoreServicesFor.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
+#include "langium/references/LangiumImports.hpp"
 #include "langium/validation/LangiumValidator.hpp"
 
 // The shared services belong to the whole workspace, such as its documents.
@@ -17,6 +18,7 @@ struct LangiumSharedCoreServices : virtual cursiv::SharedCoreServices {};
 
 struct LangiumCoreServices
     : cursiv::CoreServicesFor<LangiumSharedCoreServices> {
+  std::unique_ptr<const LangiumImports> imports;
   std::unique_ptr<const LangiumValidator> validator;
 
   using CoreServicesFor::CoreServicesFor;

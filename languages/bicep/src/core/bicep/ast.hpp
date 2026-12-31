@@ -18,7 +18,22 @@ struct Decorator : cursiv::Extends<cursiv::AstNode> {
 
 // -- Expressions ----------------------------------------------------------
 
+struct ParameterDecl;
+struct VariableDecl;
+struct ResourceDecl;
+struct ModuleDecl;
+struct FunctionParameter;
+struct LocalVar;
+
+// A bare name.
 struct Ident : cursiv::Extends<Expr> {
+  reference<ParameterDecl, VariableDecl, ResourceDecl, ModuleDecl,
+            FunctionParameter, LocalVar>
+      symbol;
+};
+
+// A variable of a loop or a parameter of a lambda.
+struct LocalVar : cursiv::Extends<Expr> {
   string_view name;
 };
 
@@ -67,8 +82,8 @@ struct IfExpr : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct ForExpr : cursiv::Extends<Expr> {
-  string_view item;
-  string_view index;  // empty for the single-identifier loop-variable form
+  LocalVar* item;
+  LocalVar* index;  // null for the single-identifier loop-variable form
   Expr* collection;
   Expr* body;     // forBody's expression alternative
   IfExpr* guard;  // forBody's ifCondition alternative -- exclusive with body
@@ -83,10 +98,8 @@ struct ParenExpr : cursiv::Extends<Expr> {
   Expr* inner;
 };
 
-// `(a, b) => a + b`, or the bare-identifier shorthand for one parameter.
-// Reuses `argumentList`'s expression shape for its parameters, as the source
-// grammar does, so a parameter is an `Expr*` even though only an identifier
-// is ever meaningful there.
+// `(a, b) => a + b`, or the bare-identifier shorthand for one parameter. A
+// parameter is a `LocalVar`, or any other expression the grammar accepts.
 struct LambdaExpr : cursiv::Extends<Expr> {
   vector<Expr*> params;
   Expr* body;

@@ -38,8 +38,7 @@ struct Snobol : cursiv::GrammarSpec {
   struct Expression;
 
   struct Subscript
-      : rule<create<ast::Subscript> +
-             many(append<&ast::Subscript::value>(ref<Expression>))> {};
+      : rule<many(append<&ast::Subscript::value>(ref<Expression>))> {};
   static constexpr auto subscriptList =
       some(append<&ast::Subject::subscript>(ref<Subscript>), lit<",">);
   // `[1,2]` or `<1,2>`, glued to the element it selects from.
@@ -47,20 +46,17 @@ struct Snobol : cursiv::GrammarSpec {
       gap::none + ((lit<"["> + subscriptList + lit<"]">) |
                    (lit<"<"> + subscriptList + lit<">">));
   // More subscripts select from the element read so far.
-  static constexpr auto items =
-      many(nest<ast::Subject, &ast::Subject::element>(subscripts));
+  static constexpr auto items = many(nest<&ast::Subject::element>(subscripts));
 
   static constexpr auto subjectName =
       option(flag<&ast::Subject::keyword>(lit<"&">)) +
       assign<&ast::Subject::name>(ref<STRING>);
   // A name with its first subscripts.
-  struct Element : rule<create<ast::Subject>(subjectName + subscripts)> {};
-  struct Subject
-      : rule<(ref<Element> + items) | create<ast::Subject>(subjectName)> {};
+  struct Element : rule<subjectName + subscripts> {};
+  struct Subject : rule<(ref<Element> + items) | subjectName> {};
 
-  struct StringLit
-      : rule<create<ast::StringLiteral>(assign<&ast::StringLiteral::value>(
-            ref<STRINGLITERAL1> | ref<STRINGLITERAL2>))> {};
+  struct StringLit : rule<assign<&ast::StringLiteral::value>(
+                         ref<STRINGLITERAL1> | ref<STRINGLITERAL2>)> {};
 
   // Every builtin is `name(arg[, arg[, arg]])`: `fn` is the token, filled by
   // its own `as<>` constant, and each rule differs only in its argument
@@ -88,24 +84,19 @@ struct Snobol : cursiv::GrammarSpec {
       as<ast::Builtin::table>(ikw<"table">) |
       as<ast::Builtin::break_>(ikw<"break">);
   struct Command
-      : rule<create<ast::FunctionCall>(
-            assign<&ast::FunctionCall::fn>(BuiltinName) + lit<"("> +
-            option(some(append<&ast::FunctionCall::args>(ref<Expression>),
-                        lit<",">)) +
-            lit<")">)> {};
+      : rule<assign<&ast::FunctionCall::fn>(BuiltinName) + lit<"("> +
+             many(append<&ast::FunctionCall::args>(ref<Expression>), lit<",">) +
+             lit<")">> {};
 
-  struct Atom
-      : rule<ref<StringLit>  //
-             | create<ast::IntegerLiteral>(
-                   assign<&ast::IntegerLiteral::value>(ref<INTEGER>))  //
-             | ref<Subject>                                            //
-             | (ref<Command> + items)                                  //
-             | create<ast::ListExpr>(
-                   lit<"["> +
-                   some(append<&ast::ListExpr::items>(ref<Expression>),
-                        lit<",">) +
-                   lit<"]">)  //
-             | (lit<"("> + ref<Expression> + lit<")"> + items)> {};
+  struct Atom : rule<ref<StringLit>                                       //
+                     | assign<&ast::IntegerLiteral::value>(ref<INTEGER>)  //
+                     | ref<Subject>                                       //
+                     | (ref<Command> + items)                             //
+                     | (lit<"["> +
+                        some(append<&ast::ListExpr::items>(ref<Expression>),
+                             lit<",">) +
+                        lit<"]">)  //
+                     | (lit<"("> + ref<Expression> + lit<")"> + items)> {};
 
   // SNOBOL4 gives multiplication higher precedence than division.
   struct Expression
@@ -123,33 +114,36 @@ struct Snobol : cursiv::GrammarSpec {
        assign<&ast::Transfer::label>(ref<STRING>)) +
       lit<")">;
   struct SuccessTransfer
-      : rule<create<ast::Transfer>(assign<&ast::Transfer::mode>(ref<SUCCESS>) +
-                                   transferTarget)> {};
+      : rule<assign<&ast::Transfer::mode>(ref<SUCCESS>) + transferTarget> {};
   struct FailureTransfer
-      : rule<create<ast::Transfer>(assign<&ast::Transfer::mode>(ref<FAILURE>) +
-                                   transferTarget)> {};
+      : rule<assign<&ast::Transfer::mode>(ref<FAILURE>) + transferTarget> {};
   struct Transfer
-      : rule<create<ast::Transfer>(option(
+      : rule<option(
             (assign<&ast::Transfer::mode>(ref<SUCCESS>) + transferTarget +
              option(assign<&ast::Transfer::next>(ref<FailureTransfer>))) |
             (assign<&ast::Transfer::mode>(ref<FAILURE>) + transferTarget +
              option(assign<&ast::Transfer::next>(ref<SuccessTransfer>))) |
-            transferTarget))> {};
+            transferTarget)> {};
+
+  // A name in the first column with at most a goto is a label.
+  struct LabelLine
+      : rule<gap::none + assign<&ast::Statement::name>(ref<STRING>) +
+             option(lit<":"> +
+                    assign<&ast::Statement::transfer>(ref<Transfer>))> {};
 
   struct StatementLine
-      : rule<create<ast::Statement>(
-            option(assign<&ast::Statement::label>(ref<STRING>)) +
-            assign<&ast::Statement::subject>(ref<Subject>) +
-            option(assign<&ast::Statement::pattern>(ref<StringLit>)) +
-            option(
-                flag<&ast::Statement::hasReplacement>(lit<"=">) +
-                many(append<&ast::Statement::replacement>(ref<Expression>))) +
-            option(lit<":"> +
-                   assign<&ast::Statement::transfer>(ref<Transfer>)))> {};
+      : rule<option((gap::none + assign<&ast::Statement::name>(ref<STRING>)) |
+                    assign<&ast::Statement::indented>(ref<STRING>)) +
+             assign<&ast::Statement::subject>(ref<Subject>) +
+             option(assign<&ast::Statement::pattern>(ref<StringLit>)) +
+             option(
+                 flag<&ast::Statement::hasReplacement>(lit<"=">) +
+                 many(append<&ast::Statement::replacement>(ref<Expression>))) +
+             option(lit<":"> +
+                    assign<&ast::Statement::transfer>(ref<Transfer>))> {};
 
   struct GotoLine
-      : rule<create<ast::GotoLine>(
-            lit<":"> + assign<&ast::GotoLine::transfer>(ref<Transfer>))> {};
+      : rule<lit<":"> + assign<&ast::GotoLine::transfer>(ref<Transfer>)> {};
 
   // `*` starts a comment at the start of a line or right after `;`.
   struct CommentLine
@@ -157,12 +151,11 @@ struct Snobol : cursiv::GrammarSpec {
 
   struct EndLine : rule<create<ast::EndLine> + ref<END_KW>> {};
 
-  struct Line : rule<ref<StatementLine> | ref<GotoLine> | ref<CommentLine> |
-                     ref<EndLine>> {};
+  struct Line : rule<ref<LabelLine> | ref<StatementLine> | ref<GotoLine> |
+                     ref<CommentLine> | ref<EndLine>> {};
 
   struct Program
-      : rule<create<ast::Program> +
-             some(option(append<&ast::Program::lines>(ref<Line>)) + ref<EOL>)> {
+      : rule<some(option(append<&ast::Program::lines>(ref<Line>)) + ref<EOL>)> {
   };
 
   using entry = Program;

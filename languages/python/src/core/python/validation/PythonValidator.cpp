@@ -196,13 +196,42 @@ void PythonValidator::checkTry(const ast::TryStmt& node,
                    "python.except");
   }
 }
-void PythonValidator::checkCall(const ast::CallExpr& node,
-                                cursiv::ValidationAcceptor& accept) const {
+
+namespace {
+void checkArguments(const auto& args, const auto& keywords,
+                    cursiv::ValidationAcceptor& accept) {
+  if (keywords.empty()) return;
+  // Sibling CST ids preserve source order across the two AST lists.
+  const auto firstKeyword = keywords.front()->cstNodeId;
+  auto firstUnpack = cursiv::kNoNode;
   std::unordered_set<std::string_view> names;
-  for (const auto* kw : node.keywords)
-    if (!kw->arg.empty() && !names.insert(kw->arg).second)
+  for (const auto* kw : keywords) {
+    if (kw->arg.empty()) {
+      if (firstUnpack == cursiv::kNoNode) firstUnpack = kw->cstNodeId;
+    } else if (keywords.size() > 1 && !names.insert(kw->arg).second)
       accept.error(*kw, "A keyword argument cannot be repeated.",
                    "python.argument");
+  }
+  for (const auto* arg : args) {
+    if (arg->cstNodeId < firstKeyword) continue;
+    if (!cursiv::ast_cast<ast::StarredExpr>(arg))
+      accept.error(*arg,
+                   "A positional argument cannot follow a keyword argument.",
+                   "python.argument");
+    else if (firstUnpack != cursiv::kNoNode && arg->cstNodeId > firstUnpack)
+      accept.error(*arg, "Iterable unpacking cannot follow keyword unpacking.",
+                   "python.argument");
+  }
+}
+}  // namespace
+
+void PythonValidator::checkCall(const ast::CallExpr& node,
+                                cursiv::ValidationAcceptor& accept) const {
+  checkArguments(node.args, node.keywords, accept);
+}
+void PythonValidator::checkClass(const ast::ClassDef& node,
+                                 cursiv::ValidationAcceptor& accept) const {
+  checkArguments(node.bases, node.keywords, accept);
 }
 void PythonValidator::checkExprStmt(const ast::ExprStmt& node,
                                     cursiv::ValidationAcceptor& accept) const {
@@ -314,7 +343,7 @@ void register_validation_checks(PythonCoreServices& services) {
       &V::checkParams, &V::checkStr, &V::checkStrings, &V::checkAssign,
       &V::checkAugAssign, &V::checkAnnAssign, &V::checkDel, &V::checkFor,
       &V::checkComprehension, &V::checkWithItem, &V::checkTry, &V::checkCall,
-      &V::checkExprStmt, &V::checkMatchValue, &V::checkMatchSequence,
+      &V::checkClass, &V::checkExprStmt, &V::checkMatchValue, &V::checkMatchSequence,
       &V::checkMatchCase>(*services.validator);
 }
 

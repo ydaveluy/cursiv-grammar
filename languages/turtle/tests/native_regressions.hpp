@@ -270,7 +270,7 @@ inline void run() {
         owned &= span.begin <= span.end && span.end <= source.size();
         if (const auto* x = as<ast::NumberLit>(&n)) owned &= captured(x->text);
         if (const auto* x = as<ast::PrefixedTerm>(&n))
-          owned &= captured(x->value);
+          owned &= captured(x->local);
         if (const auto* x = as<ast::BlankNode>(&n)) owned &= captured(x->label);
         if (const auto* x = as<ast::RdfLiteral>(&n)) owned &= captured(x->lang);
         language.language.astReflection->visitProperties(

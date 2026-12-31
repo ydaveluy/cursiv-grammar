@@ -1,6 +1,7 @@
 // The arden language: its grammar.
 #pragma once
 
+#include <chrono>
 #include <string>
 #include <string_view>
 
@@ -51,6 +52,36 @@ inline constexpr auto string_value = [](std::string_view text) -> std::string {
   return out;
 };
 
+// Only ISO dates and clock tokens reach this converter.
+inline constexpr auto time_value = [](std::string_view text) {
+  using Result = cursiv::ConversionResult<std::string_view>;
+  const auto pair = [](std::string_view s, std::size_t pos) {
+    return 10u * (s[pos] - '0') + (s[pos + 1] - '0');
+  };
+  auto clock = text;
+  if (text.size() >= 10 && text[4] == '-') {
+    const auto year = 100 * pair(text, 0) + pair(text, 2);
+    const std::chrono::year_month_day date{std::chrono::year(int(year)),
+                                           std::chrono::month(pair(text, 5)),
+                                           std::chrono::day(pair(text, 8))};
+    // Arden uses the zero date as the origin of date arithmetic.
+    if (!date.ok() && !text.starts_with("0000-00-00"))
+      return Result::err("Invalid calendar date.");
+    if (text.size() == 10) return Result::ok(text);
+    clock.remove_prefix(11);
+  }
+  const auto validHourMinute = [&](std::string_view s) {
+    return s.size() >= 5 && pair(s, 0) < 24 && pair(s, 3) < 60;
+  };
+  if (!validHourMinute(clock) ||
+      (clock.size() >= 8 && clock[5] == ':' && pair(clock, 6) >= 60))
+    return Result::err("Invalid time of day.");
+  const auto offset = clock.find_first_of("+-");
+  if (offset != clock.npos && !validHourMinute(clock.substr(offset + 1)))
+    return Result::err("Invalid time zone offset.");
+  return Result::ok(text);
+};
+
 inline constexpr auto unbrace = [](std::string_view t) {
   return t.substr(1, t.size() - 2);
 };
@@ -64,7 +95,7 @@ struct Arden : cursiv::GrammarSpec {
   struct THE : terminal<ikw<"the">> {};
 
   // ---- Basic lexical vocabulary ----
-  struct ID : terminal<!ikw<"the"> + cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9_">)> {};
+  struct ID : terminal<!ikw<"the"> + cr<"a-zA-Z"> + many(w)> {};
 
   static constexpr auto Exponent = cr<"eE"> + option(cr<"+-">) + some(d);
   struct NUMBER
@@ -79,17 +110,17 @@ struct Arden : cursiv::GrammarSpec {
   struct TERM : terminal<as<unquote>(lit<"'"> + many(cr<"^'">) + lit<"'">)> {};
 
   static constexpr auto Digit2 = d + d;
+  static constexpr auto date =
+      repeat<4>(d) + lit<"-"> + Digit2 + lit<"-"> + Digit2;
+  static constexpr auto hours = Digit2 + lit<":"> + Digit2;
+  static constexpr auto seconds =
+      lit<":"> + Digit2 + option(lit<"."> + some(d));
+  static constexpr auto zone = option(cr<"zZ"> | (cr<"+-"> + hours));
   struct TIME_OF_DAY
-      : terminal<Digit2 + lit<":"> + Digit2 +
-                 option(lit<":"> + Digit2 + option(lit<"."> + some(d))) +
-                 option(cr<"zZ"> | (cr<"+-"> + Digit2 + lit<":"> + Digit2))> {};
-  struct ISO_DATE
-      : terminal<Digit2 + Digit2 + lit<"-"> + Digit2 + lit<"-"> + Digit2> {};
+      : terminal<as<time_value>(hours + option(seconds) + zone)> {};
+  struct ISO_DATE : terminal<as<time_value>(date)> {};
   struct ISO_DATE_TIME
-      : terminal<Digit2 + Digit2 + lit<"-"> + Digit2 + lit<"-"> + Digit2 +
-                 cr<"tT"> + Digit2 + lit<":"> + Digit2 + lit<":"> + Digit2 +
-                 option(lit<"."> + some(d)) +
-                 option(cr<"zZ"> | (cr<"+-"> + Digit2 + lit<":"> + Digit2))> {};
+      : terminal<as<time_value>(date + cr<"tT"> + hours + seconds + zone)> {};
 
   // "title:" then free text then ";;" as one terminal: `through` closes on the
   // first `;;`, so free text may never itself contain that pair.
@@ -99,12 +130,12 @@ struct Arden : cursiv::GrammarSpec {
   struct MlmId : terminal<cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9_.-">)> {};
   struct TwoCharCode : terminal<cr<"a-z"> + cr<"a-z"> +
                                 option(lit<"_"> + cr<"A-Z"> + cr<"A-Z">)> {};
-  struct ValidationCode : terminal<ikw<"production"> | ikw<"research"> |
-                                   ikw<"testing"> | ikw<"expired">> {};
+  struct ValidationCode
+      : terminal<ikw<"production", "research", "testing", "expired">> {};
   // Glued compounds ("data-driven", "mlm-self"): each full spelling is its
   // own alternative so the word-boundary guard lands only at the true end.
-  struct TypeCode : terminal<ikw<"data-driven"> | ikw<"data_driven">> {};
-  struct MlmSelf : terminal<ikw<"mlm-self"> | ikw<"mlm_self">> {};
+  struct TypeCode : terminal<ikw<"data-driven", "data_driven">> {};
+  struct MlmSelf : terminal<ikw<"mlm-self", "mlm_self">> {};
 
   // The `{...}` of a data mapping: raw bytes, `\x` escapes one.
   struct DataMapping
@@ -113,34 +144,27 @@ struct Arden : cursiv::GrammarSpec {
 
   // ==== Vocabularies (one terminal per keyword-choice family) ====
 
-  struct OfReadFuncOp
-      : terminal<ikw<"average"> | ikw<"avg"> | ikw<"count"> | ikw<"exists"> |
-                 ikw<"exist"> | ikw<"sum"> | ikw<"median">> {};
+  struct OfReadFuncOp : terminal<ikw<"average", "avg", "count", "exists",
+                                     "exist", "sum", "median">> {};
   struct OfNoReadFuncOpSimple
-      : terminal<ikw<"slope"> | ikw<"stddev"> | ikw<"variance"> |
-                 ikw<"interval"> | ikw<"arccos"> | ikw<"arcsin"> |
-                 ikw<"arctan"> | ikw<"cosine"> | ikw<"cos"> | ikw<"sine"> |
-                 ikw<"sin"> | ikw<"tangent"> | ikw<"tan"> | ikw<"exp"> |
-                 ikw<"floor"> | ikw<"int"> | ikw<"round"> | ikw<"ceiling"> |
-                 ikw<"truncate"> | ikw<"log10"> | ikw<"log"> | ikw<"abs"> |
-                 ikw<"sqrt"> | ikw<"string"> | ikw<"reverse"> | ikw<"length"> |
-                 ikw<"clone"> | ikw<"applicability"> | ikw<"defuzzified">> {};
-  struct FromOfFuncOp
-      : terminal<ikw<"minimum"> | ikw<"max"> | ikw<"maximum"> | ikw<"min"> |
-                 ikw<"last"> | ikw<"first"> | ikw<"earliest"> | ikw<"latest">> {
-  };
+      : terminal<
+            ikw<"slope", "stddev", "variance", "interval", "arccos", "arcsin",
+                "arctan", "cosine", "cos", "sine", "sin", "tangent", "tan",
+                "exp", "floor", "int", "round", "ceiling", "truncate", "log10",
+                "log", "abs", "sqrt", "string", "reverse", "length", "clone",
+                "applicability", "defuzzified", "increase", "decrease">> {};
+  struct FromOfFuncOp : terminal<ikw<"minimum", "max", "maximum", "min", "last",
+                                     "first", "earliest", "latest">> {};
   struct IndexFromOfFuncOp
-      : terminal<ikw<"minimum"> | ikw<"max"> | ikw<"maximum"> | ikw<"min"> |
-                 ikw<"earliest"> | ikw<"latest">> {};
-  struct DurationOp
-      : terminal<ikw<"years"> | ikw<"year"> | ikw<"months"> | ikw<"month"> |
-                 ikw<"weeks"> | ikw<"week"> | ikw<"days"> | ikw<"day"> |
-                 ikw<"hours"> | ikw<"hour"> | ikw<"minutes"> | ikw<"minute"> |
-                 ikw<"seconds"> | ikw<"second">> {};
-  struct TimePart : terminal<ikw<"years"> | ikw<"year"> | ikw<"months"> |
-                             ikw<"month"> | ikw<"days"> | ikw<"day"> |
-                             ikw<"hours"> | ikw<"hour"> | ikw<"minutes"> |
-                             ikw<"minute"> | ikw<"seconds"> | ikw<"second">> {};
+      : terminal<
+            ikw<"minimum", "max", "maximum", "min", "earliest", "latest">> {};
+  struct DurationOp : terminal<ikw<"years", "year", "months", "month", "weeks",
+                                   "week", "days", "day", "hours", "hour",
+                                   "minutes", "minute", "seconds", "second">> {
+  };
+  struct TimePart
+      : terminal<ikw<"years", "year", "months", "month", "days", "day", "hours",
+                     "hour", "minutes", "minute", "seconds", "second">> {};
 
   static constexpr auto any_istrue_text = [] {
     return std::string_view("any istrue");
@@ -160,20 +184,19 @@ struct Arden : cursiv::GrammarSpec {
   static constexpr auto percent_increase_text = [] {
     return std::string_view("percent increase");
   };
-  struct PercentIncrease
-      : rule<as<percent_increase_text>(option(ikw<"percent"> | lit<"%">) +
-                                       ikw<"increase">)> {};
+  struct PercentIncrease : rule<as<percent_increase_text>(
+                               (ikw<"percent"> | lit<"%">)+ikw<"increase">)> {};
   static constexpr auto percent_decrease_text = [] {
     return std::string_view("percent decrease");
   };
-  struct PercentDecrease
-      : rule<as<percent_decrease_text>(option(ikw<"percent"> | lit<"%">) +
-                                       ikw<"decrease">)> {};
+  struct PercentDecrease : rule<as<percent_decrease_text>(
+                               (ikw<"percent"> | lit<"%">)+ikw<"decrease">)> {};
   static constexpr auto time_of_day_text = [] {
     return std::string_view("time of day");
   };
-  struct TimeOfDayFn : rule<as<time_of_day_text>(
-                           ikw<"time"> + option(ikw<"of"> + ikw<"day">))> {};
+  struct TimeOfDayFn
+      : rule<as<time_of_day_text>(ikw<"time"> + ikw<"of"> + ikw<"day">) |
+             ikw<"time">> {};
   static constexpr auto day_of_week_text = [] {
     return std::string_view("day of week");
   };
@@ -290,10 +313,8 @@ struct Arden : cursiv::GrammarSpec {
   static constexpr auto SimpleCompOp = ref<CmpLe> | ref<CmpGe> | ref<CmpNe> |
                                        ref<CmpEq> | ref<CmpLt> | ref<CmpGt>;
 
-  static constexpr auto OccurKw =
-      ikw<"occurred"> | ikw<"occurs"> | ikw<"occur">;
-  static constexpr auto IsKw =
-      ikw<"is"> | ikw<"are"> | ikw<"was"> | ikw<"were">;
+  static constexpr auto OccurKw = ikw<"occurred", "occurs", "occur">;
+  static constexpr auto IsKw = ikw<"is", "are", "was", "were">;
 
   // ==== Expression ladder ====
   //
@@ -305,75 +326,44 @@ struct Arden : cursiv::GrammarSpec {
   // precedence.
 
   struct ExprList;
-  struct ExprCommaList;
-  struct ExprMerge;
-  struct ExprSort;
-  struct ExprAddList;
-  struct ExprRemoveList;
-  struct ExprWhere;
-  struct ExprOrAnd;
-  struct ExprNot;
-  struct ExprComparison;
-  struct ExprConcat;
   struct ExprStringPrefix;
-  struct ExprLocalizedBare;
-  struct ExprNegation;
-  struct ExprAddSub;
-  struct ExprPower;
-  struct ExprAtTime;
-  struct ExprBefore;
-  struct ExprAgo;
-  struct ExprDurationMatches;
-  struct ExprFind;
   struct ExprFunction;
-  struct ExprFunctionCore;
-  struct ExprSeqto;
-  struct ExprCast;
-  struct ExprFactor;
-  struct ExprAtom;
-  struct IdentifierOrObjectRef;
-  struct ParenExpr;
   struct FuzzySetPhrase;
-  struct NewObjectExpr;
-  struct CallExpr;
 
   struct ParenExpr : rule<lit<"("> + (ref<ExprList> | ref<FuzzySetPhrase> |
                                       create<ast::ExprList>)+lit<")">> {};
 
   struct ExprAtom
-      : rule<create<ast::IdentExpr>(assign<&ast::IdentExpr::name>(ref<ID>))
+      : rule<assign<&ast::IdentExpr::name>(ref<ID>)
              //
              | assign<&ast::NumberLit::value>(ref<NUMBER>)
              //
              | (create<ast::NullLit> + ikw<"null">)
              //
-             | (create<ast::ItExpr> + (ikw<"it"> | ikw<"they">))
+             | (create<ast::ItExpr> + ikw<"it", "they">)
              //
              | assign<&ast::StringLit::value>(ref<STRING>)
              //
-             | create<ast::TimeLit>(assign<&ast::TimeLit::text>(
+             | assign<&ast::TimeLit::text>(
                    ikw<"now"> | ref<ISO_DATE_TIME> | ref<ISO_DATE> |
-                   ikw<"eventtime"> | ikw<"triggertime"> | ikw<"currenttime"> |
-                   ref<TIME_OF_DAY> | ikw<"today"> | ikw<"tomorrow"> |
-                   ikw<"sunday"> | ikw<"monday"> | ikw<"tuesday"> |
-                   ikw<"wednesday"> | ikw<"thursday"> | ikw<"friday"> |
-                   ikw<"saturday">))
+                   ikw<"eventtime", "triggertime", "currenttime"> |
+                   ref<TIME_OF_DAY> |
+                   ikw<"today", "tomorrow", "sunday", "monday", "tuesday",
+                       "wednesday", "thursday", "friday", "saturday">)
              //
-             | create<ast::BoolLit>(
-                   option(ikw<"truth"> + ikw<"value">) +
-                   (flag<&ast::BoolLit::value>(ikw<"true">) | ikw<"false">))
+             | (option(ikw<"truth"> + ikw<"value">) +
+                (flag<&ast::BoolLit::value>(ikw<"true">) | ikw<"false">))
              //
-             | create<ast::TruthValueLit>(
-                   ikw<"truth"> + ikw<"value"> +
-                   assign<&ast::TruthValueLit::value>(ref<NUMBER>))
+             | (ikw<"truth"> + ikw<"value"> +
+                assign<&ast::TruthValueLit::value>(ref<NUMBER>))
              //
              | ref<ParenExpr>> {};
 
   static constexpr auto PostfixOps =
-      many(nest<ast::IndexExpr, &ast::IndexExpr::base>(
+      many(nest<&ast::IndexExpr::base>(
                lit<"["> + assign<&ast::IndexExpr::index>(ref<ExprList>) +
                lit<"]">)  //
-           | nest<ast::FieldExpr, &ast::FieldExpr::base>(
+           | nest<&ast::FieldExpr::base>(
                  lit<"."> + assign<&ast::FieldExpr::field>(ref<ID>)));
 
   // Tight atom+postfix chain for argument slots that are not part of the
@@ -388,19 +378,16 @@ struct Arden : cursiv::GrammarSpec {
 
   // A4 group "... as number/time/string/truth value" -- tightest of all.
   struct ExprCast
-      : rule<create<ast::CastExpr>(
-                 assign<&ast::CastExpr::value>(ref<ExprAtom>) + ikw<"as"> +
-                 assign<&ast::CastExpr::asType>(ikw<"number"> | ikw<"time"> |
-                                                ikw<"string"> |
-                                                ref<TruthValueTypeOp>))
+      : rule<(assign<&ast::CastExpr::value>(ref<ExprAtom>) + ikw<"as"> +
+              assign<&ast::CastExpr::asType>(ikw<"number", "time", "string"> |
+                                             ref<TruthValueTypeOp>))
              //
              | ref<ExprAtom>> {};
 
   // A4 group "... seqto ...".
-  struct ExprSeqto : rule<create<ast::FuncApply>(
-                              assign<&ast::FuncApply::operand>(ref<ExprCast>) +
-                              assign<&ast::FuncApply::func>(ikw<"seqto">) +
-                              assign<&ast::FuncApply::from>(ref<ExprCast>))
+  struct ExprSeqto : rule<(assign<&ast::FuncApply::operand>(ref<ExprCast>) +
+                           assign<&ast::FuncApply::func>(ikw<"seqto">) +
+                           assign<&ast::FuncApply::from>(ref<ExprCast>))
                           //
                           | ref<ExprCast>> {};
 
@@ -417,116 +404,93 @@ struct Arden : cursiv::GrammarSpec {
   // the bare `first x` and `index minimum x` refuse a following `from`. A
   // `using` after the function is its own, not the enclosing sort's.
   struct ExprFunctionCore
-      : rule<create<ast::FuncApply>(
-                 assign<&ast::FuncApply::func>(OfNoReadFuncOp |
-                                               ref<OfReadFuncOp>) +
-                 option(ikw<"of">) +
-                 assign<&ast::FuncApply::operand>(ref<ExprFunction>))
-             //
-             | create<ast::FuncApply>(
-                   assign<&ast::FuncApply::func>(ref<FromOfFuncOp>) +
-                   ((assign<&ast::FuncApply::operand>(ref<ExprList>) +
-                     ikw<"from"> +
-                     assign<&ast::FuncApply::from>(ref<ExprFunction>)) |
-                    (ikw<"of"> +
-                     assign<&ast::FuncApply::operand>(ref<ExprFunction>)) |
-                    (assign<&ast::FuncApply::operand>(ref<ExprFunction>) +
-                     !ikw<"from">)) +
-                   ((ikw<"using"> +
-                     assign<&ast::FuncApply::extra>(ref<ExprFunction>)) |
-                    !ikw<"using">))
-             //
-             | create<ast::FuncApply>(
-                   assign<&ast::FuncApply::func>(ikw<"replace">) +
-                   assign<&ast::FuncApply::part>(ref<TimePart>) +
-                   option(ikw<"of">) +
-                   assign<&ast::FuncApply::operand>(ref<ExprList>) +
-                   ikw<"with"> + assign<&ast::FuncApply::extra>(ref<ExprList>))
-             //
-             | create<ast::FuncApply>(
-                   assign<&ast::FuncApply::func>(ikw<"extract">) +
-                   assign<&ast::FuncApply::part>(
-                       ref<TimePart> | ikw<"characters"> | ref<AttrNamesOp>) +
-                   option(ikw<"of">) +
-                   assign<&ast::FuncApply::operand>(ref<ExprFunction>))
-             //
-             |
-             create<ast::FuncApply>(
-                 assign<&ast::FuncApply::func>(ref<NearestOp>) +
-                 assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
-                 assign<&ast::FuncApply::from>(ref<ExprFunction>))
-             //
-             | create<ast::FuncApply>(
-                   flag<&ast::FuncApply::index>(ikw<"index">) +
-                   assign<&ast::FuncApply::func>(ref<IndexFromOfFuncOp>) +
-                   ((ikw<"of"> +
-                     assign<&ast::FuncApply::from>(ref<ExprFunction>)) |
-                    (assign<&ast::FuncApply::from>(ref<ExprFunction>) +
-                     !ikw<"from">)))
-             //
-             |
-             create<ast::FuncApply>(
-                 flag<&ast::FuncApply::index>(ikw<"index">) +
-                 assign<&ast::FuncApply::func>(ref<FromOfFuncOp>) +
-                 option(ikw<"of">) +
-                 assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
-                 assign<&ast::FuncApply::from>(ref<ExprFunction>))
-             //
-             |
-             create<ast::FuncApply>(
-                 assign<&ast::FuncApply::func>(ref<AtLeastOp> | ref<AtMostOp>) +
-                 assign<&ast::FuncApply::operand>(ref<ExprList>) +
-                 (ikw<"of"> | (option(flag<&ast::FuncApply::flag>(
-                                   ikw<"istrue"> | ikw<"aretrue">)) +
-                               ikw<"from">)) +
-                 assign<&ast::FuncApply::from>(ref<ExprFunction>))
-             //
-             |
-             create<ast::FuncApply>(
-                 flag<&ast::FuncApply::index>(ikw<"index">) +
-                 option(ikw<"of">) +
-                 assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
-                 assign<&ast::FuncApply::from>(ref<ExprFunction>))
-             //
-             |
-             create<ast::FuncApply>(
-                 flag<&ast::FuncApply::index>(ikw<"index">) +
-                 assign<&ast::FuncApply::func>(ref<NearestOp>) +
-                 assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
-                 assign<&ast::FuncApply::from>(ref<ExprFunction>))
-             //
-             |
-             create<ast::FuncApply>(
-                 assign<&ast::FuncApply::func>(ikw<"attribute">) +
-                 assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
-                 assign<&ast::FuncApply::from>(ref<ExprFunction>))
-             //
-             |
-             create<ast::FuncApply>(
-                 assign<&ast::FuncApply::func>(ikw<"sublist">) +
-                 assign<&ast::FuncApply::operand>(ref<ExprList>) +
-                 ikw<"elements"> +
-                 option(ikw<"starting"> + ikw<"at"> +
-                        assign<&ast::FuncApply::extra>(ref<ExprList>)) +
-                 ikw<"from"> + assign<&ast::FuncApply::from>(ref<ExprFunction>))
-             //
-             | ref<ExprSeqto>> {};
+      : rule<
+            (assign<&ast::FuncApply::func>(OfNoReadFuncOp | ref<OfReadFuncOp>) +
+             option(ikw<"of">) +
+             assign<&ast::FuncApply::operand>(ref<ExprFunction>))
+            //
+            | (assign<&ast::FuncApply::func>(ref<FromOfFuncOp>) +
+               ((assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
+                 assign<&ast::FuncApply::from>(ref<ExprFunction>)) |
+                (ikw<"of"> +
+                 assign<&ast::FuncApply::operand>(ref<ExprFunction>)) |
+                (assign<&ast::FuncApply::operand>(ref<ExprFunction>) +
+                 !ikw<"from">)) +
+               ((ikw<"using"> +
+                 assign<&ast::FuncApply::extra>(ref<ExprFunction>)) |
+                !ikw<"using">))
+            //
+            |
+            (assign<&ast::FuncApply::func>(ikw<"replace">) +
+             assign<&ast::FuncApply::part>(ref<TimePart>) + option(ikw<"of">) +
+             assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"with"> +
+             assign<&ast::FuncApply::extra>(ref<ExprList>))
+            //
+            | (assign<&ast::FuncApply::func>(ikw<"extract">) +
+               assign<&ast::FuncApply::part>(ref<TimePart> | ikw<"characters"> |
+                                             ref<AttrNamesOp>) +
+               option(ikw<"of">) +
+               assign<&ast::FuncApply::operand>(ref<ExprFunction>))
+            //
+            | (assign<&ast::FuncApply::func>(ref<NearestOp>) +
+               assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
+               assign<&ast::FuncApply::from>(ref<ExprFunction>))
+            //
+            | (flag<&ast::FuncApply::index>(ikw<"index">) +
+               assign<&ast::FuncApply::func>(ref<IndexFromOfFuncOp>) +
+               ((ikw<"of"> + assign<&ast::FuncApply::from>(ref<ExprFunction>)) |
+                (assign<&ast::FuncApply::from>(ref<ExprFunction>) +
+                 !ikw<"from">)))
+            //
+            | (flag<&ast::FuncApply::index>(ikw<"index">) +
+               assign<&ast::FuncApply::func>(ref<FromOfFuncOp>) +
+               option(ikw<"of">) +
+               assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
+               assign<&ast::FuncApply::from>(ref<ExprFunction>))
+            //
+            | (assign<&ast::FuncApply::func>(ref<AtLeastOp> | ref<AtMostOp>) +
+               assign<&ast::FuncApply::operand>(ref<ExprList>) +
+               (ikw<"of"> |
+                (option(flag<&ast::FuncApply::flag>(ikw<"istrue", "aretrue">)) +
+                 ikw<"from">)) +
+               assign<&ast::FuncApply::from>(ref<ExprFunction>))
+            //
+            | (flag<&ast::FuncApply::index>(ikw<"index">) + option(ikw<"of">) +
+               assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
+               assign<&ast::FuncApply::from>(ref<ExprFunction>))
+            //
+            | (flag<&ast::FuncApply::index>(ikw<"index">) +
+               assign<&ast::FuncApply::func>(ref<NearestOp>) +
+               assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
+               assign<&ast::FuncApply::from>(ref<ExprFunction>))
+            //
+            | (assign<&ast::FuncApply::func>(ikw<"attribute">) +
+               assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"from"> +
+               assign<&ast::FuncApply::from>(ref<ExprFunction>))
+            //
+            |
+            (assign<&ast::FuncApply::func>(ikw<"sublist">) +
+             assign<&ast::FuncApply::operand>(ref<ExprList>) + ikw<"elements"> +
+             option(ikw<"starting"> + ikw<"at"> +
+                    assign<&ast::FuncApply::extra>(ref<ExprList>)) +
+             ikw<"from"> + assign<&ast::FuncApply::from>(ref<ExprFunction>))
+            //
+            | ref<ExprSeqto>> {};
 
   struct ExprFunction
       : rule<ref<ExprFunctionCore> +
-             many(nest<ast::FieldExpr, &ast::FieldExpr::base>(
+             many(nest<&ast::FieldExpr::base>(
                  lit<"."> + assign<&ast::FieldExpr::field>(ref<ID>)))> {};
 
   // A4 group "find … [in] … [starting at …]".
   struct ExprFind
-      : rule<create<ast::FindInString>(
-                 ikw<"find"> +
-                 assign<&ast::FindInString::needle>(ref<ExprStringPrefix>) +
-                 option(ikw<"in">) + ikw<"string"> +
-                 assign<&ast::FindInString::haystack>(ref<ExprStringPrefix>) +
-                 option(ikw<"starting"> + ikw<"at"> +
-                        assign<&ast::FindInString::startingAt>(
-                            ref<ExprStringPrefix>)))
+      : rule<(ikw<"find"> +
+              assign<&ast::FindInString::needle>(ref<ExprStringPrefix>) +
+              option(ikw<"in">) + ikw<"string"> +
+              assign<&ast::FindInString::haystack>(ref<ExprStringPrefix>) +
+              option(ikw<"starting"> + ikw<"at"> +
+                     assign<&ast::FindInString::startingAt>(
+                         ref<ExprStringPrefix>)))
              //
              | ref<ExprFunction>> {};
 
@@ -536,17 +500,17 @@ struct Arden : cursiv::GrammarSpec {
   // pattern keeps its wider string-expression argument, while an `ago`
   // continuation must be followed by another match (never `x ago ago`).
   static constexpr auto MatchesPatternSuffix =
-      nest<ast::MatchesPattern, &ast::MatchesPattern::value>(
+      nest<&ast::MatchesPattern::value>(
           ikw<"matches"> + ikw<"pattern"> +
           assign<&ast::MatchesPattern::pattern>(ref<ExprStringPrefix>));
   static constexpr auto AgoMatchesPatternSuffix =
-      nest<ast::FuncApply, &ast::FuncApply::operand>(
+      nest<&ast::FuncApply::operand>(
           assign<&ast::FuncApply::func>(ikw<"ago">)) +
       MatchesPatternSuffix;
 
   struct ExprDurationMatches
       : rule<(ref<ExprFind> +
-              option(nest<ast::FuncApply, &ast::FuncApply::operand>(
+              option(nest<&ast::FuncApply::operand>(
                   assign<&ast::FuncApply::func>(ref<DurationOp>))) +
               option(MatchesPatternSuffix) + many(AgoMatchesPatternSuffix))
              //
@@ -557,29 +521,25 @@ struct Arden : cursiv::GrammarSpec {
 
   // A4 group "... ago".
   struct ExprAgo
-      : rule<create<ast::FuncApply>(
-                 assign<&ast::FuncApply::operand>(ref<ExprDurationMatches>) +
-                 assign<&ast::FuncApply::func>(ikw<"ago">))
+      : rule<ref<ExprDurationMatches>
              //
-             | ref<ExprDurationMatches>> {};
+             | (assign<&ast::FuncApply::operand>(ref<ExprDurationMatches>) +
+                assign<&ast::FuncApply::func>(ikw<"ago">))> {};
 
   // A4 group "... before ... / ... after ... º from ...".
   struct ExprBefore
       : infix<ExprAgo, ast::BinaryComparison,
               nonassoc(ref<BeforeRelOp> | ref<AfterRelOp> | ref<FromRelOp>)> {};
 
-  struct ExprAtTime
-      : rule<create<ast::FuncApply>(
-                 assign<&ast::FuncApply::operand>(ref<ExprBefore>) +
-                 assign<&ast::FuncApply::func>(ikw<"attime">) +
-                 assign<&ast::FuncApply::from>(ref<ExprAtTime>))
-             //
-             | ref<ExprBefore>> {};
+  struct ExprAtTime : rule<(assign<&ast::FuncApply::operand>(ref<ExprBefore>) +
+                            assign<&ast::FuncApply::func>(ikw<"attime">) +
+                            assign<&ast::FuncApply::from>(ref<ExprAtTime>))
+                           //
+                           | ref<ExprBefore>> {};
 
-  struct ExprPower : rule<create<ast::BinaryExpr>(
-                              assign<&ast::BinaryExpr::left>(ref<ExprAtTime>) +
-                              assign<&ast::BinaryExpr::op>(ref<POWER_OP>) +
-                              assign<&ast::BinaryExpr::right>(ref<ExprAtTime>))
+  struct ExprPower : rule<(assign<&ast::BinaryExpr::left>(ref<ExprAtTime>) +
+                           assign<&ast::BinaryExpr::op>(ref<POWER_OP>) +
+                           assign<&ast::BinaryExpr::right>(ref<ExprAtTime>))
                           //
                           | ref<ExprAtTime>> {};
 
@@ -598,17 +558,14 @@ struct Arden : cursiv::GrammarSpec {
   // reads `-(a+b)`, matching HL7's own errata ("... has higher precedence
   // than unary minus" for seqto, int, ceiling, truncate, round).
   struct ExprNegation
-      : rule<create<ast::FuncApply>(
-                 assign<&ast::FuncApply::func>(lit<"+"> | lit<"-">) +
-                 assign<&ast::FuncApply::operand>(ref<ExprAddSub>))
+      : rule<(assign<&ast::FuncApply::func>(lit<"+"> | lit<"-">) +
+              assign<&ast::FuncApply::operand>(ref<ExprAddSub>))
              //
              | ref<ExprAddSub>> {};
 
   // A4 group "localized ...": the bare form, with no `by`.
   struct ExprLocalizedBare
-      : rule<create<ast::LocalizedExpr>(
-                 ikw<"localized"> +
-                 assign<&ast::LocalizedExpr::term>(ref<TERM>))
+      : rule<(ikw<"localized"> + assign<&ast::LocalizedExpr::term>(ref<TERM>))
              //
              | ref<ExprNegation>> {};
 
@@ -659,78 +616,64 @@ struct Arden : cursiv::GrammarSpec {
   // to their own, tighter A4 groups above.
   struct ExprComparison
       : rule<
-            create<ast::TypeCheckExpr>(
-                assign<&ast::TypeCheckExpr::operand>(ref<ExprConcat>) + IsKw +
-                option(flag<&ast::TypeCheckExpr::negated>(ikw<"not">)) +
-                assign<&ast::TypeCheckExpr::check>(TypeCheckOp))
-            //
-            | create<ast::TypeNameCheckExpr>(
-                  assign<&ast::TypeNameCheckExpr::operand>(ref<ExprConcat>) +
-                  IsKw +
-                  option(flag<&ast::TypeNameCheckExpr::negated>(ikw<"not">)) +
-                  assign<&ast::TypeNameCheckExpr::typeName>(ref<ID>))
-            //
-            | create<ast::BinaryComparison>(
-                  assign<&ast::BinaryComparison::left>(ref<ExprConcat>) + IsKw +
-                  option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
-                  assign<&ast::BinaryComparison::op>(BinaryCompOp) +
-                  assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
-            //
-            // `x is equal y`, distinct from `x occur equal y` below.
-            | create<ast::BinaryComparison>(
-                  assign<&ast::BinaryComparison::left>(ref<ExprConcat>) + IsKw +
-                  option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
-                  assign<&ast::BinaryComparison::op>(OccurBinaryOp) +
-                  assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
+            (assign<&ast::TypeCheckExpr::operand>(ref<ExprConcat>) + IsKw +
+             option(flag<&ast::TypeCheckExpr::negated>(ikw<"not">)) +
+             assign<&ast::TypeCheckExpr::check>(TypeCheckOp))
             //
             |
-            create<ast::RangeComparison>(
-                assign<&ast::RangeComparison::subject>(ref<ExprConcat>) + IsKw +
-                option(flag<&ast::RangeComparison::negated>(ikw<"not">)) +
-                ikw<"within"> +
-                assign<&ast::RangeComparison::lo>(ref<ExprConcat>) +
-                assign<&ast::RangeComparison::edge>(RangeEdgeOp) +
-                assign<&ast::RangeComparison::hi>(ref<ExprConcat>))
+            (assign<&ast::TypeNameCheckExpr::operand>(ref<ExprConcat>) + IsKw +
+             option(flag<&ast::TypeNameCheckExpr::negated>(ikw<"not">)) +
+             assign<&ast::TypeNameCheckExpr::typeName>(ref<ID>))
             //
-            | create<ast::BinaryComparison>(
-                  assign<&ast::BinaryComparison::left>(ref<ExprConcat>) +
-                  option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
-                  assign<&ast::BinaryComparison::op>(ref<CoIn>) +
-                  assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
+            | (assign<&ast::BinaryComparison::left>(ref<ExprConcat>) + IsKw +
+               option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
+               assign<&ast::BinaryComparison::op>(BinaryCompOp) +
+               assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
             //
-            | create<ast::RangeComparison>(
-                  assign<&ast::RangeComparison::subject>(ref<ExprConcat>) +
-                  flag<&ast::RangeComparison::occurs>(OccurKw) +
-                  option(flag<&ast::RangeComparison::negated>(ikw<"not">)) +
-                  ikw<"within"> +
-                  assign<&ast::RangeComparison::lo>(ref<ExprConcat>) +
-                  assign<&ast::RangeComparison::edge>(RangeEdgeOp) +
-                  assign<&ast::RangeComparison::hi>(ref<ExprConcat>))
+            // `x is equal y`, distinct from `x occur equal y` below.
+            | (assign<&ast::BinaryComparison::left>(ref<ExprConcat>) + IsKw +
+               option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
+               assign<&ast::BinaryComparison::op>(OccurBinaryOp) +
+               assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
             //
-            | create<ast::BinaryComparison>(
-                  assign<&ast::BinaryComparison::left>(ref<ExprConcat>) +
-                  OccurKw +
-                  option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
-                  assign<&ast::BinaryComparison::op>(OccurBinaryOp) +
-                  assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
+            | (assign<&ast::RangeComparison::subject>(ref<ExprConcat>) + IsKw +
+               option(flag<&ast::RangeComparison::negated>(ikw<"not">)) +
+               ikw<"within"> +
+               assign<&ast::RangeComparison::lo>(ref<ExprConcat>) +
+               assign<&ast::RangeComparison::edge>(RangeEdgeOp) +
+               assign<&ast::RangeComparison::hi>(ref<ExprConcat>))
             //
-            | create<ast::BinaryComparison>(
-                  assign<&ast::BinaryComparison::left>(ref<ExprConcat>) +
-                  OccurKw +
-                  option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
-                  assign<&ast::BinaryComparison::op>(ref<OccAt>) +
-                  assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
+            | (assign<&ast::BinaryComparison::left>(ref<ExprConcat>) +
+               option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
+               assign<&ast::BinaryComparison::op>(ref<CoIn>) +
+               assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
             //
-            | create<ast::BinaryComparison>(
-                  assign<&ast::BinaryComparison::left>(ref<ExprConcat>) +
-                  assign<&ast::BinaryComparison::op>(SimpleCompOp) +
-                  assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
+            | (assign<&ast::RangeComparison::subject>(ref<ExprConcat>) +
+               flag<&ast::RangeComparison::occurs>(OccurKw) +
+               option(flag<&ast::RangeComparison::negated>(ikw<"not">)) +
+               ikw<"within"> +
+               assign<&ast::RangeComparison::lo>(ref<ExprConcat>) +
+               assign<&ast::RangeComparison::edge>(RangeEdgeOp) +
+               assign<&ast::RangeComparison::hi>(ref<ExprConcat>))
+            //
+            | (assign<&ast::BinaryComparison::left>(ref<ExprConcat>) + OccurKw +
+               option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
+               assign<&ast::BinaryComparison::op>(OccurBinaryOp) +
+               assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
+            //
+            | (assign<&ast::BinaryComparison::left>(ref<ExprConcat>) + OccurKw +
+               option(flag<&ast::BinaryComparison::negated>(ikw<"not">)) +
+               assign<&ast::BinaryComparison::op>(ref<OccAt>) +
+               assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
+            //
+            | (assign<&ast::BinaryComparison::left>(ref<ExprConcat>) +
+               assign<&ast::BinaryComparison::op>(SimpleCompOp) +
+               assign<&ast::BinaryComparison::right>(ref<ExprConcat>))
             //
             | ref<ExprConcat>> {};
 
   struct ExprNot
-      : rule<create<ast::UnaryNot>(ikw<"not"> + assign<&ast::UnaryNot::operand>(
-                                                    ref<ExprComparison>))
+      : rule<(ikw<"not"> + assign<&ast::UnaryNot::operand>(ref<ExprComparison>))
              //
              | ref<ExprComparison>> {};
 
@@ -742,56 +685,49 @@ struct Arden : cursiv::GrammarSpec {
   struct ExprOrAnd : infix<ExprNot, ast::BinaryExpr,
                            levels(left(ref<AND_OP>), left(ref<OR_OP>))> {};
 
-  struct ExprWhere : rule<create<ast::FuncApply>(
-                              assign<&ast::FuncApply::operand>(ref<ExprOrAnd>) +
-                              assign<&ast::FuncApply::func>(ikw<"where">) +
-                              assign<&ast::FuncApply::extra>(ref<ExprOrAnd>))
+  struct ExprWhere : rule<(assign<&ast::FuncApply::operand>(ref<ExprOrAnd>) +
+                           assign<&ast::FuncApply::func>(ikw<"where">) +
+                           assign<&ast::FuncApply::extra>(ref<ExprOrAnd>))
                           //
                           | ref<ExprOrAnd>> {};
 
   struct ExprRemoveList
-      : rule<create<ast::FuncApply>(
-                 assign<&ast::FuncApply::func>(ikw<"remove">) +
-                 assign<&ast::FuncApply::operand>(ref<ExprWhere>) +
-                 ikw<"from"> + assign<&ast::FuncApply::from>(ref<ExprWhere>))
+      : rule<(assign<&ast::FuncApply::func>(ikw<"remove">) +
+              assign<&ast::FuncApply::operand>(ref<ExprWhere>) + ikw<"from"> +
+              assign<&ast::FuncApply::from>(ref<ExprWhere>))
              //
              | ref<ExprWhere>> {};
 
   struct ExprAddList
-      : rule<create<ast::FuncApply>(
-                 option(ikw<"add">) +
-                 assign<&ast::FuncApply::operand>(ref<ExprRemoveList>) +
-                 assign<&ast::FuncApply::func>(ikw<"to">) +
-                 assign<&ast::FuncApply::from>(ref<ExprRemoveList>) +
-                 option(ikw<"at"> +
-                        assign<&ast::FuncApply::extra>(ref<ExprRemoveList>)))
+      : rule<(option(ikw<"add">) +
+              assign<&ast::FuncApply::operand>(ref<ExprRemoveList>) +
+              assign<&ast::FuncApply::func>(ikw<"to">) +
+              assign<&ast::FuncApply::from>(ref<ExprRemoveList>) +
+              option(ikw<"at"> +
+                     assign<&ast::FuncApply::extra>(ref<ExprRemoveList>)))
              //
              | ref<ExprRemoveList>> {};
 
-  struct ExprSort
-      : rule<create<ast::FuncApply>(
-                 assign<&ast::FuncApply::func>(ikw<"sort">) +
-                 option(assign<&ast::FuncApply::part>(
-                     ikw<"data"> | ikw<"time"> | ikw<"applicability">)) +
-                 assign<&ast::FuncApply::operand>(ref<ExprAddList>) +
-                 option(ikw<"using"> +
-                        assign<&ast::FuncApply::extra>(ref<ExprFunction>)))
-             //
-             | create<ast::FuncApply>(
-                   assign<&ast::FuncApply::operand>(ref<ExprAddList>) +
-                   assign<&ast::FuncApply::func>(ikw<"using">) +
-                   assign<&ast::FuncApply::extra>(ref<ExprFunction>))
-             //
-             | ref<ExprAddList>> {};
+  struct ExprSort : rule<(assign<&ast::FuncApply::func>(ikw<"sort">) +
+                          option(assign<&ast::FuncApply::part>(
+                              ikw<"data", "time", "applicability">)) +
+                          assign<&ast::FuncApply::operand>(ref<ExprAddList>) +
+                          option(ikw<"using"> + assign<&ast::FuncApply::extra>(
+                                                    ref<ExprFunction>)))
+                         //
+                         | (assign<&ast::FuncApply::operand>(ref<ExprAddList>) +
+                            assign<&ast::FuncApply::func>(ikw<"using">) +
+                            assign<&ast::FuncApply::extra>(ref<ExprFunction>))
+                         //
+                         | ref<ExprAddList>> {};
 
   struct MERGE_OP : terminal<as<ast::BinOp::merge>(ikw<"merge">)> {};
 
   struct ExprMerge : infix<ExprSort, ast::BinaryExpr, left(ref<MERGE_OP>)> {};
 
   struct ExprCommaList
-      : rule<create<ast::ExprList>(
-            option(lit<",">) + append<&ast::ExprList::items>(ref<ExprMerge>) +
-            many(lit<","> + append<&ast::ExprList::items>(ref<ExprMerge>)))> {};
+      : rule<some(append<&ast::ExprList::items>(ref<ExprMerge>), lit<",">,
+                  leading)> {};
 
   // A4 group "... [...]": looser than merge/sort/where -- `a where b[1]`
   // reads `(a where b)[1]`, not `a where (b[1])`. A trailing `.field` after
@@ -800,11 +736,11 @@ struct Arden : cursiv::GrammarSpec {
   // resolves inside the tight function cluster above, never here.
   struct ExprList
       : rule<ref<ExprCommaList> +
-             many(nest<ast::IndexExpr, &ast::IndexExpr::base>(
+             many(nest<&ast::IndexExpr::base>(
                       lit<"["> +
                       assign<&ast::IndexExpr::index>(ref<ExprCommaList>) +
                       lit<"]">) +
-                  many(nest<ast::FieldExpr, &ast::FieldExpr::base>(
+                  many(nest<&ast::FieldExpr::base>(
                       lit<"."> + assign<&ast::FieldExpr::field>(ref<ID>))))> {};
 
   // ==== Object / call / fuzzy-set phrases ====
@@ -816,25 +752,23 @@ struct Arden : cursiv::GrammarSpec {
              assign<&ast::ObjectInitElement::value>(ref<ExprList>)> {};
 
   struct NewObjectExpr
-      : rule<create<ast::NewObjectExpr>(
-            ikw<"new"> + assign<&ast::NewObjectExpr::typeName>(ref<ID>) +
-            option(ikw<"with"> +
-                   ((lit<"["> +
-                     some(append<&ast::NewObjectExpr::fields>(
-                              ref<ObjectInitElement>),
-                          lit<",">) +
-                     lit<"]">) |
-                    (assign<&ast::NewObjectExpr::args>(ref<ExprList>) +
-                     option(ikw<"with"> + lit<"["> +
-                            some(append<&ast::NewObjectExpr::fields>(
-                                     ref<ObjectInitElement>),
-                                 lit<",">) +
-                            lit<"]">)))))> {};
+      : rule<ikw<"new"> + assign<&ast::NewObjectExpr::typeName>(ref<ID>) +
+             option(ikw<"with"> +
+                    ((lit<"["> +
+                      some(append<&ast::NewObjectExpr::fields>(
+                               ref<ObjectInitElement>),
+                           lit<",">) +
+                      lit<"]">) |
+                     (assign<&ast::NewObjectExpr::args>(ref<ExprList>) +
+                      option(ikw<"with"> + lit<"["> +
+                             some(append<&ast::NewObjectExpr::fields>(
+                                      ref<ObjectInitElement>),
+                                  lit<",">) +
+                             lit<"]">))))> {};
 
-  struct CallExpr : rule<create<ast::CallExpr>(
-                        ikw<"call"> + assign<&ast::CallExpr::name>(ref<ID>) +
-                        option(ikw<"with"> +
-                               assign<&ast::CallExpr::args>(ref<ExprList>)))> {
+  struct CallExpr : rule<ikw<"call"> + assign<&ast::CallExpr::name>(ref<ID>) +
+                         option(ikw<"with"> +
+                                assign<&ast::CallExpr::args>(ref<ExprList>))> {
   };
 
   struct FuzzySetPoint
@@ -843,68 +777,58 @@ struct Arden : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct FuzzySetPhrase
-      : rule<create<ast::FuzzySetLit>(
-                 ikw<"fuzzy"> + ikw<"set"> +
-                 some(append<&ast::FuzzySetLit::points>(ref<FuzzySetPoint>),
-                      lit<",">))
+      : rule<(ikw<"fuzzy"> + ikw<"set"> +
+              some(append<&ast::FuzzySetLit::points>(ref<FuzzySetPoint>),
+                   lit<",">))
              //
-             | create<ast::FuzzifiedExpr>(
-                   assign<&ast::FuzzifiedExpr::value>(ref<ExprNegation>) +
-                   ikw<"fuzzified"> + ikw<"by"> +
-                   assign<&ast::FuzzifiedExpr::width>(ref<ExprNegation>))> {};
+             | (assign<&ast::FuzzifiedExpr::value>(ref<ExprNegation>) +
+                ikw<"fuzzified"> + ikw<"by"> +
+                assign<&ast::FuzzifiedExpr::width>(ref<ExprNegation>))> {};
 
   // ==== data-slot read / mapping / object / FHIR forms ====
 
   struct ReadExpr
-      : rule<create<ast::ReadExpr>(
-            ikw<"read"> +
-            option(ikw<"as"> + assign<&ast::ReadExpr::resultName>(ref<ID>)) +
-            ((option(assign<&ast::ReadExpr::aggregator>(ref<OfReadFuncOp>) +
-                     option(ikw<"of">)) +
-              assign<&ast::ReadExpr::mapping>(ref<DataMapping>) +
-              option(ikw<"where"> +
-                     assign<&ast::ReadExpr::where>(ref<ExprOrAnd>))) |
-             (assign<&ast::ReadExpr::aggregator>(ref<FromOfFuncOp>) +
-              option(ikw<"of">) +
-              assign<&ast::ReadExpr::mapping>(ref<DataMapping>) +
-              option(ikw<"where"> +
-                     assign<&ast::ReadExpr::where>(ref<ExprOrAnd>))) |
-             (assign<&ast::ReadExpr::aggregator>(ref<FromOfFuncOp>) +
-              assign<&ast::ReadExpr::count>(ref<ExprFactor>) + ikw<"from"> +
-              assign<&ast::ReadExpr::mapping>(ref<DataMapping>) +
-              option(ikw<"where"> +
-                     assign<&ast::ReadExpr::where>(ref<ExprOrAnd>)))))> {};
+      : rule<ikw<"read"> +
+             option(ikw<"as"> + assign<&ast::ReadExpr::resultName>(ref<ID>)) +
+             ((option(assign<&ast::ReadExpr::aggregator>(ref<OfReadFuncOp>) +
+                      option(ikw<"of">)) +
+               assign<&ast::ReadExpr::mapping>(ref<DataMapping>) +
+               option(ikw<"where"> +
+                      assign<&ast::ReadExpr::where>(ref<ExprOrAnd>))) |
+              (assign<&ast::ReadExpr::aggregator>(ref<FromOfFuncOp>) +
+               option(ikw<"of">) +
+               assign<&ast::ReadExpr::mapping>(ref<DataMapping>) +
+               option(ikw<"where"> +
+                      assign<&ast::ReadExpr::where>(ref<ExprOrAnd>))) |
+              (assign<&ast::ReadExpr::aggregator>(ref<FromOfFuncOp>) +
+               assign<&ast::ReadExpr::count>(ref<ExprFactor>) + ikw<"from"> +
+               assign<&ast::ReadExpr::mapping>(ref<DataMapping>) +
+               option(ikw<"where"> +
+                      assign<&ast::ReadExpr::where>(ref<ExprOrAnd>))))> {};
 
   struct MlmRefExpr
-      : rule<create<ast::MlmRefExpr>(
-            ikw<"mlm"> +
-            ((assign<&ast::MlmRefExpr::name>(ref<TERM>) +
-              option(ikw<"from"> + ikw<"institution"> +
-                     assign<&ast::MlmRefExpr::institution>(ref<STRING>))) |
-             flag<&ast::MlmRefExpr::self>(ref<MlmSelf>)))> {};
+      : rule<ikw<"mlm"> +
+             ((assign<&ast::MlmRefExpr::name>(ref<TERM>) +
+               option(ikw<"from"> + ikw<"institution"> +
+                      assign<&ast::MlmRefExpr::institution>(ref<STRING>))) |
+              flag<&ast::MlmRefExpr::self>(ref<MlmSelf>))> {};
 
   struct MappingExpr
-      : rule<create<ast::MappingExpr>(
-                 assign<&ast::MappingExpr::kind>(ikw<"interface"> |
-                                                 ikw<"event"> | ikw<"message"> |
-                                                 ikw<"destination">) +
-                 assign<&ast::MappingExpr::mapping>(ref<DataMapping>))
+      : rule<(assign<&ast::MappingExpr::kind>(
+                  ikw<"interface", "event", "message", "destination">) +
+              assign<&ast::MappingExpr::mapping>(ref<DataMapping>))
              //
-             | create<ast::MappingExpr>(
-                   assign<&ast::MappingExpr::kind>(ikw<"message"> |
-                                                   ikw<"destination">) +
-                   ikw<"as"> + assign<&ast::MappingExpr::resultName>(ref<ID>) +
-                   option(
-                       assign<&ast::MappingExpr::mapping>(ref<DataMapping>)))> {
+             | (assign<&ast::MappingExpr::kind>(ikw<"message", "destination">) +
+                ikw<"as"> + assign<&ast::MappingExpr::resultName>(ref<ID>) +
+                option(assign<&ast::MappingExpr::mapping>(ref<DataMapping>)))> {
   };
 
   struct ObjectDef
-      : rule<create<ast::ObjectDefExpr>(
-            (flag<&ast::ObjectDefExpr::linguistic>(ikw<"linguistic"> +
-                                                   ikw<"variable">) |
-             ikw<"object">)+lit<"["> +
-            some(append<&ast::ObjectDefExpr::fields>(ref<ID>), lit<",">) +
-            lit<"]">)> {};
+      : rule<(flag<&ast::ObjectDefExpr::linguistic>(ikw<"linguistic"> +
+                                                    ikw<"variable">) |
+              ikw<"object">)+lit<"["> +
+             some(append<&ast::ObjectDefExpr::fields>(ref<ID>), lit<",">) +
+             lit<"]">> {};
 
   struct FhirObjectRef
       : rule<assign<&ast::FhirObjectRef::name>(ref<ID>) +
@@ -926,18 +850,15 @@ struct Arden : cursiv::GrammarSpec {
        assign<&ast::FhirAccessExpr::op>(ref<FhirEqualOp>));
 
   struct FhirAccessExpr
-      : rule<create<ast::FhirAccessExpr>(
-                 flag<&ast::FhirAccessExpr::isFind>(ikw<"find">) +
-                 assign<&ast::FhirAccessExpr::value>(ref<ExprFactor>) +
-                 ikw<"in"> + ikw<"it"> +
-                 some(lit<"."> + append<&ast::FhirAccessExpr::path>(ref<ID>)))
+      : rule<(flag<&ast::FhirAccessExpr::isFind>(ikw<"find">) +
+              assign<&ast::FhirAccessExpr::value>(ref<ExprFactor>) + ikw<"in"> +
+              ikw<"it"> +
+              some(lit<"."> + append<&ast::FhirAccessExpr::path>(ref<ID>)))
              //
-             |
-             create<ast::FhirAccessExpr>(
-                 ikw<"it"> +
-                 some(lit<"."> + append<&ast::FhirAccessExpr::path>(ref<ID>)) +
-                 FhirCompOp +
-                 assign<&ast::FhirAccessExpr::value>(ref<ExprFactor>))> {};
+             | (ikw<"it"> +
+                some(lit<"."> + append<&ast::FhirAccessExpr::path>(ref<ID>)) +
+                FhirCompOp +
+                assign<&ast::FhirAccessExpr::value>(ref<ExprFactor>))> {};
 
   static constexpr auto DataIdentAssignValue =
       ref<ReadExpr> | ref<MlmRefExpr> | ref<MappingExpr> |
@@ -975,14 +896,11 @@ struct Arden : cursiv::GrammarSpec {
   // Assigning to a name, a time or an applicability all take the same value
   // shapes, and data and logic statements agree on them.
   static constexpr auto DataLogicAssign =
-      create<ast::AssignStmt>(IdentTarget +
-                              assign<&ast::AssignStmt::value>(
-                                  ref<ExprList> | ref<NewObjectExpr> |
-                                  ref<CallExpr> | ref<FuzzySetPhrase>)) |
-      create<ast::AssignStmt>(TimeTarget +
-                              assign<&ast::AssignStmt::value>(ref<ExprList>)) |
-      create<ast::AssignStmt>(ApplicabilityTarget +
-                              assign<&ast::AssignStmt::value>(ref<ExprList>));
+      (IdentTarget +
+       assign<&ast::AssignStmt::value>(ref<ExprList> | ref<NewObjectExpr> |
+                                       ref<CallExpr> | ref<FuzzySetPhrase>)) |
+      (TimeTarget + assign<&ast::AssignStmt::value>(ref<ExprList>)) |
+      (ApplicabilityTarget + assign<&ast::AssignStmt::value>(ref<ExprList>));
 
   static constexpr auto DestructureTarget =
       (lit<"("> +
@@ -997,76 +915,76 @@ struct Arden : cursiv::GrammarSpec {
        lit<")"> + ikw<"be">);
 
   static constexpr auto DataDestructureAssign =
-      create<ast::DestructureAssignStmt>(
-          DestructureTarget + assign<&ast::DestructureAssignStmt::value>(
-                                  ref<ReadExpr> |
-                                  create<ast::ArgumentExpr>(ikw<"argument">) |
-                                  ref<CallExpr>));
+
+      DestructureTarget + assign<&ast::DestructureAssignStmt::value>(
+                              ref<ReadExpr> |
+                              create<ast::ArgumentExpr>(ikw<"argument">) |
+                              ref<CallExpr>);
 
   static constexpr auto LogicDestructureAssign =
-      create<ast::DestructureAssignStmt>(
-          DestructureTarget +
-          assign<&ast::DestructureAssignStmt::value>(ref<CallExpr>));
+
+      DestructureTarget +
+      assign<&ast::DestructureAssignStmt::value>(ref<CallExpr>);
 
   static constexpr auto IdentReadTarget =
       (assign<&ast::IdentReadAssignStmt::target>(ref<ID>) + lit<":=">) |
       (ikw<"let"> + assign<&ast::IdentReadAssignStmt::target>(ref<ID>) +
        ikw<"be">);
 
-  static constexpr auto DataIdentReadAssign = create<ast::IdentReadAssignStmt>(
+  static constexpr auto DataIdentReadAssign =
       IdentReadTarget +
-      assign<&ast::IdentReadAssignStmt::value>(DataIdentAssignValue));
+      assign<&ast::IdentReadAssignStmt::value>(DataIdentAssignValue);
 
   static constexpr auto FhirTarget =
       (assign<&ast::FhirAssignStmt::target>(ref<FhirObjectRef>) + lit<":=">) |
       (ikw<"let"> + assign<&ast::FhirAssignStmt::target>(ref<FhirObjectRef>) +
        ikw<"be">);
 
-  static constexpr auto DataFhirAssign = create<ast::FhirAssignStmt>(
+  static constexpr auto DataFhirAssign =
       FhirTarget + ikw<"read"> + ikw<"as"> +
       option(flag<&ast::FhirAssignStmt::latest>(ikw<"latest">)) +
       assign<&ast::FhirAssignStmt::resource>(ref<FhirObjectRef>) +
       option(ikw<"where"> +
              some(append<&ast::FhirAssignStmt::conditions>(ref<FhirAccessExpr>),
-                  ikw<"and">)));
+                  ikw<"and">));
 
   // Control syntax is shared; only the enclosing slot's statement family
   // changes. This keeps context-specific leaves without copying the loops.
   template <class Statement>
-  static constexpr auto ElseIfClauseBody = create<ast::ElseIfClause>(
+  static constexpr auto ElseIfClauseBody =
       ikw<"elseif"> + assign<&ast::ElseIfClause::cond>(ref<ExprList>) +
       ikw<"then"> +
-      many(append<&ast::ElseIfClause::body>(ref<Statement>) + lit<";">));
+      many(append<&ast::ElseIfClause::body>(ref<Statement>) + lit<";">);
 
   template <class Statement>
-  static constexpr auto CaseClauseBody = create<ast::CaseClause>(
+  static constexpr auto CaseClauseBody =
       ikw<"case"> + assign<&ast::CaseClause::value>(ref<ExprFactor>) +
-      many(append<&ast::CaseClause::body>(ref<Statement>) + lit<";">));
+      many(append<&ast::CaseClause::body>(ref<Statement>) + lit<";">);
 
   template <class Statement, class ElseIf>
-  static constexpr auto IfStmtBody = create<ast::IfStmt>(
+  static constexpr auto IfStmtBody =
       ikw<"if"> + assign<&ast::IfStmt::cond>(ref<ExprList>) + ikw<"then"> +
       many(append<&ast::IfStmt::thenBody>(ref<Statement>) + lit<";">) +
       many(append<&ast::IfStmt::elseIfs>(ref<ElseIf>)) +
       option(flag<&ast::IfStmt::hasElse>(ikw<"else">) +
              many(append<&ast::IfStmt::elseBody>(ref<Statement>) + lit<";">)) +
-      ikw<"endif"> + option(flag<&ast::IfStmt::aggregate>(ikw<"aggregate">)));
+      ikw<"endif"> + option(flag<&ast::IfStmt::aggregate>(ikw<"aggregate">));
 
   template <class Statement>
-  static constexpr auto ForStmtBody = create<ast::ForStmt>(
+  static constexpr auto ForStmtBody =
       ikw<"for"> + assign<&ast::ForStmt::var>(ref<IdentifierOrObjectRef>) +
       ikw<"in"> + assign<&ast::ForStmt::iterable>(ref<ExprList>) + ikw<"do"> +
       many(append<&ast::ForStmt::body>(ref<Statement>) + lit<";">) +
-      ikw<"enddo">);
+      ikw<"enddo">;
 
   template <class Statement>
-  static constexpr auto WhileStmtBody = create<ast::WhileStmt>(
+  static constexpr auto WhileStmtBody =
       ikw<"while"> + assign<&ast::WhileStmt::cond>(ref<ExprList>) + ikw<"do"> +
       many(append<&ast::WhileStmt::body>(ref<Statement>) + lit<";">) +
-      ikw<"enddo">);
+      ikw<"enddo">;
 
   template <class Statement, class Case>
-  static constexpr auto SwitchStmtBody = create<ast::SwitchStmt>(
+  static constexpr auto SwitchStmtBody =
       ikw<"switch"> +
       assign<&ast::SwitchStmt::subject>(ref<IdentifierOrObjectRef>) +
       many(append<&ast::SwitchStmt::cases>(ref<Case>)) +
@@ -1074,13 +992,11 @@ struct Arden : cursiv::GrammarSpec {
              many(append<&ast::SwitchStmt::defaultBody>(ref<Statement>) +
                   lit<";">)) +
       ikw<"endswitch"> +
-      option(flag<&ast::SwitchStmt::aggregate>(ikw<"aggregate">)));
+      option(flag<&ast::SwitchStmt::aggregate>(ikw<"aggregate">));
 
   // ==== Data statement ====
 
   struct DataStmt;
-  struct DataElseIf;
-  struct DataCase;
 
   struct DataElseIf : rule<ElseIfClauseBody<DataStmt>> {};
 
@@ -1105,15 +1021,11 @@ struct Arden : cursiv::GrammarSpec {
              //
              | create<ast::BreakStmt>(ikw<"breakloop">)
              //
-             | create<ast::IncludeStmt>(
-                   ikw<"include"> + assign<&ast::IncludeStmt::name>(ref<ID>))> {
-  };
+             | (ikw<"include"> + assign<&ast::IncludeStmt::name>(ref<ID>))> {};
 
   // ==== Logic statement ====
 
   struct LogicStmt;
-  struct LogicElseIf;
-  struct LogicCase;
 
   struct LogicElseIf : rule<ElseIfClauseBody<LogicStmt>> {};
 
@@ -1134,37 +1046,30 @@ struct Arden : cursiv::GrammarSpec {
              //
              | create<ast::BreakStmt>(ikw<"breakloop">)
              //
-             | create<ast::ConcludeStmt>(
-                   ikw<"conclude"> +
-                   assign<&ast::ConcludeStmt::value>(ref<ExprList>))> {};
+             | (ikw<"conclude"> +
+                assign<&ast::ConcludeStmt::value>(ref<ExprList>))> {};
 
   // ==== Action statement ====
 
   struct ActionStmt;
-  struct ActionElseIf;
-  struct ActionCase;
 
   struct ActionElseIf : rule<ElseIfClauseBody<ActionStmt>> {};
 
   struct ActionCase : rule<CaseClauseBody<ActionStmt>> {};
 
   struct ActionStmt
-      : rule<create<ast::AssignStmt>(
-                 IdentTarget +
-                 (assign<&ast::AssignStmt::value>(ref<ExprList>) |
-                  flag<&ast::AssignStmt::isConclude>(ikw<"conclude">)))
+      : rule<(IdentTarget +
+              (assign<&ast::AssignStmt::value>(ref<ExprList>) |
+               flag<&ast::AssignStmt::isConclude>(ikw<"conclude">)))
              //
-             | create<ast::AssignStmt>(
-                   ApplicabilityTarget +
-                   (assign<&ast::AssignStmt::value>(ref<ExprList>) |
-                    flag<&ast::AssignStmt::isConclude>(ikw<"conclude">)))
+             | (ApplicabilityTarget +
+                (assign<&ast::AssignStmt::value>(ref<ExprList>) |
+                 flag<&ast::AssignStmt::isConclude>(ikw<"conclude">)))
              //
-             | create<ast::AssignStmt>(
-                   TimeTarget + assign<&ast::AssignStmt::value>(ref<ExprList>))
+             | (TimeTarget + assign<&ast::AssignStmt::value>(ref<ExprList>))
              //
-             | create<ast::AssignStmt>(
-                   IdentTarget +
-                   assign<&ast::AssignStmt::value>(ref<NewObjectExpr>))
+             |
+             (IdentTarget + assign<&ast::AssignStmt::value>(ref<NewObjectExpr>))
              //
              | IfStmtBody<ActionStmt, ActionElseIf>
              //
@@ -1174,71 +1079,56 @@ struct Arden : cursiv::GrammarSpec {
              //
              | SwitchStmtBody<ActionStmt, ActionCase>
              //
-             | create<ast::CallStmt>(
-                   assign<&ast::CallStmt::call>(ref<CallExpr>) +
-                   option(ikw<"delay"> +
-                          assign<&ast::CallStmt::delay>(ref<ExprList>)))
+             | (assign<&ast::CallStmt::call>(ref<CallExpr>) +
+                option(ikw<"delay"> +
+                       assign<&ast::CallStmt::delay>(ref<ExprList>)))
              //
-             |
-             create<ast::WriteStmt>(
-                 ikw<"write"> + assign<&ast::WriteStmt::value>(ref<ExprList>) +
-                 option(ikw<"at"> + assign<&ast::WriteStmt::target>(ref<ID>)))
+             | (ikw<"write"> + assign<&ast::WriteStmt::value>(ref<ExprList>) +
+                option(ikw<"at"> + assign<&ast::WriteStmt::target>(ref<ID>)))
              //
-             |
-             create<ast::ReturnStmt>(
-                 ikw<"return"> + assign<&ast::ReturnStmt::value>(ref<ExprList>))
+             | (ikw<"return"> + assign<&ast::ReturnStmt::value>(ref<ExprList>))
              //
              | create<ast::BreakStmt>(ikw<"breakloop">)> {};
 
   // ==== Evoke slot ====
 
   struct EvokeTime
-      : rule<create<ast::TimeLit>(assign<&ast::TimeLit::text>(
-                 ref<ISO_DATE_TIME> | ref<ISO_DATE>))
+      : rule<assign<&ast::TimeLit::text>(ref<ISO_DATE_TIME> | ref<ISO_DATE>)
              //
-             | create<ast::FuncApply>(
-                   assign<&ast::FuncApply::func>(
-                       ikw<"today"> | ikw<"tomorrow"> | ikw<"sunday"> |
-                       ikw<"monday"> | ikw<"tuesday"> | ikw<"wednesday"> |
-                       ikw<"thursday"> | ikw<"friday"> | ikw<"saturday">) +
-                   ikw<"attime"> +
-                   assign<&ast::FuncApply::operand>(create<ast::TimeLit>(
-                       assign<&ast::TimeLit::text>(ref<TIME_OF_DAY>))))> {};
+             | (assign<&ast::FuncApply::func>(
+                    ikw<"today", "tomorrow", "sunday", "monday", "tuesday",
+                        "wednesday", "thursday", "friday", "saturday">) +
+                ikw<"attime"> +
+                assign<&ast::FuncApply::operand>(create<ast::TimeLit>(
+                    assign<&ast::TimeLit::text>(ref<TIME_OF_DAY>))))> {};
 
   struct EvokeTimeExpr : rule<ref<EvokeTime> | ref<ExprDurationMatches>> {};
 
-  struct EvokeTimeOr : rule<create<ast::TimeOr>(
-                           append<&ast::TimeOr::times>(ref<EvokeTimeExpr>) +
-                           many(ikw<"or"> + append<&ast::TimeOr::times>(
-                                                ref<EvokeTimeExpr>)))> {};
+  struct EvokeTimeOr
+      : rule<some(append<&ast::TimeOr::times>(ref<EvokeTimeExpr>), ikw<"or">)> {
+  };
 
   struct SimpleTrigger
-      : rule<create<ast::EventTrigger>(
-                 append<&ast::EventTrigger::events>(ref<ID>) +
-                 many(ikw<"or"> + append<&ast::EventTrigger::events>(ref<ID>)))
+      : rule<(some(append<&ast::EventTrigger::events>(ref<ID>), ikw<"or">))
              //
-             | create<ast::EventTrigger>(
-                   flag<&ast::EventTrigger::any>(ikw<"any">) +
-                   option(ikw<"of">) + lit<"("> +
-                   some(append<&ast::EventTrigger::events>(ref<ID>), lit<",">) +
-                   lit<")">)> {};
+             | (flag<&ast::EventTrigger::any>(ikw<"any">) + option(ikw<"of">) +
+                lit<"("> +
+                some(append<&ast::EventTrigger::events>(ref<ID>), lit<",">) +
+                lit<")">)> {};
 
   struct DelayedEventTrigger
-      : rule<create<ast::DelayedEventTrigger>(
-            assign<&ast::DelayedEventTrigger::delay>(ref<EvokeTimeOr>) +
-            ikw<"after"> + ikw<"time"> + option(ikw<"of">) +
-            assign<&ast::DelayedEventTrigger::event>(ref<ID>))> {};
+      : rule<assign<&ast::DelayedEventTrigger::delay>(ref<EvokeTimeOr>) +
+             ikw<"after"> + ikw<"time"> + option(ikw<"of">) +
+             assign<&ast::DelayedEventTrigger::event>(ref<ID>)> {};
 
   struct ConstantTimeTrigger
-      : rule<create<ast::ConstantTimeTrigger>(
-                 assign<&ast::ConstantTimeTrigger::times>(ref<EvokeTimeOr>))
+      : rule<assign<&ast::ConstantTimeTrigger::times>(ref<EvokeTimeOr>)
              //
-             | create<ast::ConstantTimeTrigger>(
-                   assign<&ast::ConstantTimeTrigger::afterDuration>(
-                       ref<ExprDurationMatches>) +
-                   ikw<"after"> +
-                   assign<&ast::ConstantTimeTrigger::afterTime>(
-                       ref<EvokeTime>))> {};
+             | (assign<&ast::ConstantTimeTrigger::afterDuration>(
+                    ref<ExprDurationMatches>) +
+                ikw<"after"> +
+                assign<&ast::ConstantTimeTrigger::afterTime>(ref<EvokeTime>))> {
+  };
 
   struct TimeOfEvent : rule<ikw<"time"> + option(ikw<"of">) +
                             assign<&ast::TimeOfEvent::event>(ref<ID>)> {};
@@ -1250,106 +1140,100 @@ struct Arden : cursiv::GrammarSpec {
              //
              | ref<ConstantTimeTrigger>
              //
-             | create<ast::EveryTrigger>(
-                   ikw<"every"> +
-                   assign<&ast::EveryTrigger::interval>(
-                       ref<ExprDurationMatches>) +
-                   ikw<"for"> +
-                   assign<&ast::EveryTrigger::forDuration>(
-                       ref<ExprDurationMatches>) +
-                   ikw<"starting"> +
-                   assign<&ast::EveryTrigger::starting>(
-                       ref<DelayedEventTrigger> | ref<TimeOfEvent> |
-                       ref<ConstantTimeTrigger>) +
-                   option(ikw<"until"> +
-                          assign<&ast::EveryTrigger::until>(ref<ExprList>)))> {
-  };
+             | (ikw<"every"> +
+                assign<&ast::EveryTrigger::interval>(ref<ExprDurationMatches>) +
+                ikw<"for"> +
+                assign<&ast::EveryTrigger::forDuration>(
+                    ref<ExprDurationMatches>) +
+                ikw<"starting"> +
+                assign<&ast::EveryTrigger::starting>(ref<DelayedEventTrigger> |
+                                                     ref<TimeOfEvent> |
+                                                     ref<ConstantTimeTrigger>) +
+                option(ikw<"until"> +
+                       assign<&ast::EveryTrigger::until>(ref<ExprList>)))> {};
 
   // ==== MLM structure ====
 
   struct Maintenance
-      : rule<create<ast::Maintenance>(
-            ikw<"maintenance"> + lit<":"> + ikw<"title"> +
-            assign<&ast::Maintenance::title>(ref<SlotText>) +
-            (ikw<"mlmname"> | ikw<"filename">)+lit<":"> +
-            assign<&ast::Maintenance::mlmName>(ref<MlmId>) + lit<";;"> +
-            ikw<"arden"> + lit<":"> + ikw<"version"> + lit<"3"> + lit<";;"> +
-            ikw<"version"> + assign<&ast::Maintenance::version>(ref<SlotText>) +
-            ikw<"institution"> +
-            assign<&ast::Maintenance::institution>(ref<SlotText>) +
-            ikw<"author"> + assign<&ast::Maintenance::author>(ref<SlotText>) +
-            ikw<"specialist"> +
-            assign<&ast::Maintenance::specialist>(ref<SlotText>) + ikw<"date"> +
-            lit<":"> +
-            assign<&ast::Maintenance::date>(ref<ISO_DATE_TIME> |
-                                            ref<ISO_DATE>) +
-            lit<";;"> + ikw<"validation"> + lit<":"> +
-            assign<&ast::Maintenance::validation>(ref<ValidationCode>) +
-            lit<";;">)> {};
+      : rule<ikw<"maintenance"> + lit<":"> + ikw<"title"> +
+             assign<&ast::Maintenance::title>(ref<SlotText>) +
+             ikw<"mlmname", "filename"> + lit<":"> +
+             assign<&ast::Maintenance::mlmName>(ref<MlmId>) + lit<";;"> +
+             ikw<"arden"> + lit<":"> + ikw<"version"> + lit<"3"> + lit<";;"> +
+             ikw<"version"> +
+             assign<&ast::Maintenance::version>(ref<SlotText>) +
+             ikw<"institution"> +
+             assign<&ast::Maintenance::institution>(ref<SlotText>) +
+             ikw<"author"> + assign<&ast::Maintenance::author>(ref<SlotText>) +
+             ikw<"specialist"> +
+             assign<&ast::Maintenance::specialist>(ref<SlotText>) +
+             ikw<"date"> + lit<":"> +
+             assign<&ast::Maintenance::date>(ref<ISO_DATE_TIME> |
+                                             ref<ISO_DATE>) +
+             lit<";;"> + ikw<"validation"> + lit<":"> +
+             assign<&ast::Maintenance::validation>(ref<ValidationCode>) +
+             lit<";;">> {};
 
   struct Library
-      : rule<create<ast::Library>(
-            ikw<"library"> + lit<":"> + ikw<"purpose"> +
-            assign<&ast::Library::purpose>(ref<SlotText>) + ikw<"explanation"> +
-            assign<&ast::Library::explanation>(ref<SlotText>) +
-            ikw<"keywords"> + assign<&ast::Library::keywords>(ref<SlotText>) +
-            option(ikw<"citations"> +
-                   assign<&ast::Library::citations>(ref<SlotText>)) +
-            option(ikw<"links"> +
-                   assign<&ast::Library::links>(ref<SlotText>)))> {};
+      : rule<ikw<"library"> + lit<":"> + ikw<"purpose"> +
+             assign<&ast::Library::purpose>(ref<SlotText>) +
+             ikw<"explanation"> +
+             assign<&ast::Library::explanation>(ref<SlotText>) +
+             ikw<"keywords"> + assign<&ast::Library::keywords>(ref<SlotText>) +
+             option(ikw<"citations"> +
+                    assign<&ast::Library::citations>(ref<SlotText>)) +
+             option(ikw<"links"> +
+                    assign<&ast::Library::links>(ref<SlotText>))> {};
 
   struct UrgencyValue : rule<assign<&ast::NumberLit::value>(ref<NUMBER>) |
                              ref<IdentifierOrObjectRef>> {};
 
   struct Knowledge
-      : rule<create<ast::Knowledge>(
-            ikw<"knowledge"> + lit<":"> + ikw<"type"> + lit<":"> +
-            assign<&ast::Knowledge::type>(ref<TypeCode>) + lit<";;"> +
-            ikw<"data"> + lit<":"> +
-            many(append<&ast::Knowledge::dataStatements>(ref<DataStmt>) +
-                 lit<";">) +
-            option(lit<";">) + lit<";;"> +
-            option(ikw<"priority"> + lit<":"> +
-                   assign<&ast::Knowledge::priority>(ref<NUMBER>) + lit<";;">) +
-            ikw<"evoke"> + lit<":"> +
-            many(append<&ast::Knowledge::evokeStatements>(ref<EvokeStmt>) +
-                 lit<";">) +
-            option(lit<";">) + lit<";;"> + ikw<"logic"> + lit<":"> +
-            many(append<&ast::Knowledge::logicStatements>(ref<LogicStmt>) +
-                 lit<";">) +
-            option(lit<";">) + lit<";;"> + ikw<"action"> + lit<":"> +
-            many(append<&ast::Knowledge::actionStatements>(ref<ActionStmt>) +
-                 lit<";">) +
-            option(lit<";">) + lit<";;"> +
-            option(ikw<"urgency"> + lit<":"> +
-                   assign<&ast::Knowledge::urgency>(ref<UrgencyValue>) +
-                   lit<";;">))> {};
+      : rule<ikw<"knowledge"> + lit<":"> + ikw<"type"> + lit<":"> +
+             assign<&ast::Knowledge::type>(ref<TypeCode>) + lit<";;"> +
+             ikw<"data"> + lit<":"> +
+             many(append<&ast::Knowledge::dataStatements>(ref<DataStmt>) +
+                  lit<";">) +
+             option(lit<";">) + lit<";;"> +
+             option(ikw<"priority"> + lit<":"> +
+                    assign<&ast::Knowledge::priority>(ref<NUMBER>) +
+                    lit<";;">) +
+             ikw<"evoke"> + lit<":"> +
+             many(append<&ast::Knowledge::evokeStatements>(ref<EvokeStmt>) +
+                  lit<";">) +
+             option(lit<";">) + lit<";;"> + ikw<"logic"> + lit<":"> +
+             many(append<&ast::Knowledge::logicStatements>(ref<LogicStmt>) +
+                  lit<";">) +
+             option(lit<";">) + lit<";;"> + ikw<"action"> + lit<":"> +
+             many(append<&ast::Knowledge::actionStatements>(ref<ActionStmt>) +
+                  lit<";">) +
+             option(lit<";">) + lit<";;"> +
+             option(ikw<"urgency"> + lit<":"> +
+                    assign<&ast::Knowledge::urgency>(ref<UrgencyValue>) +
+                    lit<";;">)> {};
 
   struct LangMessage
       : rule<assign<&ast::LangMessage::key>(ref<TERM>) + lit<":"> +
              assign<&ast::LangMessage::text>(ref<STRING>)> {};
 
   struct LanguageSlot
-      : rule<create<ast::LanguageSlot>(
-            ikw<"language"> + lit<":"> +
-            assign<&ast::LanguageSlot::code>(ref<TwoCharCode>) +
-            many(append<&ast::LanguageSlot::messages>(ref<LangMessage>) +
-                 lit<";">) +
-            option(lit<";">) + lit<";;">)> {};
+      : rule<ikw<"language"> + lit<":"> +
+             assign<&ast::LanguageSlot::code>(ref<TwoCharCode>) +
+             many(append<&ast::LanguageSlot::messages>(ref<LangMessage>) +
+                  lit<";">) +
+             option(lit<";">) + lit<";;">> {};
 
   struct Resources
-      : rule<create<ast::Resources>(
-            ikw<"resources"> + lit<":"> + ikw<"default"> + lit<":"> +
-            assign<&ast::Resources::defaultLanguage>(ref<TwoCharCode>) +
-            lit<";;"> +
-            some(append<&ast::Resources::languages>(ref<LanguageSlot>)))> {};
+      : rule<ikw<"resources"> + lit<":"> + ikw<"default"> + lit<":"> +
+             assign<&ast::Resources::defaultLanguage>(ref<TwoCharCode>) +
+             lit<";;"> +
+             some(append<&ast::Resources::languages>(ref<LanguageSlot>))> {};
 
-  struct Mlm
-      : rule<create<ast::Mlm>(assign<&ast::Mlm::maintenance>(ref<Maintenance>) +
-                              assign<&ast::Mlm::library>(ref<Library>) +
-                              assign<&ast::Mlm::knowledge>(ref<Knowledge>) +
-                              assign<&ast::Mlm::resources>(ref<Resources>) +
-                              ikw<"end"> + lit<":">)> {};
+  struct Mlm : rule<assign<&ast::Mlm::maintenance>(ref<Maintenance>) +
+                    assign<&ast::Mlm::library>(ref<Library>) +
+                    assign<&ast::Mlm::knowledge>(ref<Knowledge>) +
+                    assign<&ast::Mlm::resources>(ref<Resources>) + ikw<"end"> +
+                    lit<":">> {};
 
   using entry = Mlm;
   using ignored = list<WS, THE>;

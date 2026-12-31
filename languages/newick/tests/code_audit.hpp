@@ -102,7 +102,14 @@ inline void run() {
     }
   }
   const std::string invalid =
-      "(A:abc,B:1e+,C:'',D:'nan(payload)',E:0x10,F:1__0);";
+      "(A:abc,B:1e+,C:'',D:'nan(payload)',E:0x10,F:1__0,"
+      "G:+-1,H:+-Inf,I:'+-NaN',J:-+1);";
+  for (const auto* text : {"-0", "-1e-1000"}) {
+    const auto value = newick::length_value(text);
+    CHECK(value && *value == 0 && std::signbit(*value));
+  }
+  const auto overflow = newick::length_value("-1e1000");
+  CHECK(overflow && std::isinf(*overflow) && *overflow < 0);
   cursiv::Document doc(
       cursiv::TextDocument::create("memory:newick", "newick", 0, invalid));
   doc.parseResult = language.language.parser->parse(invalid, cursiv::kNoCancel);
@@ -114,6 +121,6 @@ inline void run() {
   visit(doc.parseResult.valueAs<ast::Forest>()->trees[0], [&](const auto& n) {
     language.language.validator->checkClade(n, accept);
   });
-  CHECK(errors == 6);
+  CHECK(errors == 10);
 }
 }  // namespace code_audit

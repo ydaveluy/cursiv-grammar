@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/robotwars/RobotwarsGrammar.hpp` |
 | The AST | `src/core/robotwars/ast.hpp` |
+| Which names a reference sees | `src/core/robotwars/references/` |
 | Validation checks | `src/core/robotwars/validation/` |
 | Services of your own | `src/core/robotwars/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/robotwars/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -61,6 +62,8 @@ one — a cross reference the linker resolves, which is what makes rename,
 go-to-definition and "unresolved name" diagnostics work at all. `TO` writes
 an expression into one or more registers; `IF` guards a statement on a
 comparison.
+
+A file sees its own labels only, and an unknown label is an error.
 
 ## The command line
 

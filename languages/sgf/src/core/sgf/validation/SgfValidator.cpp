@@ -25,8 +25,9 @@ void SgfValidator::checkProperty(const ast::Property& n,
       "HO", "IT", "KM", "KO", "MN", "N",  "OB", "ON", "OT", "OW", "PB",
       "PC", "PL", "PM", "PW", "RE", "RO", "RU", "SO", "ST", "SZ", "TE",
       "TM", "UC", "US", "V",  "W",  "WL", "WR", "WT"};
+  static_assert(std::ranges::is_sorted(scalar));
   if (n.values.size() != 1 &&
-      std::ranges::find(scalar, n.id) != std::end(scalar))
+      std::ranges::binary_search(scalar, n.id))
     a.error(n, "this property requires exactly one value")
         .property<&ast::Property::values>();
   if ((n.id == "KO" || n.id == "DO" || n.id == "IT") &&
@@ -36,7 +37,9 @@ void SgfValidator::checkProperty(const ast::Property& n,
 }
 void SgfValidator::checkNode(const ast::Node& n,
                              cursiv::ValidationAcceptor& a) const {
+  if (n.properties.size() < 2) return;
   std::unordered_set<std::string_view> seen;
+  seen.reserve(n.properties.size());
   for (const auto* p : n.properties)
     if (!seen.insert(p->id).second)
       a.error(*p, "a property may occur only once in a node")

@@ -63,7 +63,7 @@ inline void run(const auto& language) {
       {"08.ged",
        R"GED([["0","","HEAD","",false],["1","","NOTE","@I1@",true],["0","","TRLR","",false]])GED",
        false,
-       {}},
+       {""}},  // a linking warning has no code
       {"09.ged",
        R"GED([["0","","HEAD","",false],["1","","NOTE","a@@b",true],["0","","TRLR","",false]])GED",
        false,

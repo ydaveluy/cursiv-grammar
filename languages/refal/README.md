@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/refal/RefalGrammar.hpp` |
 | The AST | `src/core/refal/ast.hpp` |
+| Which function a call can link to | `src/core/refal/references/` |
+| The built-in functions | `src/core/refal/workspace/RefalWorkspaceManager.cpp` |
 | Validation checks | `src/core/refal/validation/` |
 | Services of your own | `src/core/refal/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
-| LSP features | `src/lsp/refal/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| LSP features | `src/lsp/refal/` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -46,6 +48,10 @@ Pal { = True;
 ```
 
 Refal-5 source syntax, with structural expressions, activation calls and typed symbols.
+
+A called name links to the function or `$EXTERN` name of that file, or else to
+a built-in function such as `Prout`; any other name is an error. A name that
+`$EXTERN` lists cannot be renamed.
 
 ## The command line
 

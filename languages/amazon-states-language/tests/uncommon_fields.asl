@@ -58,10 +58,13 @@
               {
                 "ErrorEquals": ["States.ALL"],
                 "Comment": "swallow everything",
-                "Next": "Fallback"
+                "Next": "Skip"
               }
             ],
             "End": true
+          },
+          "Skip": {
+            "Type": "Succeed"
           }
         }
       },

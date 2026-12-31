@@ -52,7 +52,7 @@ struct Metric : cursiv::GrammarSpec {
   struct Atom : rule<ref<Measure> | (lit<"("> + ref<Uom> + lit<")">)> {};
   struct Power
       : rule<ref<Atom> +
-             option(nest<ast::PowerUom, &ast::PowerUom::base>(
+             option(nest<&ast::PowerUom::base>(
                  (lit<"^"> |
                   lit<"**">)+assign<&ast::PowerUom::exponent>(ref<INTE>)))> {};
   struct Uom : infix<Power, ast::BinaryUom,

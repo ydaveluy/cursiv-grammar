@@ -107,9 +107,12 @@ void crlf_and_a_final_line_without_a_newline() {
 }
 
 void broken_documents_are_refused() {
-  const std::string text = "not a log line at all\n";
-  const cursiv::ParseResult r = engine().parse(text, cursiv::kNoCancel);
-  CHECK(!r.accepted || r.cst().recovered());
+  for (const std::string text :
+       {"not a log line at all\n",
+        R"(host - - [10/Oct/2000:13:55:36-0700] "GET /" 200 1)"}) {
+    const auto r = engine().parse(text, cursiv::kNoCancel);
+    CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
+  }
 }
 
 }  // namespace

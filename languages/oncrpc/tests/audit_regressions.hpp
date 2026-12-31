@@ -41,7 +41,8 @@ inline void run() {
                                     "\"hello world\"", "MAX"};
     for (std::size_t i = 0; i < 4; ++i) {
       const auto* node = cursiv::ast_cast<ast::ConstantDef>(spec->items[i]);
-      CHECK(node && node->value == values[i]);
+      CHECK(node && (node->value.empty() ? node->constant.refText
+                                         : node->value) == values[i]);
     }
     const auto* en = cursiv::ast_cast<ast::EnumDef>(spec->items[4]);
     CHECK(en && en->body && en->body->consts.size() == 3 &&
@@ -56,16 +57,17 @@ inline void run() {
     const auto* type =
         member ? cursiv::ast_cast<ast::NamedType>(member->type) : nullptr;
     CHECK(member && member->pointer && member->name == "next" && type &&
-          type->prefix == "struct" && type->name == "S");
+          type->prefix == "struct" && type->name.refText == "S");
     const auto* program = cursiv::ast_cast<ast::ProgramDef>(spec->items[6]);
     const auto* version = program && program->versions.size() == 1
                               ? program->versions[0]
                               : nullptr;
-    CHECK(version && version->number == "VERS" && program->number == "PROG" &&
+    CHECK(version && version->constant.refText == "VERS" &&
+          program->constant.refText == "PROG" &&
           version->procedures.size() == 4);
     if (version && version->procedures.size() == 4) {
       const auto* proc = version->procedures[0];
-      CHECK(proc->number == "PROC" && proc->arguments.size() == 3);
+      CHECK(proc->constant.refText == "PROC" && proc->arguments.size() == 3);
       if (proc->arguments.size() == 3) {
         const auto* first =
             cursiv::ast_cast<ast::ValueDecl>(proc->arguments[0]);

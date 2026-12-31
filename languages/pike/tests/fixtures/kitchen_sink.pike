@@ -11,7 +11,7 @@ class Empty {}
 
 mapping(string:int) counts;
 
-function(int, int) op;
+function(int, int:int) op;
 
 int helper(int x);
 

@@ -16,7 +16,6 @@ class RefalValidator final : public cursiv::DefaultCoreService {
   void checkExternal(const ast::ExternalDecl&,
                      cursiv::ValidationAcceptor&) const;
   void checkVariable(const ast::Variable&, cursiv::ValidationAcceptor&) const;
-  void checkCall(const ast::Call&, cursiv::ValidationAcceptor&) const;
 };
 
 struct RefalCoreServices;

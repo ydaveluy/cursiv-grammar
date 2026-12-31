@@ -54,11 +54,9 @@ struct Css3 : cursiv::GrammarSpec {
   struct PERCENTAGE : terminal<NumberBody + lit<"%">> {};
 
   static constexpr auto UnitSpelling =
-      ikw<"vmin"> | ikw<"vmax"> | ikw<"vw"> | ikw<"vh"> | ikw<"rem"> |
-      ikw<"em"> | ikw<"ex"> | ikw<"ch"> | ikw<"px"> | ikw<"cm"> | ikw<"mm"> |
-      ikw<"in"> | ikw<"pt"> | ikw<"pc"> | ikw<"q"> | ikw<"grad"> | ikw<"turn"> |
-      ikw<"rad"> | ikw<"deg"> | ikw<"khz"> | ikw<"hz"> | ikw<"ms"> | ikw<"s"> |
-      ikw<"dpcm"> | ikw<"dppx"> | ikw<"dpi">;
+      ikw<"vmin", "vmax", "vw", "vh", "rem", "em", "ex", "ch", "px", "cm", "mm",
+          "in", "pt", "pc", "q", "grad", "turn", "rad", "deg", "khz", "hz",
+          "ms", "s", "dpcm", "dppx", "dpi">;
   struct DIMENSION : terminal<NumberBody + UnitSpelling> {};
   struct UNKNOWN_DIMENSION
       : terminal<NumberBody + !UnitSpelling + IdentStart + many(IdentCont)> {};
@@ -155,14 +153,15 @@ struct Css3 : cursiv::GrammarSpec {
   // `url` is also a fixed introducer elsewhere (UrlRef) -- spelled once here
   // too, or the state offering both readings would commit to the keyword and
   // never fall back to a plain name when no `(` follows.
-  struct IdentLike : rule<ref<IDENT> | ikw<"only"> | ikw<"not"> | ikw<"and"> |
-                          ikw<"or"> | ikw<"from"> | ikw<"to"> | ikw<"url">> {};
+  struct IdentLike
+      : rule<ref<IDENT> |
+             ikw<"only", "not", "and", "or", "from", "to", "url">> {};
 
   // A name and the `(` that touches it are one token, as in CSS: `rgba (0)` is
   // a name followed by a group. `url(` stays apart, for its raw text.
   struct FUNCTION : terminal<!ikw<"url"> + ref<IDENT> + lit<"(">> {};
   struct FunctionName
-      : rule<as<function_name>(ref<FUNCTION> | ikw<"var("> | ikw<"calc(">)> {};
+      : rule<as<function_name>(ref<FUNCTION> | ikw<"var(", "calc(">)> {};
   template <auto Name>
   static constexpr auto FunctionHead =
       assign<Name>(ref<FunctionName>) |
@@ -228,19 +227,16 @@ struct Css3 : cursiv::GrammarSpec {
       ref<NumberLit> | ref<CalcParen>;
 
   struct CalcProduct
-      : rule<create<ast::CalcProduct> +
-             append<&ast::CalcProduct::factors>(CalcValueAlt) +
-             many(append<&ast::CalcProduct::ops>(
+      : rule<some(append<&ast::CalcProduct::factors>(CalcValueAlt),
+                  append<&ast::CalcProduct::ops>(
                       as<ast::CalcOp::multiply>(lit<"*">) |
-                      as<ast::CalcOp::divide>(lit<"/">)) +
-                  append<&ast::CalcProduct::factors>(CalcValueAlt))> {};
+                      as<ast::CalcOp::divide>(lit<"/">)))> {};
 
   // CSS requires whitespace on both sides of a binary `+`/`-` inside
   // calc() so `2px -3px` (a sign, not a subtraction) stays unambiguous --
   // trivia skipping would otherwise hide it; the gap pattern counts only
   // whitespace outside comments.
-  struct CalcSum : rule<create<ast::CalcSum> +
-                        append<&ast::CalcSum::terms>(ref<CalcProduct>) +
+  struct CalcSum : rule<append<&ast::CalcSum::terms>(ref<CalcProduct>) +
                         many(CssWhitespaceGap +
                              append<&ast::CalcSum::ops>(
                                  as<ast::CalcOp::add>(lit<"+">) |
@@ -277,8 +273,7 @@ struct Css3 : cursiv::GrammarSpec {
   };
 
   struct GroupValue
-      : rule<create<ast::GroupValue> +
-             ((lit<"("> +
+      : rule<((lit<"("> +
                many(append<&ast::GroupValue::items>(ref<ComponentValueAlt>)) +
                lit<")">) |
               (flag<&ast::GroupValue::bracketed>(lit<"[">) +
@@ -295,23 +290,15 @@ struct Css3 : cursiv::GrammarSpec {
 
   struct ComponentValueAlt : rule<ref<InlineValueAlt> | ref<RawBlock>> {};
 
-  // The two readings must be made disjoint AT THE FIRST TOKEN, not left for
-  // the engine to referee: an ident-led prelude followed by
-  // `many(ComponentValueAlt)` can read the SAME span as a real selector
-  // (`a` `:` `:` `before`, exactly as `simpleSelectorSequence` does), so for
-  // any selector with a pseudo BOTH readings complete and which one wins is
-  // not reliable (`a:hover` took the selector, `a::before` did not). None
-  // of `simpleSelectorSequence`'s own first tokens -- ident, Hash, `:`,
-  // `[`, `*`, `|` -- may start this head; a number, a string, a function
-  // token, `(` and a handful of bare punctuation cannot start a selector
-  // at all, so they carry no such risk.
+  // What starts a prelude and never a selector: the first token tells the two
+  // apart.
   struct HeadPunctValue
       : rule<assign<&ast::PunctValue::text>(
             ref<INCLUDES_TXT> | ref<DASHMATCH_TXT> | ref<PLUS> | ref<MINUS>)> {
   };
 
   struct ParenGroupHead
-      : rule<create<ast::GroupValue> + lit<"("> +
+      : rule<lit<"("> +
              many(append<&ast::GroupValue::items>(ref<ComponentValueAlt>)) +
              lit<")">> {};
 
@@ -351,6 +338,10 @@ struct Css3 : cursiv::GrammarSpec {
 
   struct IdSelector : rule<assign<&ast::IdSelector::name>(ref<HASH>)> {};
 
+  struct ATTR_MODIFIER
+      : terminal<(KeywordSpelling::word<"i">() | KeywordSpelling::word<"s">()) +
+                 !word_boundary> {};
+
   struct AttribSelector
       : rule<lit<"["> +
              option(
@@ -362,7 +353,7 @@ struct Css3 : cursiv::GrammarSpec {
                     assign<&ast::AttribSelector::value>(ref<IdentLike> |
                                                         ref<STRING>) +
                     option(assign<&ast::AttribSelector::modifier>(
-                        ref<IdentLike>))) +
+                        ref<ATTR_MODIFIER>))) +
              lit<"]">> {};
 
   // A pseudo's colon(s) are always adjacent to what follows (CSS has no
@@ -404,15 +395,12 @@ struct Css3 : cursiv::GrammarSpec {
   };
 
   struct Selector
-      : rule<create<ast::Selector> +
-             append<&ast::Selector::sequences>(ref<SimpleSelectorSequence>) +
-             many((&(lit<">"> | lit<"+"> | lit<"~">) | CssWhitespaceGap) +
-                  append<&ast::Selector::sequences>(
-                      ref<SimpleSelectorSequence>))> {};
+      : rule<some(
+            append<&ast::Selector::sequences>(ref<SimpleSelectorSequence>),
+            (&(lit<">"> | lit<"+"> | lit<"~">) | CssWhitespaceGap))> {};
 
   struct SelectorGroup
-      : rule<create<ast::SelectorGroup> +
-             some(append<&ast::SelectorGroup::selectors>(ref<Selector>),
+      : rule<some(append<&ast::SelectorGroup::selectors>(ref<Selector>),
                   lit<",">)> {};
 
   // The name of a custom property whose value holds a block.
@@ -436,15 +424,15 @@ struct Css3 : cursiv::GrammarSpec {
   struct AtRuleAlt;
 
   struct Ruleset
-      : rule<
-            assign<&ast::Ruleset::selectors>(ref<SelectorGroup>) + lit<"{"> +
-            many((option(append<&ast::Ruleset::declarations>(
-                      ref<BlockDeclaration>)) +
-                  lit<";">) |
-                 append<&ast::Ruleset::statements>(
-                     ref<AtRuleAlt> | (!ref<CUSTOM_PROPERTY> + ref<Ruleset>))) +
-            option(append<&ast::Ruleset::declarations>(ref<BlockDeclaration>)) +
-            lit<"}">> {};
+      : rule<assign<&ast::Ruleset::selectors>(ref<SelectorGroup>) + lit<"{"> +
+             many((option(append<&ast::Ruleset::declarations>(
+                       ref<BlockDeclaration>)) +
+                   lit<";">) |
+                  append<&ast::Ruleset::statements>(ref<AtRuleAlt> |
+                                                    ref<Ruleset>)) +
+             option(
+                 append<&ast::Ruleset::declarations>(ref<BlockDeclaration>)) +
+             lit<"}">> {};
 
   struct UnknownRuleset
       : rule<option((append<&ast::UnknownRuleset::prelude>(
@@ -471,13 +459,11 @@ struct Css3 : cursiv::GrammarSpec {
               assign<&ast::MediaQuery::mediaType>(ref<IdentLike>) +
               many(ikw<"and"> + append<&ast::MediaQuery::expressions>(
                                     ref<MediaExpression>))) |
-             (append<&ast::MediaQuery::expressions>(ref<MediaExpression>) +
-              many(ikw<"and"> + append<&ast::MediaQuery::expressions>(
-                                    ref<MediaExpression>)))> {};
+             (some(append<&ast::MediaQuery::expressions>(ref<MediaExpression>),
+                   ikw<"and">))> {};
 
   struct MediaQueryList
-      : rule<create<ast::MediaQueryList> +
-             some(append<&ast::MediaQueryList::queries>(ref<MediaQuery>),
+      : rule<some(append<&ast::MediaQueryList::queries>(ref<MediaQuery>),
                   lit<",">)> {};
 
   struct StatementAlt;
@@ -504,8 +490,8 @@ struct Css3 : cursiv::GrammarSpec {
 
   struct AtPage
       : rule<ikw<"@page"> +
-             option(some(append<&ast::AtPage::selectors>(ref<PageSelector>),
-                         lit<",">)) +
+             many(append<&ast::AtPage::selectors>(ref<PageSelector>),
+                  lit<",">) +
              lit<"{"> +
              many(append<&ast::AtPage::declarations>(ref<DeclarationRule>) |
                   append<&ast::AtPage::margins>(ref<PageMargin>) | lit<";">) +
@@ -517,12 +503,10 @@ struct Css3 : cursiv::GrammarSpec {
                   lit<";">) +
              lit<"}">> {};
 
-  static constexpr auto KeyframeStop =
-      ikw<"from"> | ikw<"to"> | ref<PERCENTAGE>;
+  static constexpr auto KeyframeStop = ikw<"from", "to"> | ref<PERCENTAGE>;
 
   struct KeyframeSelector
-      : rule<create<ast::KeyframeSelector> +
-             some(append<&ast::KeyframeSelector::stops>(KeyframeStop),
+      : rule<some(append<&ast::KeyframeSelector::stops>(KeyframeStop),
                   lit<",">)> {};
 
   struct KeyframeBlock
@@ -534,8 +518,8 @@ struct Css3 : cursiv::GrammarSpec {
              lit<"}">> {};
 
   static constexpr auto KeyframesKw =
-      ikw<"@keyframes"> | ikw<"@-moz-keyframes"> | ikw<"@-webkit-keyframes"> |
-      ikw<"@-o-keyframes">;
+      ikw<"@keyframes", "@-moz-keyframes", "@-webkit-keyframes",
+          "@-o-keyframes">;
 
   struct AtKeyframes
       : rule<KeyframesKw +
@@ -553,12 +537,11 @@ struct Css3 : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct SupportsGeneral
-      : rule<create<ast::SupportsGeneral>(
-            append<&ast::SupportsGeneral::items>(ref<FunctionCall>) |
-            (lit<"("> +
-             many(
-                 append<&ast::SupportsGeneral::items>(ref<ComponentValueAlt>)) +
-             lit<")">))> {};
+      : rule<append<&ast::SupportsGeneral::items>(ref<FunctionCall>) |
+             (lit<"("> +
+              many(append<&ast::SupportsGeneral::items>(
+                  ref<ComponentValueAlt>)) +
+              lit<")">)> {};
 
   struct SupportsParen
       : rule<lit<"("> +
@@ -575,15 +558,13 @@ struct Css3 : cursiv::GrammarSpec {
              assign<&ast::SupportsNot::operand>(SupportsConditionInParens)> {};
 
   struct SupportsAnd
-      : rule<create<ast::SupportsAnd> +
-             append<&ast::SupportsAnd::operands>(SupportsConditionInParens) +
+      : rule<append<&ast::SupportsAnd::operands>(SupportsConditionInParens) +
              some(ikw<"and"> + !gap::none +
                   append<&ast::SupportsAnd::operands>(
                       SupportsConditionInParens))> {};
 
   struct SupportsOr
-      : rule<create<ast::SupportsOr> +
-             append<&ast::SupportsOr::operands>(SupportsConditionInParens) +
+      : rule<append<&ast::SupportsOr::operands>(SupportsConditionInParens) +
              some(ikw<"or"> + !gap::none +
                   append<&ast::SupportsOr::operands>(
                       SupportsConditionInParens))> {};
@@ -625,8 +606,7 @@ struct Css3 : cursiv::GrammarSpec {
              lit<"}">> {};
 
   struct FontFamilyName
-      : rule<create<ast::FontFamilyName> +
-             (append<&ast::FontFamilyName::words>(ref<STRING>) |
+      : rule<(append<&ast::FontFamilyName::words>(ref<STRING>) |
               some(append<&ast::FontFamilyName::words>(ref<IdentLike>)))> {};
 
   struct AtFontFeatureValues
@@ -667,7 +647,7 @@ struct Css3 : cursiv::GrammarSpec {
 
   // A block inside a value: any balanced text.
   struct RawBlock
-      : rule<create<ast::RawBlock> + lit<"{"> +
+      : rule<lit<"{"> +
              many(append<&ast::RawBlock::items>(ref<DeclarationRule>) |
                   append<&ast::RawBlock::items>(ref<StatementAlt>) |
                   append<&ast::RawBlock::items>(ref<ComponentValueAlt>) |
@@ -678,12 +658,11 @@ struct Css3 : cursiv::GrammarSpec {
   // order of the text. A statement that is neither is kept as bare values,
   // unless it starts as a selector does: `.a`, `:b`, `[c]`.
   struct AtRuleBody
-      : rule<create<ast::RawBlock> + lit<"{"> +
+      : rule<lit<"{"> +
              many(
                  (append<&ast::RawBlock::items>(ref<BlockDeclaration>) +
                   StatementEnd) |
-                 (!ref<CUSTOM_PROPERTY> +
-                  append<&ast::RawBlock::items>(ref<StatementAlt>)) |
+                 append<&ast::RawBlock::items>(ref<StatementAlt>) |
                  (append<&ast::RawBlock::items>(ref<IdentValue> | ref<HashRef> |
                                                 ref<UnknownRulesetHeadAlt>) +
                   many(append<&ast::RawBlock::items>(ref<InlineValueAlt>)) +
@@ -708,8 +687,7 @@ struct Css3 : cursiv::GrammarSpec {
       : rule<ref<AtRuleAlt> | ref<Ruleset> | ref<UnknownRuleset>> {};
 
   struct Stylesheet
-      : rule<create<ast::Stylesheet> +
-             many(append<&ast::Stylesheet::statements>(ref<StatementAlt>))> {};
+      : rule<many(append<&ast::Stylesheet::statements>(ref<StatementAlt>))> {};
 
   using entry = Stylesheet;
   using ignored = list<SPACE, CDO, CDC>;

@@ -14,14 +14,14 @@ struct Aql : cursiv::GrammarSpec {
   struct LINE_COMMENT : terminal<lit<"//"> + many(cr<R"(^\n)">)> {};
 
   static constexpr auto Escape = lit<"\\"> + any;
-  struct ID : terminal<as<text_value>(
-                  ((option(lit<"$">) | some(lit<"_">)) + cr<"a-zA-Z"> +
-                   many(cr<"a-zA-Z0-9_">)) |
-                  (lit<"`"> + many(Escape | cr<R"(^`\\)">) + lit<"`">) |
-                  (lit<"´"> + many(Escape | (!lit<"´"> + !lit<"\\"> + any)) +
-                   lit<"´">))> {};
+  struct ID
+      : terminal<as<text_value>(
+            ((option(lit<"$">) | some(lit<"_">)) + cr<"a-zA-Z"> + many(w)) |
+            (lit<"`"> + many(Escape | cr<R"(^`\\)">) + lit<"`">) |
+            (lit<"´"> + many(Escape | (!lit<"´"> + !lit<"\\"> + any)) +
+             lit<"´">))> {};
   static constexpr auto ParameterName =
-      many(lit<"_">) + cr<"a-zA-Z0-9"> + many(cr<"a-zA-Z0-9_">);
+      many(lit<"_">) + cr<"a-zA-Z0-9"> + many(w);
   struct BIND_PARAMETER : terminal<lit<"@"> + ParameterName> {};
   struct BIND_PARAMETER_COLL : terminal<lit<"@@"> + ParameterName> {};
 
@@ -45,20 +45,9 @@ struct Aql : cursiv::GrammarSpec {
                             (lit<"0"> + cr<"bB"> + some(cr<"01">)) |
                             (lit<"0"> + cr<"xX"> + some(cr<"0-9a-fA-F">)))> {};
 
-  struct Atom;
-  struct Postfix;
-  struct Unary;
-  struct InfixA;
-  struct QuantCompareOrBelow;
-  struct AndOrBelow;
-  struct TernaryOrBelow;
   struct Expr;
   struct ExprList;
   struct ArgList;
-  struct Binding;
-  struct BindingList;
-  struct SimpleQuery;
-  struct DataModificationQuery;
   struct ArangodbQuery;
 
   static constexpr auto StringText =
@@ -81,7 +70,7 @@ struct Aql : cursiv::GrammarSpec {
       : rule<create<ast::NewOldRef> +
              (flag<&ast::NewOldRef::isNew>(kw<"NEW">) | kw<"OLD">)> {};
 
-  struct ArrayLit : rule<create<ast::ArrayLit> + lit<"["> +
+  struct ArrayLit : rule<lit<"["> +
                          option(assign<&ast::ArrayLit::value>(ref<ExprList>) +
                                 option(lit<",">)) +
                          lit<"]">> {};
@@ -93,23 +82,20 @@ struct Aql : cursiv::GrammarSpec {
               lit<":"> + assign<&ast::Pair::value>(ref<Expr>)) |
              flag<&ast::Pair::shorthand>(assign<&ast::Pair::key>(ref<ID>))> {};
 
-  struct ObjectLit
-      : rule<create<ast::ObjectLit> + lit<"{"> +
-             option(some(append<&ast::ObjectLit::pairs>(ref<Pair>), lit<",">) +
-                    option(lit<",">)) +
-             lit<"}">> {};
+  struct ObjectLit : rule<lit<"{"> +
+                          many(append<&ast::ObjectLit::pairs>(ref<Pair>),
+                               lit<",">, trailing) +
+                          lit<"}">> {};
 
-  struct FunctionName : rule<ref<ID> + many(lit<"::"> + ref<ID>)> {};
+  struct FunctionName : rule<some(ref<ID>, lit<"::">)> {};
 
   struct FuncCall
-      : rule<create<ast::FuncCall>(
-            assign<&ast::FuncCall::name>(ref<FunctionName> | ikw<"LIKE">) +
-            lit<"("> + option(assign<&ast::FuncCall::args>(ref<ArgList>)) +
-            lit<")">)> {};
+      : rule<assign<&ast::FuncCall::name>(ref<FunctionName> | ikw<"LIKE">) +
+             lit<"("> + option(assign<&ast::FuncCall::args>(ref<ArgList>)) +
+             lit<")">> {};
 
   struct Subquery
-      : rule<create<ast::SubqueryExpr>(
-            assign<&ast::SubqueryExpr::query>(ref<ArangodbQuery>))> {};
+      : rule<assign<&ast::SubqueryExpr::query>(ref<ArangodbQuery>)> {};
   // Between parentheses or as an argument. Only the whole query may start
   // with `WITH`.
   struct ExprOrQuery : rule<!ikw<"WITH"> + (ref<Expr> | ref<Subquery>)> {};
@@ -129,23 +115,21 @@ struct Aql : cursiv::GrammarSpec {
 
   struct Postfix
       : rule<ref<Atom> +
-             many(nest<ast::IndexExpr, &ast::IndexExpr::object>(
+             many(nest<&ast::IndexExpr::object>(
                       lit<"["> +
                       (assign<&ast::IndexExpr::index>(ref<Expr>) |
                        flag<&ast::IndexExpr::star>(lit<"*">)) +
                       lit<"]">)  //
-                  | nest<ast::DotExpr, &ast::DotExpr::object>(
+                  | nest<&ast::DotExpr::object>(
                         lit<"."> + (assign<&ast::DotExpr::field>(ref<ID>) |
                                     assign<&ast::DotExpr::fieldParam>(
                                         ref<BindParamRef>))))> {};
 
-  struct Unary
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
-                 assign<&ast::UnaryExpr::operand>(ref<Unary>))  //
-             | create<ast::NotExpr>((lit<"!"> | ikw<"NOT">)+assign<
-                                    &ast::NotExpr::operand>(ref<Unary>))  //
-             | ref<Postfix>> {};
+  struct Unary : rule<(assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
+                       assign<&ast::UnaryExpr::operand>(ref<Unary>))  //
+                      | ((lit<"!"> | ikw<"NOT">)+assign<&ast::NotExpr::operand>(
+                            ref<Unary>))  //
+                      | ref<Postfix>> {};
 
   static constexpr auto OpMulDivMod = as<ast::BinOp::multiply>(lit<"*">) |
                                       as<ast::BinOp::divide>(lit<"/">) |
@@ -196,15 +180,14 @@ struct Aql : cursiv::GrammarSpec {
   // `expr (ALL|NONE|ANY) (IN|==|!=|>=|<=|>|<) expr`: kept out of the main
   // ladder since its operator is two independent words, not one text/value.
   struct QuantCompareOrBelow
-      : rule<create<ast::QuantifiedExpr>(
-                 assign<&ast::QuantifiedExpr::left>(ref<InfixA>) +
-                 (assign<&ast::QuantifiedExpr::quant>(AnyQuant) |
-                  (assign<&ast::QuantifiedExpr::quant>(
-                       as<ast::Quantifier::atLeast>(ikw<"AT"> + ikw<"LEAST">)) +
-                   lit<"("> + assign<&ast::QuantifiedExpr::minimum>(ref<Expr>) +
-                   lit<")">)) +
-                 assign<&ast::QuantifiedExpr::cmp>(AnyQCmp) +
-                 assign<&ast::QuantifiedExpr::right>(ref<InfixA>))  //
+      : rule<(assign<&ast::QuantifiedExpr::left>(ref<InfixA>) +
+              (assign<&ast::QuantifiedExpr::quant>(AnyQuant) |
+               (assign<&ast::QuantifiedExpr::quant>(
+                    as<ast::Quantifier::atLeast>(ikw<"AT"> + ikw<"LEAST">)) +
+                lit<"("> + assign<&ast::QuantifiedExpr::minimum>(ref<Expr>) +
+                lit<")">)) +
+              assign<&ast::QuantifiedExpr::cmp>(AnyQCmp) +
+              assign<&ast::QuantifiedExpr::right>(ref<InfixA>))  //
              | ref<InfixA>> {};
 
   struct ANDOP : terminal<as<ast::BinOp::and_>(lit<"&&"> | ikw<"AND">)> {};
@@ -216,10 +199,9 @@ struct Aql : cursiv::GrammarSpec {
   // The `?`/`:` branches admit the full ladder; the condition only the
   // tighter levels below it.
   struct TernaryOrBelow
-      : rule<create<ast::TernaryExpr>(
-                 assign<&ast::TernaryExpr::cond>(ref<AndOrBelow>) + lit<"?"> +
-                 option(assign<&ast::TernaryExpr::then_>(ref<Expr>)) +
-                 lit<":"> + assign<&ast::TernaryExpr::else_>(ref<Expr>))  //
+      : rule<(assign<&ast::TernaryExpr::cond>(ref<AndOrBelow>) + lit<"?"> +
+              option(assign<&ast::TernaryExpr::then_>(ref<Expr>)) + lit<":"> +
+              assign<&ast::TernaryExpr::else_>(ref<Expr>))  //
              | ref<AndOrBelow>> {};
 
   struct Expr : rule<ref<TernaryOrBelow>> {};
@@ -229,16 +211,14 @@ struct Aql : cursiv::GrammarSpec {
   struct ArgList : infix<ExprOrQuery, ast::BinaryExpr,
                          left(as<ast::BinOp::comma>(lit<",">))> {};
   struct Binding
-      : rule<create<ast::BinaryExpr>(
-            assign<&ast::BinaryExpr::left>(ref<IdRef>) +
-            assign<&ast::BinaryExpr::op>(as<ast::BinOp::assign>(lit<"=">)) +
-            assign<&ast::BinaryExpr::right>(ref<Expr>))> {};
+      : rule<assign<&ast::BinaryExpr::left>(ref<IdRef>) +
+             assign<&ast::BinaryExpr::op>(as<ast::BinOp::assign>(lit<"=">)) +
+             assign<&ast::BinaryExpr::right>(ref<Expr>)> {};
   struct BindingList
       : infix<Binding, ast::BinaryExpr, left(as<ast::BinOp::comma>(lit<",">))> {
   };
 
-  static constexpr auto Direction =
-      ikw<"OUTBOUND"> | ikw<"INBOUND"> | ikw<"ANY">;
+  static constexpr auto Direction = ikw<"OUTBOUND", "INBOUND", "ANY">;
   struct Collection
       : rule<assign<&ast::Collection::name>(ref<ID> | StringText)  //
              | assign<&ast::Collection::bindParam>(ref<BIND_PARAMETER_COLL>)> {
@@ -270,18 +250,17 @@ struct Aql : cursiv::GrammarSpec {
   // What follows `IN` in a graph traversal: `depth? direction start`, then a
   // graph or edge collections.
   struct Traversal
-      : rule<create<ast::Traversal>(
-            option(assign<&ast::Traversal::depth>(ref<Expr>)) +
-            assign<&ast::Traversal::direction>(Direction) +
-            assign<&ast::Traversal::target>(ref<Expr>) +
-            ((ikw<"GRAPH"> + assign<&ast::Traversal::graph>(ref<Expr>))  //
-             | some(append<&ast::Traversal::collections>(ref<EdgeCollection>),
-                    lit<",">)) +
-            option(
-                ikw<"PRUNE"> +
-                option(assign<&ast::Traversal::pruneVar>(ref<ID>) + lit<"=">) +
-                assign<&ast::Traversal::prune>(ref<Expr>)) +
-            option(assign<&ast::Traversal::options>(ref<Options>)))> {};
+      : rule<option(assign<&ast::Traversal::depth>(ref<Expr>)) +
+             assign<&ast::Traversal::direction>(Direction) +
+             assign<&ast::Traversal::target>(ref<Expr>) +
+             ((ikw<"GRAPH"> + assign<&ast::Traversal::graph>(ref<Expr>))  //
+              | some(append<&ast::Traversal::collections>(ref<EdgeCollection>),
+                     lit<",">)) +
+             option(
+                 ikw<"PRUNE"> +
+                 option(assign<&ast::Traversal::pruneVar>(ref<ID>) + lit<"=">) +
+                 assign<&ast::Traversal::prune>(ref<Expr>)) +
+             option(assign<&ast::Traversal::options>(ref<Options>))> {};
 
   // `FOR v IN source`, or `FOR v[, e[, p]] IN` a traversal.
   struct ForIn
@@ -360,13 +339,12 @@ struct Aql : cursiv::GrammarSpec {
              assign<&ast::ReturnExpr::value>(ref<Expr>)> {};
 
   struct SimpleQuery
-      : rule<create<ast::SimpleQuery>(
-            option(ikw<"WITH"> +
-                   some(append<&ast::SimpleQuery::with_>(ref<Collection>),
-                        option(lit<",">))) +
-            option(append<&ast::SimpleQuery::forOps>(ref<FirstOps>)) +
-            many(append<&ast::SimpleQuery::forOps>(ref<ForOp>)) +
-            assign<&ast::SimpleQuery::return_>(ref<ReturnExpr>))> {};
+      : rule<option(ikw<"WITH"> +
+                    some(append<&ast::SimpleQuery::with_>(ref<Collection>),
+                         option(lit<",">))) +
+             option(append<&ast::SimpleQuery::forOps>(ref<FirstOps>)) +
+             many(append<&ast::SimpleQuery::forOps>(ref<ForOp>)) +
+             assign<&ast::SimpleQuery::return_>(ref<ReturnExpr>)> {};
 
   struct InsertOp
       : rule<ikw<"INSERT"> + assign<&ast::InsertOp::doc>(ref<Expr>) +
@@ -377,23 +355,21 @@ struct Aql : cursiv::GrammarSpec {
   struct UpdateOp
       : rule<ikw<"UPDATE"> +
              option(assign<&ast::UpdateOp::key>(ref<Expr>) + ikw<"WITH">) +
-             assign<&ast::UpdateOp::doc>(ref<Expr>) +
-             (ikw<"IN"> |
-              ikw<"INTO">)+assign<&ast::UpdateOp::target>(ref<Collection>) +
+             assign<&ast::UpdateOp::doc>(ref<Expr>) + ikw<"IN", "INTO"> +
+             assign<&ast::UpdateOp::target>(ref<Collection>) +
              option(assign<&ast::UpdateOp::options>(ref<Options>))> {};
 
   struct ReplaceOp
       : rule<ikw<"REPLACE"> +
              option(assign<&ast::ReplaceOp::key>(ref<Expr>) + ikw<"WITH">) +
-             assign<&ast::ReplaceOp::doc>(ref<Expr>) +
-             (ikw<"IN"> |
-              ikw<"INTO">)+assign<&ast::ReplaceOp::target>(ref<Collection>) +
+             assign<&ast::ReplaceOp::doc>(ref<Expr>) + ikw<"IN", "INTO"> +
+             assign<&ast::ReplaceOp::target>(ref<Collection>) +
              option(assign<&ast::ReplaceOp::options>(ref<Options>))> {};
 
   struct RemoveOp
       : rule<ikw<"REMOVE"> + assign<&ast::RemoveOp::key>(ref<Expr>) +
-             (ikw<"IN"> |
-              ikw<"INTO">)+assign<&ast::RemoveOp::target>(ref<Collection>) +
+             ikw<"IN", "INTO"> +
+             assign<&ast::RemoveOp::target>(ref<Collection>) +
              option(assign<&ast::RemoveOp::options>(ref<Options>))> {};
 
   struct UpsertOp
@@ -405,12 +381,12 @@ struct Aql : cursiv::GrammarSpec {
              ikw<"INSERT"> + assign<&ast::UpsertOp::insert_>(ref<Expr>) +
              (flag<&ast::UpsertOp::isUpdate>(ikw<"UPDATE">) |
               ikw<"REPLACE">)+assign<&ast::UpsertOp::modify>(ref<Expr>) +
-             (ikw<"IN"> |
-              ikw<"INTO">)+assign<&ast::UpsertOp::target>(ref<Collection>) +
+             ikw<"IN", "INTO"> +
+             assign<&ast::UpsertOp::target>(ref<Collection>) +
              option(assign<&ast::UpsertOp::options>(ref<Options>))> {};
 
   struct DataModificationQuery
-      : rule<create<ast::DataModificationQuery>(
+      : rule<
             option(ikw<"WITH"> +
                    some(append<&ast::DataModificationQuery::with_>(
                             ref<Collection>),
@@ -426,7 +402,7 @@ struct Aql : cursiv::GrammarSpec {
                    ref<RemoveOp>))  //
              | assign<&ast::DataModificationQuery::upsert_>(ref<UpsertOp>)) +
             option(assign<&ast::DataModificationQuery::return_>(
-                ref<ReturnExpr>)))> {};
+                ref<ReturnExpr>))> {};
 
   struct ArangodbQuery : rule<ref<SimpleQuery> | ref<DataModificationQuery>> {};
 

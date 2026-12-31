@@ -4,6 +4,7 @@
 
 #include <memory>
 
+#include "cursiv/references/EmptyScopeComputation.hpp"
 #include "java/CoreServices.hpp"
 #include "java/UnicodeEscapeTranslator.hpp"
 #include "java/generated/Java/Module.hpp"
@@ -13,6 +14,9 @@ namespace java {
 
 void install_core_module(JavaCoreServices& services) {
   java::generated::Java::installGeneratedModule(services);
+  // Without references, the language needs no local symbols.
+  services.scopeComputation =
+      std::make_unique<cursiv::EmptyScopeComputation>(services);
   services.sourceTranslator = std::make_unique<UnicodeEscapeTranslator>();
   register_validation_checks(services);
 }

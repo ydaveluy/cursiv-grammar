@@ -25,10 +25,9 @@ struct Corundum : cursiv::GrammarSpec {
   static constexpr auto IdBody = cr<"a-zA-Z_"> + many(w);
   // The reserved words, which are never names.
   static constexpr auto Keyword =
-      kw<"require"> | kw<"end"> | kw<"def"> | kw<"return"> | kw<"pir"> |
-      kw<"if"> | kw<"else"> | kw<"elsif"> | kw<"unless"> | kw<"while"> |
-      kw<"retry"> | kw<"break"> | kw<"for"> | kw<"true"> | kw<"false"> |
-      kw<"and"> | kw<"or"> | kw<"not"> | kw<"nil">;
+      kw<"require", "end", "def", "return", "pir", "if", "else", "elsif",
+         "unless", "while", "retry", "break", "for", "true", "false", "and",
+         "or", "not", "nil">;
   struct ID : terminal<!Keyword + IdBody> {};
   struct ID_FUNCTION : terminal<IdBody + lit<"?">> {};
   struct ID_GLOBAL : terminal<lit<"$"> + IdBody> {};
@@ -65,7 +64,7 @@ struct Corundum : cursiv::GrammarSpec {
   struct GlobalIdentAtom
       : rule<assign<&ast::GlobalIdent::name>(ref<ID_GLOBAL>)> {};
 
-  static constexpr auto IndexSuffix = nest<ast::Index, &ast::Index::base>(
+  static constexpr auto IndexSuffix = nest<&ast::Index::base>(
       lit<"["> + assign<&ast::Index::index>(ref<Value>) + lit<"]">);
 
   struct FuncArg;
@@ -73,29 +72,26 @@ struct Corundum : cursiv::GrammarSpec {
       some(append<&ast::Call::args>(ref<FuncArg>), lit<",">);
 
   struct CallAtom
-      : rule<create<ast::Call>(
-            assign<&ast::Call::name>(ref<ID_FUNCTION> | ref<ID>) +
-            ((lit<"("> + option(CallArgList) + lit<")">) | CallArgList))> {};
+      : rule<assign<&ast::Call::name>(ref<ID_FUNCTION> | ref<ID>) +
+             ((lit<"("> + option(CallArgList) + lit<")">) | CallArgList)> {};
 
   static constexpr auto Writable =
       (ref<IdentAtom> | ref<GlobalIdentAtom>)+option(IndexSuffix);
 
-  struct FuncArg : rule<create<ast::NamedArg>(
-                            assign<&ast::NamedArg::name>(ref<ID>) +
-                            as<ast::AssignOp::assign>(lit<"=">) +
-                            assign<&ast::NamedArg::value>(ref<Value>))  //
+  struct FuncArg : rule<(assign<&ast::NamedArg::name>(ref<ID>) +
+                         as<ast::AssignOp::assign>(lit<"=">) +
+                         assign<&ast::NamedArg::value>(ref<Value>))  //
                         | ref<Value>> {};
 
   struct IntLitAtom : rule<assign<&ast::IntLit::value>(ref<INT>)> {};
   struct FloatLitAtom : rule<assign<&ast::FloatLit::value>(ref<FLOAT>)> {};
   struct StringLitAtom : rule<assign<&ast::StringLit::text>(ref<LITERAL>)> {};
-  struct BoolLitAtom : rule<create<ast::BoolLit>(assign<&ast::BoolLit::value>(
-                           as<true>(kw<"true">) | as<false>(kw<"false">)))> {};
+  struct BoolLitAtom : rule<assign<&ast::BoolLit::value>(
+                           as<true>(kw<"true">) | as<false>(kw<"false">))> {};
 
   struct ArrayLitAtom
       : rule<lit<"["> +
-             create<ast::ArrayLit>(option(some(
-                 append<&ast::ArrayLit::elements>(ref<Value>), lit<",">))) +
+             many(append<&ast::ArrayLit::elements>(ref<Value>), lit<",">) +
              lit<"]">> {};
 
   struct ValuePrimary : rule<ref<CallAtom> | Writable | ref<IntLitAtom>  //
@@ -133,7 +129,7 @@ struct Corundum : cursiv::GrammarSpec {
   // `a = b + c` assigns the sum, `a = [b] + c` adds to the assignment.
   struct ExprPrimary
       : rule<ref<CallAtom> |
-             (Writable + option(nest<ast::Assign, &ast::Assign::target>(
+             (Writable + option(nest<&ast::Assign::target>(
                              assign<&ast::Assign::op>(AnyAssignOp) +
                              (assign<&ast::Assign::value>(ref<ArrayLitAtom>)  //
                               | (assign<&ast::Assign::value>(ref<Expression>) +
@@ -148,11 +144,9 @@ struct Corundum : cursiv::GrammarSpec {
   // `not a ** b` negates the power, `a ** not b` has a negated exponent.
   struct Power;
   struct UnaryExpr
-      : rule<(create<ast::UnaryExpr>(
-                  assign<&ast::UnaryExpr::op>(
-                      ref<NotTok> | as<ast::UnOp::bit_not>(lit<"~">)) +
-                  assign<&ast::UnaryExpr::operand>(ref<Power>)) +
-              !PowerOp)  //
+      : rule<(assign<&ast::UnaryExpr::op>(ref<NotTok> |
+                                          as<ast::UnOp::bit_not>(lit<"~">)) +
+              assign<&ast::UnaryExpr::operand>(ref<Power>) + !PowerOp)  //
              | ref<ExprPrimary>> {};
   struct Power : infix<UnaryExpr, ast::BinaryExpr, left(PowerOp)> {};
 
@@ -163,10 +157,9 @@ struct Corundum : cursiv::GrammarSpec {
                      left(ref<OrOp> | ref<AndOp>))> {};
 
   struct Condition;
-  struct Comparison : rule<create<ast::BinaryExpr>(
-                          assign<&ast::BinaryExpr::left>(ref<Value>) +
-                          assign<&ast::BinaryExpr::op>(OrderOps | EqualOps) +
-                          assign<&ast::BinaryExpr::right>(ref<Value>))> {};
+  struct Comparison : rule<assign<&ast::BinaryExpr::left>(ref<Value>) +
+                           assign<&ast::BinaryExpr::op>(OrderOps | EqualOps) +
+                           assign<&ast::BinaryExpr::right>(ref<Value>)> {};
   struct ConditionAtom
       : rule<ref<Comparison> | (lit<"("> + ref<Condition> + lit<")">)> {};
   // The author's comparison_list is right-recursive, with all four
@@ -178,25 +171,20 @@ struct Corundum : cursiv::GrammarSpec {
 
   static constexpr auto Terminator = some(lit<";"> | ref<CRLF>);
 
-  struct Block : rule<create<ast::Block> +
-                      some(option(append<&ast::Block::statements>(ref<Stmt>)) +
+  struct Block : rule<some(option(append<&ast::Block::statements>(ref<Stmt>)) +
                            (lit<";"> | ref<CRLF>))> {};
 
   struct Retry : rule<create<ast::Retry>(kw<"retry">)> {};
   struct Break : rule<create<ast::Break>(kw<"break">)> {};
 
   struct LoopBlock
-      : rule<create<ast::Block> +
-             some((append<&ast::Block::statements>(ref<Stmt>) + Terminator) |
+      : rule<some((append<&ast::Block::statements>(ref<Stmt>) + Terminator) |
                   (append<&ast::Block::statements>(ref<Retry>) + Terminator) |
                   (append<&ast::Block::statements>(ref<Break>) + Terminator))> {
   };
 
-  struct ElsIf
-      : rule<kw<"elsif"> +
-             create<ast::ElsIf>(assign<&ast::ElsIf::cond>(ref<Condition>) +
-                                ref<CRLF> +
-                                assign<&ast::ElsIf::body>(ref<LoopBlock>))> {};
+  struct ElsIf : rule<kw<"elsif"> + assign<&ast::ElsIf::cond>(ref<Condition>) +
+                      ref<CRLF> + assign<&ast::ElsIf::body>(ref<LoopBlock>)> {};
 
   static constexpr auto ConditionalTail =
       assign<&ast::Conditional::cond>(ref<Condition>) + ref<CRLF> +
@@ -205,61 +193,48 @@ struct Corundum : cursiv::GrammarSpec {
       option(kw<"else"> + ref<CRLF> +
              assign<&ast::Conditional::elseBody>(ref<LoopBlock>));
 
-  struct If
-      : rule<kw<"if"> + create<ast::Conditional>(ConditionalTail) + kw<"end">> {
-  };
+  struct If : rule<kw<"if"> + ConditionalTail + kw<"end">> {};
 
-  struct Unless : rule<create<ast::Conditional>(
-                           flag<&ast::Conditional::negated>(kw<"unless">) +
-                           ConditionalTail) +
-                       kw<"end">> {};
+  struct Unless : rule<flag<&ast::Conditional::negated>(kw<"unless">) +
+                       ConditionalTail + kw<"end">> {};
 
-  struct While
-      : rule<kw<"while"> +
-             create<ast::While>(assign<&ast::While::cond>(ref<Condition>) +
-                                ref<CRLF> +
-                                assign<&ast::While::body>(ref<LoopBlock>)) +
-             kw<"end">> {};
+  struct While : rule<kw<"while"> + assign<&ast::While::cond>(ref<Condition>) +
+                      ref<CRLF> + assign<&ast::While::body>(ref<LoopBlock>) +
+                      kw<"end">> {};
 
-  struct AssignItem
-      : rule<create<ast::Assign>(assign<&ast::Assign::target>(ref<IdentAtom>) +
-                                 assign<&ast::Assign::op>(AnyAssignOp) +
-                                 assign<&ast::Assign::value>(ref<Value>))> {};
+  struct AssignItem : rule<assign<&ast::Assign::target>(ref<IdentAtom>) +
+                           assign<&ast::Assign::op>(AnyAssignOp) +
+                           assign<&ast::Assign::value>(ref<Value>)> {};
 
   static constexpr auto ForClauses =
       some(append<&ast::For::init>(ref<AssignItem>), lit<",">) + lit<";"> +
       assign<&ast::For::cond>(ref<Condition>) + lit<";"> +
       some(append<&ast::For::step>(ref<AssignItem>), lit<",">);
 
-  struct For : rule<kw<"for"> +
-                    create<ast::For>(
-                        ((lit<"("> + ForClauses + lit<")">) | ForClauses) +
-                        ref<CRLF> + assign<&ast::For::body>(ref<LoopBlock>)) +
-                    kw<"end">> {};
+  struct For
+      : rule<kw<"for"> + ((lit<"("> + ForClauses + lit<")">) | ForClauses) +
+             ref<CRLF> + assign<&ast::For::body>(ref<LoopBlock>) + kw<"end">> {
+  };
 
-  struct Return
-      : rule<kw<"return"> +
-             create<ast::Return>(assign<&ast::Return::value>(ref<Value>))> {};
+  struct Return : rule<kw<"return"> + assign<&ast::Return::value>(ref<Value>)> {
+  };
 
   struct Require
-      : rule<kw<"require"> + create<ast::Require>(assign<&ast::Require::value>(
-                                 ref<StringLitAtom>))> {};
+      : rule<kw<"require"> + assign<&ast::Require::value>(ref<StringLitAtom>)> {
+  };
 
-  struct Pir
-      : rule<kw<"pir"> +
-             create<ast::Pir>(ref<CRLF> + assign<&ast::Pir::body>(ref<Block>)) +
-             kw<"end">> {};
+  struct Pir : rule<kw<"pir"> + ref<CRLF> +
+                    assign<&ast::Pir::body>(ref<Block>) + kw<"end">> {};
 
   static constexpr auto ParamList =
       some(append<&ast::FuncDef::params>(ref<ID>), lit<",">);
 
   struct FuncDef
       : rule<kw<"def"> +
-             create<ast::FuncDef>(
-                 assign<&ast::FuncDef::name>(ref<ID_FUNCTION> | ref<ID>) +
-                 option((lit<"("> + option(ParamList) + lit<")">) | ParamList) +
-                 ref<CRLF> + assign<&ast::FuncDef::body>(ref<Block>)) +
-             kw<"end">> {};
+             assign<&ast::FuncDef::name>(ref<ID_FUNCTION> | ref<ID>) +
+             option((lit<"("> + option(ParamList) + lit<")">) | ParamList) +
+             ref<CRLF> + assign<&ast::FuncDef::body>(ref<Block>) + kw<"end">> {
+  };
 
   struct Stmt : rule<ref<If>         //
                      | ref<Unless>   //

@@ -34,11 +34,12 @@ struct Projection {
         out << '[';
         q(level(x->level));
         out << ',';
-        q(x->name);
+        // A record id is projected without its `@`.
+        q(x->name.empty() ? x->name : x->name.substr(1, x->name.size() - 2));
         out << ',';
         q(x->tag);
         out << ',';
-        q(x->value);
+        q(x->pointer.refText.empty() ? x->value : x->pointer.refText);
         out << ',';
         out << (x->hasValue ? "true" : "false");
         out << ']';

@@ -23,20 +23,15 @@ struct Aterm : cursiv::GrammarSpec {
       lit<"("> + many(append<&ast::Function::args>(ref<Term>), lit<",">) +
       lit<")">;
   struct Term
-      : rule<create<ast::Function>(
-                 ((assign<&ast::Function::afun>(ref<STRING> | ref<ID>) +
-                   option(arguments)) |
-                  arguments) +
-                 annotations) |
-             create<ast::Number>(assign<&ast::Number::raw>(ref<NUMBER>) +
-                                 annotations) |
-             create<ast::Placeholder>(
-                 lit<"<"> + assign<&ast::Placeholder::inner>(ref<Term>) +
-                 lit<">"> + annotations) |
-             create<ast::List>(
-                 lit<"["> +
-                 many(append<&ast::List::items>(ref<Term>), lit<",">) +
-                 lit<"]"> + annotations)> {};
+      : rule<(((assign<&ast::Function::afun>(ref<STRING> | ref<ID>) +
+                option(arguments)) |
+               arguments) +
+              annotations) |
+             (assign<&ast::Number::raw>(ref<NUMBER>) + annotations) |
+             (lit<"<"> + assign<&ast::Placeholder::inner>(ref<Term>) +
+              lit<">"> + annotations) |
+             (lit<"["> + many(append<&ast::List::items>(ref<Term>), lit<",">) +
+              lit<"]"> + annotations)> {};
   struct Doc : rule<assign<&ast::Doc::term>(ref<Term>) + eof> {};
   using entry = Doc;
   using ignored = WS;

@@ -159,7 +159,7 @@ END
     const auto* absentPresent = seq2->components[2]->item->type;
     const auto* refType = as<ast::ReferencedType>(absentPresent);
     REQUIRE(refType != nullptr);
-    CHECK(refType->name == "MyTypes");
+    CHECK(refType->name.refText == "MyTypes");
     CHECK(refType->constraints.size() == 1);
   }
 
@@ -278,7 +278,7 @@ END
     const auto* fieldType =
         field != nullptr ? as<ast::ObjectClassFieldType>(field->type) : nullptr;
     REQUIRE(fieldType != nullptr);
-    CHECK(fieldType->class_->name == "MY-CLASS");
+    CHECK(fieldType->class_->name.refText == "MY-CLASS");
     REQUIRE(fieldType->field->path.size() == 1);
     CHECK(fieldType->field->path[0] == "Type");
 
@@ -321,7 +321,7 @@ END
                                     : nullptr;
     REQUIRE(qualifiedType != nullptr);
     CHECK(qualifiedType->moduleRef == "OtherModule");
-    CHECK(qualifiedType->name == "Foo");
+    CHECK(qualifiedType->name.refText == "Foo");
   }
 }
 

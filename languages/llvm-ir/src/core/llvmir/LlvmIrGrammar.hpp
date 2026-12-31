@@ -75,71 +75,44 @@ struct LlvmIr : cursiv::GrammarSpec {
   struct Type;
   struct Params;
   struct TypedValue;
-  struct BareValue;
-  struct GepIndex;
   struct Constant;
   struct Value;
-  struct InlineAsm;
-  struct CallingConv;
-  struct StructConst;
-  struct ArrayConst;
-  struct VectorConst;
   struct MdString;
   struct MdRef;
-  struct AttrEntry;
   struct MdTuple;
   struct DiArgList;
   struct MdList;
   struct DiFlags;
   struct SpFlags;
-  struct NamedField;
   struct SpecializedMdNode;
-  struct MdAttachment;
-  struct Label;
-  struct CallArg;
-  struct OperandBundle;
-  struct BasicBlock;
-  struct UseListOrder;
-  struct FuncHeader;
-  struct FuncBody;
 
   // ================= Attributes =================
   // Every param/return/func attribute and every section/partition/comdat/
   // align/gc/prefix/prologue/personality/sanitizer decoration is one of a
   // handful of shapes -- see ast::Attr.
-  static constexpr auto BareAttrWord =
-      kw<"allocalign"> | kw<"allocptr"> | kw<"alwaysinline"> |
-      kw<"argmemonly"> | kw<"builtin"> | kw<"cold"> | kw<"convergent"> |
-      kw<"coro_elide_safe"> | kw<"coro_only_destroy_when_complete"> |
-      kw<"dead_on_unwind"> | kw<"disable_sanitizer_instrumentation"> |
-      kw<"flatten"> | kw<"fn_ret_thunk_extern"> | kw<"hot"> |
-      kw<"hybrid_patchable"> | kw<"immarg"> |
-      kw<"inaccessiblemem_or_argmemonly"> | kw<"inaccessiblememonly"> |
-      kw<"inlinehint"> | kw<"inreg"> | kw<"jumptable"> | kw<"minsize"> |
-      kw<"mustprogress"> | kw<"naked"> | kw<"nest"> |
-      kw<"no_sanitize_address"> | kw<"no_sanitize_hwaddress"> | kw<"noalias"> |
-      kw<"nobuiltin"> | kw<"nocallback"> | kw<"nocapture"> | kw<"nocf_check"> |
-      kw<"nocreateundeforpoison"> | kw<"nodivergencesource"> |
-      kw<"noduplicate"> | kw<"noext"> | kw<"nofree"> | kw<"noimplicitfloat"> |
-      kw<"noinline"> | kw<"noipa"> | kw<"nomerge"> | kw<"nonlazybind"> |
-      kw<"nonnull"> | kw<"nooutline"> | kw<"noprofile"> | kw<"norecurse"> |
-      kw<"noredzone"> | kw<"noreturn"> | kw<"nosanitize_bounds"> |
-      kw<"nosanitize_coverage"> | kw<"nosync"> | kw<"noundef"> |
-      kw<"nounwind"> | kw<"null_pointer_is_valid"> | kw<"optdebug"> |
-      kw<"optforfuzzing"> | kw<"optnone"> | kw<"optsize"> |
-      kw<"presplitcoroutine"> | kw<"readnone"> | kw<"readonly"> |
-      kw<"returned"> | kw<"returns_twice"> | kw<"safestack"> |
-      kw<"sanitize_address"> | kw<"sanitize_address_dyninit"> |
-      kw<"sanitize_alloc_token"> | kw<"sanitize_hwaddress"> |
-      kw<"sanitize_memory"> | kw<"sanitize_memtag"> |
-      kw<"sanitize_numerical_stability"> | kw<"sanitize_realtime"> |
-      kw<"sanitize_realtime_blocking"> | kw<"sanitize_thread"> |
-      kw<"sanitize_type"> | kw<"shadowcallstack"> | kw<"signext"> |
-      kw<"skipprofile"> | kw<"speculatable"> |
-      kw<"speculative_load_hardening"> | kw<"ssp"> | kw<"sspreq"> |
-      kw<"sspstrong"> | kw<"strictfp"> | kw<"swiftasync"> | kw<"swifterror"> |
-      kw<"swiftself"> | kw<"willreturn"> | kw<"writable"> | kw<"writeonly"> |
-      kw<"zeroext">;
+  static constexpr auto BareAttrWord = kw<
+      "allocalign", "allocptr", "alwaysinline", "argmemonly", "builtin", "cold",
+      "convergent", "coro_elide_safe", "coro_only_destroy_when_complete",
+      "dead_on_unwind", "disable_sanitizer_instrumentation", "flatten",
+      "fn_ret_thunk_extern", "hot", "hybrid_patchable", "immarg",
+      "inaccessiblemem_or_argmemonly", "inaccessiblememonly", "inlinehint",
+      "inreg", "jumptable", "minsize", "mustprogress", "naked", "nest",
+      "no_sanitize_address", "no_sanitize_hwaddress", "noalias", "nobuiltin",
+      "nocallback", "nocapture", "nocf_check", "nocreateundeforpoison",
+      "nodivergencesource", "noduplicate", "noext", "nofree", "noimplicitfloat",
+      "noinline", "noipa", "nomerge", "nonlazybind", "nonnull", "nooutline",
+      "noprofile", "norecurse", "noredzone", "noreturn", "nosanitize_bounds",
+      "nosanitize_coverage", "nosync", "noundef", "nounwind",
+      "null_pointer_is_valid", "optdebug", "optforfuzzing", "optnone",
+      "optsize", "presplitcoroutine", "readnone", "readonly", "returned",
+      "returns_twice", "safestack", "sanitize_address",
+      "sanitize_address_dyninit", "sanitize_alloc_token", "sanitize_hwaddress",
+      "sanitize_memory", "sanitize_memtag", "sanitize_numerical_stability",
+      "sanitize_realtime", "sanitize_realtime_blocking", "sanitize_thread",
+      "sanitize_type", "shadowcallstack", "signext", "skipprofile",
+      "speculatable", "speculative_load_hardening", "ssp", "sspreq",
+      "sspstrong", "strictfp", "swiftasync", "swifterror", "swiftself",
+      "willreturn", "writable", "writeonly", "zeroext">;
 
   struct BareAttr : rule<assign<&ast::Attr::name>(BareAttrWord)> {};
   struct StringAttr : rule<assign<&ast::Attr::name>(ref<STRING_LIT>)> {};
@@ -172,7 +145,7 @@ struct LlvmIr : cursiv::GrammarSpec {
   struct UnwindTableAttr
       : rule<assign<&ast::Attr::name>(kw<"uwtable">) +
              option(lit<"("> +
-                    assign<&ast::Attr::stringArg>(kw<"async"> | kw<"sync">) +
+                    assign<&ast::Attr::stringArg>(kw<"async", "sync">) +
                     lit<")">)> {};
   struct VectorScaleRangeAttr
       : rule<assign<&ast::Attr::name>(kw<"vscale_range">) +
@@ -187,8 +160,8 @@ struct LlvmIr : cursiv::GrammarSpec {
              option(lit<"("> + assign<&ast::Attr::typeArg>(ref<Type>) +
                     lit<")">)> {};
   struct DereferenceableAttr
-      : rule<assign<&ast::Attr::name>(kw<"dereferenceable"> |
-                                      kw<"dereferenceable_or_null">) +
+      : rule<assign<&ast::Attr::name>(
+                 kw<"dereferenceable", "dereferenceable_or_null">) +
              lit<"("> + assign<&ast::Attr::intArg>(ref<INT_LIT>) + lit<")">> {};
   struct ElementTypeAttr
       : rule<assign<&ast::Attr::name>(kw<"elementtype">) + lit<"("> +
@@ -233,9 +206,8 @@ struct LlvmIr : cursiv::GrammarSpec {
               some(append<&ast::AttrEntry::values>(ref<WORD> | ref<INT_LIT> |
                                                    lit<"|">)))> {};
   struct CompoundAttr
-      : rule<assign<&ast::Attr::name>(kw<"memory"> | kw<"captures"> |
-                                      kw<"nofpclass"> | kw<"initializes"> |
-                                      kw<"denormal_fpenv">) +
+      : rule<assign<&ast::Attr::name>(kw<"memory", "captures", "nofpclass",
+                                         "initializes", "denormal_fpenv">) +
              lit<"("> +
              many(append<&ast::Attr::entries>(ref<AttrEntry>), lit<",">) +
              lit<")">> {};
@@ -264,7 +236,7 @@ struct LlvmIr : cursiv::GrammarSpec {
   static constexpr auto FuncAttribute = Attribute;
   static constexpr auto GroupAttribute =
       ref<AlignPairAttr> | ref<AlignStackPairAttr> |
-      (!(kw<"align"> | kw<"alignstack"> | ref<ATTR_GROUP_ID>)+FuncAttribute);
+      (!(kw<"align", "alignstack"> | ref<ATTR_GROUP_ID>)+FuncAttribute);
   static constexpr auto GlobalField =
       ref<SectionAttr> | ref<PartitionAttr> | ref<ComdatAttr> | ref<AlignAttr> |
       ref<BareAttr> | ref<SanitizeMemtagAttr> | ref<CodeModelAttr>;
@@ -275,8 +247,7 @@ struct LlvmIr : cursiv::GrammarSpec {
 
   // ================= Types =================
   static constexpr auto FloatKindWord =
-      kw<"half"> | kw<"bfloat"> | kw<"float"> | kw<"double"> | kw<"x86_fp80"> |
-      kw<"fp128"> | kw<"ppc_fp128">;
+      kw<"half", "bfloat", "float", "double", "x86_fp80", "fp128", "ppc_fp128">;
 
   struct ByteType : rule<assign<&ast::ByteType::text>(ref<BYTE_TYPE>)> {};
   struct TargetType : rule<kw<"target"> + lit<"("> +
@@ -310,33 +281,30 @@ struct LlvmIr : cursiv::GrammarSpec {
                 many(append<&ast::StructType::members>(ref<Type>), lit<",">) +
                 lit<"}"> + lit<">">)> {};
 
-  struct TypeBase
-      : rule<create<ast::VoidType>(kw<"void">)                 //
-             | create<ast::OpaqueType>(kw<"opaque">)           //
-             | ref<ByteType> | ref<TargetType> | ref<IntType>  //
-             | create<ast::FloatType>(
-                   assign<&ast::FloatType::keyword>(FloatKindWord))  //
-             | ref<OpaquePointerType>                                //
-             | ref<VectorType>                                       //
-             | create<ast::LabelType>(kw<"label">)                   //
-             | ref<ArrayType>                                        //
-             | ref<StructType>                                       //
-             | create<ast::NamedType>(
-                   assign<&ast::NamedType::name>(ref<LOCAL_IDENT>))  //
-             | create<ast::AmxType>(kw<"x86_amx">) |
-             create<ast::MmxType>(kw<"x86_mmx">)    //
-             | create<ast::TokenType>(kw<"token">)  //
-             | create<ast::MetadataType>(kw<"metadata">)> {};
+  struct TypeBase : rule<create<ast::VoidType>(kw<"void">)                  //
+                         | create<ast::OpaqueType>(kw<"opaque">)            //
+                         | ref<ByteType> | ref<TargetType> | ref<IntType>   //
+                         | assign<&ast::FloatType::keyword>(FloatKindWord)  //
+                         | ref<OpaquePointerType>                           //
+                         | ref<VectorType>                                  //
+                         | create<ast::LabelType>(kw<"label">)              //
+                         | ref<ArrayType>                                   //
+                         | ref<StructType>                                  //
+                         | assign<&ast::NamedType::name>(ref<LOCAL_IDENT>)  //
+                         | create<ast::AmxType>(kw<"x86_amx">) |
+                         create<ast::MmxType>(kw<"x86_mmx">)    //
+                         | create<ast::TokenType>(kw<"token">)  //
+                         | create<ast::MetadataType>(kw<"metadata">)> {};
 
   struct Type
       : rule<ref<TypeBase> +
              many(
-                 nest<ast::PointerType, &ast::PointerType::pointee>(
+                 nest<&ast::PointerType::pointee>(
                      option(kw<"addrspace"> + lit<"("> +
                             assign<&ast::PointerType::addrSpace>(ref<INT_LIT>) +
                             lit<")">) +
                      lit<"*">)  //
-                 | nest<ast::FunctionType, &ast::FunctionType::returnType>(
+                 | nest<&ast::FunctionType::returnType>(
                        lit<"("> +
                        assign<&ast::FunctionType::params>(ref<Params>) +
                        lit<")">))> {};
@@ -368,15 +336,13 @@ struct LlvmIr : cursiv::GrammarSpec {
              assign<&ast::InlineAsm::code>(ref<STRING_LIT>) + lit<","> +
              assign<&ast::InlineAsm::constraints>(ref<STRING_LIT>)> {};
 
-  static constexpr auto GepFlagWord = kw<"inbounds"> | kw<"nuw"> | kw<"nusw">;
-  static constexpr auto OverflowFlagWord = kw<"nsw"> | kw<"nuw">;
+  static constexpr auto GepFlagWord = kw<"inbounds", "nuw", "nusw">;
+  static constexpr auto OverflowFlagWord = kw<"nsw", "nuw">;
   static constexpr auto IPredWord =
-      kw<"eq"> | kw<"ne"> | kw<"sge"> | kw<"sgt"> | kw<"sle"> | kw<"slt"> |
-      kw<"uge"> | kw<"ugt"> | kw<"ule"> | kw<"ult">;
+      kw<"eq", "ne", "sge", "sgt", "sle", "slt", "uge", "ugt", "ule", "ult">;
   static constexpr auto FPredWord =
-      kw<"false"> | kw<"oeq"> | kw<"oge"> | kw<"ogt"> | kw<"ole"> | kw<"olt"> |
-      kw<"one"> | kw<"ord"> | kw<"true"> | kw<"ueq"> | kw<"uge"> | kw<"ugt"> |
-      kw<"ule"> | kw<"ult"> | kw<"une"> | kw<"uno">;
+      kw<"false", "oeq", "oge", "ogt", "ole", "olt", "one", "ord", "true",
+         "ueq", "uge", "ugt", "ule", "ult", "une", "uno">;
 
   template <cursiv::str Kw>
   struct ConstBin2
@@ -489,82 +455,60 @@ struct LlvmIr : cursiv::GrammarSpec {
              lit<">">> {};
 
   struct Constant
-      : rule<create<ast::BoolConst>(
-                 assign<&ast::BoolConst::value>(kw<"true"> | kw<"false">))  //
-             | create<ast::IntConst>(
-                   assign<&ast::IntConst::text>(ref<INT_LIT>))  //
-             | create<ast::FloatConst>(
-                   assign<&ast::FloatConst::text>(ref<FLOAT_LIT>))  //
-             | create<ast::KeywordConst>(
-                   assign<&ast::KeywordConst::keyword>(kw<"null">))  //
-             | create<ast::KeywordConst>(
-                   assign<&ast::KeywordConst::keyword>(kw<"none">))  //
-             | ref<StructConst>                                      //
-             | ref<ArrayConst>                                       //
-             | ref<VectorConst>                                      //
-             | create<ast::KeywordConst>(assign<&ast::KeywordConst::keyword>(
-                   kw<"zeroinitializer">))  //
-             | create<ast::Ident>(
-                   assign<&ast::Ident::name>(ref<GLOBAL_IDENT>))  //
-             | create<ast::KeywordConst>(
-                   assign<&ast::KeywordConst::keyword>(kw<"undef">))  //
-             | create<ast::KeywordConst>(
-                   assign<&ast::KeywordConst::keyword>(kw<"poison">))  //
-             |
-             create<ast::BlockAddressConst>(
-                 kw<"blockaddress"> + lit<"("> +
-                 assign<&ast::BlockAddressConst::function>(ref<GLOBAL_IDENT>) +
-                 lit<","> +
-                 assign<&ast::BlockAddressConst::block>(ref<LOCAL_IDENT>) +
-                 lit<")">)  //
-             | create<ast::DsoLocalEquivalentConst>(
-                   kw<"dso_local_equivalent"> +
-                   assign<&ast::DsoLocalEquivalentConst::target>(
-                       ref<GLOBAL_IDENT>))  //
-             | create<ast::NoCfiConst>(
-                   kw<"no_cfi"> +
-                   assign<&ast::NoCfiConst::target>(ref<GLOBAL_IDENT>))  //
+      : rule<assign<&ast::BoolConst::value>(kw<"true", "false">)           //
+             | assign<&ast::IntConst::text>(ref<INT_LIT>)                  //
+             | assign<&ast::FloatConst::text>(ref<FLOAT_LIT>)              //
+             | assign<&ast::KeywordConst::keyword>(kw<"null">)             //
+             | assign<&ast::KeywordConst::keyword>(kw<"none">)             //
+             | ref<StructConst>                                            //
+             | ref<ArrayConst>                                             //
+             | ref<VectorConst>                                            //
+             | assign<&ast::KeywordConst::keyword>(kw<"zeroinitializer">)  //
+             | assign<&ast::Ident::name>(ref<GLOBAL_IDENT>)                //
+             | assign<&ast::KeywordConst::keyword>(kw<"undef">)            //
+             | assign<&ast::KeywordConst::keyword>(kw<"poison">)           //
+             | (kw<"blockaddress"> + lit<"("> +
+                assign<&ast::BlockAddressConst::function>(ref<GLOBAL_IDENT>) +
+                lit<","> +
+                assign<&ast::BlockAddressConst::block>(ref<LOCAL_IDENT>) +
+                lit<")">)  //
+             | (kw<"dso_local_equivalent"> +
+                assign<&ast::DsoLocalEquivalentConst::target>(
+                    ref<GLOBAL_IDENT>))  //
+             | (kw<"no_cfi"> +
+                assign<&ast::NoCfiConst::target>(ref<GLOBAL_IDENT>))  //
              | ConstantExprAlt> {};
 
-  struct Value
-      : rule<ref<Constant>  //
-             |
-             create<ast::Ident>(assign<&ast::Ident::name>(ref<LOCAL_IDENT>))  //
-             | ref<InlineAsm>> {};
+  struct Value : rule<ref<Constant>                                  //
+                      | assign<&ast::Ident::name>(ref<LOCAL_IDENT>)  //
+                      | ref<InlineAsm>> {};
 
   struct CallingConv
-      : rule<(assign<&ast::CallingConv::keyword>(kw<"riscv_vls_cc">) +
-              option(lit<"("> +
-                     assign<&ast::CallingConv::intArg>(ref<INT_LIT>) +
-                     lit<")">)) |
-             assign<&ast::CallingConv::keyword>(
-                 kw<"aarch64_sme_preservemost_from_x0"> |
-                 kw<"aarch64_sme_preservemost_from_x1"> |
-                 kw<"aarch64_sme_preservemost_from_x2"> |
-                 kw<"aarch64_sve_vector_pcs"> | kw<"aarch64_vector_pcs"> |
-                 kw<"amdgpu_cs"> | kw<"amdgpu_cs_chain"> |
-                 kw<"amdgpu_cs_chain_preserve"> | kw<"amdgpu_es"> |
-                 kw<"amdgpu_gfx"> | kw<"amdgpu_gfx_whole_wave"> |
-                 kw<"amdgpu_gs"> | kw<"amdgpu_hs"> | kw<"amdgpu_kernel"> |
-                 kw<"amdgpu_ls"> | kw<"amdgpu_ps"> | kw<"amdgpu_vs"> |
-                 kw<"anyregcc"> | kw<"arm_aapcs_vfpcc"> | kw<"arm_aapcscc"> |
-                 kw<"arm_apcscc"> | kw<"avr_intrcc"> | kw<"avr_signalcc"> |
-                 kw<"ccc"> | kw<"cfguard_checkcc"> |
-                 kw<"cheriot_compartmentcallcc"> |
-                 kw<"cheriot_compartmentcalleecc"> |
-                 kw<"cheriot_librarycallcc"> | kw<"coldcc"> |
-                 kw<"cxx_fast_tlscc"> | kw<"fastcc"> | kw<"ghccc"> |
-                 kw<"graalcc"> | kw<"hhvm_ccc"> | kw<"hhvmcc"> |
-                 kw<"intel_ocl_bicc"> | kw<"m68k_rtdcc"> | kw<"msp430_intrcc"> |
-                 kw<"preserve_allcc"> | kw<"preserve_mostcc"> |
-                 kw<"preserve_nonecc"> | kw<"ptx_device"> | kw<"ptx_kernel"> |
-                 kw<"riscv_vector_cc"> | kw<"spir_func"> | kw<"spir_kernel"> |
-                 kw<"swiftcc"> | kw<"swifttailcc"> | kw<"tailcc"> |
-                 kw<"webkit_jscc"> | kw<"win64cc"> | kw<"x86_64_sysvcc"> |
-                 kw<"x86_fastcallcc"> | kw<"x86_intrcc"> | kw<"x86_regcallcc"> |
-                 kw<"x86_stdcallcc"> | kw<"x86_thiscallcc"> |
-                 kw<"x86_vectorcallcc">) |
-             (lit<"cc"> + assign<&ast::CallingConv::intArg>(ref<INT_LIT>))> {};
+      : rule<
+            (assign<&ast::CallingConv::keyword>(kw<"riscv_vls_cc">) +
+             option(lit<"("> + assign<&ast::CallingConv::intArg>(ref<INT_LIT>) +
+                    lit<")">)) |
+            assign<&ast::CallingConv::keyword>(
+                kw<"aarch64_sme_preservemost_from_x0",
+                   "aarch64_sme_preservemost_from_x1",
+                   "aarch64_sme_preservemost_from_x2", "aarch64_sve_vector_pcs",
+                   "aarch64_vector_pcs", "amdgpu_cs", "amdgpu_cs_chain",
+                   "amdgpu_cs_chain_preserve", "amdgpu_es", "amdgpu_gfx",
+                   "amdgpu_gfx_whole_wave", "amdgpu_gs", "amdgpu_hs",
+                   "amdgpu_kernel", "amdgpu_ls", "amdgpu_ps", "amdgpu_vs",
+                   "anyregcc", "arm_aapcs_vfpcc", "arm_aapcscc", "arm_apcscc",
+                   "avr_intrcc", "avr_signalcc", "ccc", "cfguard_checkcc",
+                   "cheriot_compartmentcallcc", "cheriot_compartmentcalleecc",
+                   "cheriot_librarycallcc", "coldcc", "cxx_fast_tlscc",
+                   "fastcc", "ghccc", "graalcc", "hhvm_ccc", "hhvmcc",
+                   "intel_ocl_bicc", "m68k_rtdcc", "msp430_intrcc",
+                   "preserve_allcc", "preserve_mostcc", "preserve_nonecc",
+                   "ptx_device", "ptx_kernel", "riscv_vector_cc", "spir_func",
+                   "spir_kernel", "swiftcc", "swifttailcc", "tailcc",
+                   "webkit_jscc", "win64cc", "x86_64_sysvcc", "x86_fastcallcc",
+                   "x86_intrcc", "x86_regcallcc", "x86_stdcallcc",
+                   "x86_thiscallcc", "x86_vectorcallcc">) |
+            (lit<"cc"> + assign<&ast::CallingConv::intArg>(ref<INT_LIT>))> {};
 
   // ================= Metadata =================
   // Every `!DIXxx(...)` node is a kind plus `name: value` fields; every field
@@ -621,17 +565,14 @@ struct LlvmIr : cursiv::GrammarSpec {
       : rule<kw<"label"> + assign<&ast::Label::name>(ref<LOCAL_IDENT>)> {};
 
   static constexpr auto FastMathFlagWord =
-      kw<"afn"> | kw<"arcp"> | kw<"contract"> | kw<"fast"> | kw<"ninf"> |
-      kw<"nnan"> | kw<"nsz"> | kw<"reassoc">;
-  static constexpr auto AtomicOrderingWord = kw<"acq_rel"> | kw<"acquire"> |
-                                             kw<"monotonic"> | kw<"release"> |
-                                             kw<"seq_cst"> | kw<"unordered">;
+      kw<"afn", "arcp", "contract", "fast", "ninf", "nnan", "nsz", "reassoc">;
+  static constexpr auto AtomicOrderingWord =
+      kw<"acq_rel", "acquire", "monotonic", "release", "seq_cst", "unordered">;
   static constexpr auto AtomicOpWord =
-      kw<"add"> | kw<"and"> | kw<"fadd"> | kw<"fmax"> | kw<"fmin"> |
-      kw<"fsub"> | kw<"max"> | kw<"min"> | kw<"nand"> | kw<"or"> | kw<"sub"> |
-      kw<"umax"> | kw<"umin"> | kw<"xchg"> | kw<"xor"> | kw<"uinc_wrap"> |
-      kw<"udec_wrap"> | kw<"usub_cond"> | kw<"usub_sat"> | kw<"fmaximum"> |
-      kw<"fminimum"> | kw<"fmaximumnum"> | kw<"fminimumnum">;
+      kw<"add", "and", "fadd", "fmax", "fmin", "fsub", "max", "min", "nand",
+         "or", "sub", "umax", "umin", "xchg", "xor", "uinc_wrap", "udec_wrap",
+         "usub_cond", "usub_sat", "fmaximum", "fminimum", "fmaximumnum",
+         "fminimumnum">;
 
   template <auto Member>
   static constexpr auto SyncScopeOpt = option(
@@ -802,7 +743,7 @@ struct LlvmIr : cursiv::GrammarSpec {
       assign<&ast::GenericInst::op>(kw<"landingpad">) +
       assign<&ast::GenericInst::type>(ref<Type>) +
       option(append<&ast::GenericInst::flags>(kw<"cleanup">)) +
-      many(append<&ast::GenericInst::clauseTypes>(kw<"catch"> | kw<"filter">) +
+      many(append<&ast::GenericInst::clauseTypes>(kw<"catch", "filter">) +
            append<&ast::GenericInst::operands>(ref<TypedValue>));
   static constexpr auto InstCatchPad =
       assign<&ast::GenericInst::op>(kw<"catchpad">) + kw<"within"> +
@@ -859,8 +800,8 @@ struct LlvmIr : cursiv::GrammarSpec {
       lit<"["> + some(append<Member>(ref<OperandBundle>), lit<",">) + lit<"]">);
 
   static constexpr auto CallInstBody =
-      option(assign<&ast::CallInst::tailKind>(kw<"musttail"> | kw<"notail"> |
-                                              kw<"tail">)) +
+      option(
+          assign<&ast::CallInst::tailKind>(kw<"musttail", "notail", "tail">)) +
       assign<&ast::CallInst::kind>(kw<"call">) +
       many(append<&ast::CallInst::fastMathFlags>(FastMathFlagWord)) +
       option(assign<&ast::CallInst::callingConv>(ref<CallingConv>)) +
@@ -945,8 +886,7 @@ struct LlvmIr : cursiv::GrammarSpec {
       many(append<&ast::CallInst::funcAttrs>(FuncAttribute)) +
       Bundles<&ast::CallInst::bundles> + kw<"to"> +
       assign<&ast::CallInst::toLabel>(ref<Label>) + lit<"["> +
-      option(
-          some(append<&ast::CallInst::indirectLabels>(ref<Label>), lit<",">)) +
+      many(append<&ast::CallInst::indirectLabels>(ref<Label>), lit<",">) +
       lit<"]">;
 
   struct DebugRecord
@@ -1005,22 +945,18 @@ struct LlvmIr : cursiv::GrammarSpec {
              lit<"}">> {};
 
   // ================= Top level =================
-  static constexpr auto ExternalLinkageWord =
-      kw<"extern_weak"> | kw<"external">;
+  static constexpr auto ExternalLinkageWord = kw<"extern_weak", "external">;
   static constexpr auto InternalLinkageWord =
-      kw<"appending"> | kw<"available_externally"> | kw<"common"> |
-      kw<"internal"> | kw<"linkonce"> | kw<"linkonce_odr"> | kw<"private"> |
-      kw<"weak"> | kw<"weak_odr">;
+      kw<"appending", "available_externally", "common", "internal", "linkonce",
+         "linkonce_odr", "private", "weak", "weak_odr">;
   static constexpr auto LinkageWord = InternalLinkageWord | ExternalLinkageWord;
-  static constexpr auto PreemptionWord =
-      kw<"dso_local"> | kw<"dso_preemptable">;
-  static constexpr auto VisibilityWord =
-      kw<"default"> | kw<"hidden"> | kw<"protected">;
-  static constexpr auto DllStorageClassWord = kw<"dllexport"> | kw<"dllimport">;
+  static constexpr auto PreemptionWord = kw<"dso_local", "dso_preemptable">;
+  static constexpr auto VisibilityWord = kw<"default", "hidden", "protected">;
+  static constexpr auto DllStorageClassWord = kw<"dllexport", "dllimport">;
   static constexpr auto TlsModelWord =
-      kw<"initialexec"> | kw<"localdynamic"> | kw<"localexec">;
+      kw<"initialexec", "localdynamic", "localexec">;
   static constexpr auto UnnamedAddrWord =
-      kw<"local_unnamed_addr"> | kw<"unnamed_addr">;
+      kw<"local_unnamed_addr", "unnamed_addr">;
 
   template <auto FlagMember, auto ModelMember>
   static constexpr auto ThreadLocalOpt =
@@ -1048,11 +984,11 @@ struct LlvmIr : cursiv::GrammarSpec {
   struct TypeDef
       : rule<assign<&ast::TypeDef::name>(ref<LOCAL_IDENT>) + lit<"="> +
              kw<"type"> + assign<&ast::TypeDef::type>(ref<Type>)> {};
-  struct ComdatDef : rule<assign<&ast::ComdatDef::name>(ref<COMDAT_NAME>) +
-                          lit<"="> + kw<"comdat"> +
-                          assign<&ast::ComdatDef::kind>(
-                              kw<"any"> | kw<"exactmatch"> | kw<"largest"> |
-                              kw<"nodeduplicate"> | kw<"samesize">)> {};
+  struct ComdatDef
+      : rule<assign<&ast::ComdatDef::name>(ref<COMDAT_NAME>) + lit<"="> +
+             kw<"comdat"> +
+             assign<&ast::ComdatDef::kind>(kw<"any", "exactmatch", "largest",
+                                              "nodeduplicate", "samesize">)> {};
 
   struct GlobalVarDecl
       : rule<assign<&ast::GlobalVar::name>(ref<GLOBAL_IDENT>) + lit<"="> +
@@ -1069,7 +1005,7 @@ struct LlvmIr : cursiv::GrammarSpec {
                     lit<")">) +
              option(flag<&ast::GlobalVar::externallyInitialized>(
                  kw<"externally_initialized">)) +
-             assign<&ast::GlobalVar::immutable>(kw<"constant"> | kw<"global">) +
+             assign<&ast::GlobalVar::immutable>(kw<"constant", "global">) +
              assign<&ast::GlobalVar::type>(ref<Type>) +
              many(lit<","> + append<&ast::GlobalVar::fields>(GlobalField)) +
              MdAttachments<&ast::GlobalVar::metadata> +
@@ -1089,7 +1025,7 @@ struct LlvmIr : cursiv::GrammarSpec {
                     lit<")">) +
              option(flag<&ast::GlobalVar::externallyInitialized>(
                  kw<"externally_initialized">)) +
-             assign<&ast::GlobalVar::immutable>(kw<"constant"> | kw<"global">) +
+             assign<&ast::GlobalVar::immutable>(kw<"constant", "global">) +
              assign<&ast::GlobalVar::type>(ref<Type>) +
              assign<&ast::GlobalVar::initializer>(ref<Constant>) +
              many(lit<","> + append<&ast::GlobalVar::fields>(GlobalField)) +
@@ -1107,7 +1043,7 @@ struct LlvmIr : cursiv::GrammarSpec {
                             &ast::IndirectSymbol::tlsModel> +
              option(
                  assign<&ast::IndirectSymbol::unnamedAddr>(UnnamedAddrWord)) +
-             assign<&ast::IndirectSymbol::kind>(kw<"alias"> | kw<"ifunc">) +
+             assign<&ast::IndirectSymbol::kind>(kw<"alias", "ifunc">) +
              assign<&ast::IndirectSymbol::type>(ref<Type>) + lit<","> +
              assign<&ast::IndirectSymbol::target>(ref<TypedValue> |
                                                   ConstantExprAlt) +
@@ -1164,8 +1100,7 @@ struct LlvmIr : cursiv::GrammarSpec {
       : rule<assign<&ast::SummaryField::name>(ref<WORD>) + lit<":"> +
              assign<&ast::SummaryField::value>(ref<SummaryValue>)> {};
   struct SummaryValue
-      : rule<create<ast::SummaryValue> +
-             ((flag<&ast::SummaryValue::grouped>(lit<"(">) +
+      : rule<((flag<&ast::SummaryValue::grouped>(lit<"(">) +
                many(append<&ast::SummaryValue::elements>(ref<SummaryField> |
                                                          ref<SummaryValue>),
                     lit<",">) +
@@ -1184,8 +1119,7 @@ struct LlvmIr : cursiv::GrammarSpec {
       ref<UseListOrder> | ref<UseListOrderBB>;
 
   struct Module
-      : rule<create<ast::Module> +
-             many(append<&ast::Module::entities>(TopLevelEntityAlt))> {};
+      : rule<many(append<&ast::Module::entities>(TopLevelEntityAlt))> {};
 
   using entry = Module;
   using ignored = WS;

@@ -42,7 +42,7 @@ inline void native_regressions(const auto& services) {
         CHECK(push && push->text == R"("\xFF\u{123}")" &&
               first[0]->postfixes.size() == 1 &&
               std::holds_alternative<ast::Optional_*>(first[0]->postfixes[0]));
-        CHECK(peek && peek->name == "PEEK");
+        CHECK(peek && peek->rule.refText == "PEEK");
         CHECK(slice && slice->start && *slice->start == "-0001" && slice->end &&
               *slice->end == "02");
       }

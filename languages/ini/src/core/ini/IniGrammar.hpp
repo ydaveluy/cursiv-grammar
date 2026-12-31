@@ -20,22 +20,19 @@ struct INI : cursiv::GrammarSpec {
   static constexpr auto indentation =
       option(assign<&ast::Line::indentation>(ref<INDENT>));
   struct Header
-      : rule<create<ast::SectionHeader>(
-            indentation + assign<&ast::SectionHeader::open>(lit<"[">) +
-            assign<&ast::SectionHeader::name>(ref<HEADER_NAME>) +
-            assign<&ast::SectionHeader::close>(lit<"]">) +
-            option(assign<&ast::SectionHeader::suffix>(ref<TEXT>)))> {};
+      : rule<indentation + assign<&ast::SectionHeader::open>(lit<"[">) +
+             assign<&ast::SectionHeader::name>(ref<HEADER_NAME>) +
+             assign<&ast::SectionHeader::close>(lit<"]">) +
+             option(assign<&ast::SectionHeader::suffix>(ref<TEXT>))> {};
   struct Option
-      : rule<create<ast::Option>(
-            indentation +
-            ((assign<&ast::Option::key>(ref<KEY>) +
-              option(assign<&ast::Option::separator>(cr<"=:">) +
-                     option(assign<&ast::Option::value>(ref<TEXT>)))) |
-             (assign<&ast::Option::separator>(cr<"=:">) +
-              option(assign<&ast::Option::value>(ref<TEXT>)))))> {};
+      : rule<indentation +
+             ((assign<&ast::Option::key>(ref<KEY>) +
+               option(assign<&ast::Option::separator>(cr<"=:">) +
+                      option(assign<&ast::Option::value>(ref<TEXT>)))) |
+              (assign<&ast::Option::separator>(cr<"=:">) +
+               option(assign<&ast::Option::value>(ref<TEXT>))))> {};
   struct Comment
-      : rule<create<ast::Comment>(
-            indentation + assign<&ast::Comment::text>(ref<COMMENT>))> {};
+      : rule<indentation + assign<&ast::Comment::text>(ref<COMMENT>)> {};
   struct Content : rule<ref<Header> | ref<Comment> | ref<Option>> {};
   struct Line
       : rule<ref<Content> + (assign<&ast::Line::ending>(ref<EOL>) | eof)> {};
@@ -46,9 +43,8 @@ struct INI : cursiv::GrammarSpec {
                           assign<&ast::Line::indentation>(ref<INDENT>) + eof)> {
   };
   struct Document
-      : rule<create<ast::Document>(
-            many(append<&ast::Document::lines>(ref<Line> | ref<BlankLine>)) +
-            option(append<&ast::Document::lines>(ref<FinalBlank>)))> {};
+      : rule<many(append<&ast::Document::lines>(ref<Line> | ref<BlankLine>)) +
+             option(append<&ast::Document::lines>(ref<FinalBlank>))> {};
   using entry = Document;
 };
 }  // namespace ini

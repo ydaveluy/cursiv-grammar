@@ -4,6 +4,7 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -46,7 +47,7 @@ ex:r '''line\tvalue'''; ex:t """two\rwords""" .)SRC";
     const auto* literal = as<ast::RdfLiteral>(object(statement, 0));
     CHECK(literal && literal->value == "A\nB😀");
     const auto* name = as<ast::PrefixedTerm>(object(statement, 1));
-    CHECK(name && name->value == "ex:");
+    CHECK(name && name->prefix.refText == "ex:" && name->local.empty());
     const auto* single = as<ast::RdfLiteral>(object(statement, 2));
     const auto* quoted = as<ast::RdfLiteral>(object(statement, 3));
     CHECK(single && single->value == "line\tvalue" && quoted &&
@@ -54,7 +55,7 @@ ex:r '''line\tvalue'''; ex:t """two\rwords""" .)SRC";
     const auto* prefix = document && !document->statements.empty()
                              ? as<ast::PrefixDecl>(document->statements[0])
                              : nullptr;
-    CHECK(prefix && prefix->prefix == "ex" && prefix->iri == "urn:ex:");
+    CHECK(prefix && prefix->name == "ex:" && prefix->iri == "urn:ex:");
   }
   {
     const std::string source = "[# comment\n] <urn:p> (# comment\n) . [] .";
@@ -83,8 +84,8 @@ ex:r '''line\tvalue'''; ex:t """two\rwords""" .)SRC";
     const auto* statement = triple(document, 2);
     const auto* subject =
         statement ? as<ast::PrefixedTerm>(statement->subject) : nullptr;
-    CHECK(declaration && declaration->prefix == "𐀀" && subject &&
-          subject->value == "𐀀:s");
+    CHECK(declaration && declaration->name == "𐀀:" && subject &&
+          subject->local == "s");
   }
   {
     const std::string source =
@@ -106,29 +107,81 @@ ex:r '''line\tvalue'''; ex:t """two\rwords""" .)SRC";
                                turtle::install_core_module>();
     const struct {
       const char* text;
-      int errors;
+      std::size_t errors;
     } cases[] = {
         {":s :p :o .", 3},
         {"ex:s ex:p ex:o . @prefix ex: <urn:ex:> .", 3},
         {"@PreFix ex: <urn:ex:> . ex:s ex:p True .", 2},
         {"<urn:s> .", 1},
+        {R"(<urn:s> <urn:p> <urn:\u0020> .)", 1},
+        {R"(@prefix ex: <urn:\u003E> .)", 1},
+        {R"(@base <http://example.org/\u007F> .)", 1},
+        {R"(BASE <http://example.org/a#b#c>)", 1},
+        {R"(PREFIX ex: <urn:a%2>)", 1},
+        {R"(<urn:s> <urn:p> "a"^^<urn:x%GG> .)", 1},
+        {R"(<urn:s> <urn:p> <urn:a[b]> .)", 1},
+        {R"(<urn:s> <urn:p> <http://[\u0020]/> .)", 1},
+        {R"(<urn:s> <urn:p> <http://[::1]extra/> .)", 1},
+        {R"(<urn:s> <urn:p> <path//[::1]> .)", 1},
+        {R"(<urn:s> <urn:p> <http://user@[::1]:90/a> .)", 0},
+        {R"(<urn:s> <urn:p> <urn:\u009F> .)", 1},
+        {R"(<urn:s> <urn:p> <urn:\u00A0> .)", 0},
+        {R"(<urn:s> <urn:p> "\u0020", <urn:x\u00252F>, <urn:x%20> .)", 0},
+        {R"(<http://[::1]:8080/a#b> <urn:p> <//[::1]/a> .)", 0},
+        {R"(<urn:s> <urn:p> "x"@en-3 .)", 1},
+        {R"(<urn:s> <urn:p> "x"@en-x .)", 1},
+        {R"(<urn:s> <urn:p> "x"@en-US-UK .)", 1},
+        {R"(<urn:s> <urn:p> "x"@i-unknown .)", 1},
+        {R"(<urn:s> <urn:p> "x"@en-123456789 .)", 1},
+        {R"(<urn:s> <urn:p> <urn:\uFDD0> .)", 1},
+        {R"(<urn:s> <urn:p> <urn:\U0001FFFF> .)", 1},
+        {R"(<urn:s> <urn:p> <urn:\U000E0000> .)", 1},
+        {R"(<urn:s> <urn:p> <urn:\uE000> .)", 1},
+        {R"(<urn:s> <urn:p> <urn:a?x#\uE000> .)", 1},
+        {R"(<urn:s> <urn:p> <1foo:bar> .)", 1},
+        {R"(<urn:s> <urn:p> <a_b:foo> .)", 1},
+        {R"(<urn:s> <urn:p> <:foo> .)", 1},
+        {R"(<urn:s> <urn:p> <//example.org:x/a> .)", 1},
+        {R"(<urn:s> <urn:p> <http://user@name@example.org/a> .)", 1},
+        {R"(<urn:s> <urn:p> <http://[::1]:abc/> .)", 1},
+        {R"(<urn:s> <urn:p> <http://[invalid]/> .)", 1},
+        {R"(<urn:s> <urn:p> <http://[1::2::3]/> .)", 1},
+        {R"(<urn:s> <urn:p> <http://[::ffff:192.0.2.256]/> .)", 1},
+        {R"(<urn:s> <urn:p> <http://[::ffff:192.0.2.255]/> .)", 0},
+        {R"(<urn:s> <urn:p> <http://[v1.a:b]/> .)", 0},
+        {R"(<urn:s> <urn:p> "x"@x-a-1, "x"@i-Klingon, "x"@en-GB-oed .)", 0},
+        {R"(<urn:s> <urn:p> "x"@zh-Hans-CN, "x"@es-419, "x"@de-CH-1901 .)", 0},
+        {R"(<urn:s> <urn:p> "x"@en-3-ab, "x"@en-u-ca-gregory .)", 0},
+        {R"(<urn:s> <urn:p> <urn:a?\uE000>, <urn:a?\U000F0000> .)", 0},
+        {R"(<urn:s> <urn:p> <./foo:bar>, <urn:a:b>, <a+b.c-d:1> .)", 0},
+        {R"(<urn:s> <urn:p> <http://user:pw@example.org:8080/a> .)", 0},
+        {R"(@prefix ex: <urn:test:> . ex:s ex:p ex:a\%2F, ex:a%20, ex:100\%25mark .)", 0},
+        // Behind a relative prefix, a `:` in a name ends no scheme.
+        {R"(@prefix : <> . :a_b\-c:d :p :o .)", 0},
+        {R"(<urn:s> <urn:p> <urn:\uFFF0>, <urn:\uFFEF> .)", 1},
         {"prefix : <urn:ex:> :s :p : . [] .", 0},
     };
     for (const auto& control : cases) {
-      const std::string source = control.text;
-      cursiv::Document document(
-          cursiv::TextDocument::create("memory:turtle", "turtle", 0, source));
-      document.parseResult = parser->parse(source, cursiv::kNoCancel);
-      CHECK(document.parseResult.accepted &&
-            !document.parseResult.cst().recovered());
-      if (!document.parseResult.value) continue;
-      document.parseResult.value->parent = &document;
-      int errors = 0;
-      auto sink = [&](cursiv::Diagnostic&&) { ++errors; };
-      cursiv::ValidationAcceptor accept(sink, document, source);
-      language.language.validator->checkDocument(
-          *document.parseResult.valueAs<ast::Document>(), accept);
-      CHECK(errors == control.errors);
+      const auto result =
+          cursiv::test::validationHelper(language.language, control.text);
+      const auto& parsed = result.document->parseResult;
+      CHECK(parsed.accepted && !parsed.cst().recovered());
+      CHECK(result.diagnostics.size() == control.errors);
+    }
+    for (const char* source :
+         {R"(@prefix ex: <urn:test:> . ex:s ex:p ex:\% .)",
+          R"(@prefix ex: <urn:test:> . ex:s ex:p ex:a\%2 .)",
+          R"(@prefix ex: <urn:test:> . ex:s ex:p ex:a\%2g .)",
+          R"(@prefix ex: <urn:test:> . ex:s ex:p ex:100\%mark .)",
+          R"(@prefix ex: <urn:test:> . ex:s ex:p ex:a\#b\#c .)"}) {
+      const auto result =
+          cursiv::test::validationHelper(language.language, source);
+      const auto& parsed = result.document->parseResult;
+      CHECK(parsed.accepted && !parsed.cst().recovered());
+      REQUIRE(result.diagnostics.size() == 1);
+      const auto& diagnostic = result.diagnostics.front();
+      CHECK(diagnostic.severity == cursiv::DiagnosticSeverity::Error);
+      CHECK(diagnostic.code == "turtle.expanded-iri");
     }
   }
 }

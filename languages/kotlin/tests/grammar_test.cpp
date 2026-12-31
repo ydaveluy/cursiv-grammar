@@ -4,6 +4,7 @@
 
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "cursiv/Check.hpp"
@@ -78,6 +79,30 @@ void the_examples_parse() {
                                                kotlin::KotlinSharedCoreServices,
                                                kotlin::install_core_module>();
 
+  for (const auto* source :
+       {"fun f() {}", "fun f(x: Int,) { f(x,) }", "class C(val x: Int,)",
+        "class C { constructor(x: Int,) {} }", "typealias F = (Int,) -> Unit",
+        "val f = fun(x: Int,) {}", "val x: List<Int,> = xs[0,]",
+        "fun f() = xs.map { x: Int -> x as? Long }",
+        "fun f() = xs.map { g: (Int) -> Unit -> g(1) }",
+        "fun f() = xs.map { x: (Int)? -> x }",
+        "fun f() { x..5; x.. .5; x?.foo() }"}) {
+    cursiv::test::expectCleanParse(*language.language.parser, source);
+  }
+  for (const auto* source :
+       {"fun f(,) {}", "fun f() { g(,) }", "class C(,)",
+        "class C { constructor(,) {} }", "typealias F = (,) -> Unit",
+        "val f = fun(,) {}", "val x: List<,> = xs", "val x: List<> = xs",
+        "fun f() { xs[,] }", "context(,) fun f() {}",
+        "fun f() = xs.map { x: Int; g() }", "fun f() = x : T", "fun f() = x.5",
+        "fun f() = x ?.5", "fun f() = x ? .foo()",
+        "fun f() = xs.map { g: (Int) -> Unit; g(1) }"}) {
+    const auto result =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
+  }
+
   {
     const auto parsed = cursiv::test::expectCleanParse(
         *language.language.parser,
@@ -93,6 +118,72 @@ void the_examples_parse() {
         });
 
     CHECK(separate);
+  }
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "fun f() {\n    val a = b as List<Any>\n    g(a)\n    .5\n}\n");
+    const auto separate =
+        std::ranges::any_of(parsed.nodes(), [](const auto* node) {
+          const auto* block = cursiv::ast_cast<kotlin::ast::Block>(node);
+          if (!block || block->statements.size() != 3) return false;
+          const auto* decimal =
+              cursiv::ast_cast<kotlin::ast::Literal>(block->statements[2]);
+          const auto* property =
+              cursiv::ast_cast<kotlin::ast::PropertyDecl>(block->statements[0]);
+          const auto* cast = property ? cursiv::ast_cast<kotlin::ast::CastExpr>(
+                                            property->initializer)
+                                      : nullptr;
+          const auto* type =
+              cast ? cursiv::ast_cast<kotlin::ast::UserType>(cast->type)
+                   : nullptr;
+          return type && type->segments.size() == 1 &&
+                 type->segments[0]->name == "List" &&
+                 type->segments[0]->typeArguments.size() == 1 &&
+                 cursiv::ast_cast<kotlin::ast::CallExpr>(
+                     block->statements[1]) &&
+                 decimal && decimal->text == ".5";
+        });
+
+    CHECK(separate);
+  }
+  for (const auto& [text, count] :
+       {std::pair{"val x = f(a < b, c >= d)", 2U},
+        std::pair{"val x = f(a < b, c > d)", 2U},
+        std::pair{"val x = f(a < b, c > (d))", 1U}}) {
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+    const auto counted =
+        std::ranges::any_of(parsed.nodes(), [&](const auto* node) {
+          const auto* call = cursiv::ast_cast<kotlin::ast::CallExpr>(node);
+          const auto* name =
+              call ? cursiv::ast_cast<kotlin::ast::Ident>(call->callee)
+                   : nullptr;
+          return name && name->name == "f" && call->arguments.size() == count;
+        });
+    CHECK(counted);
+  }
+  // A line end ends a statement, unless the next line begins with an operator
+  // that may stand there.
+  for (const auto& [text, count, op] :
+       {std::tuple{"fun f() {\n    a\n    b\n}\n", 2U, ""},
+        std::tuple{"fun f() {\n    a - b\n}\n", 1U, "-"},
+        std::tuple{"fun f() {\n    a\n    -b\n}\n", 2U, ""},
+        std::tuple{"fun f() {\n    a\n    ?: b\n}\n", 1U, "?:"},
+        std::tuple{"fun f() {\n    a\n    && b\n    c\n}\n", 2U, "&&"},
+        std::tuple{"fun f() {\n    if (x) a else b\n    ?: c\n}\n", 1U, ""},
+        std::tuple{"fun f() {\n    return a\n    ?: b\n}\n", 1U, ""}}) {
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.language.parser, text, text);
+    const auto stated =
+        std::ranges::any_of(parsed.nodes(), [&](const auto* node) {
+          const auto* block = cursiv::ast_cast<kotlin::ast::Block>(node);
+          if (!block || block->statements.size() != count) return false;
+          const auto* binary =
+              cursiv::ast_cast<kotlin::ast::BinaryExpr>(block->statements[0]);
+          return (binary ? binary->op : "") == op;
+        });
+    CHECK(stated);
   }
   collection_candidates(*language.language.parser);
   {

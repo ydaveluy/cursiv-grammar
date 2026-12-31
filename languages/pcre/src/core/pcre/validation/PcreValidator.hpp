@@ -1,7 +1,5 @@
 #pragma once
 
-#include <unordered_set>
-
 #include "cursiv/services/DefaultCoreService.hpp"
 #include "cursiv/utils/DocumentCache.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
@@ -11,6 +9,9 @@ namespace pcre {
 class PcreValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
+  void checkPattern(const ast::Pcre&, cursiv::ValidationAcceptor&) const;
+  void checkOption(const ast::OptionSetting&,
+                   cursiv::ValidationAcceptor&) const;
   void checkQuantified(const ast::Quantified&,
                        cursiv::ValidationAcceptor&) const;
   void checkLiteral(const ast::Literal&, cursiv::ValidationAcceptor&) const;
@@ -23,20 +24,17 @@ class PcreValidator final : public cursiv::DefaultCoreService {
   void checkPosix(const ast::PosixCharacterClass&,
                   cursiv::ValidationAcceptor&) const;
   void checkGroup(const ast::Group&, cursiv::ValidationAcceptor&) const;
-  void checkBackreference(const ast::Backreference&,
-                          cursiv::ValidationAcceptor&) const;
-  void checkSubroutine(const ast::SubroutineReference&,
-                       cursiv::ValidationAcceptor&) const;
   void checkCallout(const ast::Callout&, cursiv::ValidationAcceptor&) const;
   void checkVerb(const ast::BacktrackingControl&,
                  cursiv::ValidationAcceptor&) const;
 
  private:
-  cursiv::DocumentCache<bool> _utfMode{shared};
-  cursiv::DocumentCache<std::unordered_set<std::string_view>> _groupNames{
-      shared};
-  void checkNamedReference(const ast::Node& node, std::string_view name,
-                           cursiv::ValidationAcceptor& accept) const;
+  struct StartOptions {
+    std::size_t end = 0;
+    bool utf = false;
+  };
+  StartOptions startOptions(const cursiv::Document& document) const;
+  cursiv::DocumentCache<StartOptions> _startOptions{shared};
 };
 struct PcreCoreServices;
 void register_validation_checks(PcreCoreServices& services);

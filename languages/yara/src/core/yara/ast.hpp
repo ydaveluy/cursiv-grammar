@@ -28,6 +28,20 @@ struct Literal : cursiv::Extends<Expr> {
   string text;
   boolean quoted;
 };
+struct StringDef;
+// `$a`, `#a`, `@a` or `!a`; without a name, the string of the enclosing loop.
+struct StringRef : cursiv::Extends<Expr> {
+  string_view sigil;
+  reference<StringDef> definition;
+};
+struct RuleDecl;
+struct LoopVar : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+};
+// A plain name: a rule or a loop variable, else a module or an external one.
+struct NameRef : cursiv::Extends<Expr> {
+  reference<RuleDecl, LoopVar> definition;
+};
 struct PrefixExpr : cursiv::Extends<Expr> {
   string_view op;
   Expr* operand;
@@ -56,7 +70,7 @@ struct Range : cursiv::Extends<Expr> {
 struct OfExpr : cursiv::Extends<Expr> {
   Expr* quantifier;
   boolean percentage;
-  vector<string_view> set;
+  vector<Expr*> set;
   boolean them;
   Range* range;
   Expr* offset;
@@ -74,9 +88,9 @@ struct SetExpr : cursiv::Extends<Expr> {
 };
 struct ForExpr : cursiv::Extends<Expr> {
   Expr* quantifier;
-  vector<string_view> vars;
+  vector<LoopVar*> vars;
   Expr* iterable;
-  vector<string_view> set;
+  vector<Expr*> set;
   boolean them;
   Expr* body;
 };
@@ -109,7 +123,7 @@ struct StringModifier : cursiv::Extends<cursiv::AstNode> {
   optional<string_view> hi;
 };
 struct StringDef : cursiv::Extends<cursiv::AstNode> {
-  string_view id;
+  string_view name;  // without the `$`; empty when anonymous
   StringVal value;
   vector<StringModifier*> modifiers;
 };

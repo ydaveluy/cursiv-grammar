@@ -10,6 +10,7 @@
 #include "audit_regressions.hpp"
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -51,6 +52,24 @@ void the_examples_parse() {
   audit_regressions::run(*language.language.parser);
   port_audit_cases::run(*language.language.parser);
   go_header_regressions::run(*language.language.parser);
+
+  for (const auto* source :
+       {"func f(...int, bool) {}", "func f(a, b ...int) {}",
+        "func f(a ...int, b bool) {}", "func f(a int, bool) {}",
+        "func f() (a int, bool) {}", "type F func() (...int)", "func () M() {}",
+        "func (a, b T) M() {}", "func (r ...T) M() {}"}) {
+    const auto checked = cursiv::test::validationHelper(
+        language.language, std::string("package p\n") + source + "\n");
+    CHECK(!checked.diagnostics.empty());
+  }
+  for (const auto* source :
+       {"func f(int, ...string,) {}", "func f(a, b int, c ...string) {}",
+        "type F func(x int, y bool) (int, error)", "func (r *T,) M() {}",
+        "func (T,) M() {}", "func (r T[A],) M() {}"}) {
+    const auto checked = cursiv::test::validationHelper(
+        language.language, std::string("package p\n") + source + "\n");
+    CHECK(checked.diagnostics.empty());
+  }
 
   int total = 0;
   for (const auto& entry :

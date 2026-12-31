@@ -80,17 +80,19 @@ void words_as_types() {
   REQUIRE(message->fields.size() == 4 && message->mapFields.size() == 1 &&
           message->oneofs.size() == 1 &&
           message->oneofs[0]->fields.size() == 1);
-  CHECK(message->fields[0]->type == "weak.y");
-  CHECK(message->fields[1]->type == "map" && message->fields[1]->name == "b");
-  CHECK(message->fields[2]->type == ".option" && !message->fields[2]->label);
-  CHECK(message->fields[3]->type == "option" &&
+  CHECK(message->fields[0]->type.refText == "weak.y");
+  CHECK(message->fields[1]->type.refText == "map" &&
+        message->fields[1]->name == "b");
+  CHECK(message->fields[2]->type.refText == ".option" &&
+        !message->fields[2]->label);
+  CHECK(message->fields[3]->type.refText == "option" &&
         message->fields[3]->label == ast::FieldLabel::optional_);
-  CHECK(message->mapFields[0]->valueType == "enum");
-  CHECK(message->oneofs[0]->fields[0]->type == "reserved");
+  CHECK(message->mapFields[0]->valueType.refText == "enum");
+  CHECK(message->oneofs[0]->fields[0]->type.refText == "reserved");
   const auto& fields = doc->extends_[0]->fields;
   REQUIRE(fields.size() == 2);
-  CHECK(fields[0]->type == "message" && !fields[0]->label);
-  CHECK(fields[1]->type == "optional" &&
+  CHECK(fields[0]->type.refText == "message" && !fields[0]->label);
+  CHECK(fields[1]->type.refText == "optional" &&
         fields[1]->label == ast::FieldLabel::repeated_);
 }
 
@@ -127,14 +129,14 @@ void gap_constructs() {
   REQUIRE(doc != nullptr);
   CHECK(doc->imports.size() == 1 && doc->imports[0]->isWeak);
   CHECK(doc->extends_.size() == 1 &&
-        doc->extends_[0]->target == "google.protobuf.FileOptions");
+        doc->extends_[0]->target.refText == "google.protobuf.FileOptions");
   CHECK(doc->messages.size() == 2);
   if (doc->messages.size() == 2) {
     ast::MessageDef* const widget = doc->messages[1];
     CHECK(widget->name == "Widget");
     CHECK(widget->fields.size() == 2);
     if (widget->fields.size() == 2) {
-      CHECK(widget->fields[0]->type == ".Outer.Inner");
+      CHECK(widget->fields[0]->type.refText == ".Outer.Inner");
       CHECK(protobuf::integer_value(widget->fields[1]->number) == 0x2A);
     }
     CHECK(widget->reserved.size() == 1 &&
@@ -180,7 +182,7 @@ void field_values() {
   CHECK(outer->fields.size() == 3);
   if (outer->fields.size() == 3) {
     CHECK(outer->fields[0]->name == "inner_message" &&
-          outer->fields[0]->type == "inner");
+          outer->fields[0]->type.refText == "inner");
     CHECK(outer->fields[0]->label.has_value() &&
           *outer->fields[0]->label == ast::FieldLabel::repeated_);
     CHECK(outer->fields[2]->name == "optional_field" &&
@@ -191,7 +193,7 @@ void field_values() {
   CHECK(outer->mapFields.size() == 1);
   if (outer->mapFields.size() == 1) {
     CHECK(outer->mapFields[0]->keyType == "int32");
-    CHECK(outer->mapFields[0]->valueType == "string");
+    CHECK(outer->mapFields[0]->scalarValueType == "string");
     CHECK(outer->mapFields[0]->name == "my_map");
   }
 
@@ -219,8 +221,9 @@ void field_values() {
     CHECK(doc->services[0]->rpcs.size() == 1);
     if (doc->services[0]->rpcs.size() == 1) {
       CHECK(doc->services[0]->rpcs[0]->name == "Search");
-      CHECK(doc->services[0]->rpcs[0]->requestType == "SearchRequest");
-      CHECK(doc->services[0]->rpcs[0]->responseType == "SearchResponse");
+      CHECK(doc->services[0]->rpcs[0]->requestType.refText == "SearchRequest");
+      CHECK(doc->services[0]->rpcs[0]->responseType.refText ==
+            "SearchResponse");
     }
   }
 }
@@ -381,27 +384,19 @@ void imported_extension_ranges() {
     int direct = 0, reexport = 0, hidden = 0;
   } phases;
   const auto listen = [&] {
-    using enum cursiv::DocumentState;
-    std::vector<cursiv::Subscription> listening;
-    for (const auto state : {Parsed, IndexedContent, ComputedScopes, Linked,
-                             IndexedReferences, Validated}) {
-      listening.push_back(shared.documentBuilder->onBuildPhase(
-          state, [&phases, state](std::span<cursiv::Document* const> built,
-                                  const cursiv::CancellationToken&) {
-            for (const auto* document : built) {
-              if (document->uri.ends_with("/client/direct.proto"))
-                ++phases.direct;
-              else if (document->uri.ends_with("/client/public.proto"))
-                ++phases.reexport;
-              else if (document->uri.ends_with("/client/private.proto"))
-                ++phases.hidden;
-              else
-                continue;
-              CHECK(state == Validated);
-            }
-          }));
-    }
-    return listening;
+    return shared.documentBuilder->onBuildPhase(
+        cursiv::DocumentState::Validated,
+        [&phases](std::span<cursiv::Document* const> built,
+                  const cursiv::CancellationToken&) {
+          for (const auto* document : built) {
+            if (document->uri.ends_with("/client/direct.proto"))
+              ++phases.direct;
+            else if (document->uri.ends_with("/client/public.proto"))
+              ++phases.reexport;
+            else if (document->uri.ends_with("/client/private.proto"))
+              ++phases.hidden;
+          }
+        });
   };
   auto listening = listen();
   shared.workspaceLock->write([&](const cursiv::CancellationToken& token) {
@@ -423,20 +418,21 @@ void imported_extension_ranges() {
   shared.documentBuilder->update(changedBase, {}, cursiv::kNoCancel);
   CHECK(rangeErrors(directUri) == 1);
   CHECK(rangeErrors(publicUri) == 1);
-  listening.clear();
+  listening = {};
   CHECK(phases.direct == 3);
   CHECK(phases.reexport == 3);
-  CHECK(phases.hidden == 0);
+  // It names a type of the changed file, so it is linked again, unresolved.
+  CHECK(phases.hidden == 3);
 
   const std::string_view changedClient[] = {directUri};
   files.addFile(directUri, "package kit; message Local {}");
   shared.documentBuilder->update(changedClient, {}, cursiv::kNoCancel);
   listening = listen();
   shared.documentBuilder->update(changedBase, {}, cursiv::kNoCancel);
-  listening.clear();
+  listening = {};
   CHECK(phases.direct == 3);
   CHECK(phases.reexport == 4);
-  CHECK(phases.hidden == 0);
+  CHECK(phases.hidden == 4);
 }
 
 }  // namespace
@@ -458,6 +454,25 @@ static void audit_regression() {
   for (const auto source :
        {"syntax=\"fish\"; message M{}",
         "syntax=\"proto3\";package a;package b;",
+        "message M {} message M {}",
+        "message M {} enum M { A = 0; }",
+        "service S {} message S {}",
+        "message M { message N {} message N {} }",
+        "message M { enum E { A=0; } optional int32 A=1; }",
+        "message M { message N {} oneof N { int32 a=1; } }",
+        "message M { optional group Foo=1{} message Foo{} }",
+        "message M { enum E { X=0; } oneof U { group X=1{} } }",
+        "message A{} message B{} message C{} message D{} message E{} "
+        "message F{} message G{} message H{} message A{}",
+        "enum E { A=0; } enum F { A=0; }",
+        "message M {} service S { rpc R(M) returns (M); rpc R(M) returns (M); }",
+        "message M { reserved 1, 1; }",
+        "message M { reserved 9 to max; reserved 1 to 9; }",
+        "message M { reserved 1 to 25, 2, 4; optional int32 f=23; }",
+        "enum E { A=0; reserved -5 to -1; reserved -2; }",
+        "enum E { A=0; reserved 1 to max, 2147483647; }",
+        "message M { reserved \"a\", \"a\"; }",
+        "enum E { A=0; reserved \"b\"; reserved \"b\"; }",
         "syntax=\"proto3\";message M{int32 a=1[default=1];}",
         "syntax=\"proto3\";message M{string a=1[default=\"x\"];}",
         "syntax=\"proto3\";message M{required int32 a=1;}",
@@ -475,6 +490,11 @@ static void audit_regression() {
   }
   for (const auto source :
        {"syntax=\"proto3\";enum E{option allow_alias=true;A=0;B=0;}",
+        "message M { message X {} } message N { message X {} }",
+        "message M { enum E { A=0; } } message N { enum E { A=0; } }",
+        "message M { reserved 10 to max, 1 to 4; reserved 5, 6 to 9; }",
+        "enum E { A=0; reserved -5 to -1, 1 to max; reserved \"a\", \"B\"; }",
+        "message M { reserved \"field\", \"Field\"; }",
         "syntax=\"proto2\";message M{required int32 a=1[default=1];}",
         "message M{required int32 a=1;}", "syntax=\"proto2\";enum E{A=1;}",
         "syntax=\"proto2\";message M{oneof x{int32 a=1[default=1];}}", ""}) {

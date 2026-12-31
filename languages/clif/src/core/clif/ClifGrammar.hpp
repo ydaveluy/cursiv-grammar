@@ -68,11 +68,10 @@ struct Clif : cursiv::GrammarSpec {
   // always wins it), and a run that is digits alone: that ties NUMERAL in
   // length too, and a bare digit run reads as a NUMERAL.
   static constexpr auto Reserved =
-      kw<"="> | kw<"and"> | kw<"or"> | kw<"iff"> | kw<"if"> | kw<"forall"> |
-      kw<"exists"> | kw<"not"> | kw<"roleset:"> | kw<"cl:text"> |
-      kw<"cl:imports"> | kw<"cl:excludes"> | kw<"cl:module"> |
-      kw<"cl:comment"> | kw<"cl-roleset"> | kw<"cl-text"> | kw<"cl-imports"> |
-      kw<"cl-excludes"> | kw<"cl-module"> | kw<"cl-comment">;
+      kw<"=", "and", "or", "iff", "if", "forall", "exists", "not",
+         "roleset:", "cl:text", "cl:imports", "cl:excludes", "cl:module",
+         "cl:comment", "cl-roleset", "cl-text", "cl-imports", "cl-excludes",
+         "cl-module", "cl-comment">;
   struct NAMECHARSEQUENCE
       : terminal<!Reserved + !lit<"..."> +
                  ((NonDigitChar + many(NameContinue)) |
@@ -100,13 +99,10 @@ struct Clif : cursiv::GrammarSpec {
   struct BareName : rule<ref<NAMECHARSEQUENCE>> {};
 
   struct Term;
-  struct Application;
-  struct CommentedTerm;
   struct Sentence;
   struct Phrase;
   struct Module;
   struct NamedText;
-  struct Text;
 
   // A.2.3.2 name: interpretedname (NUMERAL | QUOTEDSTRING) distributes over
   // two node classes; interpretablename (NAMECHARSEQUENCE | ENCLOSEDNAME)
@@ -133,9 +129,8 @@ struct Clif : cursiv::GrammarSpec {
              many(append<&ast::Application::args>(TermSeqElem)) + CLOSE> {};
 
   struct CommentedTerm
-      : rule<OPEN +
-             (kw<"cl:comment"> | kw<"cl-comment">)+assign<
-                 &ast::CommentedTerm::comment>(CommentText) +
+      : rule<OPEN + kw<"cl:comment", "cl-comment"> +
+             assign<&ast::CommentedTerm::comment>(CommentText) +
              assign<&ast::CommentedTerm::body>(ref<Term>) + CLOSE> {};
 
   struct Term : rule<ref<NameAny> | ref<Application> | ref<CommentedTerm>> {};
@@ -155,9 +150,9 @@ struct Clif : cursiv::GrammarSpec {
 
   struct RolesetAtom
       : rule<OPEN + assign<&ast::RolesetAtom::subject>(ref<Term>) + OPEN +
-             (kw<"roleset:"> | kw<"cl-roleset">)+many(
-                 append<&ast::RolesetAtom::roles>(ref<RoleBinding>)) +
-             CLOSE + CLOSE> {};
+             kw<"roleset:", "cl-roleset"> +
+             many(append<&ast::RolesetAtom::roles>(ref<RoleBinding>)) + CLOSE +
+             CLOSE> {};
 
   // A.2.3.7 boolean sentence
   struct BoolSentence
@@ -183,8 +178,8 @@ struct Clif : cursiv::GrammarSpec {
   };
 
   struct BoundList
-      : rule<create<ast::BoundList> + OPEN +
-             many(append<&ast::BoundList::items>(ref<BoundItem>)) + CLOSE> {};
+      : rule<OPEN + many(append<&ast::BoundList::items>(ref<BoundItem>)) +
+             CLOSE> {};
 
   struct QuantSentence
       : rule<OPEN +
@@ -197,9 +192,8 @@ struct Clif : cursiv::GrammarSpec {
 
   // A.2.3.9 commented sentence
   struct CommentedSentence
-      : rule<OPEN +
-             (kw<"cl:comment"> | kw<"cl-comment">)+assign<
-                 &ast::CommentedSentence::comment>(CommentText) +
+      : rule<OPEN + kw<"cl:comment", "cl-comment"> +
+             assign<&ast::CommentedSentence::comment>(CommentText) +
              assign<&ast::CommentedSentence::body>(ref<Sentence>) + CLOSE> {};
 
   // A.2.3.5 sentence
@@ -215,15 +209,13 @@ struct Clif : cursiv::GrammarSpec {
   static constexpr auto CltextAlt = ref<NamedText> | ref<Phrase>;
 
   struct Imports
-      : rule<OPEN +
-             (kw<"cl:imports"> | kw<"cl-imports">)+assign<&ast::Imports::name>(
-                 ref<InterpretableNameTerm>) +
-             CLOSE> {};
+      : rule<OPEN + kw<"cl:imports", "cl-imports"> +
+             assign<&ast::Imports::name>(ref<InterpretableNameTerm>) + CLOSE> {
+  };
 
   struct CommentedPhrase
-      : rule<OPEN +
-             (kw<"cl:comment"> | kw<"cl-comment">)+assign<
-                 &ast::CommentedPhrase::comment>(CommentText) +
+      : rule<OPEN + kw<"cl:comment", "cl-comment"> +
+             assign<&ast::CommentedPhrase::comment>(CommentText) +
              many(append<&ast::CommentedPhrase::items>(CltextAlt)) + CLOSE> {};
 
   struct Phrase : rule<ref<Sentence> | ref<Module> | ref<Imports> |
@@ -232,23 +224,19 @@ struct Clif : cursiv::GrammarSpec {
   struct Text : rule<some(append<&ast::Text::phrases>(ref<Phrase>))> {};
 
   struct NamedText
-      : rule<OPEN +
-             (kw<"cl:text"> | kw<"cl-text">)+assign<&ast::NamedText::name>(
-                 ref<InterpretableNameTerm>) +
+      : rule<OPEN + kw<"cl:text", "cl-text"> +
+             assign<&ast::NamedText::name>(ref<InterpretableNameTerm>) +
              option(assign<&ast::NamedText::body>(ref<Text>)) + CLOSE> {};
 
   struct Module
-      : rule<OPEN +
-             (kw<"cl:module"> | kw<"cl-module">)+assign<&ast::Module::name>(
-                 ref<InterpretableNameTerm>) +
-             option(OPEN +
-                    (kw<"cl:excludes"> | kw<"cl-excludes">)+many(
-                        append<&ast::Module::excludes>(ref<NameAny>)) +
+      : rule<OPEN + kw<"cl:module", "cl-module"> +
+             assign<&ast::Module::name>(ref<InterpretableNameTerm>) +
+             option(OPEN + kw<"cl:excludes", "cl-excludes"> +
+                    many(append<&ast::Module::excludes>(ref<NameAny>)) +
                     CLOSE) +
              many(append<&ast::Module::body>(CltextAlt)) + CLOSE> {};
 
-  struct Document : rule<create<ast::Document> +
-                         many(append<&ast::Document::items>(CltextAlt))> {};
+  struct Document : rule<many(append<&ast::Document::items>(CltextAlt))> {};
 
   using entry = Document;
   using ignored = list<WHITE, BLOCKCOMMENT, LineComment>;

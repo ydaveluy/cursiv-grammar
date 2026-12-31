@@ -26,21 +26,22 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/snobol/SnobolGrammar.hpp` |
 | The AST | `src/core/snobol/ast.hpp` |
+| Which labels a goto can name | `src/core/snobol/references/` |
 | Validation checks | `src/core/snobol/validation/` |
 | Services of your own | `src/core/snobol/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/snobol/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
 ## The sample
 
 ```
-OUTPUT = "What is your name?"
-Username = INPUT
-Username "J"                                             :S(LOVE)
-Username "K"                                             :S(HATE)
+           OUTPUT = "What is your name?"
+           Username = INPUT
+           Username "J"                                             :S(LOVE)
+           Username "K"                                             :S(HATE)
 MEH       OUTPUT = "Hi, " Username                                 :(END)
 LOVE      OUTPUT = "How nice to meet you, " Username               :(END)
 HATE      OUTPUT = "Oh. It's you, " Username
@@ -51,6 +52,11 @@ A SNOBOL4 line is `label? subject pattern? (= expression+)? (: transfer)?`:
 `subject` names a variable, `pattern` matches against it, `= expr` replaces
 it, and `:S(...)`/`:F(...)`/`:(...)` transfer control on success, failure,
 or unconditionally.
+
+A goto links to the statement with that label, in any letter case. A label
+starts in the first column. An unknown label is a warning: it only fails when
+the jump runs. `RETURN`, `FRETURN`, `NRETURN`, `ABORT`, `CONTINUE` and
+`SCONTINUE` are built in.
 
 ## The command line
 

@@ -1,6 +1,5 @@
-// The checks of this language: none yet. Line numbers may repeat and GOTO
-// targets are read at runtime, not resolved here, so nothing in this AST
-// needs a check beyond parsing.
+// The checks of this language: none yet. Line numbers may repeat, so nothing in
+// this AST needs a check beyond parsing and linking.
 #pragma once
 
 #include "basic/ast.hpp"

@@ -142,7 +142,7 @@ struct Rexx : cursiv::GrammarSpec {
   struct BR_O : terminal<lit<"(">> {};
   struct BR_C : terminal<lit<")">> {};
 
-  struct SPECIAL_VAR : terminal<ikw<"RESULT"> | ikw<"RC"> | ikw<"SIGL">> {};
+  struct SPECIAL_VAR : terminal<ikw<"RESULT", "RC", "SIGL">> {};
 
   // NUMBER, then CONST_SYMBOL, then VAR_SYMBOL: their alphabets overlap, so
   // the longer match (a symbol swallowing digits the shorter NUMBER stopped
@@ -204,11 +204,10 @@ struct Rexx : cursiv::GrammarSpec {
 
   // ---- names ----
   struct VarRef
-      : rule<create<ast::VarRef>(
-            (flag<&ast::VarRef::indirect>(ref<BR_O>) +
-             assign<&ast::VarRef::name>(ref<VAR_SYMBOL> | ref<SPECIAL_VAR>) +
-             ref<BR_C>) |
-            assign<&ast::VarRef::name>(ref<VAR_SYMBOL> | ref<SPECIAL_VAR>))> {};
+      : rule<(flag<&ast::VarRef::indirect>(ref<BR_O>) +
+              assign<&ast::VarRef::name>(ref<VAR_SYMBOL> | ref<SPECIAL_VAR>) +
+              ref<BR_C>) |
+             assign<&ast::VarRef::name>(ref<VAR_SYMBOL> | ref<SPECIAL_VAR>)> {};
 
   static constexpr auto TakenConstantExpr = ref<VAR_SYMBOL> | ref<SPECIAL_VAR> |
                                             ref<CONST_SYMBOL> | ref<NUMBER> |
@@ -222,21 +221,18 @@ struct Rexx : cursiv::GrammarSpec {
   struct Expression;
 
   struct Symbol
-      : rule<create<ast::NumberLit>(
-                 assign<&ast::NumberLit::text>(ref<NUMBER>)) |
-             create<ast::NameRef>(assign<&ast::NameRef::name>(
-                 ref<VAR_SYMBOL> | ref<SPECIAL_VAR> | ref<CONST_SYMBOL>))> {};
+      : rule<assign<&ast::NumberLit::text>(ref<NUMBER>) |
+             assign<&ast::NameRef::name>(ref<VAR_SYMBOL> | ref<SPECIAL_VAR> |
+                                         ref<CONST_SYMBOL>)> {};
 
   struct StringLit : rule<assign<&ast::StringLit::value>(ref<STRING>)> {};
   struct BinaryLit : rule<assign<&ast::BinaryLit::text>(ref<BINARY_STRING>)> {};
   struct HexLit : rule<assign<&ast::HexLit::text>(ref<HEX_STRING>)> {};
   struct ParenExpr
-      : rule<create<ast::ParenExpr>(
-            ref<BR_O> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-            ref<BR_C>)> {};
+      : rule<ref<BR_O> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
+             ref<BR_C>> {};
 
-  struct ArgSlot : rule<create<ast::Arg>(
-                       option(assign<&ast::Arg::value>(ref<Expression>)))> {};
+  struct ArgSlot : rule<option(assign<&ast::Arg::value>(ref<Expression>))> {};
 
   struct FilledArgSlot : rule<assign<&ast::Arg::value>(ref<Expression>)> {};
 
@@ -247,13 +243,13 @@ struct Rexx : cursiv::GrammarSpec {
           some(ref<COMMA> + append<Member>(ref<ArgSlot>))  //
       | append<Member>(ref<FilledArgSlot>);
 
-  struct FUNCTION_OPEN : terminal<as<function_head>(
-                             FunctionNameExpr + many(CommentBody) + lit<"(">)> {
-  };
+  struct FUNCTION_OPEN
+      : terminal<as<function_head>(
+            FunctionNameExpr +
+            (lit<"("> | (CommentBody + many(CommentBody) + lit<"(">)))> {};
   struct FunctionCall
-      : rule<create<ast::Call>(assign<&ast::Call::name>(ref<FUNCTION_OPEN>) +
-                               option(ArgListInto<&ast::Call::args>) +
-                               ref<BR_C>)> {};
+      : rule<assign<&ast::Call::name>(ref<FUNCTION_OPEN>) +
+             option(ArgListInto<&ast::Call::args>) + ref<BR_C>> {};
 
   struct Term : rule<ref<FunctionCall> | ref<ParenExpr> | ref<Symbol> |
                      ref<BinaryLit> | ref<HexLit> | ref<StringLit>> {};
@@ -275,7 +271,7 @@ struct Rexx : cursiv::GrammarSpec {
       gap::is(Blank + many(any)) | gap::is(many(any) + Blank);
   struct Concatenation
       : rule<ref<SumLevel> +
-             many(nest<ast::Concat, &ast::Concat::left>(
+             many(nest<&ast::Concat::left>(
                  (flag<&ast::Concat::explicitOp>(ref<CONCAT>) +
                   assign<&ast::Concat::right>(ref<SumLevel>)) |
                  ((flag<&ast::Concat::blank>(GapEdgeBlank) | !GapEdgeBlank) +
@@ -304,34 +300,29 @@ struct Rexx : cursiv::GrammarSpec {
                           as<ast::Op::Xor>(lit<"&&">)))> {};
 
   // ---- templates: ARG/PULL/PARSE's target_ and trigger_ ----
-  struct TplVar : rule<create<ast::TplVar>(assign<&ast::TplVar::name>(
-                      ref<VAR_SYMBOL> | ref<SPECIAL_VAR>))> {};
+  struct TplVar
+      : rule<assign<&ast::TplVar::name>(ref<VAR_SYMBOL> | ref<SPECIAL_VAR>)> {};
   struct TplDrop : rule<create<ast::TplDrop>(ref<STOP>)> {};
   struct TplStringPattern
       : rule<assign<&ast::TplStringPattern::value>(ref<STRING>)> {};
-  struct TplVarPattern : rule<create<ast::TplVarPattern>(
-                             ref<BR_O> +
-                             assign<&ast::TplVarPattern::name>(
-                                 ref<VAR_SYMBOL> | ref<SPECIAL_VAR>) +
-                             ref<BR_C>)> {};
+  struct TplVarPattern : rule<ref<BR_O> +
+                              assign<&ast::TplVarPattern::name>(
+                                  ref<VAR_SYMBOL> | ref<SPECIAL_VAR>) +
+                              ref<BR_C>> {};
   struct TplAbsPos
-      : rule<create<ast::TplAbsPos>(
-            option(ref<EQ>) + assign<&ast::TplAbsPos::number>(ref<NUMBER>))> {};
-  struct TplAbsPosVar
-      : rule<create<ast::TplAbsPosVar>(ref<EQ> + ref<BR_O> +
-                                       assign<&ast::TplAbsPosVar::name>(
-                                           ref<VAR_SYMBOL> | ref<SPECIAL_VAR>) +
-                                       ref<BR_C>)> {};
+      : rule<option(ref<EQ>) + assign<&ast::TplAbsPos::number>(ref<NUMBER>)> {};
+  struct TplAbsPosVar : rule<ref<EQ> + ref<BR_O> +
+                             assign<&ast::TplAbsPosVar::name>(
+                                 ref<VAR_SYMBOL> | ref<SPECIAL_VAR>) +
+                             ref<BR_C>> {};
   struct TplRelPos
-      : rule<create<ast::TplRelPos>(
-            (flag<&ast::TplRelPos::minus>(ref<MINUS>) |
-             ref<PLUS>)+assign<&ast::TplRelPos::number>(ref<NUMBER>))> {};
-  struct TplRelPosVar : rule<create<ast::TplRelPosVar>(
-                            (flag<&ast::TplRelPosVar::minus>(ref<MINUS>) |
-                             ref<PLUS>)+ref<BR_O> +
-                            assign<&ast::TplRelPosVar::name>(ref<VAR_SYMBOL> |
-                                                             ref<SPECIAL_VAR>) +
-                            ref<BR_C>)> {};
+      : rule<(flag<&ast::TplRelPos::minus>(ref<MINUS>) |
+              ref<PLUS>)+assign<&ast::TplRelPos::number>(ref<NUMBER>)> {};
+  struct TplRelPosVar : rule<(flag<&ast::TplRelPosVar::minus>(ref<MINUS>) |
+                              ref<PLUS>)+ref<BR_O> +
+                             assign<&ast::TplRelPosVar::name>(
+                                 ref<VAR_SYMBOL> | ref<SPECIAL_VAR>) +
+                             ref<BR_C>> {};
 
   static constexpr auto TplItemExpr =
       ref<TplStringPattern> | ref<TplVarPattern> | ref<TplAbsPosVar> |
@@ -340,8 +331,7 @@ struct Rexx : cursiv::GrammarSpec {
 
   // template_list: COMMA* template_ (COMMA+ template_)* -- a slot may be
   // empty (the source it would read is skipped) between commas.
-  struct TemplateSlot : rule<create<ast::Template>(
-                            many(append<&ast::Template::items>(TplItemExpr)))> {
+  struct TemplateSlot : rule<many(append<&ast::Template::items>(TplItemExpr))> {
   };
 
   // ---- statements ----
@@ -352,20 +342,16 @@ struct Rexx : cursiv::GrammarSpec {
   static constexpr auto clause_word =
       !(Word + (ref<COLON> | lit<"=", !lit<"=">>)) + Word;
 
-  // The value is absent only where the clause ends, and goes on at a quote.
-  struct Assignment
-      : rule<assign<&ast::Assignment::target>(
-                 ref<VAR_SYMBOL> | ref<SPECIAL_VAR> | ref<CONST_SYMBOL>) +
-             ref<EQ> +
-             ((assign<&ast::Assignment::value>(ref<Expression>) +
-               !cr<R"("')">) |
-              &(Delim | eof))> {};
-  // A symbol and a lone `=` open an assignment, not a comparison.
-  static constexpr auto AssignmentHead =
-      (ref<VAR_SYMBOL> | ref<SPECIAL_VAR> |
-       ref<CONST_SYMBOL>)+lit<"=", !lit<"=">>;
-  struct CommandStmt : rule<!AssignmentHead +
-                            assign<&ast::CommandStmt::value>(ref<Expression>)> {
+  // A symbol and a lone `=` assign. The value is absent only where the clause
+  // ends.
+  static constexpr auto Assigned =
+      assign<&ast::Assignment::target>(ref<VAR_SYMBOL> | ref<SPECIAL_VAR> |
+                                       ref<CONST_SYMBOL>) +
+      ref<EQ>;
+  static constexpr auto AssignedValue =
+      assign<&ast::Assignment::value>(ref<Expression>) | &(Delim | eof);
+  struct Assignment : rule<Assigned + AssignedValue> {};
+  struct CommandStmt : rule<assign<&ast::CommandStmt::value>(ref<Expression>)> {
   };
   struct Label
       : rule<assign<&ast::Label::name>(ref<VAR_SYMBOL> | ref<CONST_SYMBOL> |
@@ -380,15 +366,21 @@ struct Rexx : cursiv::GrammarSpec {
 
   // ---- do_ / if_ / select_ ----
   struct DoClause
-      : rule<create<ast::DoClause>(
-            assign<&ast::DoClause::keyword>(KWD_TO | KWD_BY | KWD_FOR) +
-            assign<&ast::DoClause::value>(ref<Expression>))> {};
+      : rule<assign<&ast::DoClause::keyword>(KWD_TO | KWD_BY | KWD_FOR) +
+             assign<&ast::DoClause::value>(ref<Expression>)> {};
   static constexpr auto DoCnt =
       many(append<&ast::DoStmt::clauses>(ref<DoClause>));
+  // A symbol and a lone `=` open a counter, not a comparison.
+  static constexpr auto CounterHead = (ref<VAR_SYMBOL> | ref<SPECIAL_VAR> |
+                                       ref<CONST_SYMBOL>)+lit<"=", !lit<"=">>;
+  // These words are reserved in a DO header, where they begin no value.
+  static constexpr auto DoWord =
+      KWD_TO | KWD_BY | KWD_FOR | KWD_WHILE | KWD_UNTIL;
+  struct Counter : rule<Assigned + !DoWord + AssignedValue> {};
   static constexpr auto DoRep =
-      (assign<&ast::DoStmt::counter>(ref<Assignment>) + DoCnt) |
+      (assign<&ast::DoStmt::counter>(ref<Counter>) + DoCnt) |
       flag<&ast::DoStmt::forever>(KWD_FOREVER) |
-      (!AssignmentHead + assign<&ast::DoStmt::repeatExpr>(ref<Expression>));
+      (!CounterHead + assign<&ast::DoStmt::repeatExpr>(ref<Expression>));
   static constexpr auto DoCond =
       (flag<&ast::DoStmt::isWhile>(KWD_WHILE) +
        assign<&ast::DoStmt::condExpr>(ref<Expression>)) |
@@ -397,114 +389,103 @@ struct Rexx : cursiv::GrammarSpec {
 
   // A header needs at least one delimiter before its first instruction:
   // `DO` glued straight to what follows is refused.
-  struct DoStmt : rule<create<ast::DoStmt>(
-                      KWD_DO + option(DoRep) + option(DoCond) + some(Delim) +
-                      assign<&ast::DoStmt::body>(ref<NestedBlock>) +
-                      clause_word<KWD_END> +
-                      option(assign<&ast::DoStmt::endName>(
-                          ref<VAR_SYMBOL> | ref<SPECIAL_VAR>)))> {};
+  struct DoStmt : rule<KWD_DO + option(DoRep) + option(DoCond) + some(Delim) +
+                       assign<&ast::DoStmt::body>(ref<NestedBlock>) +
+                       clause_word<KWD_END> +
+                       option(assign<&ast::DoStmt::endName>(
+                           ref<VAR_SYMBOL> | ref<SPECIAL_VAR>))> {};
 
   // `else = 1` assigns and `else:` is a label, and no label opens the branch.
   static constexpr auto Else =
       some(Delim) + KWD_ELSE +
       !(lit<"=", !lit<"=">> | ref<COLON> | (many(Delim) + ref<Label>));
   struct IfStmt
-      : rule<create<ast::IfStmt>(
-            KWD_IF + assign<&ast::IfStmt::cond>(ref<Expression>) + many(Delim) +
-            KWD_THEN + many(Delim) +
-            assign<&ast::IfStmt::thenBranch>(ref<Instruction>) +
-            option(commit(Else, many(Delim) + assign<&ast::IfStmt::elseBranch>(
-                                                  ref<Instruction>))))> {};
+      : rule<KWD_IF + assign<&ast::IfStmt::cond>(ref<Expression>) +
+             many(Delim) + KWD_THEN + many(Delim) +
+             assign<&ast::IfStmt::thenBranch>(ref<Instruction>) +
+             option(commit(Else, many(Delim) + assign<&ast::IfStmt::elseBranch>(
+                                                   ref<Instruction>)))> {};
 
-  struct When : rule<create<ast::WhenClause>(
-                    KWD_WHEN + assign<&ast::WhenClause::cond>(ref<Expression>) +
-                    many(Delim) + KWD_THEN + many(Delim) +
-                    assign<&ast::WhenClause::body>(ref<Instruction>))> {};
+  struct When
+      : rule<KWD_WHEN + assign<&ast::WhenClause::cond>(ref<Expression>) +
+             many(Delim) + KWD_THEN + many(Delim) +
+             assign<&ast::WhenClause::body>(ref<Instruction>)> {};
   // Labels may stand before each WHEN, the OTHERWISE and the END.
   static constexpr auto SelectDelims =
       Delim + many(Delim | append<&ast::SelectStmt::labels>(ref<Label>)) +
       !ref<Label>;
   struct SelectStmt
-      : rule<create<ast::SelectStmt>(
-            KWD_SELECT + SelectDelims +
-            some(append<&ast::SelectStmt::whens>(ref<When>) + SelectDelims) +
-            option(flag<&ast::SelectStmt::hasOtherwise>(KWD_OTHERWISE) +
-                   many(Delim) +
-                   assign<&ast::SelectStmt::otherwiseBody>(ref<NestedBlock>)) +
-            clause_word<KWD_END>)> {};
+      : rule<KWD_SELECT + SelectDelims +
+             some(append<&ast::SelectStmt::whens>(ref<When>) + SelectDelims) +
+             option(flag<&ast::SelectStmt::hasOtherwise>(KWD_OTHERWISE) +
+                    many(Delim) +
+                    assign<&ast::SelectStmt::otherwiseBody>(ref<NestedBlock>)) +
+             clause_word<KWD_END>> {};
 
   // ---- keyword_instruction ----
   struct AddressStmt
-      : rule<create<ast::AddressStmt>(
-            KWD_ADDRESS +
-            option(
-                (assign<&ast::AddressStmt::envName>(TakenConstantExpr) +
-                 option(assign<&ast::AddressStmt::command>(ref<Expression>))) |
-                (KWD_VALUE +
-                 assign<&ast::AddressStmt::envValue>(ref<Expression>))))> {};
+      : rule<KWD_ADDRESS +
+             option(
+                 (assign<&ast::AddressStmt::envName>(TakenConstantExpr) +
+                  option(assign<&ast::AddressStmt::command>(ref<Expression>))) |
+                 (KWD_VALUE +
+                  assign<&ast::AddressStmt::envValue>(ref<Expression>)))> {};
 
-  struct ArgStmt : rule<create<ast::ArgStmt>(
-                       clause_word<KWD_ARG> +
-                       append<&ast::ArgStmt::templates>(ref<TemplateSlot>) +
-                       many(ref<COMMA> + append<&ast::ArgStmt::templates>(
-                                             ref<TemplateSlot>)))> {};
+  struct ArgStmt
+      : rule<clause_word<KWD_ARG> +
+             some(append<&ast::ArgStmt::templates>(ref<TemplateSlot>),
+                  ref<COMMA>)> {};
 
   static constexpr auto CallArgs = ArgListInto<&ast::CallStmt::args>;
   struct CallStmt
-      : rule<create<ast::CallStmt>(
-            KWD_CALL + ((flag<&ast::CallStmt::onCondition>(KWD_ON) +
-                         assign<&ast::CallStmt::condition>(CallableCondition) +
-                         option(KWD_NAME + assign<&ast::CallStmt::handlerName>(
-                                               FunctionNameExpr))) |
-                        (flag<&ast::CallStmt::off>(KWD_OFF) +
-                         assign<&ast::CallStmt::condition>(CallableCondition)) |
-                        (assign<&ast::CallStmt::target>(FunctionNameExpr) +
-                         option((ref<BR_O> + option(CallArgs) + ref<BR_C>) |
-                                CallArgs))))> {};
+      : rule<KWD_CALL +
+             ((flag<&ast::CallStmt::onCondition>(KWD_ON) +
+               assign<&ast::CallStmt::condition>(CallableCondition) +
+               option(KWD_NAME +
+                      assign<&ast::CallStmt::handlerName>(FunctionNameExpr))) |
+              (flag<&ast::CallStmt::off>(KWD_OFF) +
+               assign<&ast::CallStmt::condition>(CallableCondition)) |
+              (assign<&ast::CallStmt::target>(FunctionNameExpr) +
+               option((ref<BR_O> + option(CallArgs) + ref<BR_C>) |
+                      CallArgs)))> {};
 
   struct DropStmt
-      : rule<create<ast::DropStmt>(
-            KWD_DROP + some(append<&ast::DropStmt::vars>(ref<VarRef>)))> {};
+      : rule<KWD_DROP + some(append<&ast::DropStmt::vars>(ref<VarRef>))> {};
 
   struct ExitStmt
-      : rule<create<ast::ExitStmt>(
-            KWD_EXIT +
-            option(assign<&ast::ExitStmt::value>(ref<Expression>)))> {};
+      : rule<KWD_EXIT +
+             option(assign<&ast::ExitStmt::value>(ref<Expression>))> {};
   struct InterpretStmt
       : rule<KWD_INTERPRET +
              assign<&ast::InterpretStmt::value>(ref<Expression>)> {};
   struct IterateStmt
-      : rule<create<ast::IterateStmt>(
-            KWD_ITERATE + option(assign<&ast::IterateStmt::label>(
-                              ref<VAR_SYMBOL> | ref<SPECIAL_VAR>)))> {};
+      : rule<KWD_ITERATE + option(assign<&ast::IterateStmt::label>(
+                               ref<VAR_SYMBOL> | ref<SPECIAL_VAR>))> {};
   struct LeaveStmt
-      : rule<create<ast::LeaveStmt>(
-            KWD_LEAVE + option(assign<&ast::LeaveStmt::label>(
-                            ref<VAR_SYMBOL> | ref<SPECIAL_VAR>)))> {};
+      : rule<KWD_LEAVE + option(assign<&ast::LeaveStmt::label>(
+                             ref<VAR_SYMBOL> | ref<SPECIAL_VAR>))> {};
   struct NopStmt : rule<create<ast::NopStmt> + KWD_NOP> {};
 
   struct NumericStmt
-      : rule<create<ast::NumericStmt>(
-            KWD_NUMERIC +
-            ((assign<&ast::NumericStmt::kind>(
-                  as<ast::NumericKind::Digits>(KWD_DIGITS)) +
-              option(assign<&ast::NumericStmt::amount>(ref<Expression>))) |
-             (assign<&ast::NumericStmt::kind>(
-                  as<ast::NumericKind::Fuzz>(KWD_FUZZ)) +
-              option(assign<&ast::NumericStmt::amount>(ref<Expression>))) |
-             (assign<&ast::NumericStmt::kind>(
-                  as<ast::NumericKind::Form>(KWD_FORM)) +
-              option(
-                  flag<&ast::NumericStmt::engineering>(KWD_ENGINEERING) |
-                  flag<&ast::NumericStmt::scientific>(KWD_SCIENTIFIC) |
-                  (KWD_VALUE +
-                   assign<&ast::NumericStmt::formValue>(ref<Expression>)) |
-                  assign<&ast::NumericStmt::formValue>(ref<Expression>)))))> {};
+      : rule<KWD_NUMERIC +
+             ((assign<&ast::NumericStmt::kind>(
+                   as<ast::NumericKind::Digits>(KWD_DIGITS)) +
+               option(assign<&ast::NumericStmt::amount>(ref<Expression>))) |
+              (assign<&ast::NumericStmt::kind>(
+                   as<ast::NumericKind::Fuzz>(KWD_FUZZ)) +
+               option(assign<&ast::NumericStmt::amount>(ref<Expression>))) |
+              (assign<&ast::NumericStmt::kind>(
+                   as<ast::NumericKind::Form>(KWD_FORM)) +
+               option(
+                   flag<&ast::NumericStmt::engineering>(KWD_ENGINEERING) |
+                   flag<&ast::NumericStmt::scientific>(KWD_SCIENTIFIC) |
+                   (KWD_VALUE +
+                    assign<&ast::NumericStmt::formValue>(ref<Expression>)) |
+                   assign<&ast::NumericStmt::formValue>(ref<Expression>))))> {};
 
   struct OptionsStmt
-      : rule<create<ast::OptionsStmt>(
-            KWD_OPTIONS +
-            option(assign<&ast::OptionsStmt::value>(ref<Expression>)))> {};
+      : rule<KWD_OPTIONS +
+             option(assign<&ast::OptionsStmt::value>(ref<Expression>))> {};
 
   static constexpr auto ParseCase = flag<&ast::ParseStmt::upper>(KWD_UPPER) |
                                     flag<&ast::ParseStmt::lower>(KWD_LOWER);
@@ -514,87 +495,76 @@ struct Rexx : cursiv::GrammarSpec {
       (ParseCase + option(ParseCaseless)) | (ParseCaseless + option(ParseCase));
 
   struct ParseStmt
-      : rule<create<ast::ParseStmt>(
-            KWD_PARSE + option(ParseFlags) +
-            ((assign<&ast::ParseStmt::source>(
-                 as<ast::ParseSource::Arg>(KWD_ARG) |
-                 as<ast::ParseSource::External>(KWD_EXTERNAL) |
-                 as<ast::ParseSource::Numeric>(KWD_NUMERIC) |
-                 as<ast::ParseSource::Pull>(KWD_PULL) |
-                 as<ast::ParseSource::Source>(KWD_SOURCE) |
-                 as<ast::ParseSource::Version>(KWD_VERSION) |
-                 as<ast::ParseSource::Linein>(KWD_LINEIN))) |
-             (assign<&ast::ParseStmt::source>(
-                  as<ast::ParseSource::Value>(KWD_VALUE)) +
-              option(assign<&ast::ParseStmt::valueExpr>(ref<Expression>)) +
-              KWD_WITH) |
-             (assign<&ast::ParseStmt::source>(
-                  as<ast::ParseSource::Var>(KWD_VAR)) +
-              assign<&ast::ParseStmt::varName>(ref<VAR_SYMBOL> |
-                                               ref<SPECIAL_VAR>))) +
-            append<&ast::ParseStmt::templates>(ref<TemplateSlot>) +
-            many(ref<COMMA> +
-                 append<&ast::ParseStmt::templates>(ref<TemplateSlot>)))> {};
+      : rule<KWD_PARSE + option(ParseFlags) +
+             ((assign<&ast::ParseStmt::source>(
+                  as<ast::ParseSource::Arg>(KWD_ARG) |
+                  as<ast::ParseSource::External>(KWD_EXTERNAL) |
+                  as<ast::ParseSource::Numeric>(KWD_NUMERIC) |
+                  as<ast::ParseSource::Pull>(KWD_PULL) |
+                  as<ast::ParseSource::Source>(KWD_SOURCE) |
+                  as<ast::ParseSource::Version>(KWD_VERSION) |
+                  as<ast::ParseSource::Linein>(KWD_LINEIN))) |
+              (assign<&ast::ParseStmt::source>(
+                   as<ast::ParseSource::Value>(KWD_VALUE)) +
+               option(assign<&ast::ParseStmt::valueExpr>(ref<Expression>)) +
+               KWD_WITH) |
+              (assign<&ast::ParseStmt::source>(
+                   as<ast::ParseSource::Var>(KWD_VAR)) +
+               assign<&ast::ParseStmt::varName>(ref<VAR_SYMBOL> |
+                                                ref<SPECIAL_VAR>))) +
+             some(append<&ast::ParseStmt::templates>(ref<TemplateSlot>),
+                  ref<COMMA>)> {};
 
   struct ProcedureStmt
-      : rule<create<ast::ProcedureStmt>(
-            KWD_PROCEDURE +
-            option(flag<&ast::ProcedureStmt::expose>(KWD_EXPOSE) +
-                   some(append<&ast::ProcedureStmt::exposed>(ref<VarRef>))))> {
+      : rule<KWD_PROCEDURE +
+             option(flag<&ast::ProcedureStmt::expose>(KWD_EXPOSE) +
+                    some(append<&ast::ProcedureStmt::exposed>(ref<VarRef>)))> {
   };
 
-  struct PullStmt : rule<create<ast::PullStmt>(
-                        clause_word<KWD_PULL> +
-                        append<&ast::PullStmt::templates>(ref<TemplateSlot>) +
-                        many(ref<COMMA> + append<&ast::PullStmt::templates>(
-                                              ref<TemplateSlot>)))> {};
+  struct PullStmt
+      : rule<clause_word<KWD_PULL> +
+             some(append<&ast::PullStmt::templates>(ref<TemplateSlot>),
+                  ref<COMMA>)> {};
 
   struct PushStmt
-      : rule<create<ast::PushStmt>(
-            KWD_PUSH +
-            option(assign<&ast::PushStmt::value>(ref<Expression>)))> {};
+      : rule<KWD_PUSH +
+             option(assign<&ast::PushStmt::value>(ref<Expression>))> {};
   struct QueueStmt
-      : rule<create<ast::QueueStmt>(
-            KWD_QUEUE +
-            option(assign<&ast::QueueStmt::value>(ref<Expression>)))> {};
+      : rule<KWD_QUEUE +
+             option(assign<&ast::QueueStmt::value>(ref<Expression>))> {};
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt>(
-            KWD_RETURN +
-            option(assign<&ast::ReturnStmt::value>(ref<Expression>)))> {};
+      : rule<KWD_RETURN +
+             option(assign<&ast::ReturnStmt::value>(ref<Expression>))> {};
   struct SayStmt
-      : rule<create<ast::SayStmt>(
-            KWD_SAY + option(assign<&ast::SayStmt::value>(ref<Expression>)))> {
+      : rule<KWD_SAY + option(assign<&ast::SayStmt::value>(ref<Expression>))> {
   };
 
   struct SignalStmt
-      : rule<create<ast::SignalStmt>(
-            KWD_SIGNAL +
-            ((flag<&ast::SignalStmt::onCondition>(KWD_ON) +
-              assign<&ast::SignalStmt::condition>(CallableCondition |
-                                                  KWD_NOVALUE | KWD_SYNTAX) +
-              option(KWD_NAME +
-                     assign<&ast::SignalStmt::handlerName>(FunctionNameExpr))) |
-             (flag<&ast::SignalStmt::off>(KWD_OFF) +
-              assign<&ast::SignalStmt::condition>(CallableCondition |
-                                                  KWD_NOVALUE | KWD_SYNTAX)) |
-             (KWD_VALUE +
-              assign<&ast::SignalStmt::targetValue>(ref<Expression>)) |
-             assign<&ast::SignalStmt::targetName>(TakenConstantExpr)))> {};
+      : rule<KWD_SIGNAL +
+             ((flag<&ast::SignalStmt::onCondition>(KWD_ON) +
+               assign<&ast::SignalStmt::condition>(CallableCondition |
+                                                   KWD_NOVALUE | KWD_SYNTAX) +
+               option(KWD_NAME + assign<&ast::SignalStmt::handlerName>(
+                                     FunctionNameExpr))) |
+              (flag<&ast::SignalStmt::off>(KWD_OFF) +
+               assign<&ast::SignalStmt::condition>(CallableCondition |
+                                                   KWD_NOVALUE | KWD_SYNTAX)) |
+              (KWD_VALUE +
+               assign<&ast::SignalStmt::targetValue>(ref<Expression>)) |
+              assign<&ast::SignalStmt::targetName>(TakenConstantExpr))> {};
 
   struct TraceStmt
-      : rule<create<ast::TraceStmt>(
-            KWD_TRACE +
-            option(
-                assign<&ast::TraceStmt::constant>(TakenConstantExpr) |
-                (KWD_VALUE + assign<&ast::TraceStmt::value>(ref<Expression>)) |
-                assign<&ast::TraceStmt::value>(ref<Expression>) |
-                assign<&ast::TraceStmt::constant>(KWD_ERROR) |
-                assign<&ast::TraceStmt::constant>(KWD_FAILURE) |
-                assign<&ast::TraceStmt::constant>(KWD_OFF)))> {};
+      : rule<KWD_TRACE +
+             option(
+                 assign<&ast::TraceStmt::constant>(TakenConstantExpr) |
+                 (KWD_VALUE + assign<&ast::TraceStmt::value>(ref<Expression>)) |
+                 assign<&ast::TraceStmt::value>(ref<Expression>) |
+                 assign<&ast::TraceStmt::constant>(KWD_ERROR) |
+                 assign<&ast::TraceStmt::constant>(KWD_FAILURE) |
+                 assign<&ast::TraceStmt::constant>(KWD_OFF))> {};
 
   struct UpperStmt
-      : rule<create<ast::UpperStmt>(
-            KWD_UPPER + some(append<&ast::UpperStmt::vars>(ref<VarRef>)))> {};
+      : rule<KWD_UPPER + some(append<&ast::UpperStmt::vars>(ref<VarRef>))> {};
 
   struct KeywordInstruction
       : rule<ref<AddressStmt> | ref<ArgStmt> | ref<CallStmt> | ref<DropStmt> |
@@ -616,12 +586,9 @@ struct Rexx : cursiv::GrammarSpec {
       append<&ast::Block::body>(ref<Label> | ref<Include>) |
       (Clause +
        (Delim | append<&ast::Block::body>(ref<Label> | ref<LastInclude>)));
-  struct BlockBody
-      : rule<create<ast::Block>(many(Delim | BlockItem) + option(Clause))> {};
+  struct BlockBody : rule<many(Delim | BlockItem) + option(Clause)> {};
   // A body starts at its first item: the header takes the delimiters before it.
-  struct NestedBlock
-      : rule<create<ast::Block>(option(BlockItem + many(Delim | BlockItem)))> {
-  };
+  struct NestedBlock : rule<option(BlockItem + many(Delim | BlockItem))> {};
 
   using entry = BlockBody;
   using ignored = list<WS, COMMENT, CONTINUATION>;

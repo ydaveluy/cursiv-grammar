@@ -17,18 +17,24 @@ struct Element : cursiv::Extends<cursiv::AstNode> {
   boolean nonGreedy;
 };
 
+struct ParserRule;
+
 // A call to a parser rule: `expr`, `expr[3]`, `id<assoc=right>`.
 struct RuleRef : cursiv::Extends<Element> {
-  string_view name;
+  reference<ParserRule> rule;
   string_view args;  // the `[...]` text, unquoted of its brackets; empty
   vector<string_view> options;
 };
 
-// A reference to a token by name: `ID`, `EOF`, a token declared only in
-// `tokens{}` or brought in by an imported lexer -- never resolved, since a
-// multi-file grammar set is outside one document.
-struct TokenRef : cursiv::Extends<Element> {
+// What a token name links to: an entry of `tokens {}`, or a lexer rule.
+struct Token : cursiv::VirtualExtends<cursiv::AstNode> {
   string_view name;
+};
+
+// A reference to a token by name: `ID`, `EOF`. In a lexer rule, it calls
+// another lexer rule.
+struct TokenRef : cursiv::Extends<Element> {
+  reference<Token> token;
   vector<string_view> options;
 };
 
@@ -87,12 +93,19 @@ struct Action : cursiv::Extends<Element> {
   vector<string_view> options;
 };
 
+struct Mode;
+
+// An entry of `channels {}`.
+struct Channel : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+};
+
 // `-> skip`, `-> channel(HIDDEN)`, `-> type(NAME), mode(X)`: one command.
-// `name` is not resolved against a fixed vocabulary -- the set of lexer
-// commands is target-language-defined, so this stays text.
 struct LexerCommand : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  string_view arg;  // empty when the command takes none
+  // The name given to `type`, `mode`, `pushMode` or `channel`.
+  reference<Token, Mode, Channel> target;
+  string_view arg;  // a number, or what another command takes
 };
 
 // One alternative: a rule's top-level arm (`label` may be set, no
@@ -118,22 +131,23 @@ struct CatchClause : cursiv::Extends<cursiv::AstNode> {
   string_view body;
 };
 
+struct Grammar;
+
 // `name = value;` inside `options { ... }`. `value` is kept as its whole
-// source span -- a dotted name, a quoted string, an action or an int -- since
-// nothing here interprets an option's meaning.
+// source span: a dotted name, a quoted string, an action or an int.
 struct Option : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   string_view value;
+  reference<Grammar> vocab;  // of `tokenVocab = Grammar`, instead of `value`
 };
 
-// `import Grammar;` or `import Label = Grammar;`. Imported grammars are
-// named here; loading and resolving a multi-file set is a workspace concern.
+// `import Grammar;` or `import Label = Grammar;`.
 struct Import : cursiv::Extends<cursiv::AstNode> {
-  string_view name;
+  reference<Grammar> grammar;
   string_view label;  // empty unless the `label = Grammar` form is used
 };
 
-struct RuleDecl : cursiv::Extends<cursiv::AstNode> {};
+struct RuleDecl : cursiv::VirtualExtends<cursiv::AstNode> {};
 
 struct ParserRule : cursiv::Extends<RuleDecl> {
   string_view name;
@@ -148,9 +162,8 @@ struct ParserRule : cursiv::Extends<RuleDecl> {
   string_view finallyAction;  // empty when there is no `finally` clause
 };
 
-struct LexerRule : cursiv::Extends<RuleDecl> {
+struct LexerRule : cursiv::Extends<RuleDecl, Token> {
   boolean fragment;
-  string_view name;
   vector<Option*> ruleOptions;
   vector<Alt*> alternatives;
 };
@@ -168,8 +181,8 @@ struct Grammar : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   vector<Option*> options;
   vector<Import*> imports;
-  vector<string_view> tokens;
-  vector<string_view> channels;
+  vector<Token*> tokens;
+  vector<Channel*> channels;
   vector<NamedAction*> actions;
   vector<RuleDecl*> rules;
   vector<Mode*> modes;

@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/pl0/Pl0Grammar.hpp` |
 | The AST | `src/core/pl0/ast.hpp` |
+| Which declaration a name can link to | `src/core/pl0/references/` |
 | Validation checks | `src/core/pl0/validation/` |
 | Services of your own | `src/core/pl0/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/pl0/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -59,9 +60,13 @@ END.
 ```
 
 `CALL` invokes a procedure, `?x` reads a value into `x`, `!e` prints an
-expression, `WRITE x` prints a variable. Keywords match in any case; names do
-not, and hold letters only. `example/` contains PL/0 programs covering nested
+expression, `WRITE x` prints a variable. Keywords and names match in any case,
+and names hold letters only. `example/` contains PL/0 programs covering nested
 parentheses, a leading sign, `>=` and an empty statement.
+
+A name links to the constant, variable or procedure of the innermost block that
+declares one of the kind the statement needs above it; a procedure also sees
+itself. Other files are not visible.
 
 ## The command line
 

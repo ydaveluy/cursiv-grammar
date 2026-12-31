@@ -1,6 +1,7 @@
 #include "xpath/validation/XpathValidator.hpp"
 
 #include <memory>
+#include <string>
 #include <string_view>
 #include <unordered_set>
 
@@ -8,6 +9,28 @@
 #include "xpath/CoreServices.hpp"
 namespace xpath {
 namespace {
+// Collapse whitespace in the URI. An empty URI denotes no namespace.
+std::string parameterName(std::string_view name) {
+  if (!name.starts_with("Q{")) return std::string(name);
+  const auto close = name.find('}');
+  const auto uri = name.substr(2, close - 2);
+  const auto local = name.substr(close + 1);
+  constexpr std::string_view space = " \t\n\r";
+  auto first = uri.find_first_not_of(space);
+  if (first == uri.npos) return std::string(local);
+  std::string result = "Q{";
+  while (first != uri.npos) {
+    const auto end = uri.find_first_of(space, first);
+    result.append(uri.substr(first, end - first));
+    if (end == uri.npos) break;
+    first = uri.find_first_not_of(space, end);
+    if (first != uri.npos) result += ' ';
+  }
+  result += '}';
+  result.append(local);
+  return result;
+}
+
 bool reserved(std::string_view name) {
   constexpr std::string_view names[] = {"array",
                                         "attribute",
@@ -34,9 +57,10 @@ bool reserved(std::string_view name) {
 }  // namespace
 void XpathValidator::checkFunction(const ast::InlineFunctionExpr& f,
                                    cursiv::ValidationAcceptor& a) const {
-  std::unordered_set<std::string_view> names;
+  if (f.params.size() < 2) return;
+  std::unordered_set<std::string> names;
   for (const auto* p : f.params)
-    if (!names.insert(p->name).second)
+    if (!names.insert(parameterName(p->name)).second)
       a.error(*p, "An inline function cannot declare the same parameter twice.")
           .property<&ast::Param::name>()
           .code("xpath.duplicate-parameter");

@@ -18,26 +18,28 @@ bool digits(std::string_view value) {
   return true;
 }
 int number(std::string_view value) {
-  int result = -1;
-  if (!digits(value)) return -1;
-  const auto conversion =
-      std::from_chars(value.data(), value.data() + value.size(), result);
-  return conversion.ec == std::errc{} ? result : -1;
+  unsigned result;
+  const auto* end = value.data() + value.size();
+  const auto [ptr, ec] = std::from_chars(value.data(), end, result);
+  return ec == std::errc{} && ptr == end ? static_cast<int>(result) : -1;
 }
 bool integer(std::string_view value) {
   if (value == "-") return true;
   return digits(value) && (value.size() == 1 || value.front() != '0');
 }
 bool date(std::string_view text) {
-  if (text.size() < 11 || text[2] != '/' || text[6] != '/') return false;
+  if (text.size() != 11 || text[2] != '/' || text[6] != '/') return false;
   static constexpr std::array<std::string_view, 12> months = {
       "Jan", "Feb", "Mar", "Apr", "May", "Jun",
       "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
   unsigned month = 0;
   for (unsigned i = 0; i < months.size(); ++i)
-    if (text.substr(3, 3) == months[i]) month = i + 1;
+    if (text.substr(3, 3) == months[i]) {
+      month = i + 1;
+      break;
+    }
   const int year = number(text.substr(7)), day = number(text.substr(0, 2));
-  return year >= 1 && year <= 9999 && day >= 1 &&
+  return year >= 1 && day >= 1 &&
          std::chrono::year_month_day(std::chrono::year(year),
                                      std::chrono::month(month),
                                      std::chrono::day(unsigned(day)))

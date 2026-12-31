@@ -61,7 +61,7 @@ void append_numbers(const cursiv::AstNode& n, J::Array& nums) {
     if (def) {
       auto v = protobuf::number_value(p->text, p->floating);
       auto& x = nums.back().object();
-      if (f->type == "float" || f->type == "double") {
+      if (f->scalarType == "float" || f->scalarType == "double") {
         if (v) {
           double d = std::visit([](auto n) { return double(n); }, *v);
           char b[17];
@@ -71,7 +71,7 @@ void append_numbers(const cursiv::AstNode& n, J::Array& nums) {
           x["kind"] = "float";
           x["value"] = std::string(b);
         }
-      } else if (f->type == "int32" || f->type == "int64") {
+      } else if (f->scalarType == "int32" || f->scalarType == "int64") {
         x["kind"] = "signed";
         auto i = protobuf::integer_value(p->text);
         x["value"] = i ? std::to_string(*i) : "invalid";

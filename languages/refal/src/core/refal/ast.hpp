@@ -12,9 +12,13 @@ namespace refal::ast {
 
 struct Definition : cursiv::Extends<cursiv::AstNode> {};
 
+struct ExternalName : cursiv::Extends<cursiv::AstNode> {
+  string name;
+};
+
 struct ExternalDecl : cursiv::Extends<Definition> {
   string_view keyword;  // $EXTERNAL, $EXTERN or $EXTRN, as written
-  vector<string> names;
+  vector<ExternalName*> names;
 };
 
 // Expressions retain both structural parentheses and literal categories.
@@ -36,6 +40,13 @@ enum class VarKind : std::uint8_t { s, t, e };
 struct Variable : cursiv::Extends<Term> {
   VarKind kind;
   string index;
+};
+
+struct FunctionDef;
+
+// The name of the function that an activation calls.
+struct CalledName : cursiv::Extends<Term> {
+  reference<FunctionDef, ExternalName> function;
 };
 
 struct Call : cursiv::Extends<Term> {

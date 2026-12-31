@@ -51,7 +51,7 @@ struct Projection {
   }
   void parameter(const ast::Parameter* p) {
     if (!p || p->bare) return;
-    std::string text(p->text);
+    std::string text(p->variable ? p->variable->refText : p->text);
     if (p->real) {
       float f{};
       auto t = std::string_view(text);
@@ -102,7 +102,7 @@ struct Projection {
       for (auto* y : p->notes) item(y);
       event("end-tag");
     } else if (auto* p = cursiv::ast_cast<ast::VariableRef>(x))
-      event("variable-symbols", p->name);
+      event("variable-symbols", p->variable.refText);
   }
   void voice(const ast::Sequence* s) {
     event("voice");

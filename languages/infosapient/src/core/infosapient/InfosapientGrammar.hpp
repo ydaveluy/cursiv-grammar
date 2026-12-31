@@ -39,22 +39,19 @@ struct Infosapient : cursiv::GrammarSpec {
     if (t == "very") return ast::Hedge::very;
     return ast::Hedge::in_vicinity_of;
   };
-  struct HEDGE
-      : terminal<as<hedge_conv>(
-            kw<"about"> | kw<"above"> | kw<"after"> | kw<"around"> |
-            kw<"before"> | kw<"below"> | kw<"closeTo"> | kw<"definitely"> |
-            kw<"extremely"> | kw<"generally"> | kw<"mostly"> | kw<"must"> |
-            kw<"near"> | kw<"negative"> | kw<"negatively"> | kw<"not"> |
-            kw<"positive"> | kw<"positively"> | kw<"roughly"> | kw<"should"> |
-            kw<"slightly"> | kw<"somewhat"> | kw<"very"> |
-            kw<"inVicinityOf">)> {};
+  struct HEDGE : terminal<as<hedge_conv>(
+                     kw<"about", "above", "after", "around", "before", "below",
+                        "closeTo", "definitely", "extremely", "generally",
+                        "mostly", "must", "near", "negative", "negatively",
+                        "not", "positive", "positively", "roughly", "should",
+                        "slightly", "somewhat", "very", "inVicinityOf">)> {};
 
   static constexpr auto restriction_conv = [](std::string_view t) {
     return t == "increased" ? ast::Restriction::increased
                             : ast::Restriction::decreased;
   };
   struct RESTRICTION
-      : terminal<as<restriction_conv>(kw<"increased"> | kw<"decreased">)> {};
+      : terminal<as<restriction_conv>(kw<"increased", "decreased">)> {};
 
   static constexpr auto operator_conv = [](std::string_view t) {
     if (t == "and") return ast::LogicalOperator::and_;
@@ -73,25 +70,19 @@ struct Infosapient : cursiv::GrammarSpec {
   };
   struct LOGICAL_OP
       : terminal<as<operator_conv>(
-            kw<"and"> | kw<"boundedAnd"> | kw<"cosineNot"> | kw<"meanAnd"> |
-            kw<"meanOr"> | kw<"or"> | kw<"productAnd"> | kw<"productOr"> |
-            kw<"sugenoNot"> | kw<"thresholdNot"> | kw<"yagerAnd"> |
-            kw<"yagerNot"> | kw<"yagerOr">)> {};
+            kw<"and", "boundedAnd", "cosineNot", "meanAnd", "meanOr", "or",
+               "productAnd", "productOr", "sugenoNot", "thresholdNot",
+               "yagerAnd", "yagerNot", "yagerOr">)> {};
 
-  struct AttribClause;
-  struct Operand;
-  struct ClauseChain;
   struct Clause;
 
   struct AttribClause
-      : rule<create<ast::AttribClause>(
-            assign<&ast::AttribClause::subject>(ref<IDENTIFIER>) +
-            (flag<&ast::AttribClause::plural>(kw<"are">) |
-             (kw<"is"> | kw<"s">)) +
-            many(append<&ast::AttribClause::hedges>(ref<HEDGE>)) +
-            (assign<&ast::AttribClause::value>(ref<FP_LITERAL>) |
-             assign<&ast::AttribClause::value>(ref<IDENTIFIER>) |
-             assign<&ast::AttribClause::value>(ref<RESTRICTION>)))> {};
+      : rule<assign<&ast::AttribClause::subject>(ref<IDENTIFIER>) +
+             (flag<&ast::AttribClause::plural>(kw<"are">) | (kw<"is", "s">)) +
+             many(append<&ast::AttribClause::hedges>(ref<HEDGE>)) +
+             (assign<&ast::AttribClause::value>(ref<FP_LITERAL>) |
+              assign<&ast::AttribClause::value>(ref<IDENTIFIER>) |
+              assign<&ast::AttribClause::value>(ref<RESTRICTION>))> {};
 
   // Parens build no node: the rule adopts what its body produced.
   struct Operand
@@ -105,19 +96,17 @@ struct Infosapient : cursiv::GrammarSpec {
   struct Clause : rule<ref<ClauseChain>> {};
 
   struct Consequent
-      : rule<create<ast::Consequent>(
-            kw<"then"> +
-            assign<&ast::Consequent::thenClause>(ref<AttribClause>) +
-            option(kw<"else"> +
-                   assign<&ast::Consequent::elseClause>(ref<AttribClause>)))> {
+      : rule<kw<"then"> +
+             assign<&ast::Consequent::thenClause>(ref<AttribClause>) +
+             option(kw<"else"> +
+                    assign<&ast::Consequent::elseClause>(ref<AttribClause>))> {
   };
 
   struct ConditionalRule
-      : rule<create<ast::ConditionalRule>(
-            assign<&ast::ConditionalRule::name>(ref<IDENTIFIER>) + kw<"if"> +
-            assign<&ast::ConditionalRule::premise>(ref<Clause>) +
-            assign<&ast::ConditionalRule::consequent>(ref<Consequent>) +
-            lit<";">)> {};
+      : rule<assign<&ast::ConditionalRule::name>(ref<IDENTIFIER>) + kw<"if"> +
+             assign<&ast::ConditionalRule::premise>(ref<Clause>) +
+             assign<&ast::ConditionalRule::consequent>(ref<Consequent>) +
+             lit<";">> {};
 
   using entry = ConditionalRule;
   using ignored = WS;

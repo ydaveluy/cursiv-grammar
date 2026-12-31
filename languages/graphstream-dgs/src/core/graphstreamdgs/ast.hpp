@@ -49,34 +49,34 @@ struct Map : cursiv::Extends<cursiv::AstNode> {
 struct Event : cursiv::Extends<cursiv::AstNode> {};
 
 struct AddNode : cursiv::Extends<Event> {
-  Ident id;
+  Ident name;
   vector<Attribute*> attributes;
 };
 
 struct ChangeNode : cursiv::Extends<Event> {
-  Ident id;
+  reference<AddNode> id;
   vector<Attribute*> attributes;
 };
 
 struct DelNode : cursiv::Extends<Event> {
-  Ident id;
+  reference<AddNode> id;
 };
 
 struct AddEdge : cursiv::Extends<Event> {
-  Ident id;
-  Ident source;
+  Ident name;
+  reference<AddNode> source;
   optional<Direction> direction;
-  Ident target;
+  reference<AddNode> target;
   vector<Attribute*> attributes;
 };
 
 struct ChangeEdge : cursiv::Extends<Event> {
-  Ident id;
+  reference<AddEdge> id;
   vector<Attribute*> attributes;
 };
 
 struct DelEdge : cursiv::Extends<Event> {
-  Ident id;
+  reference<AddEdge> id;
 };
 
 struct ChangeGraph : cursiv::Extends<Event> {

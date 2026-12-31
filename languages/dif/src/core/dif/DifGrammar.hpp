@@ -33,7 +33,7 @@ struct Dif : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t)">)> {};
   struct NL : terminal<lit<"\r\n"> | cr<R"(\r\n)">> {};
   struct TYPE : terminal<option(cr<"+-">) + some(d)> {};
-  struct TOPIC : terminal<cr<"A-Za-z"> + many(cr<"A-Za-z0-9_">)> {};
+  struct TOPIC : terminal<cr<"A-Za-z"> + many(w)> {};
   struct LINE : terminal<as<trim>(some(cr<R"(^\r\n)">))> {};
   struct STATUS : terminal<as<trim>(!lit<"\""> + some(cr<R"(^\r\n)">))> {};
   struct STRING
@@ -48,8 +48,7 @@ struct Dif : cursiv::GrammarSpec {
              assign<&ast::Section::id>(ref<Pair>) + ref<NL> +
              assign<&ast::Section::label>(ref<STRING>) + (ref<NL> | eof)> {};
 
-  struct Header : rule<create<ast::Header> +
-                       many(append<&ast::Header::sections>(ref<Section>) +
+  struct Header : rule<many(append<&ast::Header::sections>(ref<Section>) +
                             many(ref<NL>))> {};
 
   struct Datum : rule<assign<&ast::Datum::id>(ref<Pair>) + ref<NL> +
@@ -59,8 +58,7 @@ struct Dif : cursiv::GrammarSpec {
                       (ref<NL> | eof)> {};
 
   struct Document
-      : rule<create<ast::Document> + many(ref<NL>) +
-             assign<&ast::Document::header>(ref<Header>) +
+      : rule<many(ref<NL>) + assign<&ast::Document::header>(ref<Header>) +
              many(append<&ast::Document::items>(ref<Datum>) + many(ref<NL>))> {
   };
 

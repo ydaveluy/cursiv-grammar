@@ -13,7 +13,7 @@ inline constexpr auto after_equals = [](std::string_view text) {
 };
 
 struct Szf : cursiv::GrammarSpec {
-  static constexpr auto identifier = cr<"a-zA-Z0-9_">;
+  static constexpr auto identifier = w;
   static constexpr auto raw_identifier = identifier | cr<"$">;
   static constexpr auto hws = some(cr<R"( \t)">);
   static constexpr auto comment = lit<"//"> | lit<"/*">;
@@ -62,8 +62,7 @@ struct Szf : cursiv::GrammarSpec {
   struct Unknown : rule<assign<&ast::UnknownDirective::text>(ref<UNKNOWN>)> {};
   struct Element : rule<ref<Header> | ref<Opcode> | ref<Definition> |
                         ref<Include> | ref<Unknown>> {};
-  struct File : rule<create<ast::File> +
-                     many(append<&ast::File::elements>(ref<Element>))> {};
+  struct File : rule<many(append<&ast::File::elements>(ref<Element>))> {};
   using entry = File;
   using ignored = WS;
   using hidden = list<COMMENT, BLOCKCOMMENT>;

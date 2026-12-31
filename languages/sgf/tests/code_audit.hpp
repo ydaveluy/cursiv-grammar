@@ -109,7 +109,8 @@ inline void run() {
           root->trees[0]->nodes[0]->properties[0]->id == id);
   }
   {
-    const std::string source = "(;FF[4][3]KO[x]XX XX[v]lower[v])";
+    const std::string source =
+        "(;FF[4][3]KO[x]XX XX[v]lower[v]FileFormat[4])";
     cursiv::Document doc(
         cursiv::TextDocument::create("memory:sgf", "sgf", 0, source));
     doc.parseResult = parse(source);
@@ -123,7 +124,7 @@ inline void run() {
       for (const auto* p : n->properties)
         language.language.validator->checkProperty(*p, accept);
     }
-    CHECK(errors == 5);
+    CHECK(errors == 6);
   }
 }
 }  // namespace code_audit

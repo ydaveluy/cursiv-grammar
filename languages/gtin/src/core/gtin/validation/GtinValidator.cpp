@@ -1,8 +1,8 @@
 #include "gtin/validation/GtinValidator.hpp"
 
+#include <array>
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "gtin/CoreServices.hpp"
@@ -84,11 +84,12 @@ bool primary(std::string_view text) {
 void GtinValidator::checkCode(const ast::Gtin& code,
                               cursiv::ValidationAcceptor& accept) const {
   std::string text;
-  std::vector<std::size_t> gaps;
+  // A supplement can only start after a primary code of at most 14 digits.
+  std::array<bool, 15> gaps{};
   for (const char c : code.text) {
     if (c == '-' || c == ' ' || c == '\t' || c == '\r' || c == '\n' ||
         c == '\f' || c == '\v') {
-      if (c != '-' && !text.empty()) gaps.push_back(text.size());
+      if (c != '-' && text.size() < gaps.size()) gaps[text.size()] = true;
       continue;
     }
     if ((c < '0' || c > '9') && c != '+') {
@@ -115,16 +116,16 @@ void GtinValidator::checkCode(const ast::Gtin& code,
     text.resize(plus);
   } else if (text.size() == 2 || text.size() == 5) {
     return;
-  } else if ((text.size() == 15 || text.size() == 18) &&
-             primary(std::string_view(text).substr(0, 13))) {
-    return;
   }
   if (primary(text)) return;
   if (plus == std::string::npos) {
-    for (const auto gap : gaps)
-      if ((text.size() - gap == 2 || text.size() - gap == 5) &&
+    for (const auto width : {2u, 5u}) {
+      if (text.size() <= width) continue;
+      const auto gap = text.size() - width;
+      if (gap < gaps.size() && (gap == 13 || gaps[gap]) &&
           primary(std::string_view(text).substr(0, gap)))
         return;
+    }
   }
   accept
       .error(code,

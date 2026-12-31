@@ -18,7 +18,7 @@ struct Yini : cursiv::GrammarSpec {
       : terminal<some(cr<"a-zA-Z0-9_.">) |
                  (lit<"`"> + many((lit<"\\"> + any) | cr<R"(^`\\\r\n)">) +
                   lit<"`">)> {};
-  static constexpr auto word_boundary = cr<"a-zA-Z0-9_">;
+  static constexpr auto word_boundary = w;
   struct TAG : terminal<lit<"@"> + some(cr<"a-zA-Z_">)> {};
   struct END : terminal<ikw<"/END">> {};
   struct MARKER : terminal<(cr<"§<>€^"> + some(d) + &cr<" \t">) |
@@ -107,8 +107,7 @@ struct Yini : cursiv::GrammarSpec {
       : rule<assign<&ast::Shebang::literal>(ref<SHEBANG>) + line_end> {};
   struct End : rule<assign<&ast::End::literal>(ref<END>) + line_end> {};
   struct Document
-      : rule<create<ast::Document> +
-             option(flag<&ast::Document::bom>(lit<"\xef\xbb\xbf">)) +
+      : rule<option(flag<&ast::Document::bom>(lit<"\xef\xbb\xbf">)) +
              many(append<&ast::Document::entries>(ref<Shebang> | ref<Section> |
                                                   ref<Member> | ref<Directive> |
                                                   ref<Comment> | ref<End>) |

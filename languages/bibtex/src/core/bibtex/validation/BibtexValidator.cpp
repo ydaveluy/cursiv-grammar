@@ -19,6 +19,14 @@ void delimiter(const Node& node, cursiv::ValidationAcceptor& accept) {
         .template property<Close>()
         .code("bibtex.delimiter");
 }
+template <auto Member, class Node>
+void nameStart(const Node& node, std::string_view name,
+               cursiv::ValidationAcceptor& accept) {
+  if (!name.empty() && name.front() >= '0' && name.front() <= '9')
+    accept.error(node, "A field or macro name cannot start with a digit.")
+        .template property<Member>()
+        .code("bibtex.field-name");
+}
 }  // namespace
 void BibtexValidator::checkUniqueCitekeys(
     const ast::Document& doc, cursiv::ValidationAcceptor& accept) const {
@@ -74,10 +82,11 @@ void BibtexValidator::checkComment(const ast::Comment& node,
 }
 void BibtexValidator::checkField(const ast::Field& node,
                                  cursiv::ValidationAcceptor& accept) const {
-  if (!node.key.empty() && node.key.front() >= '0' && node.key.front() <= '9')
-    accept.error(node, "A field or macro name cannot start with a digit.")
-        .property<&ast::Field::key>()
-        .code("bibtex.field-name");
+  nameStart<&ast::Field::key>(node, node.key, accept);
+}
+void BibtexValidator::checkStringMacro(
+    const ast::StringMacro& node, cursiv::ValidationAcceptor& accept) const {
+  nameStart<&ast::StringMacro::name>(node, node.name, accept);
 }
 void BibtexValidator::checkValue(const ast::Value& node,
                                  cursiv::ValidationAcceptor& accept) const {
@@ -90,6 +99,7 @@ void register_validation_checks(BibtexCoreServices& services) {
   services.validationRegistry
       ->registerChecks<&V::checkUniqueCitekeys, &V::checkEntry, &V::checkString,
                        &V::checkPreamble, &V::checkComment, &V::checkField,
-                       &V::checkValue>(*services.validator);
+                       &V::checkValue, &V::checkStringMacro>(
+          *services.validator);
 }
 }  // namespace bibtex

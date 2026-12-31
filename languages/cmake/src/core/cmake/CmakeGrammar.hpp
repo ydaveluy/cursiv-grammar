@@ -63,12 +63,11 @@ struct Cmake : cursiv::GrammarSpec {
                                         (!bracketOpen + many(cr<R"(^\n)">)))> {
   };
 
-  struct ID : terminal<cr<"A-Za-z_"> + many(cr<"A-Za-z0-9_">)> {};
+  struct ID : terminal<cr<"A-Za-z_"> + many(w)> {};
 
   static constexpr auto escape = lit<"\\"> + cr<R"(^\n)">;
   static constexpr auto unquotedChar = escape | cr<R"(^ \t\r\n()#"\\[=)">;
-  static constexpr auto makeVariable =
-      lit<"$("> + many(cr<"A-Za-z0-9_">) + lit<")">;
+  static constexpr auto makeVariable = lit<"$("> + many(w) + lit<")">;
   static constexpr auto legacyQuoted =
       lit<"\""> + many(makeVariable | unquotedChar | cr<R"( \t[=)">) +
       lit<"\"">;
@@ -100,21 +99,18 @@ struct Cmake : cursiv::GrammarSpec {
                                    ref<CompoundArgument>;
 
   struct CompoundArgument
-      : rule<create<ast::CompoundArgument>(
-            lit<"("> +
-            many(append<&ast::CompoundArgument::arguments>(argument)) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             many(append<&ast::CompoundArgument::arguments>(argument)) +
+             lit<")">> {};
 
   struct CommandInvocation
-      : rule<create<ast::CommandInvocation>(
-            assign<&ast::CommandInvocation::name>(ref<ID>) + lit<"("> +
-            many(append<&ast::CommandInvocation::arguments>(argument)) +
-            lit<")">)> {};
+      : rule<assign<&ast::CommandInvocation::name>(ref<ID>) + lit<"("> +
+             many(append<&ast::CommandInvocation::arguments>(argument)) +
+             lit<")">> {};
 
   struct File
-      : rule<create<ast::File>(
-            option(gap::none + lit<"\xEF\xBB\xBF">) +
-            many(append<&ast::File::commands>(ref<CommandInvocation>)))> {};
+      : rule<option(gap::none + lit<"\xEF\xBB\xBF">) +
+             many(append<&ast::File::commands>(ref<CommandInvocation>))> {};
 
   using entry = File;
   using ignored = list<WS, NEWLINE>;

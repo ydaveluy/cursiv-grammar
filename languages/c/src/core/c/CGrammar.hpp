@@ -50,8 +50,7 @@ struct C : cursiv::GrammarSpec {
   static constexpr auto DecimalDigits = some(d) + many(lit<"'"> + some(d));
   static constexpr auto HexDigits =
       some(HEXDIGIT) + many(lit<"'"> + some(HEXDIGIT));
-  static constexpr auto BinaryDigits =
-      some(cr<"01">) + many(lit<"'"> + some(cr<"01">));
+  static constexpr auto BinaryDigits = some(some(cr<"01">), lit<"'">);
   static constexpr auto OctalDigits = many(cr<"0-7"> | (lit<"'"> + cr<"0-7">));
   struct INT_LIT : terminal<((lit<"0"> + cr<"xX"> + HexDigits) |
                              (lit<"0"> + cr<"bB"> + BinaryDigits) |
@@ -86,56 +85,53 @@ struct C : cursiv::GrammarSpec {
   static constexpr auto RBrace = lit<"}"> | lit<"%>">;
 
   static constexpr auto BuiltinTypeWord =
-      kw<"void"> | kw<"char"> | kw<"short"> | kw<"int"> | kw<"long"> |
-      kw<"float"> | kw<"double"> | kw<"signed"> | kw<"unsigned"> | kw<"_Bool"> |
-      kw<"bool"> | kw<"_Complex"> | kw<"_Imaginary"> | kw<"_Decimal32"> |
-      kw<"_Decimal64"> | kw<"_Decimal128"> | kw<"__int128"> | kw<"__m128"> |
-      kw<"__m128d"> | kw<"__m128i">;
+      kw<"void", "char", "short", "int", "long", "float", "double", "signed",
+         "unsigned", "_Bool", "bool", "_Complex", "_Imaginary", "_Decimal32",
+         "_Decimal64", "_Decimal128", "__int128", "__m128", "__m128d",
+         "__m128i">;
 
-  static constexpr auto StorageClass = kw<"typedef"> | kw<"extern"> |
-                                       kw<"static"> | kw<"auto"> |
-                                       kw<"register"> | kw<"constexpr"> |
-                                       kw<"_Thread_local"> | kw<"thread_local">;
+  static constexpr auto StorageClass =
+      kw<"typedef", "extern", "static", "auto", "register", "constexpr",
+         "_Thread_local", "thread_local">;
   static constexpr auto TypeQualifier =
-      kw<"const"> | kw<"volatile"> | kw<"__volatile__"> | kw<"restrict"> |
-      kw<"__restrict__"> | kw<"__restrict"> | kw<"_Atomic">;
+      kw<"const", "volatile", "__volatile__", "restrict", "__restrict__",
+         "__restrict", "_Atomic">;
   static constexpr auto FunctionSpecifier =
-      kw<"inline"> | kw<"__inline__"> | kw<"__inline"> | kw<"_Noreturn">;
+      kw<"inline", "__inline__", "__inline", "_Noreturn">;
   static constexpr auto Qualifier =
       StorageClass | TypeQualifier | FunctionSpecifier;
 
   static constexpr auto AlignofWord =
-      kw<"alignof"> | kw<"_Alignof"> | kw<"__alignof__"> | kw<"__alignof">;
-  static constexpr auto TypeofWord =
-      kw<"typeof"> | kw<"__typeof__"> | kw<"__typeof">;
-  static constexpr auto AsmKw = kw<"asm"> | kw<"__asm"> | kw<"__asm__">;
+      kw<"alignof", "_Alignof", "__alignof__", "__alignof">;
+  static constexpr auto TypeofWord = kw<"typeof", "__typeof__", "__typeof">;
+  static constexpr auto AsmKw = kw<"asm", "__asm", "__asm__">;
   static constexpr auto CountofWord = kw<"_Countof">;
   // Visual C calling conventions, an optional prefix on a declarator's core.
-  static constexpr auto VcCallConv = kw<"__cdecl"> | kw<"__clrcall"> |
-                                     kw<"__stdcall"> | kw<"__fastcall"> |
-                                     kw<"__thiscall"> | kw<"__vectorcall">;
-  static constexpr auto AttributeWord = kw<"__attribute__"> | kw<"__attribute">;
+  static constexpr auto VcCallConv =
+      kw<"__cdecl", "__clrcall", "__stdcall", "__fastcall", "__thiscall",
+         "__vectorcall">;
+  static constexpr auto AttributeWord = kw<"__attribute__", "__attribute">;
 
   // The words that begin a declaration, and those that begin a statement.
   static constexpr auto DeclarationWord =
-      Qualifier | BuiltinTypeWord | kw<"_BitInt"> | kw<"struct"> | kw<"union"> |
-      kw<"enum"> | TypeofWord | kw<"typeof_unqual"> | kw<"__typeof_unqual__"> |
-      AttributeWord | kw<"alignas"> | kw<"_Alignas"> | kw<"__declspec">;
+      Qualifier | BuiltinTypeWord | kw<"_BitInt", "struct", "union", "enum"> |
+      TypeofWord | kw<"typeof_unqual", "__typeof_unqual__"> | AttributeWord |
+      kw<"alignas", "_Alignas", "__declspec">;
   static constexpr auto StatementWord =
-      kw<"break"> | kw<"case"> | kw<"continue"> | kw<"default"> | kw<"do"> |
-      kw<"for"> | kw<"goto"> | kw<"if"> | kw<"return"> | kw<"switch"> |
-      kw<"while">;
+      kw<"break", "case", "continue", "default", "do", "for", "goto", "if",
+         "return", "switch", "while">;
 
   static constexpr auto ReservedWord =
-      DeclarationWord | StatementWord | kw<"else"> | kw<"sizeof"> | kw<"true"> |
-      kw<"false"> | kw<"nullptr"> | AlignofWord | kw<"_Generic"> | AsmKw |
-      kw<"__extension__"> | kw<"__func__"> | kw<"__FUNCTION__"> |
-      kw<"__PRETTY_FUNCTION__"> | kw<"_Static_assert"> | kw<"static_assert"> |
-      CountofWord | kw<"_Maxof"> | kw<"_Minof"> | kw<"__real__"> |
-      kw<"__imag__"> | VcCallConv | kw<"__label__"> | kw<"__builtin_va_arg"> |
-      kw<"__builtin_offsetof"> | kw<"__builtin_choose_expr"> |
-      kw<"__builtin_types_compatible_p"> | kw<"__builtin_tgmath"> |
-      kw<"__builtin_complex">;
+      DeclarationWord | StatementWord |
+      kw<"else", "sizeof", "true", "false", "nullptr"> | AlignofWord |
+      kw<"_Generic"> | AsmKw |
+      kw<"__extension__", "__func__", "__FUNCTION__", "__PRETTY_FUNCTION__",
+         "_Static_assert", "static_assert"> |
+      CountofWord | kw<"_Maxof", "_Minof", "__real__", "__imag__"> |
+      VcCallConv |
+      kw<"__label__", "__builtin_va_arg", "__builtin_offsetof",
+         "__builtin_choose_expr", "__builtin_types_compatible_p",
+         "__builtin_tgmath", "__builtin_complex">;
   struct ID : terminal<!(ReservedWord + !UCN) +
                        (uc::XID_Start | cr<"_"> | LegacyID | UCN) +
                        many(uc::XID_Continue | LegacyID | UCN)> {};
@@ -158,15 +154,12 @@ struct C : cursiv::GrammarSpec {
       lit<"%="> | lit<"&="> | lit<"^="> | lit<"|="> | lit<"=", !cr<"=">>;
 
   static constexpr auto OpUnary = lit<"&"> | lit<"*"> | lit<"+"> | lit<"-"> |
-                                  lit<"~"> | lit<"!"> | kw<"__extension__"> |
-                                  kw<"__real__"> | kw<"__imag__">;
+                                  lit<"~"> | lit<"!"> |
+                                  kw<"__extension__", "__real__", "__imag__">;
 
   struct Declaration;
   struct MemberDeclaration;
-  struct Declarator;
   struct AbstractDeclarator;
-  struct DeclarationSpecifiers;
-  struct TypeSpecifier;
   struct StructOrUnionSpecifier;
   struct EnumSpecifier;
   struct Enumerator;
@@ -174,24 +167,16 @@ struct C : cursiv::GrammarSpec {
   struct Expression;
   struct AssignmentExpression;
   struct ConditionalExpression;
-  struct BinaryExpression;
   struct CastExpression;
   struct UnaryExpression;
-  struct PostfixExpression;
-  struct PrimaryExpression;
   struct Statement;
   struct CompoundStatement;
   struct BlockStatement;
   struct BlockItem;
   struct AmbiguousStmt;
-  struct Initializer;
   struct BracedInit;
   struct InitializerItem;
-  struct Designator;
-  struct DeclaratorSuffix;
-  struct PointerPart;
   struct ParameterDeclaration;
-  struct StringLiteral;
   struct BalancedParens;
   struct BalancedBrackets;
   struct BalancedBraces;
@@ -232,12 +217,10 @@ struct C : cursiv::GrammarSpec {
              option(assign<&ast::Attribute::arguments>(ref<BalancedParens>))> {
   };
   struct StdAttributeSpec
-      : rule<create<ast::AttributeSpecifier> + LBracket + LBracket +
-             option(append<&ast::AttributeSpecifier::attributes>(
-                 ref<StdAttribute>)) +
-             many(lit<","> +
-                  option(append<&ast::AttributeSpecifier::attributes>(
-                      ref<StdAttribute>))) +
+      : rule<LBracket + LBracket +
+             some(option(append<&ast::AttributeSpecifier::attributes>(
+                      ref<StdAttribute>)),
+                  lit<",">) +
              RBracket + RBracket> {};
   struct AttributeSpec : rule<ref<GnuAttribute> | ref<StdAttributeSpec>> {};
 
@@ -272,21 +255,19 @@ struct C : cursiv::GrammarSpec {
   // `_Atomic(T)`. Tried as part of `TypeSpecifier`; the bare qualifier form
   // is plain text in `Qualifier`, matched before a `TypeSpecifier` is due.
   struct AtomicSpecifier
-      : rule<create<ast::AtomicType>(
-            kw<"_Atomic"> + lit<"("> +
-            assign<&ast::AtomicType::type>(ref<TypeName>) + lit<")">)> {};
+      : rule<kw<"_Atomic"> + lit<"("> +
+             assign<&ast::AtomicType::type>(ref<TypeName>) + lit<")">> {};
 
   // `typeof(e)`/`typeof(T)`: ordered choice tries the type reading first,
   // same disambiguation `CastExpression` uses for `(a)`.
   struct TypeofSpecifier
-      : rule<create<ast::TypeofType>(
-            (flag<&ast::TypeofType::unqual>(kw<"typeof_unqual"> |
-                                            kw<"__typeof_unqual__">) |
-             TypeofWord) +
-            lit<"("> +
-            (assign<&ast::TypeofType::type>(ref<TypeName>)  //
-             | assign<&ast::TypeofType::expr>(ref<Expression>)) +
-            lit<")">)> {};
+      : rule<(flag<&ast::TypeofType::unqual>(
+                  kw<"typeof_unqual", "__typeof_unqual__">) |
+              TypeofWord) +
+             lit<"("> +
+             (assign<&ast::TypeofType::type>(ref<TypeName>)  //
+              | assign<&ast::TypeofType::expr>(ref<Expression>)) +
+             lit<")">> {};
 
   struct TypeSpecifier : rule<ref<BuiltinTypeSpecifier>      //
                               | ref<StructOrUnionSpecifier>  //
@@ -299,11 +280,10 @@ struct C : cursiv::GrammarSpec {
   // type reading first, same as everywhere else this grammar carries the
   // cast-shaped ambiguity.
   struct AlignmentSpecifier
-      : rule<create<ast::AlignSpec>(
-            (kw<"alignas"> | kw<"_Alignas">)+lit<"("> +
-            (assign<&ast::AlignSpec::type>(ref<TypeName>)  //
-             | assign<&ast::AlignSpec::expr>(ref<ConditionalExpression>)) +
-            lit<")">)> {};
+      : rule<kw<"alignas", "_Alignas"> + lit<"("> +
+             (assign<&ast::AlignSpec::type>(ref<TypeName>)  //
+              | assign<&ast::AlignSpec::expr>(ref<ConditionalExpression>)) +
+             lit<")">> {};
 
   static constexpr auto DeclSpecifierItem =
       append<&ast::Specifiers::qualifiers>(Qualifier) |
@@ -321,7 +301,7 @@ struct C : cursiv::GrammarSpec {
                                            ref<BuiltinTypeSpecifier>))))> {};
 
   struct StructOrUnionSpecifier
-      : rule<assign<&ast::TagType::keyword>(kw<"struct"> | kw<"union">) +
+      : rule<assign<&ast::TagType::keyword>(kw<"struct", "union">) +
              Attrs<&ast::TagType::attributes> +
              ((option(assign<&ast::TagType::name>(ref<ID>)) +
                flag<&ast::TagType::defined>(LBrace) +
@@ -338,8 +318,8 @@ struct C : cursiv::GrammarSpec {
                        ref<DeclarationSpecifiers>)) +
                flag<&ast::EnumType::defined>(LBrace) +
                some(append<&ast::EnumType::enumerators>(ref<Enumerator>),
-                    lit<",">) +
-               option(lit<",">) + RBrace)  //
+                    lit<",">, trailing) +
+               RBrace)  //
               | (assign<&ast::EnumType::name>(ref<ID>) +
                  option(flag<&ast::EnumType::hasUnderlyingColon>(lit<":">) +
                         assign<&ast::EnumType::underlying>(
@@ -356,14 +336,16 @@ struct C : cursiv::GrammarSpec {
              Attrs<&ast::Pointer::attributes> +
              many(append<&ast::Pointer::qualifiers>(TypeQualifier))> {};
 
+  static constexpr auto ArrayQualifiers =
+      many(append<&ast::ArraySuffix::qualifiers>(TypeQualifier));
+  static constexpr auto ArrayBound =
+      assign<&ast::ArraySuffix::size>(ref<AssignmentExpression>) |
+      flag<&ast::ArraySuffix::isStar>(lit<"*">);
   struct ArraySuffix
-      : rule<LBracket +
-             many(append<&ast::ArraySuffix::qualifiers>(TypeQualifier)) +
-             option(
-                 flag<&ast::ArraySuffix::isStatic>(kw<"static">) +
-                 many(append<&ast::ArraySuffix::qualifiers>(TypeQualifier))) +
-             option(assign<&ast::ArraySuffix::size>(ref<AssignmentExpression>) |
-                    flag<&ast::ArraySuffix::isStar>(lit<"*">)) +
+      : rule<LBracket + ArrayQualifiers +
+             ((flag<&ast::ArraySuffix::isStatic>(kw<"static">) +
+               ArrayQualifiers + ArrayBound) |
+              option(ArrayBound)) +
              RBracket + SuffixAttrs<&ast::ArraySuffix::attributes>> {};
 
   struct FunctionSuffix
@@ -428,9 +410,8 @@ struct C : cursiv::GrammarSpec {
                                   kw<"false">)> {};
   struct NullptrLiteral : rule<create<ast::NullptrLit>(kw<"nullptr">)> {};
   struct PredefinedLiteral
-      : rule<create<ast::PredefinedExpr>(assign<&ast::PredefinedExpr::name>(
-            kw<"__func__"> | kw<"__FUNCTION__"> | kw<"__PRETTY_FUNCTION__">))> {
-  };
+      : rule<assign<&ast::PredefinedExpr::name>(
+            kw<"__func__", "__FUNCTION__", "__PRETTY_FUNCTION__">)> {};
 
   struct GenericAssociation
       : rule<(assign<&ast::GenericAssoc::type>(ref<TypeName>) |
@@ -438,65 +419,55 @@ struct C : cursiv::GrammarSpec {
              assign<&ast::GenericAssoc::value>(ref<AssignmentExpression>)> {};
 
   struct GenericSelection
-      : rule<create<ast::GenericExpr>(
-            kw<"_Generic"> + lit<"("> +
-            assign<&ast::GenericExpr::control>(ref<AssignmentExpression>) +
-            lit<","> +
-            some(append<&ast::GenericExpr::assocs>(ref<GenericAssociation>),
-                 lit<",">) +
-            lit<")">)> {};
+      : rule<kw<"_Generic"> + lit<"("> +
+             assign<&ast::GenericExpr::control>(ref<AssignmentExpression>) +
+             lit<","> +
+             some(append<&ast::GenericExpr::assocs>(ref<GenericAssociation>),
+                  lit<",">) +
+             lit<")">> {};
 
   // The GNU `__builtin_*` pseudo-functions: kept generic (ast::BuiltinExpr)
   // since each mixes type and expression arguments differently.
   struct BuiltinCall
-      : rule<create<ast::BuiltinExpr>(
-                 assign<&ast::BuiltinExpr::name>(kw<"__builtin_va_arg">) +
-                 lit<"("> +
-                 append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
-                 lit<","> + append<&ast::BuiltinExpr::types>(ref<TypeName>) +
-                 lit<")">)  //
-             | create<ast::BuiltinExpr>(
-                   assign<&ast::BuiltinExpr::name>(kw<"__builtin_offsetof">) +
-                   lit<"("> + append<&ast::BuiltinExpr::types>(ref<TypeName>) +
-                   lit<","> +
-                   append<&ast::BuiltinExpr::args>(ref<UnaryExpression>) +
-                   lit<")">)  //
+      : rule<(assign<&ast::BuiltinExpr::name>(kw<"__builtin_va_arg">) +
+              lit<"("> +
+              append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
+              lit<","> + append<&ast::BuiltinExpr::types>(ref<TypeName>) +
+              lit<")">)  //
              |
-             create<ast::BuiltinExpr>(
-                 assign<&ast::BuiltinExpr::name>(kw<"__builtin_choose_expr">) +
-                 lit<"("> +
-                 append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
-                 lit<","> +
-                 append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
-                 lit<","> +
-                 append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
-                 lit<")">)  //
-             | create<ast::BuiltinExpr>(
-                   assign<&ast::BuiltinExpr::name>(
-                       kw<"__builtin_types_compatible_p">) +
-                   lit<"("> + append<&ast::BuiltinExpr::types>(ref<TypeName>) +
-                   lit<","> + append<&ast::BuiltinExpr::types>(ref<TypeName>) +
-                   lit<")">)  //
-             | create<ast::BuiltinExpr>(
-                   assign<&ast::BuiltinExpr::name>(kw<"__builtin_tgmath">) +
-                   lit<"("> +
-                   some(append<&ast::BuiltinExpr::args>(
-                            ref<AssignmentExpression>),
-                        lit<",">) +
-                   lit<")">)  //
-             | create<ast::BuiltinExpr>(
-                   assign<&ast::BuiltinExpr::name>(kw<"__builtin_complex">) +
-                   lit<"("> +
-                   append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
-                   lit<","> +
-                   append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
-                   lit<")">)> {};
+             (assign<&ast::BuiltinExpr::name>(kw<"__builtin_offsetof">) +
+              lit<"("> + append<&ast::BuiltinExpr::types>(ref<TypeName>) +
+              lit<","> + append<&ast::BuiltinExpr::args>(ref<UnaryExpression>) +
+              lit<")">)  //
+             | (assign<&ast::BuiltinExpr::name>(kw<"__builtin_choose_expr">) +
+                lit<"("> +
+                append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
+                lit<","> +
+                append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
+                lit<","> +
+                append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
+                lit<")">)  //
+             | (assign<&ast::BuiltinExpr::name>(
+                    kw<"__builtin_types_compatible_p">) +
+                lit<"("> + append<&ast::BuiltinExpr::types>(ref<TypeName>) +
+                lit<","> + append<&ast::BuiltinExpr::types>(ref<TypeName>) +
+                lit<")">)  //
+             | (assign<&ast::BuiltinExpr::name>(kw<"__builtin_tgmath">) +
+                lit<"("> +
+                some(append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>),
+                     lit<",">) +
+                lit<")">)  //
+             | (assign<&ast::BuiltinExpr::name>(kw<"__builtin_complex">) +
+                lit<"("> +
+                append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
+                lit<","> +
+                append<&ast::BuiltinExpr::args>(ref<AssignmentExpression>) +
+                lit<")">)> {};
 
   struct PrimaryExpression
-      : rule<create<ast::StmtExpr>(
-                 option(kw<"__extension__">) + lit<"("> +
-                 assign<&ast::StmtExpr::body>(ref<CompoundStatement>) +
-                 lit<")">)                              //
+      : rule<(option(kw<"__extension__">) + lit<"("> +
+              assign<&ast::StmtExpr::body>(ref<CompoundStatement>) +
+              lit<")">)                                 //
              | (lit<"("> + ref<Expression> + lit<")">)  //
              | ref<GenericSelection>                    //
              | ref<BuiltinCall>                         //
@@ -512,69 +483,56 @@ struct C : cursiv::GrammarSpec {
   // `ref<BracedInit>`, not `ref<Initializer>`: the bare-expression form
   // would make `(I)1` a compound literal too, forking every cast on `+`.
   struct CompoundLiteral
-      : rule<create<ast::CompoundLiteral>(
-            option(kw<"__extension__">) + lit<"("> +
-            assign<&ast::CompoundLiteral::type>(ref<TypeName>) + lit<")"> +
-            assign<&ast::CompoundLiteral::init>(ref<BracedInit>))> {};
+      : rule<option(kw<"__extension__">) + lit<"("> +
+             assign<&ast::CompoundLiteral::type>(ref<TypeName>) + lit<")"> +
+             assign<&ast::CompoundLiteral::init>(ref<BracedInit>)> {};
 
   struct PostfixExpression
       : rule<(ref<PrimaryExpression> | ref<CompoundLiteral>)+many(
-            nest<ast::IndexExpr, &ast::IndexExpr::array>(
+            nest<&ast::IndexExpr::array>(
                 LBracket + assign<&ast::IndexExpr::index>(ref<Expression>) +
                 RBracket)  //
-            | nest<ast::CallExpr, &ast::CallExpr::callee>(
+            | nest<&ast::CallExpr::callee>(
                   lit<"("> +
                   many(append<&ast::CallExpr::args>(ref<AssignmentExpression>),
                        lit<",">) +
                   lit<")">)  //
-            | nest<ast::MemberExpr, &ast::MemberExpr::object>(
+            | nest<&ast::MemberExpr::object>(
                   flag<&ast::MemberExpr::arrow>(lit<"->">) +
                   assign<&ast::MemberExpr::field>(ref<ID>))  //
-            | nest<ast::MemberExpr, &ast::MemberExpr::object>(
+            | nest<&ast::MemberExpr::object>(
                   lit<"."> + assign<&ast::MemberExpr::field>(ref<ID>))  //
-            | nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
+            | nest<&ast::PostfixExpr::operand>(
                   assign<&ast::PostfixExpr::op>(lit<"++"> | lit<"--">)))> {};
 
   struct UnaryExpression
-      : rule<
-            create<ast::PrefixExpr>(
-                assign<&ast::PrefixExpr::op>(lit<"++"> | lit<"--">) +
-                assign<&ast::PrefixExpr::operand>(ref<UnaryExpression>))  //
-            | create<ast::PrefixExpr>(
-                  assign<&ast::PrefixExpr::op>(OpUnary) +
-                  assign<&ast::PrefixExpr::operand>(ref<CastExpression>)) |
-            create<ast::SizeofTypeExpr>(
-                kw<"sizeof"> + lit<"("> +
-                assign<&ast::SizeofTypeExpr::type>(ref<TypeName>) + lit<")">) |
-            create<ast::SizeofExpr>(
-                kw<"sizeof"> +
-                assign<&ast::SizeofExpr::operand>(ref<UnaryExpression>)) |
-            create<ast::AlignofTypeExpr>(
-                AlignofWord + lit<"("> +
-                assign<&ast::AlignofTypeExpr::type>(ref<TypeName>) + lit<")">) |
-            create<ast::AlignofExpr>(
-                AlignofWord +
-                assign<&ast::AlignofExpr::operand>(ref<UnaryExpression>)) |
-            create<ast::CountofTypeExpr>(
-                CountofWord + lit<"("> +
-                assign<&ast::CountofTypeExpr::type>(ref<TypeName>) + lit<")">) |
-            create<ast::CountofExpr>(
-                CountofWord +
-                assign<&ast::CountofExpr::operand>(ref<UnaryExpression>)) |
-            create<ast::MinMaxOfExpr>(
-                assign<&ast::MinMaxOfExpr::op>(kw<"_Maxof"> | kw<"_Minof">) +
-                lit<"("> + assign<&ast::MinMaxOfExpr::type>(ref<TypeName>) +
-                lit<")">) |
-            create<ast::AddrOfLabelExpr>(
-                lit<"&&"> + assign<&ast::AddrOfLabelExpr::label>(ref<ID>)) |
-            ref<PostfixExpression>> {};
+      : rule<(assign<&ast::PrefixExpr::op>(lit<"++"> | lit<"--">) +
+              assign<&ast::PrefixExpr::operand>(ref<UnaryExpression>))  //
+             | (assign<&ast::PrefixExpr::op>(OpUnary) +
+                assign<&ast::PrefixExpr::operand>(ref<CastExpression>)) |
+             (kw<"sizeof"> + lit<"("> +
+              assign<&ast::SizeofTypeExpr::type>(ref<TypeName>) + lit<")">) |
+             (kw<"sizeof"> +
+              assign<&ast::SizeofExpr::operand>(ref<UnaryExpression>)) |
+             (AlignofWord + lit<"("> +
+              assign<&ast::AlignofTypeExpr::type>(ref<TypeName>) + lit<")">) |
+             (AlignofWord +
+              assign<&ast::AlignofExpr::operand>(ref<UnaryExpression>)) |
+             (CountofWord + lit<"("> +
+              assign<&ast::CountofTypeExpr::type>(ref<TypeName>) + lit<")">) |
+             (CountofWord +
+              assign<&ast::CountofExpr::operand>(ref<UnaryExpression>)) |
+             (assign<&ast::MinMaxOfExpr::op>(kw<"_Maxof", "_Minof">) +
+              lit<"("> + assign<&ast::MinMaxOfExpr::type>(ref<TypeName>) +
+              lit<")">) |
+             (lit<"&&"> + assign<&ast::AddrOfLabelExpr::label>(ref<ID>)) |
+             ref<PostfixExpression>> {};
 
   // `(a) && b` joins two values, where `&&b` alone is the address of a label.
   struct CastExpression
-      : rule<create<ast::CastExpr>(
-                 !(lit<"("> + ref<ID> + lit<")"> + lit<"&&">)+lit<"("> +
-                 assign<&ast::CastExpr::type>(ref<TypeName>) + lit<")"> +
-                 assign<&ast::CastExpr::operand>(ref<CastExpression>))  //
+      : rule<(!(lit<"("> + ref<ID> + lit<")"> + lit<"&&">)+lit<"("> +
+              assign<&ast::CastExpr::type>(ref<TypeName>) + lit<")"> +
+              assign<&ast::CastExpr::operand>(ref<CastExpression>))  //
              | ref<UnaryExpression>> {};
 
   struct BinaryExpression : infix<CastExpression, ast::BinaryExpr,
@@ -590,63 +548,53 @@ struct C : cursiv::GrammarSpec {
                                          left(OpLogOr))> {};
 
   struct ConditionalExpression
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<BinaryExpression>) +
-                 lit<"?"> + assign<&ast::CondExpr::thenValue>(ref<Expression>) +
-                 lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(
-                     ref<ConditionalExpression>))  //
+      : rule<(assign<&ast::CondExpr::cond>(ref<BinaryExpression>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<Expression>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<ConditionalExpression>))  //
              | ref<BinaryExpression>> {};
 
   struct AssignmentExpression
-      : rule<create<ast::AssignExpr>(
-                 assign<&ast::AssignExpr::target>(ref<UnaryExpression>) +
-                 assign<&ast::AssignExpr::op>(OpAssign) +
-                 assign<&ast::AssignExpr::value>(ref<AssignmentExpression>))  //
+      : rule<(assign<&ast::AssignExpr::target>(ref<UnaryExpression>) +
+              assign<&ast::AssignExpr::op>(OpAssign) +
+              assign<&ast::AssignExpr::value>(ref<AssignmentExpression>))  //
              | ref<ConditionalExpression>> {};
 
   struct Expression
       : infix<AssignmentExpression, ast::BinaryExpr, left(lit<",">)> {};
 
   struct IndexDesignatorRule
-      : rule<create<ast::IndexDesignator>(
-            LBracket +
-            assign<&ast::IndexDesignator::index>(ref<ConditionalExpression>) +
-            option(lit<"..."> + assign<&ast::IndexDesignator::rangeEnd>(
-                                    ref<ConditionalExpression>)) +
-            RBracket)> {};
+      : rule<LBracket +
+             assign<&ast::IndexDesignator::index>(ref<ConditionalExpression>) +
+             option(lit<"..."> + assign<&ast::IndexDesignator::rangeEnd>(
+                                     ref<ConditionalExpression>)) +
+             RBracket> {};
   struct Designator
-      : rule<create<ast::FieldDesignator>(
-                 lit<"."> + assign<&ast::FieldDesignator::name>(ref<ID>)) |
+      : rule<(lit<"."> + assign<&ast::FieldDesignator::name>(ref<ID>)) |
              ref<IndexDesignatorRule>> {};
 
   struct BracedInit
-      : rule<create<ast::ListInit>(
-            LBrace +
-            many(append<&ast::ListInit::items>(ref<InitializerItem>),
-                 lit<",">) +
-            option(lit<",">) + RBrace)> {};
+      : rule<LBrace +
+             many(append<&ast::ListInit::items>(ref<InitializerItem>), lit<",">,
+                  trailing) +
+             RBrace> {};
 
   struct Initializer
       : rule<ref<BracedInit>  //
-             | create<ast::ExprInit>(
-                   assign<&ast::ExprInit::value>(ref<AssignmentExpression>))> {
-  };
+             | assign<&ast::ExprInit::value>(ref<AssignmentExpression>)> {};
 
   struct InitializerItem
-      : rule<create<ast::DesignatedInit>(
-                 ((some(append<&ast::DesignatedInit::designators>(
-                       ref<Designator>)) +
-                   lit<"=">) |
-                  flag<&ast::DesignatedInit::obsoleteColon>(
-                      append<&ast::DesignatedInit::designators>(
-                          create<ast::FieldDesignator>(
-                              assign<&ast::FieldDesignator::name>(ref<ID>))) +
-                      lit<":">) |
-                  flag<&ast::DesignatedInit::omittedEquals>(
-                      append<&ast::DesignatedInit::designators>(
-                          ref<IndexDesignatorRule>))) +
-                 assign<&ast::DesignatedInit::value>(ref<Initializer>))  //
+      : rule<(((some(append<&ast::DesignatedInit::designators>(
+                    ref<Designator>)) +
+                lit<"=">) |
+               flag<&ast::DesignatedInit::obsoleteColon>(
+                   append<&ast::DesignatedInit::designators>(
+                       create<ast::FieldDesignator>(
+                           assign<&ast::FieldDesignator::name>(ref<ID>))) +
+                   lit<":">) |
+               flag<&ast::DesignatedInit::omittedEquals>(
+                   append<&ast::DesignatedInit::designators>(
+                       ref<IndexDesignatorRule>))) +
+              assign<&ast::DesignatedInit::value>(ref<Initializer>))  //
              | ref<Initializer>> {};
 
   struct InitDeclarator
@@ -666,23 +614,21 @@ struct C : cursiv::GrammarSpec {
                                ref<ConditionalExpression>))> {};
 
   struct StaticAssertDecl
-      : rule<create<ast::StaticAssertDecl>(
-            (kw<"_Static_assert"> | kw<"static_assert">)+lit<"("> +
-            assign<&ast::StaticAssertDecl::cond>(ref<ConditionalExpression>) +
-            option(lit<","> +
-                   assign<&ast::StaticAssertDecl::message>(ref<STRING_LIT>)) +
-            lit<")"> + lit<";">)> {};
+      : rule<kw<"_Static_assert", "static_assert"> + lit<"("> +
+             assign<&ast::StaticAssertDecl::cond>(ref<ConditionalExpression>) +
+             option(lit<","> +
+                    assign<&ast::StaticAssertDecl::message>(ref<STRING_LIT>)) +
+             lit<")"> + lit<";">> {};
 
   struct MemberDeclaration
-      : rule<ref<StaticAssertDecl>  //
-             | (create<ast::Declaration>(
-                   Attrs<&ast::Item::attributes> +
-                   assign<&ast::Declaration::specifiers>(
-                       ref<DeclarationSpecifiers>) +
-                   many(append<&ast::Declaration::declarators>(
-                            ref<MemberDeclarator>),
-                        lit<",">) +
-                   lit<";">))> {};
+      : rule<
+            ref<StaticAssertDecl>  //
+            |
+            (Attrs<&ast::Item::attributes> +
+             assign<&ast::Declaration::specifiers>(ref<DeclarationSpecifiers>) +
+             many(append<&ast::Declaration::declarators>(ref<MemberDeclarator>),
+                  lit<",">) +
+             lit<";">)> {};
 
   struct Declaration
       : rule<Attrs<&ast::Item::attributes> +
@@ -759,8 +705,8 @@ struct C : cursiv::GrammarSpec {
   // C23 permits any label before a declaration or at a compound block's end.
   // A name begins a declaration when a specifier or a declarator follows it.
   static constexpr auto LabelAloneInBlock =
-      &(RBrace | LBracket | DeclarationWord | kw<"_Static_assert"> |
-        kw<"static_assert"> |
+      &(RBrace | LBracket | DeclarationWord |
+        kw<"_Static_assert", "static_assert"> |
         (ref<ID> + (DeclarationWord | (LBracket + LBracket) |
                     (!CallOrProductEnd + ref<Declarator>))));
   // The label of a branch or a loop's body also stands alone before any word.
@@ -800,9 +746,8 @@ struct C : cursiv::GrammarSpec {
 
   // GNU `__label__ name;`: declares a block-scoped label name.
   struct LocalLabelDeclaration
-      : rule<create<ast::LocalLabelDecl>(
-            kw<"__label__"> + assign<&ast::LocalLabelDecl::name>(ref<ID>) +
-            lit<";">)> {};
+      : rule<kw<"__label__"> + assign<&ast::LocalLabelDecl::name>(ref<ID>) +
+             lit<";">> {};
 
   struct JumpStatement
       : rule<StatementAttrs +
@@ -829,29 +774,26 @@ struct C : cursiv::GrammarSpec {
              lit<")">> {};
 
   static constexpr auto AsmQualifier =
-      kw<"volatile"> | kw<"__volatile__"> | kw<"inline"> | kw<"goto">;
+      kw<"volatile", "__volatile__", "inline", "goto">;
   static constexpr auto AsmClobberItem = ref<STRING_LIT> | ref<ID>;
 
   // `asm volatile ("code" : outputs : inputs : clobbers);`. `clobbers` also
   // absorbs any further `:`-separated group -- GCC's "asm goto" jump-label
   // list shares its comma-of-string-or-identifier shape.
   struct AsmStatement
-      : rule<create<ast::AsmStmt>(
-            AsmKw + many(append<&ast::AsmStmt::qualifiers>(AsmQualifier)) +
-            lit<"("> + assign<&ast::AsmStmt::code>(ref<StringLiteral>) +
-            option(
-                lit<":"> +
-                option(some(append<&ast::AsmStmt::outputs>(ref<AsmOperandSpec>),
-                            lit<",">)) +
-                option(lit<":"> +
-                       option(some(
-                           append<&ast::AsmStmt::inputs>(ref<AsmOperandSpec>),
-                           lit<",">)) +
-                       many(lit<":"> +
-                            option(some(
-                                append<&ast::AsmStmt::clobbers>(AsmClobberItem),
-                                lit<",">))))) +
-            lit<")"> + lit<";">)> {};
+      : rule<AsmKw + many(append<&ast::AsmStmt::qualifiers>(AsmQualifier)) +
+             lit<"("> + assign<&ast::AsmStmt::code>(ref<StringLiteral>) +
+             option(
+                 lit<":"> +
+                 many(append<&ast::AsmStmt::outputs>(ref<AsmOperandSpec>),
+                      lit<",">) +
+                 option(lit<":"> +
+                        many(append<&ast::AsmStmt::inputs>(ref<AsmOperandSpec>),
+                             lit<",">) +
+                        many(lit<":"> + many(append<&ast::AsmStmt::clobbers>(
+                                                 AsmClobberItem),
+                                             lit<",">)))) +
+             lit<")"> + lit<";">> {};
 
   struct UnlabeledStatement : rule<ref<AttributedCompoundStatement>  //
                                    | ref<IfStatement>                //
@@ -909,16 +851,15 @@ struct C : cursiv::GrammarSpec {
 
   // File-scope `asm("..." : outputs : inputs);`.
   struct AsmDeclaration
-      : rule<create<ast::AsmDecl>(
-            AsmKw + lit<"("> + assign<&ast::AsmDecl::code>(ref<StringLiteral>) +
-            option(
-                lit<":"> +
-                option(some(append<&ast::AsmDecl::outputs>(ref<AsmOperandSpec>),
-                            lit<",">)) +
-                option(lit<":"> + option(some(append<&ast::AsmDecl::inputs>(
-                                                  ref<AsmOperandSpec>),
-                                              lit<",">)))) +
-            lit<")"> + lit<";">)> {};
+      : rule<AsmKw + lit<"("> +
+             assign<&ast::AsmDecl::code>(ref<StringLiteral>) +
+             option(lit<":"> +
+                    many(append<&ast::AsmDecl::outputs>(ref<AsmOperandSpec>),
+                         lit<",">) +
+                    option(lit<":"> + many(append<&ast::AsmDecl::inputs>(
+                                               ref<AsmOperandSpec>),
+                                           lit<",">))) +
+             lit<")"> + lit<";">> {};
 
   struct ExternalDeclaration
       : rule<option(kw<"__extension__">) +

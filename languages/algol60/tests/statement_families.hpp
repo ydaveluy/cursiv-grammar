@@ -1,6 +1,7 @@
 #pragma once
 
 #include <initializer_list>
+#include <string>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
@@ -215,6 +216,25 @@ inline void statementFamilies(const auto& language) {
           loop ? cursiv::ast_cast<ast::IfStmt>(loop->body) : nullptr;
       CHECK(inner && inner->hasElse && !branch->else_branch);
     }
+  }
+
+  // A procedure name may begin with a control word, and is never one.
+  {
+    const char* source = "begin iffy(1); ending; if true then elsewhere end";
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.parser, source, source);
+    parents(language, parsed);
+    std::string callees;
+    for (const auto* node : parsed.nodes())
+      if (const auto* call = cursiv::ast_cast<ast::CallStmt>(node))
+        callees.append(call->callee) += call->args.empty() ? ";" : "();";
+    CHECK(callees == "iffy();ending;elsewhere;");
+  }
+  for (const char* source :
+       {"begin else end", "begin p; then(1) end", "begin L: do end",
+        "begin if true then IF end", "begin for i:=1 do begin(1) end"}) {
+    const auto parsed = language.parser->parse(source, cursiv::kNoCancel);
+    CHECK(!parsed.accepted || parsed.cst().recovered());
   }
 
   // §4.5 permits an unconditional then-body, or a for-body without an

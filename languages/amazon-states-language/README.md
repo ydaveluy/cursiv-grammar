@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/amazonstateslanguage/AmazonStatesLanguageGrammar.hpp` |
 | The AST | `src/core/amazonstateslanguage/ast.hpp` |
+| Which states a name can link to | `src/core/amazonstateslanguage/references/` |
 | Validation checks | `src/core/amazonstateslanguage/validation/` |
 | Services of your own | `src/core/amazonstateslanguage/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/amazonstateslanguage/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Rename and completion of state names | `src/lsp/amazonstateslanguage/` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -50,6 +52,10 @@ Amazon States Language state machines, with typed states, transitions and JSON v
   }
 }
 ```
+
+`StartAt`, `Next` and `Default` link to a state of their own `States` object, so
+a machine inside `Parallel` or `Map` cannot name an outer state. A missing state
+is an error.
 
 ## The command line
 

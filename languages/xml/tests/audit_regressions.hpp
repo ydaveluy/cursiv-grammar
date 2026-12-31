@@ -104,6 +104,16 @@ inline void run() {
         {"<?xml version='1.0' encoding='8bit'?><a/>", "xml.declaration-value"},
         {"<a><b>&unknown;</b></a>", "xml.undeclared-entity"},
         {"<a x='&unknown;'/>", "xml.undeclared-entity"},
+        {"<!DOCTYPE a [<!ENTITY e SYSTEM 'external'>]><a x='&e;'/>",
+         "xml.external-attribute"},
+        {"<!DOCTYPE a SYSTEM 'doc' [<!ENTITY e PUBLIC 'id' 'external'>]>"
+         "<a x='&e;'/>", "xml.external-attribute"},
+        {"<!DOCTYPE a [<!ENTITY e SYSTEM 'external'><!ENTITY e 'local'>]>"
+         "<a x='&e;'/>", "xml.external-attribute"},
+        {"<!DOCTYPE a [<!ENTITY e SYSTEM 'file' NDATA data>]><a>&e;</a>",
+         "xml.unparsed-entity"},
+        {"<!DOCTYPE a [<!ENTITY e PUBLIC 'id' 'file' NDATA data>]>"
+         "<a x='&e;'/>", "xml.unparsed-entity"},
         {"<!DOCTYPE a [<!-- <!ENTITY fake 'x'> -->]><a>&fake;</a>",
          "xml.undeclared-entity"},
         {"<?xml version='1.0' standalone='yes'?><!DOCTYPE a SYSTEM "
@@ -123,6 +133,11 @@ inline void run() {
   for (const char* source :
        {"<a x='&amp;'>&lt;<![CDATA[&unknown;]]></a>",
         "<!DOCTYPE a [<!ENTITY é 'ok'>]><a x='&é;'>&é;</a>",
+        "<!DOCTYPE a [<!ENTITY e 'local'><!ENTITY e SYSTEM 'external'>]>"
+        "<a x='&e;'/>",
+        "<!DOCTYPE a [<!ENTITY e SYSTEM 'file NDATA data'>]><a>&e;</a>",
+        "<!DOCTYPE a [<!ENTITY e SYSTEM 'file' NDATA data>]>"
+        "<a><![CDATA[&e;]]></a>",
         "<!DOCTYPE a SYSTEM 'local.dtd'><a>&possiblyExternal;</a>",
         "<!DOCTYPE a [<!ENTITY % defs SYSTEM "
         "'local.dtd'>%defs;]><a>&possiblyExternal;</a>"}) {

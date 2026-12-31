@@ -6,10 +6,20 @@
 
 namespace gff3::ast {
 
+struct FeatureId;
+
 struct Attribute : cursiv::Extends<cursiv::AstNode> {
   string_view key;
   boolean hasEquals = false;
+  // The values of `Parent` and `Derives_from` are in `parents`.
   vector<string_view> values;
+  vector<multi_reference<FeatureId>> parents;
+};
+
+// The `ID` attribute of a feature: what `Parent` names. Its first value is the
+// id; one id may name several lines of one feature.
+struct FeatureId : cursiv::Extends<Attribute> {
+  string_view name;
 };
 
 struct Feature : cursiv::Extends<cursiv::AstNode> {

@@ -62,6 +62,12 @@ void the_examples_parse() {
         audit_language.language, R"({"a":1,"b":2})");
     REQUIRE(duplicate.diagnostics.size() == 2);
     CHECK(distinct.diagnostics.empty());
+    const auto repeated = cursiv::test::validationHelper(
+        audit_language.language,
+        R"({"a":1,"b":2,"\u0061":3,"b":4,"a":5,"nested":{"a":6}})");
+    REQUIRE(repeated.diagnostics.size() == 5);
+    for (const auto& diagnostic : repeated.diagnostics)
+      CHECK(diagnostic.severity == cursiv::DiagnosticSeverity::Warning);
   }
 
   int count = 0;

@@ -15,7 +15,7 @@ struct Gml : cursiv::GrammarSpec {
 
   // The key side of a key/value pair never competes with a number, so it
   // keeps an unrestricted alnum run, digits included.
-  struct KEY : terminal<some(cr<"a-zA-Z0-9_">)> {};
+  struct KEY : terminal<some(w)> {};
 
   static constexpr auto fraction =
       (many(d) + lit<"."> + some(d)) | (some(d) + lit<"."> + many(d));
@@ -32,7 +32,7 @@ struct Gml : cursiv::GrammarSpec {
 
   // A bare word, on the value side: a run of digits alone lexes as INTEGER
   // instead, so the two never tie on the same text.
-  struct WORD : terminal<many(d) + cr<"a-zA-Z_"> + many(cr<"a-zA-Z0-9_">)> {};
+  struct WORD : terminal<many(d) + cr<"a-zA-Z_"> + many(w)> {};
 
   struct List;
 

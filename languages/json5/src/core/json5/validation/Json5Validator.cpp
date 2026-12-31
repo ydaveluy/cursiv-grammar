@@ -10,17 +10,12 @@ namespace json5 {
 void Json5Validator::checkNumber(const ast::Number& number,
                                  cursiv::ValidationAcceptor& accept) const {
   auto text = number.text;
-  if (!text.empty() && (text[0] == '+' || text[0] == '-'))
-    text.remove_prefix(1);
+  if (text.ends_with('+') || text.ends_with('-')) text.remove_suffix(1);
+  if (!text.ends_with('e') && !text.ends_with('E')) return;
+  if (text.starts_with('+') || text.starts_with('-')) text.remove_prefix(1);
   if (text.starts_with("0x") || text.starts_with("0X")) return;
-  if (const auto e = text.find_first_of("eE"); e != std::string_view::npos) {
-    auto exponent = text.substr(e + 1);
-    if (!exponent.empty() && (exponent[0] == '+' || exponent[0] == '-'))
-      exponent.remove_prefix(1);
-    if (exponent.empty())
-      accept.error(number, "The exponent needs at least one digit.")
-          .property<&ast::Number::text>();
-  }
+  accept.error(number, "The exponent needs at least one digit.")
+      .property<&ast::Number::text>();
 }
 
 void register_validation_checks(Json5CoreServices& services) {

@@ -38,28 +38,20 @@ void RefalValidator::checkFunction(const ast::FunctionDef& n,
 }
 void RefalValidator::checkExternal(const ast::ExternalDecl& n,
                                    cursiv::ValidationAcceptor& a) const {
-  for (auto name : n.names)
-    if (!identifier(name)) a.error(n, "an external name must be an identifier");
+  for (const auto* const name : n.names)
+    if (!name->name.empty() && !identifier(name->name))
+      a.error(n, "an external name must be an identifier");
 }
 void RefalValidator::checkVariable(const ast::Variable& n,
                                    cursiv::ValidationAcceptor& a) const {
   if (!identifier(n.index) && !macrodigit(n.index))
     a.error(n, "a variable index must be an identifier or macrodigit");
 }
-void RefalValidator::checkCall(const ast::Call& n,
-                               cursiv::ValidationAcceptor& a) const {
-  const auto* head =
-      n.body.empty() ? nullptr : cursiv::ast_cast<ast::Symbol>(n.body[0]);
-  if (!head || (!identifier(head->text) && head->text != "+" &&
-                head->text != "-" && head->text != "*" && head->text != "/"))
-    a.error(n,
-            "an activation requires an identifier or arithmetic function name");
-}
 void register_validation_checks(RefalCoreServices& services) {
   using V = RefalValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry
-      ->registerChecks<&V::checkNumber, &V::checkFunction, &V::checkExternal,
-                       &V::checkVariable, &V::checkCall>(*services.validator);
+  services.validationRegistry->registerChecks<
+      &V::checkNumber, &V::checkFunction, &V::checkExternal, &V::checkVariable>(
+      *services.validator);
 }
 }  // namespace refal

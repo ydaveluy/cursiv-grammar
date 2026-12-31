@@ -116,6 +116,10 @@ export * from "b.json" with {type: "json"};
 
   REQUIRE(program);
   CHECK(program->body.size() == 11);
+
+  // A trailing comma follows an attribute.
+  CHECK(!parser.parse("import a from 'a' with {,};", cursiv::kNoCancel)
+             .diagnostics.empty());
 }
 
 void the_examples_parse() {

@@ -63,13 +63,9 @@ struct Inf : cursiv::GrammarSpec {
   template <class First>
   struct FirstItem : rule<assign<&ast::Item::raw>(ref<First>)> {};
   template <class First>
-  struct KeyItem
-      : rule<create<ast::Item> + option(assign<&ast::Item::raw>(ref<First>))> {
-  };
+  struct KeyItem : rule<option(assign<&ast::Item::raw>(ref<First>))> {};
 
-  struct ValueItem
-      : rule<create<ast::Item> + option(assign<&ast::Item::raw>(ref<VALUE>))> {
-  };
+  struct ValueItem : rule<option(assign<&ast::Item::raw>(ref<VALUE>))> {};
 
   static constexpr auto Fields =
       some(append<&ast::Line::fields>(ref<ValueItem>), lit<",">);
@@ -92,8 +88,7 @@ struct Inf : cursiv::GrammarSpec {
              assign<&ast::Section::closing>(ref<HEADER_CLOSE>) + line_end +
              many(append<&ast::Section::lines>(ref<Line<FIRST>>))> {};
 
-  struct Doc : rule<create<ast::Document> +
-                    option(flag<&ast::Document::has_bom>(lit<"﻿">)) +
+  struct Doc : rule<option(flag<&ast::Document::has_bom>(lit<"﻿">)) +
                     many(ref<EOL>) +
                     many(append<&ast::Document::preamble>(ref<Line<INITIAL>>)) +
                     many(append<&ast::Document::sections>(ref<Section>)) +

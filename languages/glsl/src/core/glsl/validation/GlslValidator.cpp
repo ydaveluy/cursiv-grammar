@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
+#include <cstdint>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -22,8 +24,18 @@ int digit(char c) {
   if (c >= 'A' && c <= 'F') return c - 'A' + 10;
   return 16;
 }
-bool number(std::string_view source) {
-  const auto text = unsplice(source);
+struct Constant {
+  enum Kind { Unknown, Invalid, Integer, NonInteger } kind = Unknown;
+  std::uint32_t bits = 0;
+  bool isUnsigned = false;
+};
+
+Constant number(std::string_view text) {
+  std::string joined;
+  if (text.find('\\') != text.npos) {
+    joined = unsplice(text);
+    text = joined;
+  }
   std::size_t i = 0;
   const bool hex = text.starts_with("0x") || text.starts_with("0X");
   if (hex) i = 2;
@@ -39,28 +51,101 @@ bool number(std::string_view source) {
     ++i;
     count += digits(10);
   }
-  if (!count) return false;
+  if (!count) return {Constant::Invalid};
   if (!hex && i < text.size() && (text[i] == 'e' || text[i] == 'E')) {
     floating = true;
     ++i;
     if (i < text.size() && (text[i] == '+' || text[i] == '-')) ++i;
-    if (!digits(10)) return false;
+    if (!digits(10)) return {Constant::Invalid};
   }
   if (!floating && !hex && text[0] == '0')
     for (std::size_t j = 0; j < i; ++j)
-      if (text[j] == '8' || text[j] == '9') return false;
+      if (text[j] == '8' || text[j] == '9') return {Constant::Invalid};
   const auto originalSuffix = text.substr(i);
   std::string suffix(originalSuffix);
   for (auto& c : suffix)
     c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  if (floating)
-    return suffix.empty() || suffix == "f" || suffix == "lf" ||
-           suffix == "hf" || originalSuffix == "fe2m1" ||
-           originalSuffix == "fe2m3" || originalSuffix == "fe3m2" ||
-           originalSuffix == "fue8m0" || originalSuffix == "fmxint8";
-  return suffix.empty() || suffix == "u" || suffix == "l" || suffix == "ul" ||
-         suffix == "s" || suffix == "us";
+  if (floating) {
+    if (suffix.empty() || suffix == "f" || suffix == "lf" || suffix == "hf"
+        || originalSuffix == "fe2m1" || originalSuffix == "fe2m3"
+        || originalSuffix == "fe3m2" || originalSuffix == "fue8m0"
+        || originalSuffix == "fmxint8")
+      return {Constant::NonInteger};
+    return {Constant::Invalid};
+  }
+  if (!suffix.empty() && suffix != "u" && suffix != "l" && suffix != "ul"
+      && suffix != "s" && suffix != "us")
+    return {Constant::Invalid};
+  if (suffix.ends_with('l') || suffix.ends_with('s')) return {};
+  const auto* begin = text.data() + (hex ? 2 : 0);
+  const int base = hex ? 16 : text.front() == '0' ? 8 : 10;
+  std::uint32_t bits;
+  if (std::from_chars(begin, begin + count, bits, base).ec != std::errc{})
+    return {Constant::Invalid};
+  return {Constant::Integer, bits, suffix == "u"};
 }
+
+// Fold 32-bit integer expressions only. Unresolved names and calls stay
+// unknown.
+Constant layoutValue(const ast::Expr* expr) {
+  if (const auto* n = cursiv::ast_cast<ast::NumberLit>(expr))
+    return number(n->text);
+  if (cursiv::ast_cast<ast::BoolLit>(expr)) return {Constant::NonInteger};
+  if (const auto* p = cursiv::ast_cast<ast::PrefixOpExpr>(expr)) {
+    auto value = layoutValue(p->operand);
+    if (value.kind != Constant::Integer) return value;
+    if (p->op == "-")
+      value.bits = -value.bits;
+    else if (p->op == "~")
+      value.bits = ~value.bits;
+    else if (p->op != "+")
+      return {};
+    return value;
+  }
+  const auto* b = cursiv::ast_cast<ast::BinaryExpr>(expr);
+  if (!b) return {};
+  auto lhs = layoutValue(b->left);
+  if (lhs.kind != Constant::Integer) return lhs;
+  const auto rhs = layoutValue(b->right);
+  if (rhs.kind != Constant::Integer) return rhs;
+  auto& x = lhs.bits;
+  const auto y = rhs.bits;
+  const auto& op = b->op;
+  if (op == "<<" || op == ">>") {
+    if (y >= 32) return {};
+    if (op == "<<")
+      x <<= y;
+    else if (lhs.isUnsigned)
+      x >>= y;
+    else
+      x = static_cast<std::int32_t>(x) >> y;
+    return lhs;
+  }
+  lhs.isUnsigned |= rhs.isUnsigned;
+  if (op == "+")
+    x += y;
+  else if (op == "-")
+    x -= y;
+  else if (op == "*")
+    x *= y;
+  else if (op == "&")
+    x &= y;
+  else if (op == "|")
+    x |= y;
+  else if (op == "^")
+    x ^= y;
+  else if ((op == "/" || op == "%") && y != 0) {
+    const auto widen = [&](std::uint32_t bits) -> std::int64_t {
+      if (lhs.isUnsigned) return bits;
+      return static_cast<std::int32_t>(bits);
+    };
+    x = op == "/" ? widen(x) / widen(y) : widen(x) % widen(y);
+  } else {
+    return {};
+  }
+  return lhs;
+}
+
 bool lvalue(const ast::Expr* expr) {
   if (cursiv::ast_cast<ast::Ident>(expr)) return true;
   if (const auto* m = cursiv::ast_cast<ast::MemberExpr>(expr))
@@ -101,7 +186,7 @@ void GlslValidator::checkType(const ast::TypeRef& n,
 }
 void GlslValidator::checkNumber(const ast::NumberLit& n,
                                 cursiv::ValidationAcceptor& a) const {
-  if (!number(n.text))
+  if (number(n.text).kind == Constant::Invalid)
     a.error(n, "Invalid GLSL numeric literal.", "glsl.number");
 }
 void GlslValidator::checkString(const ast::StringLit& n,
@@ -142,11 +227,19 @@ void GlslValidator::checkStruct(const ast::StructSpecifier& n,
 }
 void GlslValidator::checkLayout(const ast::LayoutQualifierId& n,
                                 cursiv::ValidationAcceptor& a) const {
-  const auto* value = cursiv::ast_cast<ast::NumberLit>(n.value);
-  if ((n.name == "local_size_x" || n.name == "local_size_y" ||
-       n.name == "local_size_z" || n.name == "max_vertices") &&
-      value && value->text == "0")
-    a.error(n, "This layout size must be positive.", "glsl.layout");
+  const bool local = n.name == "local_size_x" || n.name == "local_size_y"
+                     || n.name == "local_size_z";
+  if (!local && n.name != "max_vertices") return;
+  const auto value = layoutValue(n.value);
+  if (value.kind == Constant::Unknown || value.kind == Constant::Invalid)
+    return;
+  if (value.kind == Constant::Integer
+      && static_cast<std::int32_t>(value.bits) >= (local ? 1 : 0))
+    return;
+  a.error(n,
+          local ? "A local size must be a positive integer."
+                : "max_vertices must be a non-negative integer.",
+          "glsl.layout");
 }
 void GlslValidator::checkDirectives(const ast::TranslationUnit& n,
                                     cursiv::ValidationAcceptor& a) const {

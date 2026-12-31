@@ -13,12 +13,10 @@ struct Lambda : cursiv::GrammarSpec {
 
   struct VARIABLE : terminal<cr<"a-z"> + many(cr<"a-zA-Z0-9">)> {};
 
-  struct Expression;
   struct Function;
   struct Application;
 
-  struct Expression : rule<create<ast::Variable>(
-                               assign<&ast::Variable::name>(ref<VARIABLE>)) |
+  struct Expression : rule<assign<&ast::Variable::name>(ref<VARIABLE>) |
                            ref<Function> | ref<Application>> {};
 
   struct Function

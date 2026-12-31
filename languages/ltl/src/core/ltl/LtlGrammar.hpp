@@ -8,7 +8,7 @@ namespace ltl {
 struct Ltl : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \r\n\t)">)> {};
 
-  struct ATOMIC : terminal<cr<"a-z"> + many(cr<"a-zA-Z0-9_">)> {};
+  struct ATOMIC : terminal<cr<"a-z"> + many(w)> {};
 
   struct NOT
       : terminal<as<ast::UnaryOp::negate>(lit<"⌐"> | lit<"!"> | lit<"¬">)> {};
@@ -43,11 +43,10 @@ struct Ltl : cursiv::GrammarSpec {
                      ref<BoolLit> |                              //
                      ref<AtomicProp>> {};
 
-  struct Unary : rule<create<ast::UnaryExpr>(
-                          assign<&ast::UnaryExpr::op>(
-                              ref<NOT> | ref<GLOBALLY> | ref<FINALLY> |
-                              as<ast::UnaryOp::next>(lit<"X">)) +
-                          assign<&ast::UnaryExpr::operand>(ref<Unary>)) |
+  struct Unary : rule<(assign<&ast::UnaryExpr::op>(
+                           ref<NOT> | ref<GLOBALLY> | ref<FINALLY> |
+                           as<ast::UnaryOp::next>(lit<"X">)) +
+                       assign<&ast::UnaryExpr::operand>(ref<Unary>)) |
                       ref<Atom>> {};
 
   struct Proposition : infix<Unary, ast::BinaryExpr,

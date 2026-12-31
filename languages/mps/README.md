@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/mps/MpsGrammar.hpp` |
 | The AST | `src/core/mps/ast.hpp` |
+| Which rows a name can link to | `src/core/mps/references/` |
 | Validation checks | `src/core/mps/validation/` |
 | Services of your own | `src/core/mps/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/mps/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Rename | `src/lsp/mps/MpsRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -40,6 +42,11 @@ MPS describes optimization models in fixed columns or whitespace-separated
 fields. `NAME … FREE` selects free format. When a model fits both layouts,
 an aligned header and matching row and column references select fixed columns.
 The parser preserves numeric spellings, including Fortran `D` exponents.
+
+A row name in `COLUMNS`, `QSECTION` or `QCMATRIX` links to its row in `ROWS`.
+As lp_solve does, an unknown row is not reported. The names of the `RHS`,
+`RANGES` and `BOUNDS` cards, and of the columns, stay plain text; renaming a
+row still rewrites it in the `RHS` and `RANGES` cards.
 
 ```
 NAME          TESTPROB

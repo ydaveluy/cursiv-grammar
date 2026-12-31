@@ -42,7 +42,6 @@ struct Webidl : cursiv::GrammarSpec {
 
   struct ExtendedAttribute;
   struct Argument;
-  struct UnionType;
   struct Type;
 
   static constexpr auto ArgumentName = ref<ID>;
@@ -70,11 +69,10 @@ struct Webidl : cursiv::GrammarSpec {
       as<ast::Primitive::bigint_>(kw<"bigint">);
 
   static constexpr auto BufferTypeKw =
-      kw<"ArrayBuffer"> | kw<"SharedArrayBuffer"> | kw<"DataView"> |
-      kw<"Int8Array"> | kw<"Int16Array"> | kw<"Int32Array"> | kw<"Uint8Array"> |
-      kw<"Uint16Array"> | kw<"Uint32Array"> | kw<"Uint8ClampedArray"> |
-      kw<"BigInt64Array"> | kw<"BigUint64Array"> | kw<"Float16Array"> |
-      kw<"Float32Array"> | kw<"Float64Array">;
+      kw<"ArrayBuffer", "SharedArrayBuffer", "DataView", "Int8Array",
+         "Int16Array", "Int32Array", "Uint8Array", "Uint16Array", "Uint32Array",
+         "Uint8ClampedArray", "BigInt64Array", "BigUint64Array", "Float16Array",
+         "Float32Array", "Float64Array">;
 
   static constexpr auto Nullable = option(flag<&ast::Type::nullable>(lit<"?">));
   template <auto Member>
@@ -84,20 +82,16 @@ struct Webidl : cursiv::GrammarSpec {
   static constexpr auto TypeAttrs = Attributes<&ast::Type::attrs>;
 
   struct PrimitiveType
-      : rule<create<ast::PrimitiveType>(
-            TypeAttrs + assign<&ast::PrimitiveType::kind>(PrimitiveKw) +
-            Nullable)> {};
+      : rule<TypeAttrs + assign<&ast::PrimitiveType::kind>(PrimitiveKw) +
+             Nullable> {};
 
-  struct StringType
-      : rule<create<ast::StringType>(
-            TypeAttrs +
-            assign<&ast::StringType::name>(kw<"ByteString"> | kw<"DOMString"> |
-                                           kw<"USVString">) +
-            Nullable)> {};
+  struct StringType : rule<TypeAttrs +
+                           assign<&ast::StringType::name>(
+                               kw<"ByteString", "DOMString", "USVString">) +
+                           Nullable> {};
 
   struct NamedType
-      : rule<create<ast::NamedType>(
-            TypeAttrs + assign<&ast::NamedType::name>(ref<ID>) + Nullable)> {};
+      : rule<TypeAttrs + assign<&ast::NamedType::name>(ref<ID>) + Nullable> {};
 
   struct AnyType
       : rule<create<ast::AnyType>(TypeAttrs + kw<"any"> + Nullable)> {};
@@ -109,41 +103,35 @@ struct Webidl : cursiv::GrammarSpec {
       : rule<create<ast::SymbolType>(TypeAttrs + kw<"symbol"> + Nullable)> {};
 
   struct BufferType
-      : rule<create<ast::BufferType>(
-            TypeAttrs + assign<&ast::BufferType::name>(BufferTypeKw) +
-            Nullable)> {};
+      : rule<TypeAttrs + assign<&ast::BufferType::name>(BufferTypeKw) +
+             Nullable> {};
 
   struct SequenceType
-      : rule<create<ast::SequenceType>(
-            TypeAttrs +
-            (flag<&ast::SequenceType::async_>(kw<"async_sequence">) |
-             kw<"sequence">)+lit<"<"> +
-            assign<&ast::SequenceType::element>(ref<Type>) + lit<">"> +
-            Nullable)> {};
+      : rule<TypeAttrs +
+             (flag<&ast::SequenceType::async_>(kw<"async_sequence">) |
+              kw<"sequence">)+lit<"<"> +
+             assign<&ast::SequenceType::element>(ref<Type>) + lit<">"> +
+             Nullable> {};
 
   struct FrozenArrayType
-      : rule<create<ast::FrozenArrayType>(
-            TypeAttrs + kw<"FrozenArray"> + lit<"<"> +
-            assign<&ast::FrozenArrayType::element>(ref<Type>) + lit<">"> +
-            Nullable)> {};
+      : rule<TypeAttrs + kw<"FrozenArray"> + lit<"<"> +
+             assign<&ast::FrozenArrayType::element>(ref<Type>) + lit<">"> +
+             Nullable> {};
 
   struct ObservableArrayType
-      : rule<create<ast::ObservableArrayType>(
-            TypeAttrs + kw<"ObservableArray"> + lit<"<"> +
-            assign<&ast::ObservableArrayType::element>(ref<Type>) + lit<">"> +
-            Nullable)> {};
+      : rule<TypeAttrs + kw<"ObservableArray"> + lit<"<"> +
+             assign<&ast::ObservableArrayType::element>(ref<Type>) + lit<">"> +
+             Nullable> {};
 
   struct RecordType
-      : rule<create<ast::RecordType>(
-            TypeAttrs + kw<"record"> + lit<"<"> +
-            assign<&ast::RecordType::keyType>(ref<StringType>) + lit<","> +
-            assign<&ast::RecordType::valueType>(ref<Type>) + lit<">"> +
-            Nullable)> {};
+      : rule<TypeAttrs + kw<"record"> + lit<"<"> +
+             assign<&ast::RecordType::keyType>(ref<StringType>) + lit<","> +
+             assign<&ast::RecordType::valueType>(ref<Type>) + lit<">"> +
+             Nullable> {};
 
-  struct PromiseType : rule<create<ast::PromiseType>(
-                           TypeAttrs + kw<"Promise"> + lit<"<"> +
-                           assign<&ast::PromiseType::value>(ref<Type>) +
-                           lit<">"> + Nullable)> {};
+  struct PromiseType : rule<TypeAttrs + kw<"Promise"> + lit<"<"> +
+                            assign<&ast::PromiseType::value>(ref<Type>) +
+                            lit<">"> + Nullable> {};
 
   static constexpr auto DistinguishableTypeChoice =
       ref<PrimitiveType> | ref<StringType> | ref<NamedType> |
@@ -151,10 +139,9 @@ struct Webidl : cursiv::GrammarSpec {
       ref<FrozenArrayType> | ref<ObservableArrayType> | ref<RecordType>;
 
   struct UnionType
-      : rule<create<ast::UnionType>(
-            TypeAttrs + lit<"("> +
-            many(append<&ast::UnionType::members>(ref<Type>), kw<"or">) +
-            lit<")"> + Nullable)> {};
+      : rule<TypeAttrs + lit<"("> +
+             many(append<&ast::UnionType::members>(ref<Type>), kw<"or">) +
+             lit<")"> + Nullable> {};
 
   struct Type : rule<DistinguishableTypeChoice | ref<UnionType> | ref<AnyType> |
                      ref<PromiseType>> {};
@@ -163,9 +150,9 @@ struct Webidl : cursiv::GrammarSpec {
       : rule<create<ast::BoolValue>(flag<&ast::BoolValue::value>(kw<"true">) |
                                     kw<"false">)> {};
   struct IntValue : rule<assign<&ast::IntValue::text>(ref<INTEGER>)> {};
-  struct FloatValue
-      : rule<create<ast::FloatValue>(assign<&ast::FloatValue::text>(
-            ref<DECIMAL> | kw<"-Infinity"> | kw<"Infinity"> | kw<"NaN">))> {};
+  struct FloatValue : rule<assign<&ast::FloatValue::text>(
+                          ref<DECIMAL> | kw<"-Infinity", "Infinity", "NaN">)> {
+  };
   struct StringValue : rule<assign<&ast::StringValue::text>(ref<STRING>)> {};
   struct NullValue : rule<create<ast::NullValue> + kw<"null">> {};
   struct EmptySequenceValue
@@ -182,14 +169,13 @@ struct Webidl : cursiv::GrammarSpec {
   static constexpr auto ArgumentAttrs = Attributes<&ast::Argument::attrs>;
 
   struct Argument
-      : rule<create<ast::Argument>(
-            ArgumentAttrs +
-            option(flag<&ast::Argument::optional_>(kw<"optional">)) +
-            assign<&ast::Argument::type>(ref<Type>) +
-            option(flag<&ast::Argument::variadic>(lit<"...">)) +
-            assign<&ast::Argument::name>(ArgumentName) +
-            option(lit<"="> +
-                   assign<&ast::Argument::default_>(DefaultValueChoice)))> {};
+      : rule<ArgumentAttrs +
+             option(flag<&ast::Argument::optional_>(kw<"optional">)) +
+             assign<&ast::Argument::type>(ref<Type>) +
+             option(flag<&ast::Argument::variadic>(lit<"...">)) +
+             assign<&ast::Argument::name>(ArgumentName) +
+             option(lit<"="> +
+                    assign<&ast::Argument::default_>(DefaultValueChoice))> {};
 
   struct IdentifierValue : rule<assign<&ast::IdentifierValue::text>(ref<ID>)> {
   };
@@ -200,20 +186,19 @@ struct Webidl : cursiv::GrammarSpec {
       ref<IntValue>;
 
   struct ExtendedAttribute
-      : rule<create<ast::ExtendedAttribute>(
-            assign<&ast::ExtendedAttribute::name>(ref<RAW_ID>) +
-            option(lit<"="> +
-                   (flag<&ast::ExtendedAttribute::wildcard>(lit<"*">) |
-                    assign<&ast::ExtendedAttribute::rhs>(ExtendedValueChoice) |
-                    (flag<&ast::ExtendedAttribute::hasList>(lit<"(">) +
-                     many(append<&ast::ExtendedAttribute::values>(
-                              ExtendedValueChoice),
-                          lit<",">) +
-                     lit<")">))) +
-            option(flag<&ast::ExtendedAttribute::hasArguments>(lit<"(">) +
-                   many(append<&ast::ExtendedAttribute::args>(ref<Argument>),
-                        lit<",">) +
-                   lit<")">))> {};
+      : rule<assign<&ast::ExtendedAttribute::name>(ref<RAW_ID>) +
+             option(lit<"="> +
+                    (flag<&ast::ExtendedAttribute::wildcard>(lit<"*">) |
+                     assign<&ast::ExtendedAttribute::rhs>(ExtendedValueChoice) |
+                     (flag<&ast::ExtendedAttribute::hasList>(lit<"(">) +
+                      many(append<&ast::ExtendedAttribute::values>(
+                               ExtendedValueChoice),
+                           lit<",">) +
+                      lit<")">))) +
+             option(flag<&ast::ExtendedAttribute::hasArguments>(lit<"(">) +
+                    many(append<&ast::ExtendedAttribute::args>(ref<Argument>),
+                         lit<",">) +
+                    lit<")">)> {};
 
   static constexpr auto MemberAttrs = Attributes<&ast::Member::attrs>;
 
@@ -241,70 +226,62 @@ struct Webidl : cursiv::GrammarSpec {
                                     as<ast::Special::deleter_>(kw<"deleter">);
 
   struct ConstMember
-      : rule<create<ast::ConstMember>(
-            MemberAttrs + kw<"const"> +
-            assign<&ast::ConstMember::type>(ref<Type>) +
-            assign<&ast::ConstMember::name>(ref<ID>) + lit<"="> +
-            assign<&ast::ConstMember::value>(ConstValueChoice) + lit<";">)> {};
+      : rule<MemberAttrs + kw<"const"> +
+             assign<&ast::ConstMember::type>(ref<Type>) +
+             assign<&ast::ConstMember::name>(ref<ID>) + lit<"="> +
+             assign<&ast::ConstMember::value>(ConstValueChoice) + lit<";">> {};
 
   struct Operation
-      : rule<create<ast::Operation>(
-            MemberAttrs +
-            option(assign<&ast::Operation::special>(SpecialKw) |
-                   flag<&ast::Operation::static_>(kw<"static">) |
-                   flag<&ast::Operation::stringifier>(kw<"stringifier">)) +
-            RegularOperationBody)> {};
+      : rule<MemberAttrs +
+             option(assign<&ast::Operation::special>(SpecialKw) |
+                    flag<&ast::Operation::static_>(kw<"static">) |
+                    flag<&ast::Operation::stringifier>(kw<"stringifier">)) +
+             RegularOperationBody> {};
 
   struct Attribute
-      : rule<create<ast::Attribute>(
-            MemberAttrs +
-            option(flag<&ast::Attribute::inherit_>(kw<"inherit">) |
-                   flag<&ast::Attribute::static_>(kw<"static">) |
-                   flag<&ast::Attribute::stringifier>(kw<"stringifier">)) +
-            option(flag<&ast::Attribute::readonly_>(kw<"readonly">)) +
-            AttributeRestBody)> {};
+      : rule<MemberAttrs +
+             option(flag<&ast::Attribute::inherit_>(kw<"inherit">) |
+                    flag<&ast::Attribute::static_>(kw<"static">) |
+                    flag<&ast::Attribute::stringifier>(kw<"stringifier">)) +
+             option(flag<&ast::Attribute::readonly_>(kw<"readonly">)) +
+             AttributeRestBody> {};
 
   struct StringifierBare : rule<create<ast::Stringifier>(
                                MemberAttrs + kw<"stringifier"> + lit<";">)> {};
 
-  struct Maplike : rule<create<ast::Maplike>(
-                       MemberAttrs +
-                       option(flag<&ast::Maplike::readonly_>(kw<"readonly">)) +
-                       MaplikeRestBody)> {};
+  struct Maplike : rule<MemberAttrs +
+                        option(flag<&ast::Maplike::readonly_>(kw<"readonly">)) +
+                        MaplikeRestBody> {};
 
-  struct Setlike : rule<create<ast::Setlike>(
-                       MemberAttrs +
-                       option(flag<&ast::Setlike::readonly_>(kw<"readonly">)) +
-                       SetlikeRestBody)> {};
+  struct Setlike : rule<MemberAttrs +
+                        option(flag<&ast::Setlike::readonly_>(kw<"readonly">)) +
+                        SetlikeRestBody> {};
 
   struct Constructor
-      : rule<create<ast::Constructor>(
-            MemberAttrs + kw<"constructor"> + lit<"("> +
-            many(append<&ast::Constructor::params>(ref<Argument>), lit<",">) +
-            lit<")"> + lit<";">)> {};
+      : rule<MemberAttrs + kw<"constructor"> + lit<"("> +
+             many(append<&ast::Constructor::params>(ref<Argument>), lit<",">) +
+             lit<")"> + lit<";">> {};
 
   struct Iterable
-      : rule<create<ast::Iterable>(
-            MemberAttrs + kw<"iterable"> + lit<"<"> +
-            assign<&ast::Iterable::keyType>(ref<Type>) +
-            option(lit<","> + assign<&ast::Iterable::valueType>(ref<Type>)) +
-            lit<">"> + lit<";">)> {};
+      : rule<MemberAttrs + kw<"iterable"> + lit<"<"> +
+             assign<&ast::Iterable::keyType>(ref<Type>) +
+             option(lit<","> + assign<&ast::Iterable::valueType>(ref<Type>)) +
+             lit<">"> + lit<";">> {};
 
   struct AsyncIterable
-      : rule<create<ast::AsyncIterable>(
-            MemberAttrs +
-            ((flag<&ast::AsyncIterable::legacySyntax>(kw<"async">) +
-              kw<"iterable">) |
-             kw<"async_iterable">)+lit<"<"> +
-            assign<&ast::AsyncIterable::keyType>(ref<Type>) +
-            option(lit<","> +
-                   assign<&ast::AsyncIterable::valueType>(ref<Type>)) +
-            lit<">"> +
-            option(lit<"("> +
-                   many(append<&ast::AsyncIterable::params>(ref<Argument>),
-                        lit<",">) +
-                   lit<")">) +
-            lit<";">)> {};
+      : rule<MemberAttrs +
+             ((flag<&ast::AsyncIterable::legacySyntax>(kw<"async">) +
+               kw<"iterable">) |
+              kw<"async_iterable">)+lit<"<"> +
+             assign<&ast::AsyncIterable::keyType>(ref<Type>) +
+             option(lit<","> +
+                    assign<&ast::AsyncIterable::valueType>(ref<Type>)) +
+             lit<">"> +
+             option(lit<"("> +
+                    many(append<&ast::AsyncIterable::params>(ref<Argument>),
+                         lit<",">) +
+                    lit<")">) +
+             lit<";">> {};
 
   static constexpr auto MemberChoice =
       ref<ConstMember> | ref<Constructor> | ref<Operation> |
@@ -315,83 +292,74 @@ struct Webidl : cursiv::GrammarSpec {
       Attributes<&ast::DictionaryMember::attrs>;
 
   struct DictionaryMember
-      : rule<create<ast::DictionaryMember>(
-            DictMemberAttrs +
-            option(flag<&ast::DictionaryMember::required_>(kw<"required">)) +
-            assign<&ast::DictionaryMember::type>(ref<Type>) +
-            assign<&ast::DictionaryMember::name>(ref<ID>) +
-            option(lit<"="> + assign<&ast::DictionaryMember::default_>(
-                                  DefaultValueChoice)) +
-            lit<";">)> {};
+      : rule<DictMemberAttrs +
+             option(flag<&ast::DictionaryMember::required_>(kw<"required">)) +
+             assign<&ast::DictionaryMember::type>(ref<Type>) +
+             assign<&ast::DictionaryMember::name>(ref<ID>) +
+             option(lit<"="> + assign<&ast::DictionaryMember::default_>(
+                                   DefaultValueChoice)) +
+             lit<";">> {};
 
   static constexpr auto DefinitionAttrs = Attributes<&ast::Definition::attrs>;
 
   struct Interface
-      : rule<create<ast::Interface>(
-            DefinitionAttrs +
-            option(flag<&ast::Interface::partial_>(kw<"partial">)) +
-            kw<"interface"> + assign<&ast::Interface::name>(ref<ID>) +
-            option(lit<":"> + assign<&ast::Interface::base>(ref<ID>)) +
-            lit<"{"> + many(append<&ast::Interface::members>(MemberChoice)) +
-            lit<"}"> + lit<";">)> {};
+      : rule<DefinitionAttrs +
+             option(flag<&ast::Interface::partial_>(kw<"partial">)) +
+             kw<"interface"> + assign<&ast::Interface::name>(ref<ID>) +
+             option(lit<":"> + assign<&ast::Interface::base>(ref<ID>)) +
+             lit<"{"> + many(append<&ast::Interface::members>(MemberChoice)) +
+             lit<"}"> + lit<";">> {};
 
-  struct Mixin
-      : rule<create<ast::Mixin>(
-            DefinitionAttrs +
-            option(flag<&ast::Mixin::partial_>(kw<"partial">)) +
-            kw<"interface"> + kw<"mixin"> + assign<&ast::Mixin::name>(ref<ID>) +
-            lit<"{"> + many(append<&ast::Mixin::members>(MemberChoice)) +
-            lit<"}"> + lit<";">)> {};
+  struct Mixin : rule<DefinitionAttrs +
+                      option(flag<&ast::Mixin::partial_>(kw<"partial">)) +
+                      kw<"interface"> + kw<"mixin"> +
+                      assign<&ast::Mixin::name>(ref<ID>) + lit<"{"> +
+                      many(append<&ast::Mixin::members>(MemberChoice)) +
+                      lit<"}"> + lit<";">> {};
 
   struct CallbackInterface
-      : rule<create<ast::CallbackInterface>(
-            DefinitionAttrs + kw<"callback"> + kw<"interface"> +
-            assign<&ast::CallbackInterface::name>(ref<ID>) + lit<"{"> +
-            many(append<&ast::CallbackInterface::members>(MemberChoice)) +
-            lit<"}"> + lit<";">)> {};
+      : rule<DefinitionAttrs + kw<"callback"> + kw<"interface"> +
+             assign<&ast::CallbackInterface::name>(ref<ID>) + lit<"{"> +
+             many(append<&ast::CallbackInterface::members>(MemberChoice)) +
+             lit<"}"> + lit<";">> {};
 
   struct Callback
-      : rule<create<ast::Callback>(
-            DefinitionAttrs + kw<"callback"> +
-            assign<&ast::Callback::name>(ref<ID>) + lit<"="> +
-            assign<&ast::Callback::returnType>(ref<Type>) + lit<"("> +
-            many(append<&ast::Callback::params>(ref<Argument>), lit<",">) +
-            lit<")"> + lit<";">)> {};
+      : rule<DefinitionAttrs + kw<"callback"> +
+             assign<&ast::Callback::name>(ref<ID>) + lit<"="> +
+             assign<&ast::Callback::returnType>(ref<Type>) + lit<"("> +
+             many(append<&ast::Callback::params>(ref<Argument>), lit<",">) +
+             lit<")"> + lit<";">> {};
 
   struct Namespace
-      : rule<create<ast::Namespace>(
-            DefinitionAttrs +
-            option(flag<&ast::Namespace::partial_>(kw<"partial">)) +
-            kw<"namespace"> + assign<&ast::Namespace::name>(ref<ID>) +
-            lit<"{"> + many(append<&ast::Namespace::members>(MemberChoice)) +
-            lit<"}"> + lit<";">)> {};
+      : rule<DefinitionAttrs +
+             option(flag<&ast::Namespace::partial_>(kw<"partial">)) +
+             kw<"namespace"> + assign<&ast::Namespace::name>(ref<ID>) +
+             lit<"{"> + many(append<&ast::Namespace::members>(MemberChoice)) +
+             lit<"}"> + lit<";">> {};
 
   struct Dictionary
-      : rule<create<ast::Dictionary>(
-            DefinitionAttrs +
-            option(flag<&ast::Dictionary::partial_>(kw<"partial">)) +
-            kw<"dictionary"> + assign<&ast::Dictionary::name>(ref<ID>) +
-            option(lit<":"> + assign<&ast::Dictionary::base>(ref<ID>)) +
-            lit<"{"> +
-            many(append<&ast::Dictionary::members>(ref<DictionaryMember>)) +
-            lit<"}"> + lit<";">)> {};
+      : rule<DefinitionAttrs +
+             option(flag<&ast::Dictionary::partial_>(kw<"partial">)) +
+             kw<"dictionary"> + assign<&ast::Dictionary::name>(ref<ID>) +
+             option(lit<":"> + assign<&ast::Dictionary::base>(ref<ID>)) +
+             lit<"{"> +
+             many(append<&ast::Dictionary::members>(ref<DictionaryMember>)) +
+             lit<"}"> + lit<";">> {};
 
   struct Enum
-      : rule<create<ast::Enum>(
-            DefinitionAttrs + kw<"enum"> + assign<&ast::Enum::name>(ref<ID>) +
-            lit<"{"> + some(append<&ast::Enum::values>(ref<STRING>), lit<",">) +
-            option(lit<",">) + lit<"}"> + lit<";">)> {};
+      : rule<DefinitionAttrs + kw<"enum"> + assign<&ast::Enum::name>(ref<ID>) +
+             lit<"{"> +
+             some(append<&ast::Enum::values>(ref<STRING>), lit<",">, trailing) +
+             lit<"}"> + lit<";">> {};
 
-  struct Typedef : rule<create<ast::Typedef>(
-                       DefinitionAttrs + kw<"typedef"> +
-                       assign<&ast::Typedef::type>(ref<Type>) +
-                       assign<&ast::Typedef::name>(ref<ID>) + lit<";">)> {};
+  struct Typedef : rule<DefinitionAttrs + kw<"typedef"> +
+                        assign<&ast::Typedef::type>(ref<Type>) +
+                        assign<&ast::Typedef::name>(ref<ID>) + lit<";">> {};
 
   struct IncludesStatement
-      : rule<create<ast::IncludesStatement>(
-            DefinitionAttrs + assign<&ast::IncludesStatement::target>(ref<ID>) +
-            kw<"includes"> + assign<&ast::IncludesStatement::mixin>(ref<ID>) +
-            lit<";">)> {};
+      : rule<DefinitionAttrs +
+             assign<&ast::IncludesStatement::target>(ref<ID>) + kw<"includes"> +
+             assign<&ast::IncludesStatement::mixin>(ref<ID>) + lit<";">> {};
 
   static constexpr auto DefinitionChoice =
       ref<Interface> | ref<Mixin> | ref<CallbackInterface> | ref<Callback> |
@@ -399,8 +367,7 @@ struct Webidl : cursiv::GrammarSpec {
       ref<IncludesStatement>;
 
   struct Document
-      : rule<create<ast::Document>(
-            many(append<&ast::Document::definitions>(DefinitionChoice)))> {};
+      : rule<many(append<&ast::Document::definitions>(DefinitionChoice))> {};
 
   using entry = Document;
   using ignored = WS;

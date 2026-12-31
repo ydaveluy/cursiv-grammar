@@ -17,6 +17,10 @@ inline constexpr auto stripPct = [](std::string_view t) {
   return t.substr(2, t.size() - 4);
 };
 
+inline constexpr auto stripTranslation = [](std::string_view t) {
+  return t.substr(2, t.size() - 3);
+};
+
 struct Bison : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\r\n\f\v,)">)> {};
   struct BLOCK_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
@@ -30,11 +34,11 @@ struct Bison : cursiv::GrammarSpec {
   struct CHAR : terminal<lit<"'"> + many(EscSeq | cr<R"(^'\\)">) + lit<"'">> {};
   struct STRING
       : terminal<lit<"\""> + many(EscSeq | cr<R"(^"\\)">) + lit<"\"">> {};
-  struct TSTRING : terminal<lit<"_("> + ref<STRING> + lit<")">> {};
-  struct INT : terminal<(lit<"0"> + cr<"xX"> + some(cr<"0-9a-fA-F">)) |
-                        some(cr<"0-9">)> {};
+  struct TSTRING
+      : terminal<as<stripTranslation>(lit<"_("> + ref<STRING> + lit<")">)> {};
+  struct INT
+      : terminal<(lit<"0"> + cr<"xX"> + some(cr<"0-9a-fA-F">)) | some(d)> {};
 
-  struct TAG;
   struct TAG
       : terminal<lit<"<"> + many(lit<"->"> | cr<"^<>"> | ref<TAG>) + lit<">">> {
   };
@@ -69,7 +73,6 @@ struct Bison : cursiv::GrammarSpec {
   static constexpr auto CodePunctuation = (lit<"<"> + Splice + lit<"<">) |
                                           (lit<"<"> + !(Splice + cr<"%<">)) |
                                           (lit<"%"> + !(Splice + lit<">">));
-  struct CodeRegion;
   struct CodeRegion
       : terminal<(lit<"{"> | DigraphOpen) +
                  many(OpaqueCode | CodePunctuation | ref<CodeRegion>) +
@@ -108,9 +111,9 @@ struct Bison : cursiv::GrammarSpec {
   struct NO_LINES_KW : terminal<lit<"%no"> + cr<"-_"> + lit<"lines">> {};
   struct FIXED_OUTPUT_KW : terminal<lit<"%fixed"> + cr<"-_"> + lit<"output"> +
                                     cr<"-_"> + lit<"files">> {};
-  struct SYNCLINE : terminal<lit<"#line "> + some(cr<"0-9">) +
-                             option(lit<" "> + ref<STRING>) +
-                             option(lit<"\r">) + lit<"\n">> {};
+  struct SYNCLINE
+      : terminal<lit<"#line "> + some(d) + option(lit<" "> + ref<STRING>) +
+                 option(lit<"\r">) + lit<"\n">> {};
   struct EPILOGUE : terminal<some(any)> {};
   struct EpilogueText : rule<option(ref<EPILOGUE>)> {};
 
@@ -119,54 +122,50 @@ struct Bison : cursiv::GrammarSpec {
   struct RubyRefType
       : rule<ref<SymbolText> + lit<"("> + ref<SymbolText> + lit<")">> {};
   struct DefineValue : rule<ref<ID> | ref<STRING> | ref<RawBracedCode>> {};
-  struct PrecDeclaratorKw : rule<kw<"%left"> | kw<"%right"> | kw<"%nonassoc"> |
-                                 kw<"%binary"> | kw<"%precedence">> {};
+  struct PrecDeclaratorKw
+      : rule<kw<"%left", "%right", "%nonassoc", "%binary", "%precedence">> {};
 
-  struct ActionBlock : rule<create<ast::Action> +
-                            assign<&ast::Action::code>(ref<BRACED_CODE>)> {};
+  struct ActionBlock : rule<assign<&ast::Action::code>(ref<BRACED_CODE>)> {};
 
-  struct SymbolElem : rule<create<ast::SymbolRef> +
-                           assign<&ast::SymbolRef::name>(ref<SymbolText>) +
+  struct SymbolElem : rule<assign<&ast::SymbolRef::symbol>(ref<SymbolText>) +
                            NamedRef<&ast::SymbolRef::namedRef>> {};
+  struct SymbolUse : rule<assign<&ast::SymbolRef::symbol>(ref<SymbolText>)> {};
+  struct RuleUse : rule<assign<xref<&ast::SymbolRef::symbol, ast::Production>>(
+                       ref<SymbolText>)> {};
+  struct TokenUse
+      : rule<assign<xref<&ast::SymbolRef::symbol, ast::TokenSymbol>>(
+            ref<SymbolText>)> {};
+  struct AliasUse
+      : rule<assign<xref<&ast::SymbolRef::symbol, ast::TokenSymbol>>(
+            ref<STRING>)> {};
 
-  struct ActionElem
-      : rule<create<ast::Action> + option(assign<&ast::Action::tag>(ref<TAG>)) +
-             assign<&ast::Action::code>(ref<BRACED_CODE>) +
-             NamedRef<&ast::Action::namedRef>> {};
+  struct ActionElem : rule<option(assign<&ast::Action::tag>(ref<TAG>)) +
+                           assign<&ast::Action::code>(ref<BRACED_CODE>) +
+                           NamedRef<&ast::Action::namedRef>> {};
 
   struct PredicateElem
-      : rule<create<ast::Predicate> +
-             assign<&ast::Predicate::code>(ref<BRACED_PREDICATE>)> {};
+      : rule<assign<&ast::Predicate::code>(ref<BRACED_PREDICATE>)> {};
 
-  struct PrecMisc
-      : rule<create<ast::RhsMisc> + assign<&ast::RhsMisc::kind>(kw<"%prec">) +
-             assign<&ast::RhsMisc::text>(ref<SymbolText>)> {};
-  struct DPrecMisc
-      : rule<create<ast::RhsMisc> + assign<&ast::RhsMisc::kind>(kw<"%dprec">) +
-             assign<&ast::RhsMisc::text>(ref<INT>)> {};
-  struct MergeMisc
-      : rule<create<ast::RhsMisc> + assign<&ast::RhsMisc::kind>(kw<"%merge">) +
-             assign<&ast::RhsMisc::text>(ref<TAG>)> {};
-  struct ExpectMisc
-      : rule<create<ast::RhsMisc> + assign<&ast::RhsMisc::kind>(kw<"%expect">) +
-             assign<&ast::RhsMisc::text>(ref<INT>)> {};
-  struct ExpectRRMisc : rule<create<ast::RhsMisc> +
-                             assign<&ast::RhsMisc::kind>(ref<EXPECT_RR_KW>) +
+  struct PrecMisc : rule<assign<&ast::RhsMisc::kind>(kw<"%prec">) +
+                         assign<&ast::RhsMisc::symbol>(ref<TokenUse>)> {};
+  struct DPrecMisc : rule<assign<&ast::RhsMisc::kind>(kw<"%dprec">) +
+                          assign<&ast::RhsMisc::text>(ref<INT>)> {};
+  struct MergeMisc : rule<assign<&ast::RhsMisc::kind>(kw<"%merge">) +
+                          assign<&ast::RhsMisc::text>(ref<TAG>)> {};
+  struct ExpectMisc : rule<assign<&ast::RhsMisc::kind>(kw<"%expect">) +
+                           assign<&ast::RhsMisc::text>(ref<INT>)> {};
+  struct ExpectRRMisc : rule<assign<&ast::RhsMisc::kind>(ref<EXPECT_RR_KW>) +
                              assign<&ast::RhsMisc::text>(ref<INT>)> {};
-  struct EmptyMisc
-      : rule<create<ast::RhsMisc> + assign<&ast::RhsMisc::kind>(kw<"%empty">)> {
-  };
+  struct EmptyMisc : rule<assign<&ast::RhsMisc::kind>(kw<"%empty">)> {};
 
   struct Alternative
-      : rule<create<ast::Alternative> +
-             many(append<&ast::Alternative::elements>(
-                 ref<SymbolElem> | ref<ActionElem> | ref<PredicateElem> |
-                 ref<PrecMisc> | ref<DPrecMisc> | ref<MergeMisc> |
-                 ref<ExpectMisc> | ref<ExpectRRMisc> | ref<EmptyMisc>))> {};
+      : rule<many(append<&ast::Alternative::elements>(
+            ref<SymbolElem> | ref<ActionElem> | ref<PredicateElem> |
+            ref<PrecMisc> | ref<DPrecMisc> | ref<MergeMisc> | ref<ExpectMisc> |
+            ref<ExpectRRMisc> | ref<EmptyMisc>))> {};
 
   struct Production
-      : rule<create<ast::Production> +
-             assign<&ast::Production::name>(ref<IdText>) +
+      : rule<assign<&ast::Production::name>(ref<IdText>) +
              NamedRef<&ast::Production::namedRef> + lit<":"> +
              append<&ast::Production::alternatives>(ref<Alternative>) +
              many((lit<"|"> +
@@ -175,52 +174,45 @@ struct Bison : cursiv::GrammarSpec {
 
   // A string is the alias of the token before it, never a name.
   struct TokenDecl
-      : rule<create<ast::TokenSymbol> +
-             assign<&ast::TokenSymbol::name>(ref<IdText>) +
+      : rule<assign<&ast::TokenSymbol::name>(ref<IdText>) +
              option(assign<&ast::TokenSymbol::number>(ref<INT>) |
                     assign<&ast::TokenSymbol::refType>(ref<RubyRefType>)) +
              option(assign<&ast::TokenSymbol::alias>(ref<STRING> |
                                                      ref<TSTRING>))> {};
 
   struct TokenDeclForPrec
-      : rule<create<ast::TokenSymbol> +
-             ((assign<&ast::TokenSymbol::name>(ref<IdText>) +
-               option(assign<&ast::TokenSymbol::number>(ref<INT>))) |
-              assign<&ast::TokenSymbol::name>(ref<STRING>))> {};
-
-  struct TypeSymbol : rule<create<ast::TokenSymbol> +
-                           assign<&ast::TokenSymbol::name>(ref<SymbolText>)> {};
+      : rule<assign<&ast::TokenSymbol::name>(ref<IdText>) +
+             option(assign<&ast::TokenSymbol::number>(ref<INT>))> {};
 
   struct OptionalTag : rule<option(ref<TAG>)> {};
-  template <class Symbol, class Tag = OptionalTag>
-  struct Group
-      : rule<create<ast::TokenGroup> + assign<&ast::TokenGroup::tag>(ref<Tag>) +
-             some(append<&ast::TokenGroup::symbols>(ref<Symbol>))> {};
-  template <class Symbol>
+  template <auto Item, class Tag = OptionalTag>
+  struct Group : rule<assign<&ast::TokenGroup::tag>(ref<Tag>) + some(Item)> {};
+  template <auto Item>
   static constexpr auto Groups =
-      append<&ast::SymbolDecl::groups>(ref<Group<Symbol>>) +
-      many(append<&ast::SymbolDecl::groups>(ref<Group<Symbol, TAG>>));
+      append<&ast::SymbolDecl::groups>(ref<Group<Item>>) +
+      many(append<&ast::SymbolDecl::groups>(ref<Group<Item, TAG>>));
+  template <class Symbol>
+  static constexpr auto Declared =
+      append<&ast::TokenGroup::symbols>(ref<Symbol>);
+  template <class Symbol>
+  static constexpr auto Used = append<&ast::TokenGroup::uses>(ref<Symbol>);
   struct SymbolDecl
-      : rule<create<ast::SymbolDecl> +
-             ((assign<&ast::SymbolDecl::kind>(kw<"%nterm"> | kw<"%token"> |
-                                              kw<"%term">) +
-               Groups<TokenDecl>) |
+      : rule<((assign<&ast::SymbolDecl::kind>(kw<"%nterm", "%token", "%term">) +
+               Groups<Declared<TokenDecl>>) |
               (assign<&ast::SymbolDecl::kind>(kw<"%type">) +
-               Groups<TypeSymbol>) |
+               Groups<Used<SymbolUse>>) |
               (assign<&ast::SymbolDecl::kind>(ref<PrecDeclaratorKw>) +
-               Groups<TokenDeclForPrec>))> {};
+               Groups<Declared<TokenDeclForPrec> | Used<AliasUse>>))> {};
 
   struct CodeProps
-      : rule<create<ast::CodePropsDecl> +
-             assign<&ast::CodePropsDecl::kind>(kw<"%destructor"> |
-                                               kw<"%printer">) +
+      : rule<assign<&ast::CodePropsDecl::kind>(kw<"%destructor", "%printer">) +
              assign<&ast::CodePropsDecl::action>(ref<ActionBlock>) +
-             some(append<&ast::CodePropsDecl::items>(ref<SymbolText>) |
-                  append<&ast::CodePropsDecl::items>(ref<TAG>))> {};
+             some(append<&ast::CodePropsDecl::symbols>(ref<SymbolUse>) |
+                  append<&ast::CodePropsDecl::tags>(ref<TAG>))> {};
 
   struct GrammarDeclDirective
       : rule<(assign<&ast::Directive::kind>(kw<"%start">) +
-              some(append<&ast::Directive::args>(ref<SymbolText>))) |
+              some(append<&ast::Directive::symbols>(ref<RuleUse>))) |
              (assign<&ast::Directive::kind>(ref<DEFAULT_PREC_KW>)) |
              (assign<&ast::Directive::kind>(ref<NO_DEFAULT_PREC_KW>)) |
              (assign<&ast::Directive::kind>(kw<"%code">) +
@@ -236,7 +228,7 @@ struct Bison : cursiv::GrammarSpec {
              (assign<&ast::Directive::kind>(kw<"%define">) +
               append<&ast::Directive::args>(ref<ID>) +
               option(append<&ast::Directive::args>(ref<DefineValue>))) |
-             (assign<&ast::Directive::kind>(kw<"%defines"> | kw<"%header">) +
+             (assign<&ast::Directive::kind>(kw<"%defines", "%header">) +
               option(append<&ast::Directive::args>(ref<STRING>))) |
              (assign<&ast::Directive::kind>(ref<OBS_ERROR_VERBOSE>)) |
              (assign<&ast::Directive::kind>(kw<"%expect">) +
@@ -275,8 +267,7 @@ struct Bison : cursiv::GrammarSpec {
              (append<&ast::Directive::args>(ref<PROLOGUE>))> {};
 
   struct File_
-      : rule<create<ast::File> +
-             many(append<&ast::File::prologue>(
+      : rule<many(append<&ast::File::prologue>(
                  ref<SymbolDecl> | ref<CodeProps> | ref<GrammarDeclDirective> |
                  ref<PrologueOnlyDirective>)) +
              lit<"%%"> +

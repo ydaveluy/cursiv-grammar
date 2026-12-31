@@ -322,6 +322,28 @@ end P
     }
   }
 
+  {
+    const auto parsed =
+        cursiv::test::expectCleanParse(*language.language.parser,
+                                       "Bank = guardian is open "
+                                       "start = handler() end start "
+                                       "make = creator() end make "
+                                       "get = proc() end get "
+                                       "open = creator() end open "
+                                       "stop = handler() end stop end Bank");
+    const auto* guardian = cursiv::ast_cast<argus::ast::Guardian>(
+        parsed.valueAs<argus::ast::Module>()->unit);
+    REQUIRE(guardian);
+    REQUIRE(guardian->opsBefore.size() == 3);
+    REQUIRE(guardian->creator);
+    REQUIRE(guardian->opsAfter.size() == 1);
+    CHECK(guardian->opsBefore[0]->name == "start");
+    CHECK(guardian->opsBefore[1]->name == "make");
+    CHECK(guardian->opsBefore[2]->name == "get");
+    CHECK(guardian->creator->name == "open");
+    CHECK(guardian->opsAfter[0]->name == "stop");
+  }
+
   // A statement ends where the next name starts, and `T$g(2)` calls `T$g`.
   {
     const cursiv::ParseResult calls = cursiv::test::expectCleanParse(

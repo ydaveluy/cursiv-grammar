@@ -195,6 +195,30 @@ text="A\065\n"
   CHECK(
       engine().parse("x = 1 y :: num\n", cursiv::kNoCancel).cst().recovered());
 
+  const auto escapes =
+      cursiv::test::expectCleanParse(engine(), R"(x = "\0\09\0657\127\q"
+y = ' '
+z = [a | a]
+)");
+  program = escapes.valueAs<ast::Program>();
+  REQUIRE(program && program->decls.size() == 3);
+  auto* escaped = as<ast::StringLit>(value(0));
+  CHECK(escaped && escaped->value == std::string("\0\tA7\x7f"
+                                                 "q",
+                                                 6));
+  auto* space = as<ast::CharacterLit>(value(1));
+  CHECK(space && space->value == " ");
+  auto* comp = as<ast::ListComp>(value(2));
+  CHECK(comp && comp->qualifiers.size() == 1);
+
+  for (const char* wrong :
+       {"x = [a | ]\n", "x = '\\128'\n", "x = \"\\999\"\n", "x\t= 1\n",
+        "x = \"a\tb\"\n", "x = \"a\nb\"\n", "x = '\n'\n", "x = \"a\\\nb\"\n"}) {
+    const auto result = engine().parse(wrong, cursiv::kNoCancel);
+    CHECK(!result.accepted || result.cst().recovered() ||
+          !result.diagnostics.empty());
+  }
+
   // An operator may hold a punctuation, and is never one by itself.
   const auto spelled = cursiv::test::expectCleanParse(
       engine(), "%left 5 =+ ::= $or\nx =+ y = x ..- y\nt :== C | a |+ b\n");

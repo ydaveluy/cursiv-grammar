@@ -30,9 +30,21 @@ inline constexpr auto first_byte = [](std::string_view t) {
   return t.substr(0, 1);
 };
 
-// A backtick span's content, its opener, closer and trailing `_` dropped.
+// The name that a backtick span with a trailing `_` refers to: its content, or
+// the alias of `text <name_>`.
 inline constexpr auto trim_hyperlink = [](std::string_view t) {
-  return t.substr(1, t.size() - 3);
+  t = t.substr(1, t.size() - 3);
+  if (t.ends_with("_>")) {
+    const auto open = t.rfind('<');
+    auto alias = t.substr(open + 1, t.size() - open - 3);
+    std::size_t escapes = 0;
+    while (escapes < alias.size() && alias[alias.size() - 1 - escapes] == '\\')
+      ++escapes;
+    if (open != t.npos && escapes % 2 == 0 &&
+        (open == 0 || std::string_view(" \r\n").find(t[open - 1]) != t.npos))
+      t = alias;
+  }
+  return normalized_name(t);
 };
 
 struct Restructuredtext : cursiv::GrammarSpec {
@@ -103,19 +115,21 @@ struct Restructuredtext : cursiv::GrammarSpec {
   struct SepRun : terminal<repeat<1, 2>(sepchar)> {};
 
   static constexpr auto word_body = some(cr<"A-Za-z0-9">);
-  struct WORD : terminal<word_body> {};
+  // A word, and a simple reference, hold the letters and digits of any script.
+  static constexpr auto name_character = cr<"A-Za-z0-9"> | uc::L | uc::N;
+  struct WORD : terminal<some(name_character)> {};
 
   // Everything else running text can hold, one run at a time: neither a
   // word byte nor a byte another terminal below owns.
-  struct PUNCT : terminal<some(cr<R"(^-=+^A-Za-z0-9 \t\r\n*`_)">)> {};
+  struct PUNCT : terminal<some(!name_character + cr<R"(^-=+^ \t\r\n*`_)">)> {};
 
   static constexpr auto reference_name =
-      word_body + many(cr<"-._+:"> + word_body);
+      some(name_character) + many(cr<"-._+:"> + some(name_character));
   struct REFERENCE
-      : terminal<as<drop_last>(reference_name + lit<"_", !cr<"A-Za-z0-9">>)> {};
+      : terminal<as<drop_last>(reference_name + lit<"_", !name_character>)> {};
   static constexpr auto escaped = lit<"\\"> + cr<R"(^\r\n)">;
   struct HYPERLINK_TARGET
-      : terminal<as<inline_text<2, 1>>(
+      : terminal<as<inline_target_name>(
             lit<"_`"> + some(escaped | (!lit<"`"> + any)) + lit<"`">)> {};
   struct ESCAPED : terminal<as<inline_text<0, 0>>(escaped)> {};
   struct BARE_TICK : terminal<lit<"`">> {};
@@ -138,12 +152,10 @@ struct Restructuredtext : cursiv::GrammarSpec {
                                 lit<"`", !cr<R"( \t\r\n)">> +
                                 some(escaped | (!lit<"`"> + any)) + lit<"`">)> {
   };
-  // The same span with a word-bounded trailing `_`: one byte longer, so the
-  // longest match always prefers it over a bare literal when it applies --
-  // resolved by the lexer, not by parser lookahead past the closing tick.
+  // Simple and backtick references end at the same word boundary.
   struct HYPERLINK_SPAN
       : terminal<as<trim_hyperlink>(through(lit<"`">, lit<"`">) +
-                                    lit<"_", !cr<"A-Za-z0-9">>)> {};
+                                    lit<"_", !name_character>)> {};
 
   // A bare marker byte ties in length with the plain-text terminals that
   // also read it (SepRun, BARE_STAR): measured, the lexer's multi-candidate
@@ -223,7 +235,7 @@ struct Restructuredtext : cursiv::GrammarSpec {
 
   // Docutils' field marker permits an internal colon except before a
   // space/backtick or line end; escaping it permits those contexts too.
-  static constexpr auto field_colon = lit<":", !cr<R"( `\t\r\n)">> + !eof;
+  static constexpr auto field_colon = lit<":", !cr<R"( `\t\r\n)">>;
   static constexpr auto field_piece = escaped | field_colon | cr<R"(^:\\\r\n)">;
   static constexpr auto field_last =
       escaped | field_colon | cr<R"(^:\\ \t\r\n)">;
@@ -260,19 +272,17 @@ struct Restructuredtext : cursiv::GrammarSpec {
   // right below, or past a blank line. An empty comment takes only the lines
   // right below it. A comment ending the input has no line break.
   struct DIRECTIVE_HEADER : terminal<directive_name + many(cr<R"(^\r\n)">)> {};
-  struct DirectiveBody : rule<create<ast::DirectiveBody>(
-                             ref<INDENT> +
-                             many(append<&ast::DirectiveBody::entries>(
-                                 ref<REST_OF_LINE> | ref<EOL> | ref<BLANK> |
-                                 ref<DirectiveBody>)) +
-                             ref<DEDENT>)> {};
+  struct DirectiveBody : rule<ref<INDENT> +
+                              many(append<&ast::DirectiveBody::entries>(
+                                  ref<REST_OF_LINE> | ref<EOL> | ref<BLANK> |
+                                  ref<DirectiveBody>)) +
+                              ref<DEDENT>> {};
   struct Directive
-      : rule<create<ast::Directive>(
-            ref<COMMENT_MARK> +
-            assign<&ast::Directive::header>(ref<DIRECTIVE_HEADER>) +
-            (ref<EOL> | ref<BLANK>)+option(
-                assign<&ast::Directive::body>(ref<DirectiveBody>)) +
-            !ref<INDENT>)> {};
+      : rule<ref<COMMENT_MARK> +
+             assign<&ast::Directive::header>(ref<DIRECTIVE_HEADER>) +
+             (ref<EOL> | ref<BLANK>)+option(
+                 assign<&ast::Directive::body>(ref<DirectiveBody>)) +
+             !ref<INDENT>> {};
   struct LastDirective
       : rule<ref<COMMENT_MARK> +
              assign<&ast::Directive::header>(ref<DIRECTIVE_HEADER>)> {};
@@ -292,14 +302,12 @@ struct Restructuredtext : cursiv::GrammarSpec {
       (flag<&ast::ExplicitTarget::anonymous>(ref<ANONYMOUS_TARGET>) |
        assign<&ast::ExplicitTarget::name>(ref<TARGET_NAME>)) +
       option(assign<&ast::ExplicitTarget::destination>(ref<REST_OF_LINE>));
-  struct ExplicitTarget : rule<create<ast::ExplicitTarget>(
-                              target_header +
-                              (ref<EOL> | ref<BLANK>)+option(
-                                  assign<&ast::ExplicitTarget::continuation>(
-                                      ref<DirectiveBody>)) +
-                              !ref<INDENT>)> {};
-  struct LastExplicitTarget : rule<create<ast::ExplicitTarget>(target_header)> {
-  };
+  struct ExplicitTarget : rule<target_header +
+                               (ref<EOL> | ref<BLANK>)+option(
+                                   assign<&ast::ExplicitTarget::continuation>(
+                                       ref<DirectiveBody>)) +
+                               !ref<INDENT>> {};
+  struct LastExplicitTarget : rule<target_header> {};
   struct Comment
       : rule<ref<COMMENT_MARK> +
              assign<&ast::Comment::firstLine>(ref<COMMENT_TEXT>) +
@@ -308,10 +316,9 @@ struct Restructuredtext : cursiv::GrammarSpec {
       : rule<ref<COMMENT_MARK> +
              assign<&ast::Comment::firstLine>(ref<COMMENT_TEXT>)> {};
   struct MarkComment : rule<create<ast::Comment> + ref<COMMENT_MARK>> {};
-  struct EmptyComment : rule<create<ast::Comment> + ref<COMMENT_MARK> +
-                             ref<EOL> + option(raw_block)> {};
-  struct BareComment
-      : rule<create<ast::Comment> + ref<BARE_COMMENT> + option(raw_block)> {};
+  struct EmptyComment : rule<ref<COMMENT_MARK> + ref<EOL> + option(raw_block)> {
+  };
+  struct BareComment : rule<ref<BARE_COMMENT> + option(raw_block)> {};
 
   struct BlockQuote;
   struct DefinitionItem;
@@ -319,7 +326,6 @@ struct Restructuredtext : cursiv::GrammarSpec {
   struct LastBullet;
   struct EnumItem;
   struct LastEnum;
-  struct Section;
   struct FieldList;
 
   struct TRANSITION_ADORN
@@ -469,7 +475,7 @@ struct Restructuredtext : cursiv::GrammarSpec {
   // The document may open on a block quote or a transition. The section comes
   // before the unit: text over an adornment line that a paragraph could take
   // as prose is a title, whatever the adornment byte.
-  struct Doc : rule<create<ast::Document> + option(ref<EOL> | ref<BLANK>) +
+  struct Doc : rule<option(ref<EOL> | ref<BLANK>) +
                     after_blank<&ast::Document::blocks> +
                     many((append<&ast::Document::blocks>(ref<Section>) +
                           after_line<&ast::Document::blocks>) |

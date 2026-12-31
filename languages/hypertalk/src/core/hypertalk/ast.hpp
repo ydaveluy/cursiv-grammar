@@ -150,8 +150,7 @@ struct CardPartRef : cursiv::Extends<Expr> {
   StackPartRef* ofStackDirect;
 };
 
-// `background`/`ordinal background` defaults to this scope; only an
-// explicit `card` sets card scope (opposite default from a field).
+// A bare button belongs to the card.
 struct ButtonPartRef : cursiv::Extends<Expr> {
   boolean background;
   optional<Ordinal> ordinal;
@@ -160,8 +159,7 @@ struct ButtonPartRef : cursiv::Extends<Expr> {
   CardPartRef* ofCard;
 };
 
-// A bare `field` defaults to background scope; only an explicit `card` sets
-// card scope (opposite default from a button).
+// A bare field belongs to the background.
 struct FieldPartRef : cursiv::Extends<Expr> {
   boolean card;
   optional<Ordinal> ordinal;

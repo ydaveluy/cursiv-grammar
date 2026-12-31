@@ -96,15 +96,15 @@ struct Glsl : cursiv::GrammarSpec {
       ref<Keyword<"invariant">> | ref<Keyword<"precise">>;
 
   static constexpr auto QualifierWord =
-      CoreQualifierWord | kw<"pervertexEXT"> | kw<"pervertexNV"> |
-      kw<"perprimitiveEXT"> | kw<"perprimitiveNV"> | kw<"perviewNV"> |
-      kw<"taskNV"> | kw<"nonuniformEXT"> | kw<"rayPayloadEXT"> |
-      kw<"rayPayloadInEXT"> | kw<"hitAttributeEXT"> | kw<"callableDataEXT"> |
-      kw<"callableDataInEXT"> | kw<"rayPayloadNV"> | kw<"rayPayloadInNV"> |
-      kw<"hitAttributeNV"> | kw<"callableDataNV"> | kw<"callableDataInNV"> |
-      kw<"devicecoherent"> | kw<"queuefamilycoherent"> |
-      kw<"workgroupcoherent"> | kw<"subgroupcoherent"> | kw<"nonprivate"> |
-      kw<"shadercallcoherent"> | kw<"nontemporal"> | kw<"taskPayloadSharedEXT">;
+      CoreQualifierWord |
+      kw<"pervertexEXT", "pervertexNV", "perprimitiveEXT", "perprimitiveNV",
+         "perviewNV", "taskNV", "nonuniformEXT", "rayPayloadEXT",
+         "rayPayloadInEXT", "hitAttributeEXT", "callableDataEXT",
+         "callableDataInEXT", "rayPayloadNV", "rayPayloadInNV",
+         "hitAttributeNV", "callableDataNV", "callableDataInNV",
+         "devicecoherent", "queuefamilycoherent", "workgroupcoherent",
+         "subgroupcoherent", "nonprivate", "shadercallcoherent", "nontemporal",
+         "taskPayloadSharedEXT">;
 
   static constexpr auto PrecisionWord =
       ref<Keyword<"highp">> | ref<Keyword<"mediump">> | ref<Keyword<"lowp">>;
@@ -142,24 +142,12 @@ struct Glsl : cursiv::GrammarSpec {
   struct Expression;
   struct AssignmentExpression;
   struct ConstantExpression;
-  struct BinaryExpression;
-  struct UnaryExpression;
-  struct PostfixExpression;
-  struct PrimaryExpression;
   struct TypeRef;
-  struct PlainTypeRef;
   struct TypeArgument;
-  struct ParameterizedTypeRef;
-  struct StructSpecifier;
-  struct TypeQualifier;
-  struct Initializer;
-  struct Declaration;
-  struct LocalDeclaration;
   struct FunctionPrototypeRule;
   struct LocalFunctionPrototype;
   struct Statement;
   struct CompoundStmt;
-  struct Condition;
   struct Directive;
 
   struct ArrayDim
@@ -179,30 +167,28 @@ struct Glsl : cursiv::GrammarSpec {
 
   struct PostfixExpression
       : rule<ref<PrimaryExpression> +
-             many(nest<ast::IndexExpr, &ast::IndexExpr::array>(
+             many(nest<&ast::IndexExpr::array>(
                       lit<"["> +
                       option(assign<&ast::IndexExpr::index>(ref<Expression>)) +
                       lit<"]">) |
-                  nest<ast::CallExpr, &ast::CallExpr::callee>(
+                  nest<&ast::CallExpr::callee>(
                       lit<"("> +
                       option(ref<Keyword<"void">> |
                              some(append<&ast::CallExpr::args>(
                                       ref<AssignmentExpression>),
                                   lit<",">)) +
                       lit<")">) |
-                  nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                  nest<&ast::MemberExpr::object>(
                       lit<"."> + assign<&ast::MemberExpr::field>(ref<ID>)) |
-                  nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
+                  nest<&ast::PostfixOpExpr::operand>(
                       assign<&ast::PostfixOpExpr::op>(ref<Op<"++">> |
                                                       ref<Op<"--">>)))> {};
 
   struct UnaryExpression
-      : rule<create<ast::PrefixOpExpr>(
-                 assign<&ast::PrefixOpExpr::op>(ref<Op<"++">> | ref<Op<"--">>) +
-                 assign<&ast::PrefixOpExpr::operand>(ref<UnaryExpression>)) |
-             create<ast::PrefixOpExpr>(
-                 assign<&ast::PrefixOpExpr::op>(UnaryOp) +
-                 assign<&ast::PrefixOpExpr::operand>(ref<UnaryExpression>)) |
+      : rule<(assign<&ast::PrefixOpExpr::op>(ref<Op<"++">> | ref<Op<"--">>) +
+              assign<&ast::PrefixOpExpr::operand>(ref<UnaryExpression>)) |
+             (assign<&ast::PrefixOpExpr::op>(UnaryOp) +
+              assign<&ast::PrefixOpExpr::operand>(ref<UnaryExpression>)) |
              ref<PostfixExpression>> {};
 
   struct BinaryExpression
@@ -212,18 +198,15 @@ struct Glsl : cursiv::GrammarSpec {
                      left(OpLogAnd), left(OpLogXor), left(OpLogOr))> {};
 
   struct ConstantExpression
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<BinaryExpression>) +
-                 lit<"?"> + assign<&ast::CondExpr::thenValue>(ref<Expression>) +
-                 lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<AssignmentExpression>)) |
+      : rule<(assign<&ast::CondExpr::cond>(ref<BinaryExpression>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<Expression>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<AssignmentExpression>)) |
              ref<BinaryExpression>> {};
 
   struct AssignmentExpression
-      : rule<create<ast::AssignExpr>(
-                 assign<&ast::AssignExpr::target>(ref<UnaryExpression>) +
-                 assign<&ast::AssignExpr::op>(OpAssign) +
-                 assign<&ast::AssignExpr::value>(ref<AssignmentExpression>)) |
+      : rule<(assign<&ast::AssignExpr::target>(ref<UnaryExpression>) +
+              assign<&ast::AssignExpr::op>(OpAssign) +
+              assign<&ast::AssignExpr::value>(ref<AssignmentExpression>)) |
              ref<ConstantExpression>> {};
 
   struct Expression
@@ -289,14 +272,11 @@ struct Glsl : cursiv::GrammarSpec {
   struct TypeArgument : rule<ref<ParameterizedTypeRef> | ref<StructTypeRef> |
                              ref<UnaryExpression>> {};
   struct Initializer
-      : rule<create<ast::ListInit>(
-                 lit<"{"> +
-                 option(some(append<&ast::ListInit::items>(ref<Initializer>),
-                             lit<",">) +
-                        option(lit<",">)) +
-                 lit<"}">) |
-             create<ast::ExprInit>(
-                 assign<&ast::ExprInit::value>(ref<AssignmentExpression>))> {};
+      : rule<(lit<"{"> +
+              many(append<&ast::ListInit::items>(ref<Initializer>), lit<",">,
+                   trailing) +
+              lit<"}">) |
+             assign<&ast::ExprInit::value>(ref<AssignmentExpression>)> {};
 
   struct InitDeclarator
       : rule<assign<&ast::InitDeclarator::name>(ref<ID>) +
@@ -350,8 +330,7 @@ struct Glsl : cursiv::GrammarSpec {
 
   struct QualifierDeclStmt
       : rule<assign<&ast::QualifierDeclStmt::qualifier>(ref<TypeQualifier>) +
-             option(some(append<&ast::QualifierDeclStmt::names>(ref<ID>),
-                         lit<",">)) +
+             many(append<&ast::QualifierDeclStmt::names>(ref<ID>), lit<",">) +
              lit<";">> {};
 
   struct Declaration
@@ -479,8 +458,7 @@ struct Glsl : cursiv::GrammarSpec {
              ref<Directive>> {};
 
   struct TranslationUnit
-      : rule<create<ast::TranslationUnit> +
-             many(append<&ast::TranslationUnit::items>(ref<FunctionDef>) |
+      : rule<many(append<&ast::TranslationUnit::items>(ref<FunctionDef>) |
                   append<&ast::TranslationUnit::items>(ref<Declaration>) |
                   append<&ast::TranslationUnit::items>(ref<Directive>) |
                   append<&ast::TranslationUnit::items>(ref<NameStmt>) |

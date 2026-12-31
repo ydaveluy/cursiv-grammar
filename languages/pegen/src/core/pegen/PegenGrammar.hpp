@@ -57,7 +57,7 @@ struct Pegen : cursiv::GrammarSpec {
                   (lit<"\""> + many(fpart | cr<R"(^{}"\\\r\n)">) + lit<"\"">) |
                   (lit<"'"> + many(fpart | cr<R"(^{}'\\\r\n)">) + lit<"'">))> {
   };
-  struct NUMBER : terminal<cr<"0-9"> + many(cr<"a-zA-Z0-9_.">)> {};
+  struct NUMBER : terminal<d + many(cr<"a-zA-Z0-9_.">)> {};
 
   struct TargetBracket : terminal<lit<"[">> {};
   struct TargetParen : terminal<lit<"(">> {};
@@ -94,88 +94,76 @@ struct Pegen : cursiv::GrammarSpec {
   struct OpenBracket : rule<as<ast::Card::optional>(lit<"[">)> {};
 
   struct Alts;
-  struct Item;
-  struct NamedItem;
 
   struct Group
-      : rule<create<ast::Group>(
-            lit<"("> + assign<&ast::Group::body>(ref<Alts>) + lit<")">)> {};
-  struct NameRef : rule<assign<&ast::NameRef::name>(ref<NAME>)> {};
+      : rule<lit<"("> + assign<&ast::Group::body>(ref<Alts>) + lit<")">> {};
+  struct NameRef : rule<assign<&ast::NameRef::rule>(ref<NAME>)> {};
   struct StringLit : rule<assign<&ast::StringLit::value>(ref<STRING>)> {};
   struct Atom : rule<ref<Group> | ref<NameRef> | ref<StringLit>> {};
 
   // `'[' alts ']'` is sugar for an optional group: the same Group node, the
   // cardinality it would carry written by `OpenBracket` instead.
   struct Item
-      : rule<create<ast::Item>(assign<&ast::Item::card>(ref<OpenBracket>) +
-                               assign<&ast::Item::value>(create<ast::Group>(
-                                   assign<&ast::Group::body>(ref<Alts>))) +
-                               lit<"]">) |
-             create<ast::Item>(
-                 assign<&ast::Item::sep>(ref<Atom>) + lit<"."> +
-                 assign<&ast::Item::value>(ref<Atom>) +
-                 assign<&ast::Item::card>(as<ast::Card::plus>(lit<"+">))) |
-             create<ast::Item>(assign<&ast::Item::value>(ref<Atom>) +
-                               option(assign<&ast::Item::card>(
-                                   as<ast::Card::optional>(lit<"?">) |
-                                   as<ast::Card::star>(lit<"*">) |
-                                   as<ast::Card::plus>(lit<"+">))))> {};
+      : rule<(assign<&ast::Item::card>(ref<OpenBracket>) +
+              assign<&ast::Item::value>(
+                  create<ast::Group>(assign<&ast::Group::body>(ref<Alts>))) +
+              lit<"]">) |
+             (assign<&ast::Item::sep>(ref<Atom>) + lit<"."> +
+              assign<&ast::Item::value>(ref<Atom>) +
+              assign<&ast::Item::card>(as<ast::Card::plus>(lit<"+">))) |
+             (assign<&ast::Item::value>(ref<Atom>) +
+              option(
+                  assign<&ast::Item::card>(as<ast::Card::optional>(lit<"?">) |
+                                           as<ast::Card::star>(lit<"*">) |
+                                           as<ast::Card::plus>(lit<"+">))))> {};
 
   struct Named
-      : rule<create<ast::Named>(
-            option(assign<&ast::Named::attrName>(ref<NAME>) +
-                   option(assign<&ast::Named::attrType>(ref<Annotation>)) +
-                   lit<"=">) +
-            assign<&ast::Named::value>(ref<Item>))> {};
+      : rule<option(assign<&ast::Named::attrName>(ref<NAME>) +
+                    option(assign<&ast::Named::attrType>(ref<Annotation>)) +
+                    lit<"=">) +
+             assign<&ast::Named::value>(ref<Item>)> {};
 
   struct Forced
-      : rule<create<ast::Forced>(lit<"&"> + lit<"&"> +
-                                 assign<&ast::Forced::value>(ref<Atom>))> {};
+      : rule<lit<"&"> + lit<"&"> + assign<&ast::Forced::value>(ref<Atom>)> {};
 
   struct Lookahead
-      : rule<create<ast::Lookahead>(assign<&ast::Lookahead::kind>(
-                                        as<ast::LookKind::positive>(lit<"&">) |
-                                        as<ast::LookKind::negative>(lit<"!">)) +
-                                    assign<&ast::Lookahead::value>(ref<Atom>)) |
-             create<ast::Lookahead>(assign<&ast::Lookahead::kind>(
-                 as<ast::LookKind::cut>(lit<"~">)))> {};
+      : rule<(assign<&ast::Lookahead::kind>(
+                  as<ast::LookKind::positive>(lit<"&">) |
+                  as<ast::LookKind::negative>(lit<"!">)) +
+              assign<&ast::Lookahead::value>(ref<Atom>)) |
+             assign<&ast::Lookahead::kind>(as<ast::LookKind::cut>(lit<"~">))> {
+  };
 
   struct NamedItem : rule<ref<Named> | ref<Forced> | ref<Lookahead>> {};
 
-  struct Alt
-      : rule<create<ast::Alt>(some(append<&ast::Alt::items>(ref<NamedItem>)) +
-                              option(flag<&ast::Alt::cutMark>(lit<"$">)) +
-                              option(assign<&ast::Alt::action>(ref<ACTION>)))> {
-  };
+  struct Alt : rule<some(append<&ast::Alt::items>(ref<NamedItem>)) +
+                    option(flag<&ast::Alt::cutMark>(lit<"$">)) +
+                    option(assign<&ast::Alt::action>(ref<ACTION>))> {};
 
   static constexpr auto altList =
       some(append<&ast::Alts::alts>(ref<Alt>), lit<"|">);
-  struct Alts : rule<create<ast::Alts>(altList)> {};
+  struct Alts : rule<altList> {};
 
   static constexpr auto moreAlts = some(lit<"|"> + altList + ref<LineEnd>);
   struct RuleAlts
-      : rule<create<ast::Alts>(
-            (altList + ref<LineEnd> + option(indent + moreAlts + dedent)) |
-            (ref<NEWLINE> + indent + moreAlts + dedent))> {};
+      : rule<(altList + ref<LineEnd> + option(indent + moreAlts + dedent)) |
+             (ref<NEWLINE> + indent + moreAlts + dedent)> {};
 
   // Header alternatives and the optional indented continuation share one AST
   // list, while groups retain their ordinary inline alternative syntax.
-  struct Rule : rule<create<ast::Rule>(
-                    assign<&ast::Rule::name>(ref<NAME>) +
-                    option(assign<&ast::Rule::returnType>(ref<Annotation>)) +
-                    option(flag<&ast::Rule::memo>(memoflag)) + lit<":"> +
-                    assign<&ast::Rule::body>(ref<RuleAlts>))> {};
+  struct Rule : rule<assign<&ast::Rule::name>(ref<NAME>) +
+                     option(assign<&ast::Rule::returnType>(ref<Annotation>)) +
+                     option(flag<&ast::Rule::memo>(memoflag)) + lit<":"> +
+                     assign<&ast::Rule::body>(ref<RuleAlts>)> {};
 
-  struct Meta : rule<create<ast::Meta>(
-                    lit<"@"> + assign<&ast::Meta::name>(ref<NAME>) +
-                    option(assign<&ast::Meta::valueName>(ref<NAME>) |
-                           assign<&ast::Meta::valueString>(ref<STRING>)) +
-                    ref<LineEnd>)> {};
+  struct Meta : rule<lit<"@"> + assign<&ast::Meta::name>(ref<NAME>) +
+                     option(assign<&ast::Meta::valueName>(ref<NAME>) |
+                            assign<&ast::Meta::valueString>(ref<STRING>)) +
+                     ref<LineEnd>> {};
 
-  struct Grammar : rule<create<ast::Grammar>(
-                       option(ref<NEWLINE>) +
-                       many(append<&ast::Grammar::metas>(ref<Meta>)) +
-                       some(append<&ast::Grammar::rules>(ref<Rule>)))> {};
+  struct Grammar : rule<option(ref<NEWLINE>) +
+                        many(append<&ast::Grammar::metas>(ref<Meta>)) +
+                        some(append<&ast::Grammar::rules>(ref<Rule>))> {};
 
   using entry = Grammar;
   using ignored = list<WS, COMMENT, CONTINUATION>;

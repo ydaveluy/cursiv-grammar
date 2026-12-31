@@ -45,9 +45,8 @@ struct Fdo91 : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
   struct COMMENT : terminal<(lit<"#"> | lit<";">)+many(cr<R"(^\r\n)">)> {};
 
-  struct ID : terminal<!(cr<"a-fA-F"> + many(cr<"0-9a-fA-F">) + lit<"x"> +
-                         !cr<"a-zA-Z_0-9">)+cr<"a-zA-Z_"> +
-                       many(cr<"a-zA-Z_0-9">)> {};
+  struct ID : terminal<!(cr<"a-fA-F"> + many(cr<"0-9a-fA-F">) + lit<"x"> + !w) +
+                       cr<"a-zA-Z_"> + many(w)> {};
   struct NUMBER : terminal<option(lit<"-">) + some(d)> {};
   struct GID : terminal<option(lit<"-">) + some(d) + lit<"-"> + some(d) +
                         many(d | lit<"-">)> {};
@@ -77,7 +76,7 @@ struct Fdo91 : cursiv::GrammarSpec {
       ref<Piped> | literal | ref<NestedGroup> | ref<AtomGroup>;
   static constexpr auto arguments =
       flag<&ast::Atom::bracketed>(lit<"<">) +
-      option(some(append<&ast::Atom::args>(arg), lit<",">)) + lit<">">;
+      many(append<&ast::Atom::args>(arg), lit<",">) + lit<">">;
   static constexpr auto command = assign<&ast::Atom::command>(ref<ID>);
 
   struct Atom

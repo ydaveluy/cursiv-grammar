@@ -124,6 +124,30 @@ void the_examples_parse() {
   literal_values(parser);
   graphql_resume::run(language.language);
 
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        parser,
+        "type T implements & A & B @d { a: Int } "
+        "interface I implements A & B @d { a: Int } "
+        "extend type T implements & A & B @d { a: Int } "
+        "extend interface I implements A & B @d { a: Int }");
+    const auto* doc = as<ast::Document>(parsed.value);
+    REQUIRE(doc && doc->definitions.size() == 4);
+    const auto fields = [](const auto* type) {
+      return type && type->interfaces.size() == 2 &&
+             type->interfaces[0] == "A" && type->interfaces[1] == "B" &&
+             type->directives.size() == 1 && type->directives[0]->name == "d" &&
+             type->fields.size() == 1 && type->fields[0]->name == "a";
+    };
+    CHECK(fields(as<ast::ObjectTypeDefinition>(doc->definitions[0])));
+    CHECK(fields(as<ast::InterfaceTypeDefinition>(doc->definitions[1])));
+    CHECK(fields(as<ast::ObjectTypeExtension>(doc->definitions[2])));
+    CHECK(fields(as<ast::InterfaceTypeExtension>(doc->definitions[3])));
+    const auto bad =
+        parser.parse("type T implements A & { a: Int }", cursiv::kNoCancel);
+    CHECK(!bad.accepted || bad.cst().recovered() || !bad.diagnostics.empty());
+  }
+
   const char* const docs[] = {
       CURSIV_TEST_DIR "/query.graphql",
       CURSIV_TEST_DIR "/schema.graphql",

@@ -5,6 +5,11 @@
 
 namespace muddb {
 
+// The declaration of an object number, `#12`.
+inline constexpr auto room_number = [](std::string_view text) {
+  return text.substr(1);
+};
+
 struct Muddb : cursiv::GrammarSpec {
   struct EOL : terminal<eol> {};
 
@@ -12,7 +17,8 @@ struct Muddb : cursiv::GrammarSpec {
 
   struct KEY_NUMBER : terminal<some(d)> {};
   struct LEGACY_KEY : terminal<lit<"-"> + many(cr<R"(^\r\n)">)> {};
-  struct ROOM_NO : terminal<lit<"#"> + many(cr<R"(^\r\n)">)> {};
+  struct ROOM_NO : terminal<as<room_number>(lit<"#"> + many(cr<R"(^\r\n)">))> {
+  };
 
   struct STRING : terminal<some(cr<R"(^\r\n)">)> {};
   struct EXTRA_STRING : terminal<!cr<"#*"> + some(cr<R"(^\r\n)">)> {};
@@ -21,25 +27,22 @@ struct Muddb : cursiv::GrammarSpec {
   struct ReferenceKey
       : rule<assign<&ast::KeyReference::value>(ref<KEY_NUMBER>)> {};
   struct LegacyKey : rule<assign<&ast::LegacyKey::text>(ref<LEGACY_KEY>)> {};
-  struct NotKey : rule<create<ast::KeyNot>(
-                      lit<"("> + lit<"!"> +
-                      assign<&ast::KeyNot::operand>(ref<Key>) + lit<")">)> {};
-  struct BinaryKey : rule<create<ast::KeyBinary>(
-                         lit<"("> + assign<&ast::KeyBinary::left>(ref<Key>) +
-                         assign<&ast::KeyBinary::op>(lit<"&"> | lit<"|">) +
-                         assign<&ast::KeyBinary::right>(ref<Key>) + lit<")">)> {
+  struct NotKey : rule<lit<"("> + lit<"!"> +
+                       assign<&ast::KeyNot::operand>(ref<Key>) + lit<")">> {};
+  struct BinaryKey : rule<lit<"("> + assign<&ast::KeyBinary::left>(ref<Key>) +
+                          assign<&ast::KeyBinary::op>(lit<"&"> | lit<"|">) +
+                          assign<&ast::KeyBinary::right>(ref<Key>) + lit<")">> {
   };
   struct Key : rule<ref<ReferenceKey> | ref<NotKey> | ref<BinaryKey>> {};
 
   struct ExtraLine
-      : rule<create<ast::ExtraLine>(
-            option(assign<&ast::ExtraLine::text>(ref<EXTRA_STRING>)) +
-            ref<EOL>)> {};
+      : rule<option(assign<&ast::ExtraLine::text>(ref<EXTRA_STRING>)) +
+             ref<EOL>> {};
 
-  struct RoomNo : rule<assign<&ast::Room::roomno>(ref<ROOM_NO>) + ref<EOL>> {};
+  struct RoomNo : rule<assign<&ast::Room::name>(ref<ROOM_NO>) + ref<EOL>> {};
 
   struct Room
-      : rule<ref<RoomNo> + option(assign<&ast::Room::name>(ref<STRING>)) +
+      : rule<ref<RoomNo> + option(assign<&ast::Room::title>(ref<STRING>)) +
              ref<EOL> + option(assign<&ast::Room::description>(ref<STRING>)) +
              ref<EOL> + option(assign<&ast::Room::location>(ref<STRING>)) +
              ref<EOL> + option(assign<&ast::Room::contents>(ref<STRING>)) +

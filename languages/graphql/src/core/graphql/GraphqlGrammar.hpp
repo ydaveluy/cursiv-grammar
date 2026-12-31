@@ -186,7 +186,7 @@ struct Graphql : cursiv::GrammarSpec {
                            (cr<"eE"> + option(cr<"+-">) + some(d))) +
                           NumberEnd> {};
 
-  struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL : terminal<as<bool>(kw<"true", "false">)> {};
   struct NULLK : terminal<as<null_value>(kw<"null">)> {};
 
   static constexpr auto OperationTypeExpr =
@@ -221,8 +221,7 @@ struct Graphql : cursiv::GrammarSpec {
 
   static constexpr auto DescriptionExpr = ref<STRING> | ref<BLOCK_STRING>;
 
-  struct Variable : rule<create<ast::Variable>(
-                        lit<"$"> + assign<&ast::Variable::name>(ref<NAME>))> {};
+  struct Variable : rule<lit<"$"> + assign<&ast::Variable::name>(ref<NAME>)> {};
   struct IntValue : rule<assign<&ast::IntLit::value>(ref<INT>)> {};
   struct FloatValue : rule<assign<&ast::FloatLit::value>(ref<FLOAT>)> {};
   struct EnumLit : rule<assign<&ast::EnumLit::name>(ref<NAME>)> {};
@@ -235,34 +234,28 @@ struct Graphql : cursiv::GrammarSpec {
       ref<ListValue> | ref<ObjectValue>;
 
   struct ListValue
-      : rule<create<ast::ListValue>(
-            lit<"["> + many(append<&ast::ListValue::items>(ValueExpr)) +
-            lit<"]">)> {};
+      : rule<lit<"["> + many(append<&ast::ListValue::items>(ValueExpr)) +
+             lit<"]">> {};
 
   struct ObjectField
-      : rule<create<ast::ObjectField>(
-            assign<&ast::ObjectField::name>(ref<NAME>) + lit<":"> +
-            assign<&ast::ObjectField::value>(ValueExpr))> {};
+      : rule<assign<&ast::ObjectField::name>(ref<NAME>) + lit<":"> +
+             assign<&ast::ObjectField::value>(ValueExpr)> {};
   struct ObjectValue
-      : rule<create<ast::ObjectValue>(
-            lit<"{"> +
-            many(append<&ast::ObjectValue::fields>(ref<ObjectField>)) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many(append<&ast::ObjectValue::fields>(ref<ObjectField>)) +
+             lit<"}">> {};
 
   struct TypeRef;
   struct NamedTypeRef
-      : rule<create<ast::NamedTypeRef>(
-            assign<&ast::NamedTypeRef::name>(ref<NAME>) +
-            option(flag<&ast::NamedTypeRef::nonNull>(lit<"!">)))> {};
+      : rule<assign<&ast::NamedTypeRef::name>(ref<NAME>) +
+             option(flag<&ast::NamedTypeRef::nonNull>(lit<"!">))> {};
   struct ListTypeRef
-      : rule<create<ast::ListTypeRef>(
-            lit<"["> + assign<&ast::ListTypeRef::itemType>(ref<TypeRef>) +
-            lit<"]"> + option(flag<&ast::ListTypeRef::nonNull>(lit<"!">)))> {};
+      : rule<lit<"["> + assign<&ast::ListTypeRef::itemType>(ref<TypeRef>) +
+             lit<"]"> + option(flag<&ast::ListTypeRef::nonNull>(lit<"!">))> {};
   struct TypeRef : rule<ref<NamedTypeRef> | ref<ListTypeRef>> {};
 
-  struct Argument : rule<create<ast::Argument>(
-                        assign<&ast::Argument::name>(ref<NAME>) + lit<":"> +
-                        assign<&ast::Argument::value>(ValueExpr))> {};
+  struct Argument : rule<assign<&ast::Argument::name>(ref<NAME>) + lit<":"> +
+                         assign<&ast::Argument::value>(ValueExpr)> {};
 
   struct Directive
       : rule<create<ast::Directive>(
@@ -272,108 +265,99 @@ struct Graphql : cursiv::GrammarSpec {
                    lit<")">))> {};
 
   struct InputValueDefinition
-      : rule<create<ast::InputValueDefinition>(
-            option(assign<&ast::InputValueDefinition::description>(
-                DescriptionExpr)) +
-            assign<&ast::InputValueDefinition::name>(ref<NAME>) + lit<":"> +
-            assign<&ast::InputValueDefinition::type>(ref<TypeRef>) +
-            option(lit<"="> + assign<&ast::InputValueDefinition::defaultValue>(
-                                  ValueExpr)) +
-            many(append<&ast::InputValueDefinition::directives>(
-                ref<Directive>)))> {};
+      : rule<option(assign<&ast::InputValueDefinition::description>(
+                 DescriptionExpr)) +
+             assign<&ast::InputValueDefinition::name>(ref<NAME>) + lit<":"> +
+             assign<&ast::InputValueDefinition::type>(ref<TypeRef>) +
+             option(lit<"="> + assign<&ast::InputValueDefinition::defaultValue>(
+                                   ValueExpr)) +
+             many(append<&ast::InputValueDefinition::directives>(
+                 ref<Directive>))> {};
 
   struct FieldDefinition
-      : rule<create<ast::FieldDefinition>(
-            option(
-                assign<&ast::FieldDefinition::description>(DescriptionExpr)) +
-            assign<&ast::FieldDefinition::name>(ref<NAME>) +
-            option(lit<"("> +
-                   some(append<&ast::FieldDefinition::arguments>(
-                       ref<InputValueDefinition>)) +
-                   lit<")">) +
-            lit<":"> + assign<&ast::FieldDefinition::type>(ref<TypeRef>) +
-            many(append<&ast::FieldDefinition::directives>(ref<Directive>)))> {
+      : rule<option(
+                 assign<&ast::FieldDefinition::description>(DescriptionExpr)) +
+             assign<&ast::FieldDefinition::name>(ref<NAME>) +
+             option(lit<"("> +
+                    some(append<&ast::FieldDefinition::arguments>(
+                        ref<InputValueDefinition>)) +
+                    lit<")">) +
+             lit<":"> + assign<&ast::FieldDefinition::type>(ref<TypeRef>) +
+             many(append<&ast::FieldDefinition::directives>(ref<Directive>))> {
   };
 
   struct SelectionSet;
   struct Field
-      : rule<create<ast::Field>(
-            option(assign<&ast::Field::alias>(ref<NAME>) + lit<":">) +
-            assign<&ast::Field::name>(ref<NAME>) +
-            option(lit<"("> +
-                   some(append<&ast::Field::arguments>(ref<Argument>)) +
-                   lit<")">) +
-            many(append<&ast::Field::directives>(ref<Directive>)) +
-            option(assign<&ast::Field::selectionSet>(ref<SelectionSet>)))> {};
+      : rule<option(assign<&ast::Field::alias>(ref<NAME>) + lit<":">) +
+             assign<&ast::Field::name>(ref<NAME>) +
+             option(lit<"("> +
+                    some(append<&ast::Field::arguments>(ref<Argument>)) +
+                    lit<")">) +
+             many(append<&ast::Field::directives>(ref<Directive>)) +
+             option(assign<&ast::Field::selectionSet>(ref<SelectionSet>))> {};
   struct FragmentSpread
-      : rule<create<ast::FragmentSpread>(
-            lit<"..."> + assign<&ast::FragmentSpread::name>(ref<NAME>) +
-            many(append<&ast::FragmentSpread::directives>(ref<Directive>)))> {};
+      : rule<lit<"..."> + assign<&ast::FragmentSpread::name>(ref<NAME>) +
+             many(append<&ast::FragmentSpread::directives>(ref<Directive>))> {};
   struct InlineFragment
-      : rule<create<ast::InlineFragment>(
-            lit<"..."> +
-            option(kw<"on"> +
-                   assign<&ast::InlineFragment::typeCondition>(ref<NAME>)) +
-            many(append<&ast::InlineFragment::directives>(ref<Directive>)) +
-            assign<&ast::InlineFragment::selectionSet>(ref<SelectionSet>))> {};
+      : rule<lit<"..."> +
+             option(kw<"on"> +
+                    assign<&ast::InlineFragment::typeCondition>(ref<NAME>)) +
+             many(append<&ast::InlineFragment::directives>(ref<Directive>)) +
+             assign<&ast::InlineFragment::selectionSet>(ref<SelectionSet>)> {};
   struct Selection
       : rule<ref<Field> | ref<FragmentSpread> | ref<InlineFragment>> {};
   struct SelectionSet
-      : rule<create<ast::SelectionSet>(
-            lit<"{"> +
-            some(append<&ast::SelectionSet::selections>(ref<Selection>)) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             some(append<&ast::SelectionSet::selections>(ref<Selection>)) +
+             lit<"}">> {};
 
   struct VariableDefinition
-      : rule<create<ast::VariableDefinition>(
-            lit<"$"> + assign<&ast::VariableDefinition::name>(ref<NAME>) +
-            lit<":"> + assign<&ast::VariableDefinition::type>(ref<TypeRef>) +
-            option(lit<"="> +
-                   assign<&ast::VariableDefinition::defaultValue>(ValueExpr)) +
-            many(append<&ast::VariableDefinition::directives>(
-                ref<Directive>)))> {};
+      : rule<lit<"$"> + assign<&ast::VariableDefinition::name>(ref<NAME>) +
+             lit<":"> + assign<&ast::VariableDefinition::type>(ref<TypeRef>) +
+             option(lit<"="> +
+                    assign<&ast::VariableDefinition::defaultValue>(ValueExpr)) +
+             many(append<&ast::VariableDefinition::directives>(
+                 ref<Directive>))> {};
 
   struct OperationDefinition
-      : rule<create<ast::OperationDefinition>(
-            (assign<&ast::OperationDefinition::operation>(OperationTypeExpr) +
-             option(assign<&ast::OperationDefinition::name>(ref<NAME>)) +
-             option(lit<"("> +
-                    some(append<&ast::OperationDefinition::variableDefinitions>(
-                        ref<VariableDefinition>)) +
-                    lit<")">) +
-             many(append<&ast::OperationDefinition::directives>(
-                 ref<Directive>)) +
+      : rule<(assign<&ast::OperationDefinition::operation>(OperationTypeExpr) +
+              option(assign<&ast::OperationDefinition::name>(ref<NAME>)) +
+              option(
+                  lit<"("> +
+                  some(append<&ast::OperationDefinition::variableDefinitions>(
+                      ref<VariableDefinition>)) +
+                  lit<")">) +
+              many(append<&ast::OperationDefinition::directives>(
+                  ref<Directive>)) +
+              assign<&ast::OperationDefinition::selectionSet>(
+                  ref<SelectionSet>)) |
              assign<&ast::OperationDefinition::selectionSet>(
-                 ref<SelectionSet>)) |
-            assign<&ast::OperationDefinition::selectionSet>(
-                ref<SelectionSet>))> {};
+                 ref<SelectionSet>)> {};
 
   struct FragmentDefinition
-      : rule<create<ast::FragmentDefinition>(
+      : rule<
             kw<"fragment"> + assign<&ast::FragmentDefinition::name>(ref<NAME>) +
             kw<"on"> +
             assign<&ast::FragmentDefinition::typeCondition>(ref<NAME>) +
             many(append<&ast::FragmentDefinition::directives>(ref<Directive>)) +
-            assign<&ast::FragmentDefinition::selectionSet>(
-                ref<SelectionSet>))> {};
+            assign<&ast::FragmentDefinition::selectionSet>(ref<SelectionSet>)> {
+  };
 
   struct RootOperationTypeDefinition
-      : rule<create<ast::RootOperationTypeDefinition>(
-            assign<&ast::RootOperationTypeDefinition::operation>(
-                OperationTypeExpr) +
-            lit<":"> +
-            assign<&ast::RootOperationTypeDefinition::type>(ref<NAME>))> {};
+      : rule<assign<&ast::RootOperationTypeDefinition::operation>(
+                 OperationTypeExpr) +
+             lit<":"> +
+             assign<&ast::RootOperationTypeDefinition::type>(ref<NAME>)> {};
 
   struct SchemaDefinition
-      : rule<create<ast::SchemaDefinition>(
-            option(
-                assign<&ast::SchemaDefinition::description>(DescriptionExpr)) +
-            kw<"schema"> +
-            many(append<&ast::SchemaDefinition::directives>(ref<Directive>)) +
-            lit<"{"> +
-            some(append<&ast::SchemaDefinition::operationTypes>(
-                ref<RootOperationTypeDefinition>)) +
-            lit<"}">)> {};
+      : rule<option(
+                 assign<&ast::SchemaDefinition::description>(DescriptionExpr)) +
+             kw<"schema"> +
+             many(append<&ast::SchemaDefinition::directives>(ref<Directive>)) +
+             lit<"{"> +
+             some(append<&ast::SchemaDefinition::operationTypes>(
+                 ref<RootOperationTypeDefinition>)) +
+             lit<"}">> {};
 
   // The body of a type or an extension. A `{` after its name opens the body,
   // never a query.
@@ -383,11 +367,10 @@ struct Graphql : cursiv::GrammarSpec {
 
   // Incomplete extensions are retained for the empty-extension validator.
   struct SchemaExtension
-      : rule<create<ast::SchemaExtension>(
-            kw<"extend"> + kw<"schema"> +
-            many(append<&ast::SchemaExtension::directives>(ref<Directive>)) +
-            body<&ast::SchemaExtension::operationTypes,
-                 RootOperationTypeDefinition>)> {};
+      : rule<kw<"extend"> + kw<"schema"> +
+             many(append<&ast::SchemaExtension::directives>(ref<Directive>)) +
+             body<&ast::SchemaExtension::operationTypes,
+                  RootOperationTypeDefinition>> {};
 
   struct ScalarTypeDefinition
       : rule<create<ast::ScalarTypeDefinition>(
@@ -404,91 +387,58 @@ struct Graphql : cursiv::GrammarSpec {
             many(append<&ast::ScalarTypeExtension::directives>(
                 ref<Directive>)))> {};
 
+  template <class T>
+  static constexpr auto type_with_fields =
+      assign<&T::name>(ref<NAME>) +
+      option(kw<"implements"> +
+             some(append<&T::interfaces>(ref<NAME>), lit<"&">, leading)) +
+      many(append<&T::directives>(ref<Directive>)) +
+      body<&T::fields, FieldDefinition>;
+
   struct ObjectTypeDefinition
-      : rule<create<ast::ObjectTypeDefinition>(
-            option(assign<&ast::ObjectTypeDefinition::description>(
-                DescriptionExpr)) +
-            kw<"type"> + assign<&ast::ObjectTypeDefinition::name>(ref<NAME>) +
-            option(
-                kw<"implements"> + option(lit<"&">) +
-                append<&ast::ObjectTypeDefinition::interfaces>(ref<NAME>) +
-                many(lit<"&"> + append<&ast::ObjectTypeDefinition::interfaces>(
-                                    ref<NAME>))) +
-            many(append<&ast::ObjectTypeDefinition::directives>(
-                ref<Directive>)) +
-            body<&ast::ObjectTypeDefinition::fields, FieldDefinition>)> {};
+      : rule<option(assign<&ast::ObjectTypeDefinition::description>(
+                 DescriptionExpr)) +
+             kw<"type"> + type_with_fields<ast::ObjectTypeDefinition>> {};
 
   struct ObjectTypeExtension
-      : rule<create<ast::ObjectTypeExtension>(
-            kw<"extend"> + kw<"type"> +
-            assign<&ast::ObjectTypeExtension::name>(ref<NAME>) +
-            option(
-                kw<"implements"> + option(lit<"&">) +
-                append<&ast::ObjectTypeExtension::interfaces>(ref<NAME>) +
-                many(lit<"&"> + append<&ast::ObjectTypeExtension::interfaces>(
-                                    ref<NAME>))) +
-            many(
-                append<&ast::ObjectTypeExtension::directives>(ref<Directive>)) +
-            body<&ast::ObjectTypeExtension::fields, FieldDefinition>)> {};
+      : rule<kw<"extend"> + kw<"type"> +
+             type_with_fields<ast::ObjectTypeExtension>> {};
 
   struct InterfaceTypeDefinition
-      : rule<create<ast::InterfaceTypeDefinition>(
-            option(assign<&ast::InterfaceTypeDefinition::description>(
-                DescriptionExpr)) +
-            kw<"interface"> +
-            assign<&ast::InterfaceTypeDefinition::name>(ref<NAME>) +
-            option(
-                kw<"implements"> + option(lit<"&">) +
-                append<&ast::InterfaceTypeDefinition::interfaces>(ref<NAME>) +
-                many(lit<"&"> +
-                     append<&ast::InterfaceTypeDefinition::interfaces>(
-                         ref<NAME>))) +
-            many(append<&ast::InterfaceTypeDefinition::directives>(
-                ref<Directive>)) +
-            body<&ast::InterfaceTypeDefinition::fields, FieldDefinition>)> {};
+      : rule<option(assign<&ast::InterfaceTypeDefinition::description>(
+                 DescriptionExpr)) +
+             kw<"interface"> + type_with_fields<ast::InterfaceTypeDefinition>> {
+  };
 
   struct InterfaceTypeExtension
-      : rule<create<ast::InterfaceTypeExtension>(
-            kw<"extend"> + kw<"interface"> +
-            assign<&ast::InterfaceTypeExtension::name>(ref<NAME>) +
-            option(kw<"implements"> + option(lit<"&">) +
-                   append<&ast::InterfaceTypeExtension::interfaces>(ref<NAME>) +
-                   many(lit<"&"> +
-                        append<&ast::InterfaceTypeExtension::interfaces>(
-                            ref<NAME>))) +
-            many(append<&ast::InterfaceTypeExtension::directives>(
-                ref<Directive>)) +
-            body<&ast::InterfaceTypeExtension::fields, FieldDefinition>)> {};
+      : rule<kw<"extend"> + kw<"interface"> +
+             type_with_fields<ast::InterfaceTypeExtension>> {};
 
   struct UnionTypeDefinition
-      : rule<create<ast::UnionTypeDefinition>(
-            option(assign<&ast::UnionTypeDefinition::description>(
-                DescriptionExpr)) +
-            kw<"union"> + assign<&ast::UnionTypeDefinition::name>(ref<NAME>) +
-            many(
-                append<&ast::UnionTypeDefinition::directives>(ref<Directive>)) +
-            option(lit<"="> + option(lit<"|">) +
-                   append<&ast::UnionTypeDefinition::members>(ref<NAME>) +
-                   many(lit<"|"> + append<&ast::UnionTypeDefinition::members>(
-                                       ref<NAME>))))> {};
+      : rule<option(assign<&ast::UnionTypeDefinition::description>(
+                 DescriptionExpr)) +
+             kw<"union"> + assign<&ast::UnionTypeDefinition::name>(ref<NAME>) +
+             many(append<&ast::UnionTypeDefinition::directives>(
+                 ref<Directive>)) +
+             option(lit<"="> +
+                    some(append<&ast::UnionTypeDefinition::members>(ref<NAME>),
+                         lit<"|">, leading))> {};
 
   struct UnionTypeExtension
-      : rule<create<ast::UnionTypeExtension>(
-            kw<"extend"> + kw<"union"> +
-            assign<&ast::UnionTypeExtension::name>(ref<NAME>) +
-            many(append<&ast::UnionTypeExtension::directives>(ref<Directive>)) +
-            option(lit<"="> + option(lit<"|">) +
-                   append<&ast::UnionTypeExtension::members>(ref<NAME>) +
-                   many(lit<"|"> + append<&ast::UnionTypeExtension::members>(
-                                       ref<NAME>))))> {};
+      : rule<kw<"extend"> + kw<"union"> +
+             assign<&ast::UnionTypeExtension::name>(ref<NAME>) +
+             many(
+                 append<&ast::UnionTypeExtension::directives>(ref<Directive>)) +
+             option(lit<"="> +
+                    some(append<&ast::UnionTypeExtension::members>(ref<NAME>),
+                         lit<"|">, leading))> {};
 
   struct EnumValueDefinition
-      : rule<create<ast::EnumValueDefinition>(
-            option(assign<&ast::EnumValueDefinition::description>(
-                DescriptionExpr)) +
-            assign<&ast::EnumValueDefinition::name>(ref<NAME>) +
-            many(append<&ast::EnumValueDefinition::directives>(
-                ref<Directive>)))> {};
+      : rule<option(assign<&ast::EnumValueDefinition::description>(
+                 DescriptionExpr)) +
+             assign<&ast::EnumValueDefinition::name>(ref<NAME>) +
+             many(append<&ast::EnumValueDefinition::directives>(
+                 ref<Directive>))> {};
 
   struct EnumTypeDefinition
       : rule<create<ast::EnumTypeDefinition>(
@@ -526,21 +476,20 @@ struct Graphql : cursiv::GrammarSpec {
                  InputValueDefinition>)> {};
 
   struct DirectiveDefinition
-      : rule<create<ast::DirectiveDefinition>(
-            option(assign<&ast::DirectiveDefinition::description>(
-                DescriptionExpr)) +
-            kw<"directive"> + lit<"@"> +
-            assign<&ast::DirectiveDefinition::name>(ref<NAME>) +
-            option(lit<"("> +
-                   some(append<&ast::DirectiveDefinition::arguments>(
-                       ref<InputValueDefinition>)) +
-                   lit<")">) +
-            option(
-                flag<&ast::DirectiveDefinition::repeatable>(kw<"repeatable">)) +
-            kw<"on"> + option(lit<"|">) +
-            some(append<&ast::DirectiveDefinition::locations>(
-                     DirectiveLocationExpr),
-                 lit<"|">))> {};
+      : rule<option(assign<&ast::DirectiveDefinition::description>(
+                 DescriptionExpr)) +
+             kw<"directive"> + lit<"@"> +
+             assign<&ast::DirectiveDefinition::name>(ref<NAME>) +
+             option(lit<"("> +
+                    some(append<&ast::DirectiveDefinition::arguments>(
+                        ref<InputValueDefinition>)) +
+                    lit<")">) +
+             option(flag<&ast::DirectiveDefinition::repeatable>(
+                 kw<"repeatable">)) +
+             kw<"on"> +
+             some(append<&ast::DirectiveDefinition::locations>(
+                      DirectiveLocationExpr),
+                  lit<"|">, leading)> {};
 
   // A document is a nonempty sequence of definitions, grouped or
   // interleaved, flattened to one `definition+`.
@@ -556,8 +505,7 @@ struct Graphql : cursiv::GrammarSpec {
              ref<InputObjectTypeExtension>> {};
 
   struct Document
-      : rule<create<ast::Document>(
-            some(append<&ast::Document::definitions>(ref<Definition>)))> {};
+      : rule<some(append<&ast::Document::definitions>(ref<Definition>))> {};
 
   using entry = Document;
   using ignored = list<WS, COMMA, LineComment, Bom>;

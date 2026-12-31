@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/provn/ProvNGrammar.hpp` |
 | The AST | `src/core/provn/ast.hpp` |
+| How a prefix links to its declaration | `src/core/provn/references/` |
 | Validation checks | `src/core/provn/validation/` |
 | Services of your own | `src/core/provn/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/provn/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Rename | `src/lsp/provn/ProvNRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -49,6 +51,10 @@ document
   wasAssociatedWith(ex:a1, ex:ag1, -)
 endDocument
 ```
+
+The prefix of a qualified name, such as `ex:`, links to its `prefix`
+declaration in the bundle or the document; an unknown one is an error, except
+`prov` and `xsd`, which need no declaration. Identifiers are plain text.
 
 ## The command line
 

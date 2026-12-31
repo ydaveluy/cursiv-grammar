@@ -27,15 +27,13 @@ struct Pddl : cursiv::GrammarSpec {
 
   struct REQUIRE_KEY
       : terminal<
-            ikw<":strips"> | ikw<":typing"> | ikw<":negative-preconditions"> |
-            ikw<":disjunctive-preconditions"> | ikw<":equality"> |
-            ikw<":existential-preconditions"> |
-            ikw<":universal-preconditions"> | ikw<":quantified-preconditions"> |
-            ikw<":conditional-effects"> | ikw<":fluents"> |
-            ikw<":numeric-fluents"> | ikw<":action-costs"> |
-            ikw<":non-deterministic"> | ikw<":adl"> | ikw<":durative-actions"> |
-            ikw<":derived-predicates"> | ikw<":timed-initial-literals"> |
-            ikw<":preferences"> | ikw<":constraints">> {};
+            ikw<":strips", ":typing", ":negative-preconditions",
+                ":disjunctive-preconditions", ":equality",
+                ":existential-preconditions", ":universal-preconditions",
+                ":quantified-preconditions", ":conditional-effects", ":fluents",
+                ":numeric-fluents", ":action-costs", ":non-deterministic",
+                ":adl", ":durative-actions", ":derived-predicates",
+                ":timed-initial-literals", ":preferences", ":constraints">> {};
 
   static constexpr auto OPEN = lit<"(">;
   static constexpr auto CLOSE = lit<")">;
@@ -72,43 +70,39 @@ struct Pddl : cursiv::GrammarSpec {
 
   // Forward declarations: the mutually recursive core of the language.
   struct GoalDesc;
-  struct PreGoal;
-  struct FExp;
-  struct FExpDA;
-  struct MetricFExp;
-  struct TypedVarList;
-  struct Constraint;
   struct DaGoal;
   struct DaEffect;
   struct Effect;
+
+  struct NameDecl : rule<assign<&ast::Name::name>(ref<NAME>)> {};
+  struct VariableDecl : rule<assign<&ast::Name::name>(ref<VARIABLE>)> {};
 
   struct Term : rule<assign<&ast::Term::name>(ref<NAME> | ref<VARIABLE>)> {};
   // A primitive type name, a by-name predicate/function argument, or a
   // metric's function-application argument: a name only, never a variable.
   struct NameTerm : rule<assign<&ast::Term::name>(ref<NAME>)> {};
 
-  struct Type : rule<create<ast::Type> +
-                     ((OPEN + ikw<"either"> +
+  struct Type : rule<((OPEN + ikw<"either"> +
                        some(append<&ast::Type::names>(ref<NAME>)) + CLOSE) |
                       append<&ast::Type::names>(ref<NAME>))> {};
 
   struct TypedNameGroup
-      : rule<some(append<&ast::TypedGroup::names>(ref<NAME>)) + lit<"-"> +
+      : rule<some(append<&ast::TypedGroup::names>(ref<NameDecl>)) + lit<"-"> +
              assign<&ast::TypedGroup::type>(ref<Type>)> {};
   struct TypedVarGroup
-      : rule<some(append<&ast::TypedGroup::names>(ref<VARIABLE>)) + lit<"-"> +
-             assign<&ast::TypedGroup::type>(ref<Type>)> {};
+      : rule<some(append<&ast::TypedGroup::names>(ref<VariableDecl>)) +
+             lit<"-"> + assign<&ast::TypedGroup::type>(ref<Type>)> {};
 
   // A typed list of names: typed groups (if any) always come first, then
   // untyped names.
   struct TypedNameList
-      : rule<create<ast::TypedList> +
-             many(append<&ast::TypedList::groups>(ref<TypedNameGroup>)) +
-             many(append<&ast::TypedList::untyped>(ref<NAME>))> {};
+      : rule<many(append<&ast::TypedList::groups>(ref<TypedNameGroup>)) +
+             many(append<&ast::TypedList::untyped>(ref<NameDecl>))> {};
+  // Untyped variables alone, or typed groups and then untyped variables.
   struct TypedVarList
-      : rule<create<ast::TypedList> +
-             many(append<&ast::TypedList::groups>(ref<TypedVarGroup>)) +
-             many(append<&ast::TypedList::untyped>(ref<VARIABLE>))> {};
+      : rule<many(append<&ast::TypedList::untyped>(ref<VariableDecl>)) |
+             (some(append<&ast::TypedList::groups>(ref<TypedVarGroup>)) +
+              many(append<&ast::TypedList::untyped>(ref<VariableDecl>)))> {};
 
   // `at` is also a keyword -- a durative goal's/effect's `(at start|end
   // ...)`, a constraint's `(at end ...)`, a problem's timed literal -- so a
@@ -116,12 +110,14 @@ struct Pddl : cursiv::GrammarSpec {
   // one) needs the soft-keyword spelling: `ref<NAME> | ikw<"at">`.
   struct AtomicTermFormula
       : rule<OPEN +
-             assign<&ast::AtomicFormula::predicate>(ref<NAME> | ikw<"at">) +
+             assign<xref<&ast::AtomicFormula::predicate, ast::Predicate>>(
+                 ref<NAME> | ikw<"at">) +
              many(append<&ast::AtomicFormula::args>(ref<Term>)) + CLOSE> {};
   // Same soft-keyword spelling, for the by-name form.
   struct AtomicNameFormula
       : rule<OPEN +
-             assign<&ast::AtomicFormula::predicate>(ref<NAME> | ikw<"at">) +
+             assign<xref<&ast::AtomicFormula::predicate, ast::Predicate>>(
+                 ref<NAME> | ikw<"at">) +
              many(append<&ast::AtomicFormula::args>(ref<NameTerm>)) + CLOSE> {};
   struct AtomicFormulaSkeleton
       : rule<OPEN + assign<&ast::PredicateDecl::name>(ref<NAME>) +
@@ -139,14 +135,16 @@ struct Pddl : cursiv::GrammarSpec {
       : rule<some(append<&ast::FunctionGroup::functions>(
             ref<AtomicFunctionSkeleton>))> {};
 
-  struct FHead
-      : rule<(OPEN + assign<&ast::AtomicFormula::predicate>(ref<NAME>) +
-              many(append<&ast::AtomicFormula::args>(ref<Term>)) + CLOSE) |
-             assign<&ast::AtomicFormula::predicate>(ref<NAME>)> {};
-  struct MetricFHead
-      : rule<(OPEN + assign<&ast::AtomicFormula::predicate>(ref<NAME>) +
-              many(append<&ast::AtomicFormula::args>(ref<NameTerm>)) + CLOSE) |
-             assign<&ast::AtomicFormula::predicate>(ref<NAME>)> {};
+  // A head in parentheses is a function; a bare one may also be an object.
+  template <class Argument>
+  static constexpr auto FunctionHead =
+      (OPEN +
+       assign<xref<&ast::AtomicFormula::predicate, ast::FunctionDecl>>(
+           ref<NAME>) +
+       many(append<&ast::AtomicFormula::args>(ref<Argument>)) + CLOSE) |
+      assign<xref<&ast::AtomicFormula::predicate, ast::Value>>(ref<NAME>);
+  struct FHead : rule<FunctionHead<Term>> {};
+  struct MetricFHead : rule<FunctionHead<NameTerm>> {};
 
   // Parse the complete operand list; the validator checks operator arity.
   // Addition and multiplication may have more than two operands.

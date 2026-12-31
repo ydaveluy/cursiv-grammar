@@ -44,6 +44,7 @@ inline void run(const auto& language) {
       {"data_empty", "a,b,c\nx,,z\n", {{"a", "b", "c"}, {"x", "", "z"}}},
       {"blank_between", "a,b\n\nc,d\n", {{"a", "b"}, {""}, {"c", "d"}}},
       {"blank_tail", "a,b\n\n", {{"a", "b"}, {""}}},
+      {"blank_then_empty_fields", "\r\n,\r\n\r", {{""}, {"", ""}, {""}}},
       {"quoted_empty", "\"\",\"\"\n", {{"", ""}}},
       {"quoted_delimiter", "\"a,b\",c\n", {{"a,b", "c"}}},
       {"doubled_quotes", "\"a\"\"b\",c\n", {{"a\"b", "c"}}},

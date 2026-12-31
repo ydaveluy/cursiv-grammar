@@ -158,19 +158,19 @@ struct Spass : cursiv::GrammarSpec {
   struct FREE_TEXT : terminal<as<strip_braces>(through(lit<"{*">, lit<"*}">))> {
   };
 
-  struct LOG_STATE
-      : terminal<as<log_state_of>(kw<"satisfiable"> | kw<"unsatisfiable"> |
-                                  kw<"unknown">)> {};
-  struct ORIGIN_TYPE
-      : terminal<as<origin_of>(kw<"axioms"> | kw<"conjectures">)> {};
+  struct LOG_STATE : terminal<as<log_state_of>(
+                         kw<"satisfiable", "unsatisfiable", "unknown">)> {};
+  struct ORIGIN_TYPE : terminal<as<origin_of>(kw<"axioms", "conjectures">)> {};
 
   static constexpr auto word_boundary = w;
 
   struct Term;
 
+  // The variables of a quantifier: `x` or `sort(x)`.
+  struct VarEntry;
   struct TermList
       : rule<lit<"["> +
-             some(append<&ast::TermList::items>(ref<Term>), lit<",">) +
+             some(append<&ast::TermList::items>(ref<VarEntry>), lit<",">) +
              lit<"]">> {};
 
   static constexpr auto oneArgument =
@@ -184,19 +184,25 @@ struct Spass : cursiv::GrammarSpec {
 
   // Shared argument fragments express the reserved connectives' arities.
   static constexpr auto reservedTerm =
-      (assign<&ast::QuantTerm::quantifier>(kw<"forall"> | kw<"exists">) +
-       lit<"("> + assign<&ast::QuantTerm::vars>(ref<TermList>) + lit<","> +
+      (assign<&ast::QuantTerm::quantifier>(kw<"forall", "exists">) + lit<"("> +
+       assign<&ast::QuantTerm::vars>(ref<TermList>) + lit<","> +
        assign<&ast::QuantTerm::body>(ref<Term>) + lit<")">) |
-      (assign<&ast::AppTerm::symbol>(kw<"not">) + oneArgument) |
-      (assign<&ast::AppTerm::symbol>(kw<"equal"> | kw<"implies"> |
-                                     kw<"implied"> | kw<"equiv"> | kw<"nor"> |
-                                     kw<"nand"> | kw<"xor">) +
+      (assign<&ast::AppTerm::connective>(kw<"not">) + oneArgument) |
+      (assign<&ast::AppTerm::connective>(
+           kw<"equal", "implies", "implied", "equiv", "nor", "nand", "xor">) +
        twoArguments) |
-      (assign<&ast::AppTerm::symbol>(kw<"and"> | kw<"or">) + arguments) |
-      assign<&ast::AppTerm::symbol>(kw<"true"> | kw<"false">);
+      (assign<&ast::AppTerm::connective>(kw<"and", "or">) + arguments) |
+      assign<&ast::AppTerm::connective>(kw<"true", "false">);
   struct Term
       : rule<reservedTerm | (assign<&ast::AppTerm::symbol>(ref<Identifier>) +
                              option(arguments))> {};
+  struct VarEntry
+      : rule<reservedTerm |
+             (assign<&ast::AppTerm::symbol>(ref<Identifier>) + lit<"("> +
+              some(append<&ast::AppTerm::args>(ref<VarEntry>), lit<",">) +
+              lit<")">) |
+             assign<&ast::VarDecl::name>(ref<Identifier>)> {};
+
   // A term where a number may stand: digits alone are the number.
   struct NamedTerm
       : rule<reservedTerm |
@@ -205,26 +211,32 @@ struct Spass : cursiv::GrammarSpec {
   // A number is an identifier too.
   static constexpr auto labelExpr = ref<Identifier>;
 
+  template <class Spec>
   struct SymSpec
-      : rule<(lit<"("> + assign<&ast::SymSpec::name>(ref<Identifier>) +
-              lit<","> +
-              assign<&ast::SymSpec::arity>(as<std::int64_t(-1)>(lit<"-1">) |
-                                           ref<NUMBER>) +
-              lit<")">) |
-             assign<&ast::SymSpec::name>(ref<Identifier>)> {};
+      : rule<create<Spec> +
+             ((lit<"("> + assign<&ast::SymSpec::name>(ref<Identifier>) +
+               lit<","> +
+               assign<&ast::SymSpec::arity>(as<std::int64_t(-1)>(lit<"-1">) |
+                                            ref<NUMBER>) +
+               lit<")">) |
+              assign<&ast::SymSpec::name>(ref<Identifier>))> {};
+  struct SortName : rule<create<ast::SortSpec> +
+                         assign<&ast::SymSpec::name>(ref<Identifier>)> {};
 
   struct SymbolList
       : rule<kw<"list_of_symbols"> + lit<"."> +
              option(kw<"functions"> + lit<"["> +
-                    some(append<&ast::SymbolList::functions>(ref<SymSpec>),
+                    some(append<&ast::SymbolList::functions>(
+                             ref<SymSpec<ast::FunctionSpec>>),
                          lit<",">) +
                     lit<"]"> + lit<".">) +
              option(kw<"predicates"> + lit<"["> +
-                    some(append<&ast::SymbolList::predicates>(ref<SymSpec>),
+                    some(append<&ast::SymbolList::predicates>(
+                             ref<SymSpec<ast::PredicateSpec>>),
                          lit<",">) +
                     lit<"]"> + lit<".">) +
              option(kw<"sorts"> + lit<"["> +
-                    some(append<&ast::SymbolList::sorts>(ref<Identifier>),
+                    some(append<&ast::SymbolList::sorts>(ref<SortName>),
                          lit<",">) +
                     lit<"]"> + lit<".">) +
              kw<"end_of_list"> + lit<".">> {};
@@ -278,17 +290,17 @@ struct Spass : cursiv::GrammarSpec {
                          lit<",">) +
                     lit<")">)> {};
   struct Atom
-      : rule<(assign<&ast::AppTerm::symbol>(kw<"equal">) + lit<"("> +
+      : rule<(assign<&ast::AppTerm::connective>(kw<"equal">) + lit<"("> +
               append<&ast::AppTerm::args>(ref<FunctionTerm>) + lit<","> +
               append<&ast::AppTerm::args>(ref<FunctionTerm>) + lit<")">) |
-             assign<&ast::AppTerm::symbol>(kw<"true"> | kw<"false">) |
+             assign<&ast::AppTerm::connective>(kw<"true", "false">) |
              (assign<&ast::AppTerm::symbol>(ref<Identifier>) +
               option(lit<"("> +
                      some(append<&ast::AppTerm::args>(ref<FunctionTerm>),
                           lit<",">) +
                      lit<")">))> {};
   struct ConstraintLiteral
-      : rule<(assign<&ast::AppTerm::symbol>(kw<"not">) + lit<"("> +
+      : rule<(assign<&ast::AppTerm::connective>(kw<"not">) + lit<"("> +
               append<&ast::AppTerm::args>(ref<Atom>) + lit<")">) |
              ref<Atom>> {};
   struct PlainClause
@@ -339,11 +351,9 @@ struct Spass : cursiv::GrammarSpec {
              kw<"end_of_list"> + lit<".">> {};
 
   static constexpr auto userRuleApplWord =
-      kw<"GeR"> | kw<"SpL"> | kw<"SpR"> | kw<"EqF"> | kw<"Rew"> | kw<"Obv"> |
-      kw<"EmS"> | kw<"SoR"> | kw<"EqR"> | kw<"MPm"> | kw<"SPm"> | kw<"OPm"> |
-      kw<"SHy"> | kw<"OHy"> | kw<"URR"> | kw<"Fac"> | kw<"Spt"> | kw<"Inp"> |
-      kw<"Con"> | kw<"RRE"> | kw<"SSi"> | kw<"ClR"> | kw<"UnC"> | kw<"Ter"> |
-      kw<"App"> | kw<"Res"> | kw<"CRW"> | kw<"AED"> | kw<"MRR"> | kw<"Def">;
+      kw<"GeR", "SpL", "SpR", "EqF", "Rew", "Obv", "EmS", "SoR", "EqR", "MPm",
+         "SPm", "OPm", "SHy", "OHy", "URR", "Fac", "Spt", "Inp", "Con", "RRE",
+         "SSi", "ClR", "UnC", "Ter", "App", "Res", "CRW", "AED", "MRR", "Def">;
 
   // A result spelling a clause is the clause: the term that reads the same
   // text dies where the clause's literals open. A lookahead reads one token
@@ -364,8 +374,7 @@ struct Spass : cursiv::GrammarSpec {
   // The guard is kept: without it a quantifier or clause reads as a term.
   static constexpr auto resultExpr =
       ref<ResultQuant> |
-      (!(kw<"forall"> | kw<"exists"> | orCall | andCall) + ref<Term>) |
-      ref<Clause>;
+      (!(kw<"forall", "exists"> | orCall | andCall) + ref<Term>) | ref<Clause>;
   static constexpr auto ruleApplExpr = ref<Term> | userRuleApplWord;
   static constexpr auto parentExpr = referenceExpr;
   static constexpr auto keyExpr = ref<Term> | kw<"splitlevel">;
@@ -415,8 +424,8 @@ struct Spass : cursiv::GrammarSpec {
              kw<"end_of_list"> + lit<".">> {};
 
   static constexpr auto settingLabelWord =
-      kw<"KIV"> | kw<"LEM"> | kw<"OTTER"> | kw<"PROTEIN"> | kw<"SATURATE"> |
-      kw<"3TAP"> | kw<"SETHEO"> | kw<"SPASS">;
+      kw<"KIV", "LEM", "OTTER", "PROTEIN", "SATURATE", "3TAP", "SETHEO",
+         "SPASS">;
 
   struct NamedSettings
       : rule<kw<"list_of_settings"> + lit<"("> +

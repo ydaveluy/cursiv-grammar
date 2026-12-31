@@ -41,6 +41,8 @@ J value(const T& v) {
     return nullptr;
   else if constexpr (std::is_same_v<U, std::string_view>)
     return v;
+  else if constexpr (requires { v.refText; })
+    return v.refText;
   else if constexpr (std::is_enum_v<U>)
     return int(v);
   else if constexpr (std::is_pointer_v<U>)
@@ -62,6 +64,7 @@ J value(const T& v) {
 }
 inline J dump(const cursiv::AstNode* n) {
   if (!n) return nullptr;
+  if (auto* x = cursiv::ast_cast<pddl::ast::Name>(n)) return value(x->name);
   if (auto* x = cursiv::ast_cast<pddl::ast::Term>(n))
     return J::Object{{"_type", "Term"}, {"name", value(x->name)}};
   if (auto* x = cursiv::ast_cast<pddl::ast::Type>(n))
@@ -225,10 +228,12 @@ inline const ast::ActionDef* action(const ast::Document& doc) {
 }
 
 inline std::string_view atom(const ast::GoalFormula* node) {
-  return node && node->atom ? node->atom->predicate : std::string_view{};
+  return node && node->atom ? node->atom->predicate.refText
+                            : std::string_view{};
 }
 inline std::string_view atom(const ast::Effect* node) {
-  return node && node->head ? node->head->predicate : std::string_view{};
+  return node && node->head ? node->head->predicate.refText
+                            : std::string_view{};
 }
 
 inline void typed_checks(const NativeCase& c, const ast::Document& doc) {
@@ -387,7 +392,7 @@ inline void native_regressions() {
       CHECK(span.end <= source.size());
       if (const auto* x = cursiv::ast_cast<ast::Expr>(&n)) {
         CHECK(captured(x->number));
-        CHECK(captured(x->variable));
+        CHECK(captured(x->variable.refText));
         CHECK(captured(x->violatedName));
       }
       if (const auto* x = cursiv::ast_cast<ast::InitElement>(&n)) {

@@ -77,6 +77,11 @@ inline void run() {
         std::pair{"LOCAL_CS[\"L\",LOCAL_DATUM[\"D\",0],UNIT[\"m\",1],AXIS["
                   "\"X\",SIDEWAYS]]",
                   "wkt.axis"},
+        std::pair{
+            R"(GEOGCS["G",DATUM["D",SPHEROID["S",6378137,298.257223563]],)"
+            R"(PRIMEM["G",0],UNIT["degree",1]],)"
+            R"(VERT_CS["H",VERT_DATUM["V",2005],UNIT["m",1]])",
+            "wkt.compound"},
         std::pair{"LOCAL_CS[]", "wkt.arguments"},
         std::pair{"LOCAL_CS[\"L\",]", "wkt.arguments"},
         std::pair{"GEOGCS[\"G\",DATUM[\"D\",SPHEROID[\"S\",1,0],TOWGS84[1,2,3,"

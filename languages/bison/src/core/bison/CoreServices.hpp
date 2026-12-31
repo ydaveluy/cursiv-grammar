@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "bison/validation/BisonValidator.hpp"
+#include "bison/workspace/BisonWorkspaceManager.hpp"
 #include "cursiv/services/CoreServicesFor.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
 
@@ -13,7 +14,11 @@
 
 namespace bison {
 
-struct BisonSharedCoreServices : virtual cursiv::SharedCoreServices {};
+struct BisonSharedCoreServices : virtual cursiv::SharedCoreServices {
+  BisonSharedCoreServices() {
+    workspaceManager = std::make_unique<BisonWorkspaceManager>(*this);
+  }
+};
 
 struct BisonCoreServices : cursiv::CoreServicesFor<BisonSharedCoreServices> {
   std::unique_ptr<const BisonValidator> validator;

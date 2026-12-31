@@ -189,7 +189,7 @@ struct Edn : cursiv::GrammarSpec {
                          ~cr<R"( \r\n\t)">)+!~Stop)> {};
 
   struct NIL : terminal<as<edn_null>(kw<"nil">)> {};
-  struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL : terminal<as<bool>(kw<"true", "false">)> {};
 
   struct Symbol : rule<assign<&ast::Symbol::name>(ref<SYMBOL>)> {};
   struct Number
@@ -237,8 +237,7 @@ struct Edn : cursiv::GrammarSpec {
                   append<&ast::Map::entries>(ref<Entry>)) +
              lit<"}">> {};
 
-  struct Program : rule<create<ast::Program> +
-                        many(append<&ast::Program::values>(value))> {};
+  struct Program : rule<many(append<&ast::Program::values>(value))> {};
 
   struct WS : terminal<some(Space)> {};
   struct COMMENT : terminal<lit<";"> + many(cr<R"(^\r\n)">)> {};

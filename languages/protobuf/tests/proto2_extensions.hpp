@@ -284,7 +284,7 @@ inline void run(const auto& language) {
           : name == "field-repeated-extension" ? ast::FieldLabel::repeated_
                                                : ast::FieldLabel::required_;
       REQUIRE(field);
-      CHECK(extension->target == "M");
+      CHECK(extension->target.refText == "M");
       CHECK(field->parent == extension);
       CHECK(field->name == "extra");
       CHECK(field->number == "100");
@@ -299,7 +299,7 @@ inline void run(const auto& language) {
                      ? document->messages[1]->extends_[0]
                      : nullptr);
       REQUIRE(extension);
-      CHECK(extension->target == "M");
+      CHECK(extension->target.refText == "M");
       REQUIRE(extension->groups.size() == 1);
       CHECK(extension->groups[0]->parent == extension);
       CHECK(extension->groups[0]->name == "Extra");
@@ -353,9 +353,9 @@ inline void run(const auto& language) {
       CHECK(document->messages[1]->name == "extensions");
       REQUIRE(document->messages[2]->fields.size() == 3);
       CHECK(document->messages[2]->fields[0]->name == "group");
-      CHECK(document->messages[2]->fields[1]->type == "extensions");
+      CHECK(document->messages[2]->fields[1]->type.refText == "extensions");
       CHECK(document->messages[2]->fields[1]->name == "extensions");
-      CHECK(document->messages[2]->fields[2]->type == ".group");
+      CHECK(document->messages[2]->fields[2]->type.refText == ".group");
     }
   }
 }

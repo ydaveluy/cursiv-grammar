@@ -64,11 +64,6 @@ void AmazonStatesLanguageValidator::checkProgram(
       accept.error(*state, "Duplicate state name.", "asl.state-name")
           .property<&ast::State::name>();
   }
-  if (program.start_at.size() == 1 && !names.contains(program.start_at[0]))
-    accept
-        .error(program, "StartAt must name a state in this machine.",
-               "asl.start-at")
-        .property<&ast::Program::start_at>();
   for (auto language : program.query_languages)
     if (language != "JSONPath" && language != "JSONata")
       accept.error(program, "QueryLanguage must be JSONPath or JSONata.",

@@ -108,7 +108,7 @@ void the_examples_parse() {
   const auto* const* const varPtr = std::get_if<pf::ast::Var*>(&file.lines[0]);
   REQUIRE(varPtr != nullptr);
   REQUIRE(*varPtr != nullptr);
-  CHECK((*varPtr)->name == "ext_if");
+  CHECK((*varPtr)->name == "$ext_if");
   CHECK((*varPtr)->value == "kue0");
 
   const auto* const* const rulePtr =
@@ -133,7 +133,8 @@ void the_examples_parse() {
   REQUIRE(blockRule.log());
   REQUIRE(blockRule.onIf != nullptr);
   REQUIRE(blockRule.onIf->ifaces.size() == 1);
-  CHECK(blockRule.onIf->ifaces[0]->name == "$ext_if");
+  REQUIRE(blockRule.onIf->ifaces[0]->macro != nullptr);
+  CHECK(blockRule.onIf->ifaces[0]->macro->macro.refText == "$ext_if");
 }
 
 }  // namespace

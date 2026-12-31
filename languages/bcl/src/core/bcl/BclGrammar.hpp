@@ -21,8 +21,7 @@ struct Bcl : cursiv::GrammarSpec {
   struct Apply : rule<lit<"1"> + assign<&ast::Apply::left>(term) +
                       assign<&ast::Apply::right>(term)> {};
 
-  struct Document : rule<create<ast::Document> +
-                         many(append<&ast::Document::terms>(term))> {};
+  struct Document : rule<many(append<&ast::Document::terms>(term))> {};
 
   using entry = Document;
   using ignored = WS;

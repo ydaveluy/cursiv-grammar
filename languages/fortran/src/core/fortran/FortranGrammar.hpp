@@ -94,8 +94,8 @@ struct Fortran : cursiv::GrammarSpec {
   template <cursiv::str Word>
   struct Keyword : terminal<as<continuedText>(
                        detail::keywordBody<Word, TOKEN_CONTINUATION>())> {};
-  template <cursiv::str Word>
-  static constexpr auto ikw = ref<Keyword<Word>>;
+  template <cursiv::str Word, cursiv::str... More>
+  static constexpr auto ikw = (ref<Keyword<Word>> | ... | ref<Keyword<More>>);
 
   template <cursiv::str Text>
   struct Symbol : terminal<as<continuedText>(
@@ -104,7 +104,7 @@ struct Fortran : cursiv::GrammarSpec {
   static constexpr auto symbol = ref<Symbol<Text>>;
 
   static constexpr auto NameBody =
-      cr<"a-zA-Z"> + many(option(TOKEN_CONTINUATION) + cr<"a-zA-Z0-9_">);
+      cr<"a-zA-Z"> + many(option(TOKEN_CONTINUATION) + w);
   static constexpr auto Digits = d + many(option(TOKEN_CONTINUATION) + d);
   struct NAME : terminal<as<continuedText>(NameBody)> {};
   // The name that opens a statement: `x = 1`, `x(i) = 1`, `x%y = 1`, `p => x`
@@ -118,9 +118,8 @@ struct Fortran : cursiv::GrammarSpec {
                                 option(cr<"+-">) + option(TOKEN_CONTINUATION) +
                                 Digits;
   static constexpr auto DotOperatorWord =
-      ikw<"and."> | ikw<"or."> | ikw<"not."> | ikw<"eqv."> | ikw<"neqv."> |
-      ikw<"xor."> | ikw<"eor."> | ikw<"lt."> | ikw<"le."> | ikw<"gt."> |
-      ikw<"ge."> | ikw<"ne."> | ikw<"eq."> | ikw<"true."> | ikw<"false.">;
+      ikw<"and.", "or.", "not.", "eqv.", "neqv.", "xor.", "eor.", "lt.", "le.",
+          "gt.", "ge.", "ne.", "eq.", "true.", "false.">;
 
   struct ICON : terminal<as<continuedText>(Digits)> {};
   // A letter after `1.` is an exponent's or a dot operator's (`1.eq.x`).
@@ -176,16 +175,16 @@ struct Fortran : cursiv::GrammarSpec {
                                   (ikw<"double"> + ikw<"precision">))> {};
 
   static constexpr auto OpRel = symbol<"=="> | symbol<"/="> | symbol<"<="> |
-                                symbol<">="> | ikw<".eq."> | ikw<".ne."> |
-                                ikw<".le."> | ikw<".ge."> | lit<"<"> |
-                                lit<">"> | ikw<".lt."> | ikw<".gt.">;
+                                symbol<">="> |
+                                ikw<".eq.", ".ne.", ".le.", ".ge."> | lit<"<"> |
+                                lit<">"> | ikw<".lt.", ".gt.">;
   static constexpr auto OpPower = symbol<"**">;
   static constexpr auto OpMulDiv = lit<"*"> | lit<"/">;
   static constexpr auto OpAddSub = lit<"+"> | lit<"-">;
   static constexpr auto OpConcat = symbol<"//">;
   static constexpr auto OpAnd = ikw<".and.">;
   static constexpr auto OpOr = ikw<".or.">;
-  static constexpr auto OpEqv = ikw<".eqv."> | ikw<".neqv.">;
+  static constexpr auto OpEqv = ikw<".eqv.", ".neqv.">;
   static constexpr auto OpDefined = ref<DOP>;
   static constexpr auto OpNot = ikw<".not.">;
 
@@ -205,16 +204,14 @@ struct Fortran : cursiv::GrammarSpec {
                     lit<")">)> {};
 
   static constexpr auto Selectors =
-      option(
-          lit<"("> +
-          option(some(append<&ast::NameRef::args>(ref<Argument>), lit<",">)) +
-          lit<")">) +
+      option(lit<"("> +
+             many(append<&ast::NameRef::args>(ref<Argument>), lit<",">) +
+             lit<")">) +
       many(append<&ast::NameRef::fields>(ref<FieldAccess>));
   struct NameRef : rule<assign<&ast::NameRef::name>(ref<NAME>) + Selectors> {};
 
   struct LogicalLit
-      : rule<create<ast::LogicalLit> +
-             (flag<&ast::LogicalLit::value>(ikw<".true.">) |
+      : rule<(flag<&ast::LogicalLit::value>(ikw<".true.">) |
               ikw<".false.">)+option(lit<"_"> +
                                      assign<&ast::LogicalLit::kind>(
                                          ref<ICON> | ref<NAME>))> {};
@@ -236,9 +233,8 @@ struct Fortran : cursiv::GrammarSpec {
 
   static constexpr auto ArrayItems =
       option(assign<&ast::ArrayCtor::type>(ref<TypeSpec>) + symbol<"::">) +
-      option(
-          some(append<&ast::ArrayCtor::items>(ref<ImpliedDo> | ref<Expression>),
-               lit<",">));
+      many(append<&ast::ArrayCtor::items>(ref<ImpliedDo> | ref<Expression>),
+           lit<",">);
   struct ArrayCtor : rule<(symbol<"(/"> + ArrayItems + symbol<"/)">) |
                           (lit<"["> + ArrayItems + lit<"]">)> {};
 
@@ -280,31 +276,28 @@ struct Fortran : cursiv::GrammarSpec {
   // binds looser than relational and `//` but tighter than `.AND.` -- three
   // separate steps, not one shared prefix (ISO/IEC 1539:1991 7.2).
   struct DefinedUnary
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(OpDefined) +
-                 assign<&ast::UnaryExpr::operand>(ref<DefinedUnary>))  //
+      : rule<(assign<&ast::UnaryExpr::op>(OpDefined) +
+              assign<&ast::UnaryExpr::operand>(ref<DefinedUnary>))  //
              | ref<Primary>> {};
 
   struct Power;
   struct PowerOperand
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(OpAddSub) +
-                 assign<&ast::UnaryExpr::operand>(ref<PowerOperand>)) |
+      : rule<(assign<&ast::UnaryExpr::op>(OpAddSub) +
+              assign<&ast::UnaryExpr::operand>(ref<PowerOperand>)) |
              ref<Power>> {};
   struct Power
       : rule<ref<DefinedUnary> +
-             option(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+             option(nest<&ast::BinaryExpr::left>(
                  assign<&ast::BinaryExpr::op>(OpPower) +
                  assign<&ast::BinaryExpr::right>(ref<PowerOperand>)))> {};
   struct PowerMulDiv
       : rule<ref<Power> +
-             many(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+             many(nest<&ast::BinaryExpr::left>(
                  assign<&ast::BinaryExpr::op>(OpMulDiv) +
                  assign<&ast::BinaryExpr::right>(ref<PowerOperand>)))> {};
 
-  struct Signed : rule<create<ast::UnaryExpr>(
-                           assign<&ast::UnaryExpr::op>(OpAddSub) +
-                           assign<&ast::UnaryExpr::operand>(ref<Signed>))  //
+  struct Signed : rule<(assign<&ast::UnaryExpr::op>(OpAddSub) +
+                        assign<&ast::UnaryExpr::operand>(ref<Signed>))  //
                        | ref<PowerMulDiv>> {};
 
   // Binary `+ -`, then `//`, then the relational operators over signed terms.
@@ -312,11 +305,9 @@ struct Fortran : cursiv::GrammarSpec {
       : infix<Signed, ast::BinaryExpr,
               levels(left(OpAddSub), left(OpConcat), nonassoc(OpRel))> {};
 
-  struct NotLevel
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(OpNot) +
-                 assign<&ast::UnaryExpr::operand>(ref<NotLevel>))  //
-             | ref<Relational>> {};
+  struct NotLevel : rule<(assign<&ast::UnaryExpr::op>(OpNot) +
+                          assign<&ast::UnaryExpr::operand>(ref<NotLevel>))  //
+                         | ref<Relational>> {};
 
   struct Expression : infix<NotLevel, ast::BinaryExpr,
                             levels(left(OpAnd),  //
@@ -326,14 +317,13 @@ struct Fortran : cursiv::GrammarSpec {
 
   // -- shared shapes ----
 
-  static constexpr auto TypeKeyword = ref<DOUBLEPRECISION> | ikw<"integer"> |
-                                      ikw<"real"> | ikw<"complex"> |
-                                      ikw<"logical"> | ikw<"character">;
+  static constexpr auto TypeKeyword =
+      ref<DOUBLEPRECISION> |
+      ikw<"integer", "real", "complex", "logical", "character">;
 
   struct TypeParameter
-      : rule<option(
-                 assign<&ast::TypeParameter::name>(ikw<"kind"> | ikw<"len">) +
-                 lit<"=">) +
+      : rule<option(assign<&ast::TypeParameter::name>(ikw<"kind", "len">) +
+                    lit<"=">) +
              assign<&ast::TypeParameter::value>(ref<Expression>)> {};
 
   struct TypeSpec
@@ -346,8 +336,7 @@ struct Fortran : cursiv::GrammarSpec {
                   append<&ast::TypeSpec::parameters>(create<ast::TypeParameter>(
                       assign<&ast::TypeParameter::name>(lit<"*">) +
                       assign<&ast::TypeParameter::value>(ref<Expression>))))) |
-             (assign<&ast::TypeSpec::keyword>(ikw<"type"> | ikw<"class">) +
-              lit<"("> +
+             (assign<&ast::TypeSpec::keyword>(ikw<"type", "class">) + lit<"("> +
               assign<&ast::TypeSpec::typeName>(ref<NAME> | lit<"*">) +
               lit<")">)> {};
 
@@ -376,28 +365,25 @@ struct Fortran : cursiv::GrammarSpec {
   };
 
   static constexpr auto AttrKeyword =
-      ikw<"allocatable"> | ikw<"pointer"> | ikw<"target"> | ikw<"optional"> |
-      ikw<"external"> | ikw<"intrinsic"> | ikw<"save"> | ikw<"parameter"> |
-      ikw<"private"> | ikw<"public">;
+      ikw<"allocatable", "pointer", "target", "optional", "external",
+          "intrinsic", "save", "parameter", "private", "public">;
 
   struct AttrDecl
       : rule<(assign<&ast::AttrDecl::keyword>(ikw<"intent">) + lit<"("> +
-              assign<&ast::AttrDecl::qualifier>(ikw<"inout"> | ikw<"in"> |
-                                                ikw<"out">) +
+              assign<&ast::AttrDecl::qualifier>(ikw<"inout", "in", "out">) +
               lit<")"> + option(symbol<"::">) +
               some(append<&ast::AttrDecl::items>(ref<NAME>), lit<",">))  //
              | (assign<&ast::AttrDecl::keyword>(ikw<"save">) +
                 option(option(symbol<"::">) +
                        some(append<&ast::AttrDecl::items>(ref<NAME>),
                             lit<",">)))  //
-             |
-             (assign<&ast::AttrDecl::keyword>(ikw<"private"> | ikw<"public">) +
-              option(option(symbol<"::">) +
-                     some(append<&ast::AttrDecl::items>(ref<NAME>),
-                          lit<",">)))  //
+             | (assign<&ast::AttrDecl::keyword>(ikw<"private", "public">) +
+                option(option(symbol<"::">) +
+                       some(append<&ast::AttrDecl::items>(ref<NAME>),
+                            lit<",">)))  //
              | (assign<&ast::AttrDecl::keyword>(
-                    ikw<"allocatable"> | ikw<"pointer"> | ikw<"target"> |
-                    ikw<"optional"> | ikw<"external"> | ikw<"intrinsic">) +
+                    ikw<"allocatable", "pointer", "target", "optional",
+                        "external", "intrinsic">) +
                 option(symbol<"::">) +
                 some(append<&ast::AttrDecl::items>(ref<NAME>), lit<",">))> {};
 
@@ -408,9 +394,7 @@ struct Fortran : cursiv::GrammarSpec {
       assign<&ast::TypeDecl::dimAttr>(ref<ArraySpec>);
   static constexpr auto TypeDeclIntent =
       lit<","> + ikw<"intent"> + lit<"("> +
-      assign<&ast::TypeDecl::intentAttr>(ikw<"inout"> | ikw<"in"> |
-                                         ikw<"out">) +
-      lit<")">;
+      assign<&ast::TypeDecl::intentAttr>(ikw<"inout", "in", "out">) + lit<")">;
 
   struct TypeDecl
       : rule<assign<&ast::TypeDecl::type>(ref<TypeSpec>) + many(TypeDeclAttr) +
@@ -461,36 +445,33 @@ struct Fortran : cursiv::GrammarSpec {
              | ref<NameRef>> {};
 
   struct DataSignedValue
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
-                 assign<&ast::UnaryExpr::operand>(ref<DataConstant>))  //
+      : rule<(assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
+              assign<&ast::UnaryExpr::operand>(ref<DataConstant>))  //
              | ref<DataConstant>> {};
 
   // R530: retain a repeat factor as syntax, rather than expanding it or
   // treating the star as an arithmetic operator. Symbol/type constraints
   // on named constants need a symbol table.
   struct DataValue
-      : rule<create<ast::DataRepeat>(
-                 (assign<&ast::DataRepeat::count>(create<ast::IntLit>(
-                      assign<&ast::IntLit::text>(ref<ICON>) +
-                      option(lit<"_"> + assign<&ast::IntLit::kind>(
-                                            ref<ICON> | ref<NAME>)))) |
-                  assign<&ast::DataRepeat::count>(ref<NameRef>)) +
-                 lit<"*"> +
-                 assign<&ast::DataRepeat::value>(ref<DataSignedValue>)) |
+      : rule<((assign<&ast::DataRepeat::count>(create<ast::IntLit>(
+                   assign<&ast::IntLit::text>(ref<ICON>) +
+                   option(lit<"_"> +
+                          assign<&ast::IntLit::kind>(ref<ICON> | ref<NAME>)))) |
+               assign<&ast::DataRepeat::count>(ref<NameRef>)) +
+              lit<"*"> +
+              assign<&ast::DataRepeat::value>(ref<DataSignedValue>)) |
              ref<DataSignedValue>> {};
 
   struct DataImpliedDo;
   static constexpr auto DataObject = ref<NameRef> | ref<DataImpliedDo>;
   struct DataImpliedDo
-      : rule<create<ast::ImpliedDo>(
-            lit<"("> +
-            some(append<&ast::ImpliedDo::items>(DataObject), lit<",">) +
-            lit<","> + assign<&ast::ImpliedDo::var>(ref<NAME>) + lit<"="> +
-            assign<&ast::ImpliedDo::start>(ref<Expression>) + lit<","> +
-            assign<&ast::ImpliedDo::stop>(ref<Expression>) +
-            option(lit<","> + assign<&ast::ImpliedDo::step>(ref<Expression>)) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             some(append<&ast::ImpliedDo::items>(DataObject), lit<",">) +
+             lit<","> + assign<&ast::ImpliedDo::var>(ref<NAME>) + lit<"="> +
+             assign<&ast::ImpliedDo::start>(ref<Expression>) + lit<","> +
+             assign<&ast::ImpliedDo::stop>(ref<Expression>) +
+             option(lit<","> + assign<&ast::ImpliedDo::step>(ref<Expression>)) +
+             lit<")">> {};
 
   struct DataSet
       : rule<some(append<&ast::DataSet::objects>(DataObject), lit<",">) +
@@ -527,7 +508,7 @@ struct Fortran : cursiv::GrammarSpec {
              ((flag<&ast::ImplicitDecl::none>(ikw<"none">) +
                option(lit<"("> +
                       some(append<&ast::ImplicitDecl::noneOptions>(
-                               ikw<"type"> | ikw<"external">),
+                               ikw<"type", "external">),
                            lit<",">) +
                       lit<")">))  //
               |
@@ -547,14 +528,13 @@ struct Fortran : cursiv::GrammarSpec {
   struct UseDecl
       : rule<ikw<"use"> +
              option(lit<","> + assign<&ast::UseDecl::nature>(
-                                   ikw<"intrinsic"> | ikw<"non_intrinsic">)) +
+                                   ikw<"intrinsic", "non_intrinsic">)) +
              option(symbol<"::">) +
              assign<&ast::UseDecl::moduleName>(ref<NAME>) +
              option(
                  lit<","> +
                  ((flag<&ast::UseDecl::onlyMode>(ikw<"only">) + lit<":"> +
-                   option(some(append<&ast::UseDecl::items>(ref<Rename>),
-                               lit<",">))) |
+                   many(append<&ast::UseDecl::items>(ref<Rename>), lit<",">)) |
                   some(append<&ast::UseDecl::items>(ref<Rename>), lit<",">)))> {
   };
 
@@ -566,10 +546,9 @@ struct Fortran : cursiv::GrammarSpec {
                                   lit<":">;
 
   struct FmtSpec
-      : rule<create<ast::FormatToken>(
-            many(append<&ast::FormatToken::parts>(FmtAtom | lit<",">) |
-                 (lit<"("> + append<&ast::FormatToken::parts>(ref<FmtSpec>) +
-                  lit<")">)))> {};
+      : rule<many(append<&ast::FormatToken::parts>(FmtAtom | lit<",">) |
+                  (lit<"("> + append<&ast::FormatToken::parts>(ref<FmtSpec>) +
+                   lit<")">))> {};
 
   struct FormatDecl
       : rule<assign<&ast::FormatDecl::label>(ref<ICON>) + ikw<"format"> +
@@ -577,12 +556,12 @@ struct Fortran : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct EntryDecl
-      : rule<
-            ikw<"entry"> + assign<&ast::EntryDecl::name>(ref<NAME>) + lit<"("> +
-            option(some(append<&ast::EntryDecl::params>(ref<NAME>), lit<",">)) +
-            lit<")"> +
-            option(ikw<"result"> + lit<"("> +
-                   assign<&ast::EntryDecl::result>(ref<NAME>) + lit<")">)> {};
+      : rule<ikw<"entry"> + assign<&ast::EntryDecl::name>(ref<NAME>) +
+             lit<"("> +
+             many(append<&ast::EntryDecl::params>(ref<NAME>), lit<",">) +
+             lit<")"> +
+             option(ikw<"result"> + lit<"("> +
+                    assign<&ast::EntryDecl::result>(ref<NAME>) + lit<")">)> {};
 
   struct ModuleProcRef
       : rule<ikw<"module"> + ikw<"procedure"> +
@@ -620,11 +599,11 @@ struct Fortran : cursiv::GrammarSpec {
   struct DerivedTypeDecl
       : rule<ikw<"type"> +
              option(lit<","> + assign<&ast::DerivedTypeDecl::access>(
-                                   ikw<"private"> | ikw<"public">)) +
+                                   ikw<"private", "public">)) +
              option(symbol<"::">) +
              assign<&ast::DerivedTypeDecl::name>(ref<NAME>) + end_statement +
-             many((append<&ast::DerivedTypeDecl::attributes>(ikw<"sequence"> |
-                                                             ikw<"private">) +
+             many((append<&ast::DerivedTypeDecl::attributes>(
+                       ikw<"sequence", "private">) +
                    end_statement) |
                   (append<&ast::DerivedTypeDecl::components>(ref<Component>) +
                    end_statement)) +
@@ -634,8 +613,7 @@ struct Fortran : cursiv::GrammarSpec {
   // -- executable statements ----
 
   struct Target
-      : rule<create<ast::NameRef>(
-            assign<&ast::NameRef::name>(ref<LEADING_NAME>) + Selectors)> {};
+      : rule<assign<&ast::NameRef::name>(ref<LEADING_NAME>) + Selectors> {};
 
   struct AssignStmt
       : rule<assign<&ast::AssignStmt::target>(ref<Target>) + lit<"="> +
@@ -709,25 +687,23 @@ struct Fortran : cursiv::GrammarSpec {
 
   struct CallStmt
       : rule<ikw<"call"> + assign<&ast::CallStmt::name>(ref<NAME>) +
-             option(lit<"("> +
-                    option(some(append<&ast::CallStmt::args>(ref<Argument>),
-                                lit<",">)) +
-                    lit<")">)> {};
+             option(
+                 lit<"("> +
+                 many(append<&ast::CallStmt::args>(ref<Argument>), lit<",">) +
+                 lit<")">)> {};
 
   struct EndFileKw : rule<ikw<"end"> + ikw<"file">> {};
   static constexpr auto IoStmtKeyword =
-      ikw<"read"> | ikw<"write"> | ikw<"print"> | ikw<"open"> | ikw<"close"> |
-      ikw<"inquire"> | ikw<"backspace"> | ikw<"rewind"> | ref<EndFileKw> |
-      ikw<"endfile">;
+      ikw<"read", "write", "print", "open", "close", "inquire", "backspace",
+          "rewind"> |
+      ref<EndFileKw> | ikw<"endfile">;
 
   static constexpr auto IoKeyword =
-      ikw<"unit"> | ikw<"fmt"> | ikw<"rec"> | ikw<"err"> | ikw<"iostat"> |
-      ikw<"nml"> | ikw<"advance"> | ikw<"size"> | ikw<"eor"> | ikw<"file"> |
-      ikw<"status"> | ikw<"access"> | ikw<"form"> | ikw<"recl"> | ikw<"blank"> |
-      ikw<"position"> | ikw<"action"> | ikw<"delim"> | ikw<"pad"> |
-      ikw<"exist"> | ikw<"opened"> | ikw<"number"> | ikw<"named"> |
-      ikw<"name"> | ikw<"sequential"> | ikw<"direct"> | ikw<"formatted"> |
-      ikw<"unformatted"> | ikw<"nextrec"> | ikw<"readwrite"> | ikw<"iolength">;
+      ikw<"unit", "fmt", "rec", "err", "iostat", "nml", "advance", "size",
+          "eor", "file", "status", "access", "form", "recl", "blank",
+          "position", "action", "delim", "pad", "exist", "opened", "number",
+          "named", "name", "sequential", "direct", "formatted", "unformatted",
+          "nextrec", "readwrite", "iolength">;
 
   struct IoSpec : rule<(assign<&ast::IoSpec::keyword>(IoKeyword) + lit<"="> +
                         assign<&ast::IoSpec::value>(ref<Expression>))  //
@@ -739,9 +715,8 @@ struct Fortran : cursiv::GrammarSpec {
                some(append<&ast::IoStmt::specs>(ref<IoSpec>), lit<",">) +
                lit<")">)  //
               | append<&ast::IoStmt::specs>(ref<IoSpec>)) +
-             option(option(lit<",">) +
-                    some(append<&ast::IoStmt::items>(ref<Expression>),
-                         lit<",">))> {};
+             many(append<&ast::IoStmt::items>(ref<Expression>), lit<",">,
+                  leading)> {};
 
   // An action belongs to a logical IF's statement, so it has no EOS of its
   // own. Declarations and compound constructs are not logical-IF actions.
@@ -871,9 +846,8 @@ struct Fortran : cursiv::GrammarSpec {
       ikw<"end">;
 
   static constexpr auto FunctionQualifier =
-      append<&ast::FunctionUnit::qualifiers>(ikw<"pure"> | ikw<"impure"> |
-                                             ikw<"elemental"> | ikw<"module"> |
-                                             ikw<"recursive">);
+      append<&ast::FunctionUnit::qualifiers>(
+          ikw<"pure", "impure", "elemental", "module", "recursive">);
   static constexpr auto FunctionPrefix =
       many(FunctionQualifier) +
       option(assign<&ast::FunctionUnit::returnType>(ref<TypeSpec>) +
@@ -883,8 +857,7 @@ struct Fortran : cursiv::GrammarSpec {
   struct FunctionUnit
       : rule<FunctionPrefix + assign<&ast::FunctionUnit::name>(ref<NAME>) +
              lit<"("> +
-             option(some(append<&ast::FunctionUnit::params>(ref<NAME>),
-                         lit<",">)) +
+             many(append<&ast::FunctionUnit::params>(ref<NAME>), lit<",">) +
              lit<")"> +
              option(ikw<"result"> + lit<"("> +
                     assign<&ast::FunctionUnit::resultName>(ref<NAME>) +
@@ -899,13 +872,12 @@ struct Fortran : cursiv::GrammarSpec {
 
   struct SubroutineUnit
       : rule<many(append<&ast::SubroutineUnit::qualifiers>(
-                 ikw<"pure"> | ikw<"impure"> | ikw<"elemental"> |
-                 ikw<"module"> | ikw<"recursive">)) +
+                 ikw<"pure", "impure", "elemental", "module", "recursive">)) +
              ikw<"subroutine"> + assign<&ast::SubroutineUnit::name>(ref<NAME>) +
              option(lit<"("> +
-                    option(some(append<&ast::SubroutineUnit::params>(ref<NAME> |
-                                                                     lit<"*">),
-                                lit<",">)) +
+                    many(append<&ast::SubroutineUnit::params>(ref<NAME> |
+                                                              lit<"*">),
+                         lit<",">) +
                     lit<")">) +
              end_statement +
              many(append<&ast::SubroutineUnit::body>(LabelledStatement)) +
@@ -922,7 +894,7 @@ struct Fortran : cursiv::GrammarSpec {
              many(append<&ast::BlockDataUnit::body>(LabelledStatement)) +
              unit_end<(ikw<"end"> +
                        (ikw<"blockdata"> | (ikw<"block"> + ikw<"data">))) |
-                      ikw<"endblockdata"> | ikw<"endblock">> +
+                      ikw<"endblockdata", "endblock">> +
              end_statement> {};
 
   struct ModuleUnit
@@ -952,9 +924,8 @@ struct Fortran : cursiv::GrammarSpec {
                             | ref<ModuleUnit>      //
                             | ref<MainProgramUnit>> {};
 
-  struct Model
-      : rule<create<ast::Model> + noncontinued_gap + many(physical_end) +
-             some(append<&ast::Model::units>(ref<ProgramUnit>))> {};
+  struct Model : rule<noncontinued_gap + many(physical_end) +
+                      some(append<&ast::Model::units>(ref<ProgramUnit>))> {};
 
   using entry = Model;
   using ignored = WS;

@@ -12,6 +12,7 @@
 #include "cursiv/syntax-tree/AstReflection.hpp"
 #include "cursiv/text/scalar_at.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
+#include "cursiv/workspace/Document.hpp"
 #include "javascript/CoreServices.hpp"
 
 namespace javascript {
@@ -83,6 +84,65 @@ bool is_property_name(const ast::Ident& ident) {
   return false;
 }
 
+// A binding pattern descends through values, never keys or initializers.
+bool is_target(const ast::Expr& expr, bool lexicalOnly = false) {
+  for (const cursiv::AstNode* n = &expr; n->parent; n = n->parent) {
+    const auto* p = n->parent;
+    if (const auto* d = cursiv::ast_cast<ast::Declarator>(p)) {
+      if (d->id != n) return false;
+      const auto* decl = cursiv::ast_cast<ast::VarDecl>(d->parent);
+      return !lexicalOnly || (decl && decl->kind != "var");
+    }
+    if (const auto* a = cursiv::ast_cast<ast::AssignExpr>(p)) {
+      if (a->target != n) return false;
+      if (!lexicalOnly) return true;
+      continue;
+    }
+    if (const auto* prop = cursiv::ast_cast<ast::Prop>(p)) {
+      if (prop->value != n) return false;
+      continue;
+    }
+    if (cursiv::ast_cast<ast::ArraySlot>(p)
+        || cursiv::ast_cast<ast::ArrayLit>(p)
+        || cursiv::ast_cast<ast::ObjectLit>(p)
+        || cursiv::ast_cast<ast::Spread>(p))
+      continue;
+    if (lexicalOnly) return false;
+    if (const auto* param = cursiv::ast_cast<ast::Param>(p))
+      return param->pattern == n;
+    if (const auto* clause = cursiv::ast_cast<ast::CatchClause>(p))
+      return clause->param == n;
+    if (const auto* loop = cursiv::ast_cast<ast::ForInStmt>(p))
+      return loop->leftExpr == n;
+    if (const auto* loop = cursiv::ast_cast<ast::ForOfStmt>(p))
+      return loop->leftExpr == n;
+    return cursiv::ast_cast<ast::PrefixUpdateExpr>(p)
+           || cursiv::ast_cast<ast::PostfixUpdateExpr>(p);
+  }
+  return false;
+}
+
+// In a script, await can be a name followed by a call, index, tag or operator.
+bool await_as_name(const ast::AwaitExpr& expr) {
+  const auto* doc = expr.getDocument();
+  if (!doc || expr.cstNodeId == cursiv::kNoNode) return false;
+  const auto& cst = doc->parseResult.cst();
+  auto word = cst.subtreeBegin(expr.cstNodeId);
+  while (word < expr.cstNodeId && cst.text(word) != "await")
+    word = cst.nextLeaf(word);
+  auto next = cst.nextLeaf(word);
+  while (next < expr.cstNodeId && cst[next].isHidden())
+    next = cst.nextLeaf(next);
+  if (next >= expr.cstNodeId) return false;
+  const auto token = cst.text(next);
+  const auto gap =
+      cst.text().substr(cst[word].end, cst[next].begin - cst[word].end);
+  return token == "(" || token == "[" || token.starts_with('`') || token == "+"
+         || token == "-" || gap.find_first_of("\r\n") != gap.npos
+         || gap.find("\xe2\x80\xa8") != gap.npos
+         || gap.find("\xe2\x80\xa9") != gap.npos;
+}
+
 bool legacy_octal(std::string_view text) {
   return text.size() > 1 && text[0] == '0' && text[1] >= '0' && text[1] <= '9';
 }
@@ -111,13 +171,14 @@ void checkClassNames(const auto& members, cursiv::ValidationAcceptor& accept) {
 }
 
 bool hard_reserved(std::string_view name) {
-  constexpr std::string_view words =
-      " break do instanceof typeof case else new var catch finally return void "
-      "continue for switch while debugger function this with default if throw "
-      "delete in try class enum extends super const export import null true "
-      "false ";
-  return !name.empty() &&
-         words.find(" " + std::string(name) + " ") != words.npos;
+  static constexpr std::string_view words[] = {
+      "break",    "do",     "instanceof", "typeof",  "case",     "else",
+      "new",      "var",    "catch",      "finally", "return",   "void",
+      "continue", "for",    "switch",     "while",   "debugger", "function",
+      "this",     "with",   "default",    "if",      "throw",    "delete",
+      "in",       "try",    "class",      "enum",    "extends",  "super",
+      "const",    "export", "import",     "null",    "true",     "false"};
+  return std::ranges::find(words, name) != std::end(words);
 }
 
 struct EscapeState {
@@ -312,25 +373,37 @@ void JavaScriptValidator::checkLegacyOctal(
 void JavaScriptValidator::checkNames(const ast::Program& program,
                                      cursiv::ValidationAcceptor& accept) const {
   struct Context {
-    bool strict, async, generator, parameter, staticBlock = false;
+    bool strict = false;
+    bool async = false;
+    bool generator = false;
+    bool parameter = false;
+    bool staticBlock = false;
+    bool topLevel = false;
   };
   struct Visit {
     const cursiv::AstNode* node;
     Context context;
   };
   const bool module = is_module(program);
-  std::vector<Visit> pending{{&program, {}}};
+  std::vector<Visit> pending{
+      {&program,
+       {.strict = module || prologue_strict(program.body), .topLevel = true}}};
   while (!pending.empty()) {
     auto [node, binding] = pending.back();
     pending.pop_back();
-    binding.strict = binding.strict || introduces_strict(*node);
+    if (node != &program && !binding.strict)
+      binding.strict = introduces_strict(*node);
     auto children = binding;
+    const ast::Expr* field = nullptr;
     std::string_view name;
+    bool declares = false;
     if (const auto* f = cursiv::ast_cast<ast::FunctionDecl>(node)) {
       name = f->name;
+      declares = true;
       children = {binding.strict, f->isAsync, f->isGenerator, false};
     } else if (const auto* f = cursiv::ast_cast<ast::FunctionExpr>(node)) {
       name = f->name;
+      declares = true;
       children = {binding.strict, f->isAsync, f->isGenerator, false};
       if (const auto* p = cursiv::ast_cast<ast::Prop>(f->parent);
           p && p->value == f) {
@@ -346,26 +419,50 @@ void JavaScriptValidator::checkNames(const ast::Program& program,
       children = {binding.strict, f->isAsync, false, false};
     } else if (cursiv::ast_cast<ast::Param>(node)) {
       children.parameter = true;
-    } else if (const auto* member = cursiv::ast_cast<ast::ClassMember>(node);
-               member && member->staticBlock) {
-      children.staticBlock = true;
-    } else if (binding.staticBlock && cursiv::ast_cast<ast::AwaitExpr>(node)) {
-      accept.error(*node, "A class static block cannot await.",
-                   "javascript.static-block");
+    } else if (const auto* member = cursiv::ast_cast<ast::ClassMember>(node)) {
+      if (member->staticBlock)
+        children = {.strict = true, .staticBlock = true};
+      else if (!member->isMethod)
+        field = member->value;
+    } else if (const auto* expr = cursiv::ast_cast<ast::AwaitExpr>(node)) {
+      if (binding.staticBlock)
+        accept.error(*node, "A class static block cannot await.",
+                     "javascript.static-block");
+      else if (binding.parameter && binding.async)
+        accept.error(*node, "A parameter cannot contain an await expression.",
+                     "javascript.await-parameter");
+      else if (!binding.async && !binding.topLevel
+               && (module || !await_as_name(*expr)))
+        accept.error(*node, "Await requires async code or a module.",
+                     "javascript.await-context");
+    } else if (const auto* loop = cursiv::ast_cast<ast::ForOfStmt>(node);
+               loop && loop->isAwait && !binding.async && !binding.topLevel) {
+      accept.error(*loop, "For await requires async code or a module.",
+                   "javascript.await-context");
     } else if (binding.staticBlock && cursiv::ast_cast<ast::ReturnStmt>(node)) {
       accept.error(*node, "A class static block cannot return.",
                    "javascript.static-block");
     } else if (binding.parameter && cursiv::ast_cast<ast::YieldExpr>(node)) {
       accept.error(*node, "A parameter cannot contain a yield expression.",
                    "javascript.yield-parameter");
+    } else if (const auto* n = cursiv::ast_cast<ast::ThisExpr>(node)) {
+      if (is_target(*n))
+        accept.error(*n, "Cannot assign to this.", "javascript.assignment");
     } else if (const auto* n = cursiv::ast_cast<ast::Ident>(node);
-               n && !is_property_name(*n))
+               n && !is_property_name(*n)) {
       name = n->name;
-    else if (const auto* n = cursiv::ast_cast<ast::ClassDecl>(node)) {
+      if (binding.strict && (name == "eval" || name == "arguments"))
+        declares = is_target(*n);
+      if (!binding.strict && name == "let" && is_target(*n, true))
+        accept.error(*n, "A lexical binding cannot be named let.",
+                     "javascript.reserved-name");
+    } else if (const auto* n = cursiv::ast_cast<ast::ClassDecl>(node)) {
       name = n->name;
+      declares = true;
       checkClassNames(n->members, accept);
     } else if (const auto* n = cursiv::ast_cast<ast::ClassExpr>(node)) {
       name = n->name;
+      declares = true;
       checkClassNames(n->members, accept);
     } else if (const auto* n = cursiv::ast_cast<ast::ImportStmt>(node))
       checkImportAttributes(n->attributes, accept);
@@ -379,6 +476,7 @@ void JavaScriptValidator::checkNames(const ast::Program& program,
       name = n->label;
     else if (const auto* n = cursiv::ast_cast<ast::ImportSpecifier>(node)) {
       name = n->local.empty() ? n->imported : n->local;
+      declares = true;
       binding.strict = binding.async = true;
       if (name.starts_with('\'') || name.starts_with('"')) {
         accept.error(*n, "A string-named import requires a local binding.",
@@ -386,18 +484,23 @@ void JavaScriptValidator::checkNames(const ast::Program& program,
         name = {};
       }
     }
-    if (!name.empty() &&
-        (hard_reserved(name) || (binding.strict && strict_only(name)) ||
-         (name == "await" &&
-          (module || binding.async || binding.staticBlock)) ||
-         (name == "yield" && binding.generator)))
+    if (declares && binding.strict && (name == "eval" || name == "arguments"))
+      accept.error(*node,
+                   "Strict code cannot bind or assign eval or arguments.",
+                   "javascript.strict-target");
+    else if (!name.empty()
+             && (hard_reserved(name) || (binding.strict && strict_only(name))
+                 || (name == "await"
+                     && (module || binding.async || binding.staticBlock))
+                 || (name == "yield" && binding.generator)))
       accept.error(*node, "A reserved word cannot be used as this name.",
                    "javascript.reserved-name");
 
     const auto first = pending.size();
     services.astReflection->visitProperties(
         *node, [&](std::string_view, std::uint32_t, cursiv::AstNode& child) {
-          pending.push_back({&child, children});
+          pending.push_back(
+              {&child, &child == field ? Context{.strict = true} : children});
         });
     std::reverse(pending.begin() + first, pending.end());
   }

@@ -223,18 +223,15 @@ struct Javadoc : cursiv::GrammarSpec {
                          many(line<&ast::BlockTag::content, Wrapped>)> {};
 
   struct WrappedDocument
-      : rule<create<ast::Documentation> +
-             flag<&ast::Documentation::wrapped>(ref<START>) +
+      : rule<flag<&ast::Documentation::wrapped>(ref<START>) +
              many(line<&ast::Documentation::description, true>) +
              many(append<&ast::Documentation::tags>(ref<BlockTag<true>>)) +
              ref<END> + option(ref<TRAILING>)> {};
   struct BareDocument
-      : rule<create<ast::Documentation> +
-             option(line<&ast::Documentation::description, false, true> +
+      : rule<option(line<&ast::Documentation::description, false, true> +
                     many(line<&ast::Documentation::description, false>)) +
              many(append<&ast::Documentation::tags>(ref<BlockTag<false>>))> {};
-  struct EmptyDocument : rule<create<ast::Documentation> +
-                              flag<&ast::Documentation::wrapped>(lit<"/**/">) +
+  struct EmptyDocument : rule<flag<&ast::Documentation::wrapped>(lit<"/**/">) +
                               option(ref<TRAILING>)> {};
   struct Documentation
       : rule<ref<EmptyDocument> | ref<WrappedDocument> | ref<BareDocument>> {};

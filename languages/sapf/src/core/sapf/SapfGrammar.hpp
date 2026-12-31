@@ -153,23 +153,22 @@ struct Sapf : cursiv::GrammarSpec {
 
   struct Item;
 
-  struct Operator : rule<create<ast::Operator>(assign<&ast::Operator::kind>(
-                        as<ast::OpKind::add>(lit<"+">) |
-                        as<ast::OpKind::subtract>(lit<"-">) |
-                        as<ast::OpKind::multiply>(lit<"*">) |
-                        as<ast::OpKind::divide>(lit<"/">)))> {};
+  struct Operator
+      : rule<assign<&ast::Operator::kind>(as<ast::OpKind::add>(lit<"+">) |
+                                          as<ast::OpKind::subtract>(lit<"-">) |
+                                          as<ast::OpKind::multiply>(lit<"*">) |
+                                          as<ast::OpKind::divide>(lit<"/">))> {
+  };
 
   struct Number : rule<assign<&ast::NumberLiteral::value>(ref<NUMBER>)> {};
 
-  struct EachOp
-      : rule<create<ast::EachOp>(assign<&ast::EachOp::marks>(ref<EACH>))> {};
+  struct EachOp : rule<assign<&ast::EachOp::marks>(ref<EACH>)> {};
 
   struct String : rule<assign<&ast::StringLiteral::value>(ref<STRING>)> {};
 
-  struct Word
-      : rule<create<ast::Word>((assign<&ast::Word::prefix>(ref<WORD_PREFIX>) +
-                                assign<&ast::Word::name>(ref<SYMBOL>)) |
-                               assign<&ast::Word::name>(ref<LITERAL>))> {};
+  struct Word : rule<(assign<&ast::Word::prefix>(ref<WORD_PREFIX>) +
+                      assign<&ast::Word::name>(ref<SYMBOL>)) |
+                     assign<&ast::Word::name>(ref<LITERAL>)> {};
 
   struct Binding
       : rule<kw<"="> +
@@ -181,44 +180,38 @@ struct Sapf : cursiv::GrammarSpec {
                some(append<&ast::Binding::names>(ref<SYMBOL>)) + lit<"]">) |
               append<&ast::Binding::names>(ref<SYMBOL>))> {};
 
-  struct Group : rule<create<ast::Group>(
-                     lit<"("> + many(append<&ast::Group::items>(ref<Item>)) +
-                     lit<")">)> {};
+  struct Group : rule<lit<"("> + many(append<&ast::Group::items>(ref<Item>)) +
+                      lit<")">> {};
 
   struct List
-      : rule<create<ast::ListLiteral>(
-            option(flag<&ast::ListLiteral::hashPrefix>(lit<"#">)) + lit<"["> +
-            many(append<&ast::ListLiteral::items>(ref<Item>)) + lit<"]">)> {};
+      : rule<option(flag<&ast::ListLiteral::hashPrefix>(lit<"#">)) + lit<"["> +
+             many(append<&ast::ListLiteral::items>(ref<Item>)) + lit<"]">> {};
 
-  struct Key : rule<create<ast::Key>(lit<":"> +
-                                     assign<&ast::Key::name>(ref<SYMBOL>))> {};
+  struct Key : rule<lit<":"> + assign<&ast::Key::name>(ref<SYMBOL>)> {};
 
   struct Form
-      : rule<create<ast::FormLiteral>(
-            lit<"{"> +
-            many(append<&ast::FormLiteral::items>(ref<Key> | ref<Item>)) +
-            lit<"}"> +
-            option(kw<"="> + assign<&ast::FormLiteral::name>(ref<Word>)))> {};
+      : rule<lit<"{"> +
+             many(append<&ast::FormLiteral::items>(ref<Key> | ref<Item>)) +
+             lit<"}"> +
+             option(kw<"="> + assign<&ast::FormLiteral::name>(ref<Word>))> {};
 
   struct Param : rule<assign<&ast::Param::name>(ref<SYMBOL>) +
                       option(assign<&ast::Param::effect>(ref<STACK_EFFECT>))> {
   };
 
   struct Function
-      : rule<create<ast::FunctionLiteral>(
-            lit<"\\"> +
-            many(append<&ast::FunctionLiteral::params>(ref<Param>)) +
-            option(assign<&ast::FunctionLiteral::doc>(ref<STRING>)) +
-            assign<&ast::FunctionLiteral::body>(ref<List>) +
-            option(kw<"="> + assign<&ast::FunctionLiteral::name>(ref<Word>)))> {
+      : rule<lit<"\\"> +
+             many(append<&ast::FunctionLiteral::params>(ref<Param>)) +
+             option(assign<&ast::FunctionLiteral::doc>(ref<STRING>)) +
+             assign<&ast::FunctionLiteral::body>(ref<List>) +
+             option(kw<"="> + assign<&ast::FunctionLiteral::name>(ref<Word>))> {
   };
 
   struct Item : rule<ref<Operator> | ref<Number> | ref<String> | ref<Word> |
                      ref<Group> | ref<List> | ref<Form> | ref<Function> |
                      ref<Binding> | ref<EachOp>> {};
 
-  struct File
-      : rule<create<ast::File> + many(append<&ast::File::items>(ref<Item>))> {};
+  struct File : rule<many(append<&ast::File::items>(ref<Item>))> {};
 
   using entry = File;
   using ignored = list<WS, COMMENT>;

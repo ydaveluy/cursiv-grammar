@@ -14,12 +14,13 @@ void FlowmaticValidator::checkArithmetic(
   if (product && !node.result)
     accept.error(node, "Expected a GIVING field.",
                  "flowmatic.arithmetic-result");
-  if (node.op != ast::ArithmeticOp::add && node.left && node.left->file.empty())
+  if (node.op != ast::ArithmeticOp::add && node.left &&
+      node.left->file.refText.empty())
     accept
         .error(node, "Expected a field reference as the first operand.",
                "flowmatic.arithmetic-left")
         .property<&ast::ArithmeticStmt::left>();
-  if (!product && node.right && node.right->file.empty())
+  if (!product && node.right && node.right->file.refText.empty())
     accept
         .error(node, "Expected a field reference as the destination operand.",
                "flowmatic.arithmetic-right")

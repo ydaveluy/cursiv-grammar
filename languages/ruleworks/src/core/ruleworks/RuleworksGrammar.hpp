@@ -61,7 +61,7 @@ struct Ruleworks : cursiv::GrammarSpec {
   static constexpr auto Nonmagic = cr<"A-Za-z0-9_$:'.,<>`!@*+=/?-">;
   static constexpr auto word_boundary = SymbolChar;
 
-  static constexpr auto Digit = cr<"0-9">;
+  static constexpr auto Digit = d;
   static constexpr auto NumSign = cr<"+-">;
   static constexpr auto Exponent = cr<"Ee"> + option(NumSign) + some(Digit);
   static constexpr auto HexDigit = cr<"0-9A-Fa-f">;
@@ -324,31 +324,15 @@ struct Ruleworks : cursiv::GrammarSpec {
   // (a value may hold an action, an action may hold values and more
   // actions), so every rule referenced before its own definition is named
   // here first.
-  struct Variable;
-  struct QuotedVar;
-  struct Constant;
-  struct AttributeLiteral;
-  struct IndexNum;
-  struct Rclass;
-  struct Value;
-  struct ValueNonSql;
   struct ArithValue;
   struct ArithExpr;
   struct ExpreValue;
   struct CmplxExpr;
-  struct Expression;
-  struct CaIndex;
-  struct Restriction;
-  struct LhsTerm;
-  struct CeForm;
-  struct Ce;
-  struct RhsTerm;
   struct AcceptAtomBti;
   struct AcceptlineCompoundBti;
   struct CompoundBti;
   struct ConcatBti;
   struct CrlfBti;
-  struct EveryBti;
   struct FloatBti;
   struct GenatomBti;
   struct GenintBti;
@@ -359,10 +343,7 @@ struct Ruleworks : cursiv::GrammarSpec {
   struct MaxBti;
   struct MinBti;
   struct NthBti;
-  struct PositionBti;
   struct RjustBti;
-  struct SubcompoundBti;
-  struct SubsymbolBti;
   struct SymbolBti;
   struct SymbolLenBti;
   struct TabtoBti;
@@ -370,78 +351,37 @@ struct Ruleworks : cursiv::GrammarSpec {
   struct FunctionCall;
   struct Action;
   struct ActionLine;
-  struct AtCommand;
-  struct StartupAction;
-  struct StartupActionLine;
-  struct AddStateAction;
-  struct AfterAction;
-  struct BindAction;
   struct CallInheritedAction;
-  struct CloseFileAction;
   struct CopyAction;
-  struct DebugAction;
-  struct DefaultAction;
-  struct ForEachAction;
-  struct IfAction;
   struct MakeAction;
   struct ModifyAction;
-  struct OpenFileAction;
-  struct QuitAction;
-  struct RemoveAction;
-  struct RemoveEveryAction;
-  struct RestoreStateAction;
-  struct ReturnAction;
-  struct SaveStateAction;
   struct SpecializeAction;
-  struct TraceAction;
-  struct WhileAction;
-  struct WriteAction;
-  struct SqlAttachAction;
-  struct SqlCommitAction;
-  struct SqlDeleteAction;
-  struct SqlDetachAction;
-  struct SqlFetchEachAction;
   struct SqlFetchAsObjectAction;
-  struct SqlInsertAction;
-  struct SqlInsertFromObjectAction;
-  struct SqlRollbackAction;
-  struct SqlStartAction;
-  struct SqlUpdateAction;
-  struct SqlUpdateFromObjectAction;
 
   // ---- Values ---------------------------------------------------------
   struct Variable : rule<assign<&ast::Variable::name>(ref<TOK_VARIABLE>)> {};
   struct QuotedVar
       : rule<assign<&ast::QuotedVariable::name>(ref<TOK_QUOTED_VAR>)> {};
 
-  struct Constant
-      : rule<create<ast::Literal>(
-                 assign<&ast::Literal::value>(ref<TOK_INTEGER_CONST>)) |
-             create<ast::Literal>(
-                 assign<&ast::Literal::value>(ref<TOK_FLOAT_CONST>)) |
-             create<ast::Literal>(
-                 assign<&ast::Literal::value>(ref<TOK_OPAQUE_CONST>)) |
-             create<ast::Literal>(
-                 assign<&ast::Literal::value>(ref<TOK_INSTANCE_CONST>)) |
-             create<ast::Literal>(assign<&ast::Literal::value>(Name))> {};
+  struct Constant : rule<assign<&ast::Literal::value>(ref<TOK_INTEGER_CONST>) |
+                         assign<&ast::Literal::value>(ref<TOK_FLOAT_CONST>) |
+                         assign<&ast::Literal::value>(ref<TOK_OPAQUE_CONST>) |
+                         assign<&ast::Literal::value>(ref<TOK_INSTANCE_CONST>) |
+                         assign<&ast::Literal::value>(Name)> {};
 
-  struct AttributeLiteral : rule<create<ast::Literal>(
-                                assign<&ast::Literal::value>(AttributeText))> {
+  struct AttributeLiteral : rule<assign<&ast::Literal::value>(AttributeText)> {
   };
 
   struct IndexNum
-      : rule<create<ast::Literal>(
-                 assign<&ast::Literal::value>(ref<TOK_INTEGER_CONST>)) |
+      : rule<assign<&ast::Literal::value>(ref<TOK_INTEGER_CONST>) |
              ref<Variable> |
              (ref<TOK_LPAREN> + ref<BuiltIns> + ref<TOK_RPAREN>) |
              (ref<TOK_LPAREN> + ref<FunctionCall> + ref<TOK_RPAREN>) |
              (ref<TOK_LPAREN> + ref<ArithExpr> + ref<TOK_RPAREN>) |
-             create<ast::Literal>(
-                 assign<&ast::Literal::value>(ref<TOK_DOLLAR_LAST>))> {};
+             assign<&ast::Literal::value>(ref<TOK_DOLLAR_LAST>)> {};
 
   struct Rclass
-      : rule<create<ast::Literal>(assign<&ast::Literal::value>(Name)) |
-             ref<Variable> |
+      : rule<assign<&ast::Literal::value>(Name) | ref<Variable> |
              (ref<TOK_LPAREN> + ref<AcceptAtomBti> + ref<TOK_RPAREN>) |
              (ref<TOK_LPAREN> + ref<ConcatBti> + ref<TOK_RPAREN>) |
              (ref<TOK_LPAREN> + ref<GetBti> + ref<TOK_RPAREN>) |
@@ -465,44 +405,37 @@ struct Ruleworks : cursiv::GrammarSpec {
                                  ref<TOK_RPAREN>)> {};
 
   // ---- Built-in functions ----------------------------------------------
-  struct EveryBti
-      : rule<create<ast::Call>(assign<&ast::Call::name>(ref<TOK_EVERY>) +
-                               append<&ast::Call::args>(ref<Rclass>))> {};
-  struct GetBti : rule<create<ast::Call>(
-                      assign<&ast::Call::name>(ref<TOK_GET>) +
-                      append<&ast::Call::args>(ref<Value>) + ref<TOK_HAT> +
-                      append<&ast::Call::args>(ref<AttributeLiteral>))> {};
-  struct NthBti
-      : rule<create<ast::Call>(assign<&ast::Call::name>(ref<TOK_NTH>) +
-                               append<&ast::Call::args>(ref<Value>) +
-                               append<&ast::Call::args>(ref<IndexNum>))> {};
+  struct EveryBti : rule<assign<&ast::Call::name>(ref<TOK_EVERY>) +
+                         append<&ast::Call::args>(ref<Rclass>)> {};
+  struct GetBti : rule<assign<&ast::Call::name>(ref<TOK_GET>) +
+                       append<&ast::Call::args>(ref<Value>) + ref<TOK_HAT> +
+                       append<&ast::Call::args>(ref<AttributeLiteral>)> {};
+  struct NthBti : rule<assign<&ast::Call::name>(ref<TOK_NTH>) +
+                       append<&ast::Call::args>(ref<Value>) +
+                       append<&ast::Call::args>(ref<IndexNum>)> {};
   struct PositionBti
-      : rule<create<ast::Call>(
-            assign<&ast::Call::name>(ref<TOK_POSITION>) +
-            append<&ast::Call::args>(ref<Value>) +
-            option(append<&ast::Call::args>(
-                create<ast::Literal>(assign<&ast::Literal::value>(
-                    ref<TOK_SAME_TYPE> | ref<TOK_DIFF_TYPE> | ref<TOK_EQUAL> |
-                    ref<TOK_EQUAL_EQUAL> | ref<TOK_APPROX_EQUAL> |
-                    ref<TOK_NOT_APPROX_EQUAL> | ref<TOK_NOT_EQ> |
-                    ref<TOK_NOT_EQUAL> | ref<TOK_GREATER> |
-                    ref<TOK_GREATER_EQUAL> | ref<TOK_LESS> |
-                    ref<TOK_LESS_EQUAL>)))) +
-            append<&ast::Call::args>(ref<Value>))> {};
-  struct SubcompoundBti
-      : rule<create<ast::Call>(assign<&ast::Call::name>(ref<TOK_SUBCOMPOUND>) +
+      : rule<assign<&ast::Call::name>(ref<TOK_POSITION>) +
+             append<&ast::Call::args>(ref<Value>) +
+             option(append<&ast::Call::args>(
+                 create<ast::Literal>(assign<&ast::Literal::value>(
+                     ref<TOK_SAME_TYPE> | ref<TOK_DIFF_TYPE> | ref<TOK_EQUAL> |
+                     ref<TOK_EQUAL_EQUAL> | ref<TOK_APPROX_EQUAL> |
+                     ref<TOK_NOT_APPROX_EQUAL> | ref<TOK_NOT_EQ> |
+                     ref<TOK_NOT_EQUAL> | ref<TOK_GREATER> |
+                     ref<TOK_GREATER_EQUAL> | ref<TOK_LESS> |
+                     ref<TOK_LESS_EQUAL>)))) +
+             append<&ast::Call::args>(ref<Value>)> {};
+  struct SubcompoundBti : rule<assign<&ast::Call::name>(ref<TOK_SUBCOMPOUND>) +
                                append<&ast::Call::args>(ref<Value>) +
                                append<&ast::Call::args>(ref<IndexNum>) +
-                               append<&ast::Call::args>(ref<IndexNum>))> {};
-  struct SubsymbolBti
-      : rule<create<ast::Call>(assign<&ast::Call::name>(ref<TOK_SUBSYMBOL>) +
-                               append<&ast::Call::args>(ref<Value>) +
-                               append<&ast::Call::args>(ref<IndexNum>) +
-                               append<&ast::Call::args>(ref<IndexNum>))> {};
+                               append<&ast::Call::args>(ref<IndexNum>)> {};
+  struct SubsymbolBti : rule<assign<&ast::Call::name>(ref<TOK_SUBSYMBOL>) +
+                             append<&ast::Call::args>(ref<Value>) +
+                             append<&ast::Call::args>(ref<IndexNum>) +
+                             append<&ast::Call::args>(ref<IndexNum>)> {};
   template <auto Keyword>
-  struct BuiltinCall
-      : rule<create<ast::Call>(assign<&ast::Call::name>(Keyword) +
-                               many(append<&ast::Call::args>(ref<Value>)))> {};
+  struct BuiltinCall : rule<assign<&ast::Call::name>(Keyword) +
+                            many(append<&ast::Call::args>(ref<Value>))> {};
   // These names can also occur in the narrower rclass syntax.
   struct AcceptAtomBti : BuiltinCall<ref<TOK_ACCEPT_ATOM>> {};
   struct ConcatBti : BuiltinCall<ref<TOK_CONCAT>> {};
@@ -520,23 +453,20 @@ struct Ruleworks : cursiv::GrammarSpec {
       : rule<ref<SimpleBuiltin> | ref<EveryBti> | ref<GetBti> | ref<NthBti> |
              ref<PositionBti> | ref<SubcompoundBti> | ref<SubsymbolBti>> {};
 
-  struct FunctionCall
-      : rule<create<ast::Call>(assign<&ast::Call::name>(AllowableFuncName) +
-                               many(append<&ast::Call::args>(ref<Value>)))> {};
+  struct FunctionCall : rule<assign<&ast::Call::name>(AllowableFuncName) +
+                             many(append<&ast::Call::args>(ref<Value>))> {};
 
   // ---- Arithmetic and boolean expressions ------------------------------
 
   struct ArithUnaryMinus
-      : rule<create<ast::ArithExpr>(
-            assign<&ast::ArithExpr::op>(as<ast::ArithOp::sub>(ref<TOK_MINUS>)) +
-            assign<&ast::ArithExpr::right>(ref<ArithValue>))> {};
+      : rule<assign<&ast::ArithExpr::op>(
+                 as<ast::ArithOp::sub>(ref<TOK_MINUS>)) +
+             assign<&ast::ArithExpr::right>(ref<ArithValue>)> {};
 
   struct ArithValue
       : rule<ref<ArithUnaryMinus> |
-             create<ast::Literal>(
-                 assign<&ast::Literal::value>(ref<TOK_INTEGER_CONST>)) |
-             create<ast::Literal>(
-                 assign<&ast::Literal::value>(ref<TOK_FLOAT_CONST>)) |
+             assign<&ast::Literal::value>(ref<TOK_INTEGER_CONST>) |
+             assign<&ast::Literal::value>(ref<TOK_FLOAT_CONST>) |
              ref<Variable> |
              (ref<TOK_LPAREN> + ref<BuiltIns> + ref<TOK_RPAREN>) |
              (ref<TOK_LPAREN> + ref<FunctionCall> + ref<TOK_RPAREN>) |
@@ -575,13 +505,11 @@ struct Ruleworks : cursiv::GrammarSpec {
   static constexpr auto PredicateText = ref<Predicate>;
 
   struct Not
-      : rule<ref<TOK_NOT> +
-             create<ast::Not>(assign<&ast::Not::operand>(ref<ExpreValue>))> {};
+      : rule<ref<TOK_NOT> + assign<&ast::Not::operand>(ref<ExpreValue>)> {};
 
-  struct Compare : rule<create<ast::Compare>(
-                       assign<&ast::Compare::left>(ref<ValueNonSql>) +
-                       assign<&ast::Compare::predicateText>(PredicateText) +
-                       assign<&ast::Compare::right>(ref<ValueNonSql>))> {};
+  struct Compare : rule<assign<&ast::Compare::left>(ref<ValueNonSql>) +
+                        assign<&ast::Compare::predicateText>(PredicateText) +
+                        assign<&ast::Compare::right>(ref<ValueNonSql>)> {};
 
   struct ExpreValue
       : rule<ref<Not> | ref<Compare> |
@@ -596,188 +524,158 @@ struct Ruleworks : cursiv::GrammarSpec {
   };
 
   // ---- LHS: conditions -------------------------------------------------
-  struct CaIndex
-      : rule<ref<ArithExpr> | create<ast::Literal>(assign<&ast::Literal::value>(
-                                  ref<TOK_DOLLAR_LAST>))> {};
+  struct CaIndex : rule<ref<ArithExpr> |
+                        assign<&ast::Literal::value>(ref<TOK_DOLLAR_LAST>)> {};
 
   struct Restriction
-      : rule<create<ast::Restriction>(
-                 ref<TOK_START_DISJUNCTION> +
-                 some(append<&ast::Restriction::values>(ref<Value>)) +
-                 ref<TOK_END_DISJUNCTION>) |
-             create<ast::Restriction>(
-                 assign<&ast::Restriction::predicateText>(PredicateText) +
-                 append<&ast::Restriction::values>(ref<Value>)) |
-             create<ast::Restriction>(
-                 append<&ast::Restriction::values>(ref<Value>))> {};
+      : rule<(ref<TOK_START_DISJUNCTION> +
+              some(append<&ast::Restriction::values>(ref<Value>)) +
+              ref<TOK_END_DISJUNCTION>) |
+             (assign<&ast::Restriction::predicateText>(PredicateText) +
+              append<&ast::Restriction::values>(ref<Value>)) |
+             append<&ast::Restriction::values>(ref<Value>)> {};
 
   struct LhsTerm
-      : rule<create<ast::LhsTerm>(
-            ref<TOK_HAT> + assign<&ast::LhsTerm::attribute>(AttributeText) +
-            option(ref<TOK_LBRACKET> +
-                   assign<&ast::LhsTerm::index>(ref<CaIndex>) +
-                   ref<TOK_RBRACKET>) +
-            (append<&ast::LhsTerm::restrictions>(ref<Restriction>) |
-             (ref<TOK_LBRACE> +
-              some(append<&ast::LhsTerm::restrictions>(ref<Restriction>)) +
-              ref<TOK_RBRACE>)))> {};
+      : rule<ref<TOK_HAT> + assign<&ast::LhsTerm::attribute>(AttributeText) +
+             option(ref<TOK_LBRACKET> +
+                    assign<&ast::LhsTerm::index>(ref<CaIndex>) +
+                    ref<TOK_RBRACKET>) +
+             (append<&ast::LhsTerm::restrictions>(ref<Restriction>) |
+              (ref<TOK_LBRACE> +
+               some(append<&ast::LhsTerm::restrictions>(ref<Restriction>)) +
+               ref<TOK_RBRACE>))> {};
 
-  struct CeForm : rule<create<ast::CeForm>(
-                      ref<TOK_LPAREN> + assign<&ast::CeForm::className>(Name) +
-                      many(append<&ast::CeForm::terms>(ref<LhsTerm>)) +
-                      ref<TOK_RPAREN>)> {};
+  struct CeForm : rule<ref<TOK_LPAREN> + assign<&ast::CeForm::className>(Name) +
+                       many(append<&ast::CeForm::terms>(ref<LhsTerm>)) +
+                       ref<TOK_RPAREN>> {};
 
-  struct Ce
-      : rule<create<ast::Ce>(append<&ast::Ce::alternatives>(ref<CeForm>)) |
-             create<ast::Ce>(ref<TOK_START_DISJUNCTION> +
-                             some(append<&ast::Ce::alternatives>(ref<CeForm>)) +
-                             ref<TOK_END_DISJUNCTION>) |
-             create<ast::Ce>(flag<&ast::Ce::negated>(ref<TOK_MINUS>) +
-                             append<&ast::Ce::alternatives>(ref<CeForm>))> {};
+  struct Ce : rule<append<&ast::Ce::alternatives>(ref<CeForm>) |
+                   (ref<TOK_START_DISJUNCTION> +
+                    some(append<&ast::Ce::alternatives>(ref<CeForm>)) +
+                    ref<TOK_END_DISJUNCTION>) |
+                   (flag<&ast::Ce::negated>(ref<TOK_MINUS>) +
+                    append<&ast::Ce::alternatives>(ref<CeForm>))> {};
 
   // ---- RHS: actions ------------------------------------------------------
   struct RhsTerm
-      : rule<create<ast::RhsTerm>(
-            ref<TOK_HAT> + assign<&ast::RhsTerm::attribute>(AttributeText) +
-            option(ref<TOK_LBRACKET> +
-                   assign<&ast::RhsTerm::index>(ref<CaIndex>) +
-                   ref<TOK_RBRACKET>) +
-            assign<&ast::RhsTerm::value>(ref<Value>))> {};
+      : rule<ref<TOK_HAT> + assign<&ast::RhsTerm::attribute>(AttributeText) +
+             option(ref<TOK_LBRACKET> +
+                    assign<&ast::RhsTerm::index>(ref<CaIndex>) +
+                    ref<TOK_RBRACKET>) +
+             assign<&ast::RhsTerm::value>(ref<Value>)> {};
 
   struct AddStateAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::add_state>(ref<TOK_ADDSTATE>)) +
-            append<&ast::Action::values>(ref<Value>))> {};
-  struct AfterAction : rule<create<ast::Action>(
-                           assign<&ast::Action::kind>(
-                               as<ast::ActionKind::after>(ref<TOK_AFTER>)) +
-                           append<&ast::Action::values>(ref<Value>) +
-                           assign<&ast::Action::name>(Name))> {};
-  struct BindAction
-      : rule<create<ast::Action>(assign<&ast::Action::kind>(
-                                     as<ast::ActionKind::bind>(ref<TOK_BIND>)) +
-                                 append<&ast::Action::values>(ref<Variable>) +
-                                 append<&ast::Action::values>(ref<Value>))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::add_state>(ref<TOK_ADDSTATE>)) +
+             append<&ast::Action::values>(ref<Value>)> {};
+  struct AfterAction : rule<assign<&ast::Action::kind>(
+                                as<ast::ActionKind::after>(ref<TOK_AFTER>)) +
+                            append<&ast::Action::values>(ref<Value>) +
+                            assign<&ast::Action::name>(Name)> {};
+  struct BindAction : rule<assign<&ast::Action::kind>(
+                               as<ast::ActionKind::bind>(ref<TOK_BIND>)) +
+                           append<&ast::Action::values>(ref<Variable>) +
+                           append<&ast::Action::values>(ref<Value>)> {};
   struct CallInheritedAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::call_inherited>(ref<TOK_CALL_INHERITED>)) +
-            some(append<&ast::Action::values>(ref<Variable>)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::call_inherited>(ref<TOK_CALL_INHERITED>)) +
+             some(append<&ast::Action::values>(ref<Variable>))> {};
   struct CloseFileAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::close_file>(ref<TOK_CLOSEFILE>)) +
-            some(append<&ast::Action::values>(ref<Value>)))> {};
-  struct CopyAction : rule<create<ast::Action>(
-                          assign<&ast::Action::kind>(
-                              as<ast::ActionKind::copy>(ref<TOK_COPY>)) +
-                          append<&ast::Action::values>(ref<Variable>) +
-                          many(append<&ast::Action::terms>(ref<RhsTerm>)))> {};
-  struct DebugAction : rule<create<ast::Action>(assign<&ast::Action::kind>(
-                           as<ast::ActionKind::debug>(ref<TOK_DEBUG>)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::close_file>(ref<TOK_CLOSEFILE>)) +
+             some(append<&ast::Action::values>(ref<Value>))> {};
+  struct CopyAction : rule<assign<&ast::Action::kind>(
+                               as<ast::ActionKind::copy>(ref<TOK_COPY>)) +
+                           append<&ast::Action::values>(ref<Variable>) +
+                           many(append<&ast::Action::terms>(ref<RhsTerm>))> {};
+  struct DebugAction : rule<assign<&ast::Action::kind>(
+                           as<ast::ActionKind::debug>(ref<TOK_DEBUG>))> {};
   struct DefaultAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::default_>(ref<TOK_DEFAULT>)) +
-            append<&ast::Action::values>(ref<Value>) +
-            append<&ast::Action::values>(ref<Value>))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::default_>(ref<TOK_DEFAULT>)) +
+             append<&ast::Action::values>(ref<Value>) +
+             append<&ast::Action::values>(ref<Value>)> {};
   struct ForEachAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::for_each>(ref<TOK_FOR_EACH>)) +
-            append<&ast::Action::values>(ref<Variable>) + ref<TOK_IN> +
-            append<&ast::Action::values>(ref<Value>) +
-            some(append<&ast::Action::body>(ref<ActionLine>)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::for_each>(ref<TOK_FOR_EACH>)) +
+             append<&ast::Action::values>(ref<Variable>) + ref<TOK_IN> +
+             append<&ast::Action::values>(ref<Value>) +
+             some(append<&ast::Action::body>(ref<ActionLine>))> {};
   struct IfAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(as<ast::ActionKind::if_>(ref<TOK_IF>)) +
-            assign<&ast::Action::condition>(ref<Expression>) + ref<TOK_THEN> +
-            some(append<&ast::Action::body>(ref<ActionLine>)) +
-            option(ref<TOK_ELSE> +
-                   some(append<&ast::Action::elseBody>(ref<ActionLine>))))> {};
-  struct MakeAction : rule<create<ast::Action>(
-                          assign<&ast::Action::kind>(
-                              as<ast::ActionKind::make>(ref<TOK_MAKE>)) +
-                          append<&ast::Action::values>(ref<Rclass>) +
-                          many(append<&ast::Action::terms>(ref<RhsTerm>)))> {};
-  struct ModifyAction : rule<create<ast::Action>(
-                            assign<&ast::Action::kind>(
-                                as<ast::ActionKind::modify>(ref<TOK_MODIFY>)) +
-                            append<&ast::Action::values>(ref<Variable>) +
-                            many(append<&ast::Action::terms>(ref<RhsTerm>)))> {
+      : rule<assign<&ast::Action::kind>(as<ast::ActionKind::if_>(ref<TOK_IF>)) +
+             assign<&ast::Action::condition>(ref<Expression>) + ref<TOK_THEN> +
+             some(append<&ast::Action::body>(ref<ActionLine>)) +
+             option(ref<TOK_ELSE> +
+                    some(append<&ast::Action::elseBody>(ref<ActionLine>)))> {};
+  struct MakeAction : rule<assign<&ast::Action::kind>(
+                               as<ast::ActionKind::make>(ref<TOK_MAKE>)) +
+                           append<&ast::Action::values>(ref<Rclass>) +
+                           many(append<&ast::Action::terms>(ref<RhsTerm>))> {};
+  struct ModifyAction : rule<assign<&ast::Action::kind>(
+                                 as<ast::ActionKind::modify>(ref<TOK_MODIFY>)) +
+                             append<&ast::Action::values>(ref<Variable>) +
+                             many(append<&ast::Action::terms>(ref<RhsTerm>))> {
   };
   struct OpenFileAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::open_file>(ref<TOK_OPENFILE>)) +
-            append<&ast::Action::values>(ref<Value>) +
-            append<&ast::Action::values>(ref<Value>) +
-            append<&ast::Action::values>(ref<Value>))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::open_file>(ref<TOK_OPENFILE>)) +
+             append<&ast::Action::values>(ref<Value>) +
+             append<&ast::Action::values>(ref<Value>) +
+             append<&ast::Action::values>(ref<Value>)> {};
   struct QuitAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::quit>(ref<TOK_QUIT>)) +
-            option(append<&ast::Action::values>(
-                ref<ArithValue> |
-                create<ast::Literal>(
-                    assign<&ast::Literal::value>(ref<TOK_FAILURE>)) |
-                create<ast::Literal>(
-                    assign<&ast::Literal::value>(ref<TOK_SUCCESS>)))))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::quit>(ref<TOK_QUIT>)) +
+             option(append<&ast::Action::values>(
+                 ref<ArithValue> |
+                 create<ast::Literal>(
+                     assign<&ast::Literal::value>(ref<TOK_FAILURE>)) |
+                 create<ast::Literal>(
+                     assign<&ast::Literal::value>(ref<TOK_SUCCESS>))))> {};
   struct RemoveAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::remove>(ref<TOK_REMOVE>)) +
-            some(append<&ast::Action::values>(ref<Variable>)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::remove>(ref<TOK_REMOVE>)) +
+             some(append<&ast::Action::values>(ref<Variable>))> {};
   struct RemoveEveryAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::remove_every>(ref<TOK_REMOVE_EVERY>)) +
-            some(append<&ast::Action::values>(ref<Rclass>)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::remove_every>(ref<TOK_REMOVE_EVERY>)) +
+             some(append<&ast::Action::values>(ref<Rclass>))> {};
   struct RestoreStateAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::restore_state>(ref<TOK_RESTORESTATE>)) +
-            append<&ast::Action::values>(ref<Value>))> {};
-  struct ReturnAction : rule<create<ast::Action>(
-                            assign<&ast::Action::kind>(
-                                as<ast::ActionKind::return_>(ref<TOK_RETURN>)) +
-                            option(append<&ast::Action::values>(ref<Value>)))> {
-  };
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::restore_state>(ref<TOK_RESTORESTATE>)) +
+             append<&ast::Action::values>(ref<Value>)> {};
+  struct ReturnAction
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::return_>(ref<TOK_RETURN>)) +
+             option(append<&ast::Action::values>(ref<Value>))> {};
   struct SaveStateAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::save_state>(ref<TOK_SAVESTATE>)) +
-            append<&ast::Action::values>(ref<Value>))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::save_state>(ref<TOK_SAVESTATE>)) +
+             append<&ast::Action::values>(ref<Value>)> {};
   struct SpecializeAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::specialize>(ref<TOK_SPECIALIZE>)) +
-            append<&ast::Action::values>(ref<Variable>) +
-            append<&ast::Action::values>(ref<Rclass>) +
-            many(append<&ast::Action::terms>(ref<RhsTerm>)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::specialize>(ref<TOK_SPECIALIZE>)) +
+             append<&ast::Action::values>(ref<Variable>) +
+             append<&ast::Action::values>(ref<Rclass>) +
+             many(append<&ast::Action::terms>(ref<RhsTerm>))> {};
   struct TraceAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::trace>(ref<TOK_TRACE>)) +
-            assign<&ast::Action::name>(ref<TOK_ON> | ref<TOK_OFF>) +
-            (append<&ast::Action::values>(create<ast::Literal>(
-                 assign<&ast::Literal::value>(ref<TOK_TIMES>))) |
-             some(append<&ast::Action::values>(
-                 create<ast::Literal>(assign<&ast::Literal::value>(
-                     ref<TOK_ENTRY_BLOCK> | ref<TOK_EB> | ref<TOK_RULE_GROUP> |
-                     ref<TOK_RG> | ref<TOK_RULE> | ref<TOK_WM> |
-                     ref<TOK_CS>))))))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::trace>(ref<TOK_TRACE>)) +
+             assign<&ast::Action::name>(ref<TOK_ON> | ref<TOK_OFF>) +
+             (append<&ast::Action::values>(create<ast::Literal>(
+                  assign<&ast::Literal::value>(ref<TOK_TIMES>))) |
+              some(append<&ast::Action::values>(
+                  create<ast::Literal>(assign<&ast::Literal::value>(
+                      ref<TOK_ENTRY_BLOCK> | ref<TOK_EB> | ref<TOK_RULE_GROUP> |
+                      ref<TOK_RG> | ref<TOK_RULE> | ref<TOK_WM> |
+                      ref<TOK_CS>)))))> {};
   struct WhileAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::while_>(ref<TOK_WHILE>)) +
-            assign<&ast::Action::condition>(ref<Expression>) + ref<TOK_DO> +
-            some(append<&ast::Action::body>(ref<ActionLine>)))> {};
-  struct WriteAction : rule<create<ast::Action>(
-                           assign<&ast::Action::kind>(
-                               as<ast::ActionKind::write>(ref<TOK_WRITE>)) +
-                           many(append<&ast::Action::values>(ref<Value>)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::while_>(ref<TOK_WHILE>)) +
+             assign<&ast::Action::condition>(ref<Expression>) + ref<TOK_DO> +
+             some(append<&ast::Action::body>(ref<ActionLine>))> {};
+  struct WriteAction : rule<assign<&ast::Action::kind>(
+                                as<ast::ActionKind::write>(ref<TOK_WRITE>)) +
+                            many(append<&ast::Action::values>(ref<Value>))> {};
 
   static constexpr auto SqlRseElement =
       ref<Constant> | ref<Variable> | ref<QuotedVar> |
@@ -790,83 +688,75 @@ struct Ruleworks : cursiv::GrammarSpec {
           ref<TOK_START_DISJUNCTION> | ref<TOK_END_DISJUNCTION>));
 
   struct SqlAttachAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::sql_attach>(ref<TOK_SQL_ATTACH>)) +
-            (append<&ast::Action::values>(create<ast::Call>(
-                 assign<&ast::Call::name>(ref<TOK_FILENAME>) +
-                 append<&ast::Call::args>(create<ast::Literal>(
-                     assign<&ast::Literal::value>(Name))))) |
-             append<&ast::Action::values>(create<ast::Call>(
-                 assign<&ast::Call::name>(ref<TOK_PATHNAME>) +
-                 append<&ast::Call::args>(create<ast::Literal>(
-                     assign<&ast::Literal::value>(Name))))) |
-             append<&ast::Action::values>(create<ast::Literal>(
-                 assign<&ast::Literal::value>(DbSpecName)))) +
-            option(append<&ast::Action::values>(
-                create<ast::Literal>(assign<&ast::Literal::value>(Name)))))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::sql_attach>(ref<TOK_SQL_ATTACH>)) +
+             (append<&ast::Action::values>(create<ast::Call>(
+                  assign<&ast::Call::name>(ref<TOK_FILENAME>) +
+                  append<&ast::Call::args>(create<ast::Literal>(
+                      assign<&ast::Literal::value>(Name))))) |
+              append<&ast::Action::values>(create<ast::Call>(
+                  assign<&ast::Call::name>(ref<TOK_PATHNAME>) +
+                  append<&ast::Call::args>(create<ast::Literal>(
+                      assign<&ast::Literal::value>(Name))))) |
+              append<&ast::Action::values>(create<ast::Literal>(
+                  assign<&ast::Literal::value>(DbSpecName)))) +
+             option(append<&ast::Action::values>(
+                 create<ast::Literal>(assign<&ast::Literal::value>(Name))))> {};
   struct SqlCommitAction
-      : rule<create<ast::Action>(assign<&ast::Action::kind>(
-            as<ast::ActionKind::sql_commit>(ref<TOK_SQL_COMMIT>)))> {};
+      : rule<assign<&ast::Action::kind>(
+            as<ast::ActionKind::sql_commit>(ref<TOK_SQL_COMMIT>))> {};
   struct SqlDetachAction
-      : rule<create<ast::Action>(assign<&ast::Action::kind>(
-            as<ast::ActionKind::sql_detach>(ref<TOK_SQL_DETACH>)))> {};
+      : rule<assign<&ast::Action::kind>(
+            as<ast::ActionKind::sql_detach>(ref<TOK_SQL_DETACH>))> {};
   struct SqlRollbackAction
-      : rule<create<ast::Action>(assign<&ast::Action::kind>(
-            as<ast::ActionKind::sql_rollback>(ref<TOK_SQL_ROLLBACK>)))> {};
+      : rule<assign<&ast::Action::kind>(
+            as<ast::ActionKind::sql_rollback>(ref<TOK_SQL_ROLLBACK>))> {};
   struct SqlDeleteAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::sql_delete>(ref<TOK_SQL_DELETE>)) +
-            append<&ast::Action::values>(
-                create<ast::Literal>(assign<&ast::Literal::value>(Name))) +
-            many(append<&ast::Action::values>(SqlRseElement)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::sql_delete>(ref<TOK_SQL_DELETE>)) +
+             append<&ast::Action::values>(
+                 create<ast::Literal>(assign<&ast::Literal::value>(Name))) +
+             many(append<&ast::Action::values>(SqlRseElement))> {};
   struct SqlFetchEachAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::sql_fetch_each>(ref<TOK_SQL_FETCH_EACH>)) +
-            some(append<&ast::Action::values>(ref<Variable>)) +
-            ref<TOK_LPAREN> +
-            some(append<&ast::Action::values>(SqlRseElement)) +
-            ref<TOK_RPAREN> +
-            some(append<&ast::Action::body>(ref<ActionLine>)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::sql_fetch_each>(ref<TOK_SQL_FETCH_EACH>)) +
+             some(append<&ast::Action::values>(ref<Variable>)) +
+             ref<TOK_LPAREN> +
+             some(append<&ast::Action::values>(SqlRseElement)) +
+             ref<TOK_RPAREN> +
+             some(append<&ast::Action::body>(ref<ActionLine>))> {};
   struct SqlFetchAsObjectAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(as<ast::ActionKind::sql_fetch_as_object>(
-                ref<TOK_SQL_FETCH_AS_OBJECT>)) +
-            some(append<&ast::Action::values>(SqlRseElement)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::sql_fetch_as_object>(
+                     ref<TOK_SQL_FETCH_AS_OBJECT>)) +
+             some(append<&ast::Action::values>(SqlRseElement))> {};
   struct SqlInsertAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::sql_insert>(ref<TOK_SQL_INSERT>)) +
-            append<&ast::Action::values>(
-                create<ast::Literal>(assign<&ast::Literal::value>(Name))) +
-            some(append<&ast::Action::values>(SqlRseElement)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::sql_insert>(ref<TOK_SQL_INSERT>)) +
+             append<&ast::Action::values>(
+                 create<ast::Literal>(assign<&ast::Literal::value>(Name))) +
+             some(append<&ast::Action::values>(SqlRseElement))> {};
   struct SqlInsertFromObjectAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::sql_insert_from_object>(
-                    ref<TOK_SQL_INSERT_FROM_OBJECT>)) +
-            append<&ast::Action::values>(ref<Variable>))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::sql_insert_from_object>(
+                     ref<TOK_SQL_INSERT_FROM_OBJECT>)) +
+             append<&ast::Action::values>(ref<Variable>)> {};
   struct SqlStartAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::sql_start>(ref<TOK_SQL_START>)) +
-            many(append<&ast::Action::values>(SqlRseElement)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::sql_start>(ref<TOK_SQL_START>)) +
+             many(append<&ast::Action::values>(SqlRseElement))> {};
   struct SqlUpdateAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::sql_update>(ref<TOK_SQL_UPDATE>)) +
-            append<&ast::Action::values>(
-                create<ast::Literal>(assign<&ast::Literal::value>(Name))) +
-            some(append<&ast::Action::values>(SqlRseElement)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::sql_update>(ref<TOK_SQL_UPDATE>)) +
+             append<&ast::Action::values>(
+                 create<ast::Literal>(assign<&ast::Literal::value>(Name))) +
+             some(append<&ast::Action::values>(SqlRseElement))> {};
   struct SqlUpdateFromObjectAction
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(
-                as<ast::ActionKind::sql_update_from_object>(
-                    ref<TOK_SQL_UPDATE_FROM_OBJECT>)) +
-            append<&ast::Action::values>(ref<Variable>) +
-            many(append<&ast::Action::values>(SqlRseElement)))> {};
+      : rule<assign<&ast::Action::kind>(
+                 as<ast::ActionKind::sql_update_from_object>(
+                     ref<TOK_SQL_UPDATE_FROM_OBJECT>)) +
+             append<&ast::Action::values>(ref<Variable>) +
+             many(append<&ast::Action::values>(SqlRseElement))> {};
 
   struct Action
       : rule<ref<AddStateAction> | ref<AfterAction> | ref<BindAction> |
@@ -890,95 +780,83 @@ struct Ruleworks : cursiv::GrammarSpec {
   struct ActionLine : rule<ref<TOK_LPAREN> + ref<Action> + ref<TOK_RPAREN>> {};
 
   struct AtCommand
-      : rule<create<ast::Action>(
-            assign<&ast::Action::kind>(as<ast::ActionKind::at>(ref<TOK_AT>)) +
-            assign<&ast::Action::name>(Name))> {};
+      : rule<assign<&ast::Action::kind>(as<ast::ActionKind::at>(ref<TOK_AT>)) +
+             assign<&ast::Action::name>(Name)> {};
   struct StartupAction : rule<ref<Action> | ref<AtCommand>> {};
   struct StartupActionLine
       : rule<ref<TOK_LPAREN> + ref<StartupAction> + ref<TOK_RPAREN>> {};
 
   // ---- Top-level constructs ---------------------------------------------
   struct Rule
-      : rule<create<ast::Rule>(
-            assign<&ast::Rule::keyword>(ref<TOK_RULE> | ref<TOK_P>) +
-            assign<&ast::Rule::name>(Name) +
-            append<&ast::Rule::conditions>(
-                create<ast::Ce>(append<&ast::Ce::alternatives>(ref<CeForm>))) +
-            many(append<&ast::Rule::conditions>(ref<Ce>)) + ref<TOK_ARROW> +
-            many(append<&ast::Rule::actions>(ref<ActionLine>)))> {};
+      : rule<assign<&ast::Rule::keyword>(ref<TOK_RULE> | ref<TOK_P>) +
+             assign<&ast::Rule::name>(Name) +
+             append<&ast::Rule::conditions>(
+                 create<ast::Ce>(append<&ast::Ce::alternatives>(ref<CeForm>))) +
+             many(append<&ast::Rule::conditions>(ref<Ce>)) + ref<TOK_ARROW> +
+             many(append<&ast::Rule::actions>(ref<ActionLine>))> {};
 
-  struct Catcher : rule<create<ast::Catcher>(
-                       ref<TOK_CATCH> + assign<&ast::Catcher::name>(Name) +
-                       many(append<&ast::Catcher::actions>(ref<ActionLine>)))> {
+  struct Catcher : rule<ref<TOK_CATCH> + assign<&ast::Catcher::name>(Name) +
+                        many(append<&ast::Catcher::actions>(ref<ActionLine>))> {
   };
 
   struct OnEntry
-      : rule<create<ast::OnEntry>((ref<TOK_ON_ENTRY> | ref<TOK_STARTUP>)+some(
-            append<&ast::OnEntry::actions>(ref<StartupActionLine>)))> {};
-  struct OnEmpty : rule<create<ast::OnEmpty>(
-                       ref<TOK_ON_EMPTY> +
-                       some(append<&ast::OnEmpty::actions>(ref<ActionLine>)))> {
+      : rule<(ref<TOK_ON_ENTRY> | ref<TOK_STARTUP>)+some(
+            append<&ast::OnEntry::actions>(ref<StartupActionLine>))> {};
+  struct OnEmpty : rule<ref<TOK_ON_EMPTY> +
+                        some(append<&ast::OnEmpty::actions>(ref<ActionLine>))> {
   };
-  struct OnExit : rule<create<ast::OnExit>(
-                      ref<TOK_ON_EXIT> +
-                      some(append<&ast::OnExit::actions>(ref<ActionLine>)))> {};
-  struct OnEvery : rule<create<ast::OnEvery>(
-                       ref<TOK_ON_EVERY> +
-                       some(append<&ast::OnEvery::actions>(ref<ActionLine>)))> {
+  struct OnExit : rule<ref<TOK_ON_EXIT> +
+                       some(append<&ast::OnExit::actions>(ref<ActionLine>))> {};
+  struct OnEvery : rule<ref<TOK_ON_EVERY> +
+                        some(append<&ast::OnEvery::actions>(ref<ActionLine>))> {
   };
 
-  struct DeclarationBlock : rule<create<ast::DeclarationBlock>(
-                                ref<TOK_DECLARATION_BLOCK> +
-                                assign<&ast::DeclarationBlock::name>(Name))> {};
+  struct DeclarationBlock : rule<ref<TOK_DECLARATION_BLOCK> +
+                                 assign<&ast::DeclarationBlock::name>(Name)> {};
   struct RuleGroupDecl
-      : rule<create<ast::RuleGroupDecl>(
-            ref<TOK_RULE_GROUP> + assign<&ast::RuleGroupDecl::name>(Name))> {};
-  struct EndRuleGroup : rule<create<ast::EndRuleGroup>(
-                            ref<TOK_END_GROUP> +
-                            option(assign<&ast::EndRuleGroup::name>(Name)))> {};
+      : rule<ref<TOK_RULE_GROUP> + assign<&ast::RuleGroupDecl::name>(Name)> {};
+  struct EndRuleGroup : rule<ref<TOK_END_GROUP> +
+                             option(assign<&ast::EndRuleGroup::name>(Name))> {};
   struct EndBlock
-      : rule<create<ast::EndBlock>(
-            ref<TOK_END_BLOCK> + option(assign<&ast::EndBlock::name>(Name)))> {
+      : rule<ref<TOK_END_BLOCK> + option(assign<&ast::EndBlock::name>(Name))> {
   };
 
   struct ExtRtParamDecl
-      : rule<create<ast::ParamDecl>(
-            option(assign<&ast::ParamDecl::name>(ref<TOK_VARIABLE>)) +
-            option(ref<TOK_LBRACKET> +
-                   option(assign<&ast::ParamDecl::arrayLength>(
-                       create<ast::Literal>(assign<&ast::Literal::value>(
-                           ref<TOK_INTEGER_CONST>)) |
-                       ref<Variable>)) +
-                   ref<TOK_RBRACKET>) +
-            assign<&ast::ParamDecl::type>(
-                ref<TOK_LONG> | ref<TOK_SHORT> | ref<TOK_BYTE> |
-                ref<TOK_UNSIGNED_LONG> | ref<TOK_UNSIGNED_SHORT> |
-                ref<TOK_UNSIGNED_BYTE> | ref<TOK_SINGLE_FLOAT> |
-                ref<TOK_DOUBLE_FLOAT> | ref<TOK_ASCIZ> | ref<TOK_ASCID> |
-                ref<TOK_POINTER> | ref<TOK_ATOM>) +
-            option(ref<TOK_BY> +
-                   ((ref<TOK_REFERENCE> +
-                     assign<&ast::ParamDecl::mechanism>(ref<TOK_READ_ONLY> |
-                                                        ref<TOK_READ_WRITE>)) |
-                    assign<&ast::ParamDecl::mechanism>(ref<TOK_VALUE>))))> {};
+      : rule<option(assign<&ast::ParamDecl::name>(ref<TOK_VARIABLE>)) +
+             option(ref<TOK_LBRACKET> +
+                    option(assign<&ast::ParamDecl::arrayLength>(
+                        create<ast::Literal>(assign<&ast::Literal::value>(
+                            ref<TOK_INTEGER_CONST>)) |
+                        ref<Variable>)) +
+                    ref<TOK_RBRACKET>) +
+             assign<&ast::ParamDecl::type>(
+                 ref<TOK_LONG> | ref<TOK_SHORT> | ref<TOK_BYTE> |
+                 ref<TOK_UNSIGNED_LONG> | ref<TOK_UNSIGNED_SHORT> |
+                 ref<TOK_UNSIGNED_BYTE> | ref<TOK_SINGLE_FLOAT> |
+                 ref<TOK_DOUBLE_FLOAT> | ref<TOK_ASCIZ> | ref<TOK_ASCID> |
+                 ref<TOK_POINTER> | ref<TOK_ATOM>) +
+             option(ref<TOK_BY> +
+                    ((ref<TOK_REFERENCE> +
+                      assign<&ast::ParamDecl::mechanism>(ref<TOK_READ_ONLY> |
+                                                         ref<TOK_READ_WRITE>)) |
+                     assign<&ast::ParamDecl::mechanism>(ref<TOK_VALUE>)))> {};
 
   struct ExtRtReturnDecl
-      : rule<create<ast::ParamDecl>(
-            option(assign<&ast::ParamDecl::name>(ref<TOK_VARIABLE>)) +
-            option(ref<TOK_LBRACKET> +
-                   option(assign<&ast::ParamDecl::arrayLength>(
-                       create<ast::Literal>(assign<&ast::Literal::value>(
-                           ref<TOK_INTEGER_CONST>)) |
-                       ref<Variable>)) +
-                   ref<TOK_RBRACKET>) +
-            assign<&ast::ParamDecl::type>(
-                ref<TOK_LONG> | ref<TOK_SHORT> | ref<TOK_BYTE> |
-                ref<TOK_UNSIGNED_LONG> | ref<TOK_UNSIGNED_SHORT> |
-                ref<TOK_UNSIGNED_BYTE> | ref<TOK_SINGLE_FLOAT> |
-                ref<TOK_DOUBLE_FLOAT> | ref<TOK_ASCIZ> | ref<TOK_ASCID> |
-                ref<TOK_POINTER> | ref<TOK_ATOM>) +
-            option(ref<TOK_BY> + assign<&ast::ParamDecl::mechanism>(
-                                     ref<TOK_REFERENCE> | ref<TOK_VALUE>)))> {};
+      : rule<option(assign<&ast::ParamDecl::name>(ref<TOK_VARIABLE>)) +
+             option(ref<TOK_LBRACKET> +
+                    option(assign<&ast::ParamDecl::arrayLength>(
+                        create<ast::Literal>(assign<&ast::Literal::value>(
+                            ref<TOK_INTEGER_CONST>)) |
+                        ref<Variable>)) +
+                    ref<TOK_RBRACKET>) +
+             assign<&ast::ParamDecl::type>(
+                 ref<TOK_LONG> | ref<TOK_SHORT> | ref<TOK_BYTE> |
+                 ref<TOK_UNSIGNED_LONG> | ref<TOK_UNSIGNED_SHORT> |
+                 ref<TOK_UNSIGNED_BYTE> | ref<TOK_SINGLE_FLOAT> |
+                 ref<TOK_DOUBLE_FLOAT> | ref<TOK_ASCIZ> | ref<TOK_ASCID> |
+                 ref<TOK_POINTER> | ref<TOK_ATOM>) +
+             option(ref<TOK_BY> + assign<&ast::ParamDecl::mechanism>(
+                                      ref<TOK_REFERENCE> | ref<TOK_VALUE>))> {};
 
   static constexpr auto EntryBlockClause =
       ref<TOK_LPAREN> +
@@ -996,73 +874,65 @@ struct Ruleworks : cursiv::GrammarSpec {
       ref<TOK_RPAREN>;
 
   struct EntryBlock
-      : rule<create<ast::EntryBlock>(
-            ref<TOK_ENTRY_BLOCK> + assign<&ast::EntryBlock::name>(Name) +
-            many(EntryBlockClause) +
-            option((EntryBlockReturns + many(EntryBlockClause) +
-                    option(EntryBlockStrategy + many(EntryBlockClause))) |
-                   (EntryBlockStrategy + many(EntryBlockClause) +
-                    option(EntryBlockReturns + many(EntryBlockClause)))))> {};
+      : rule<ref<TOK_ENTRY_BLOCK> + assign<&ast::EntryBlock::name>(Name) +
+             many(EntryBlockClause) +
+             option((EntryBlockReturns + many(EntryBlockClause) +
+                     option(EntryBlockStrategy + many(EntryBlockClause))) |
+                    (EntryBlockStrategy + many(EntryBlockClause) +
+                     option(EntryBlockReturns + many(EntryBlockClause))))> {};
 
   static constexpr auto RuleBlockUses =
       ref<TOK_LPAREN> + ref<TOK_USES> +
       some(append<&ast::RuleBlock::uses>(Name)) + ref<TOK_RPAREN>;
 
   struct RuleBlock
-      : rule<create<ast::RuleBlock>(
-            ref<TOK_RULE_BLOCK> + assign<&ast::RuleBlock::name>(Name) +
-            many(RuleBlockUses) +
-            option(
-                ref<TOK_LPAREN> + ref<TOK_STRATEGY> +
-                assign<&ast::RuleBlock::strategy>(ref<TOK_LEX> | ref<TOK_MEA>) +
-                ref<TOK_RPAREN> + many(RuleBlockUses)))> {};
+      : rule<ref<TOK_RULE_BLOCK> + assign<&ast::RuleBlock::name>(Name) +
+             many(RuleBlockUses) +
+             option(ref<TOK_LPAREN> + ref<TOK_STRATEGY> +
+                    assign<&ast::RuleBlock::strategy>(ref<TOK_LEX> |
+                                                      ref<TOK_MEA>) +
+                    ref<TOK_RPAREN> + many(RuleBlockUses))> {};
 
   struct CompoundConst
-      : rule<create<ast::Call>(
-            ref<TOK_LPAREN> + assign<&ast::Call::name>(ref<TOK_COMPOUND>) +
-            many(append<&ast::Call::args>(ref<Constant>)) + ref<TOK_RPAREN>)> {
+      : rule<ref<TOK_LPAREN> + assign<&ast::Call::name>(ref<TOK_COMPOUND>) +
+             many(append<&ast::Call::args>(ref<Constant>)) + ref<TOK_RPAREN>> {
   };
 
   struct AttributeModifier
-      : rule<create<ast::AttributeModifier>(
-                 ref<TOK_LPAREN> +
-                 assign<&ast::AttributeModifier::kind>(ref<TOK_DEFAULT>) +
-                 assign<&ast::AttributeModifier::value>(ref<Constant>) +
-                 ref<TOK_RPAREN>) |
-             create<ast::AttributeModifier>(
-                 ref<TOK_LPAREN> +
-                 assign<&ast::AttributeModifier::kind>(ref<TOK_DEFAULT>) +
-                 assign<&ast::AttributeModifier::value>(ref<CompoundConst>) +
-                 ref<TOK_RPAREN>) |
-             create<ast::AttributeModifier>(
-                 ref<TOK_LPAREN> +
-                 assign<&ast::AttributeModifier::kind>(ref<TOK_FILL>) +
-                 assign<&ast::AttributeModifier::value>(ref<Constant>) +
-                 ref<TOK_RPAREN>)> {};
+      : rule<(ref<TOK_LPAREN> +
+              assign<&ast::AttributeModifier::kind>(ref<TOK_DEFAULT>) +
+              assign<&ast::AttributeModifier::value>(ref<Constant>) +
+              ref<TOK_RPAREN>) |
+             (ref<TOK_LPAREN> +
+              assign<&ast::AttributeModifier::kind>(ref<TOK_DEFAULT>) +
+              assign<&ast::AttributeModifier::value>(ref<CompoundConst>) +
+              ref<TOK_RPAREN>) |
+             (ref<TOK_LPAREN> +
+              assign<&ast::AttributeModifier::kind>(ref<TOK_FILL>) +
+              assign<&ast::AttributeModifier::value>(ref<Constant>) +
+              ref<TOK_RPAREN>)> {};
 
   struct AttributeDecl
-      : rule<create<ast::AttributeDecl>(
-            ref<TOK_HAT> + assign<&ast::AttributeDecl::name>(Name) +
-            option(flag<&ast::AttributeDecl::compound>(ref<TOK_COMPOUND>)) +
-            option((assign<&ast::AttributeDecl::domain>(ref<TOK_ANY>)) |
-                   (assign<&ast::AttributeDecl::domain>(ref<TOK_INSTANCE>) +
-                    option(ref<TOK_OF> +
-                           assign<&ast::AttributeDecl::domainClass>(Name))) |
-                   (assign<&ast::AttributeDecl::domain>(ref<TOK_INTEGER>)) |
-                   (assign<&ast::AttributeDecl::domain>(ref<TOK_FLOAT>)) |
-                   (assign<&ast::AttributeDecl::domain>(ref<TOK_OPAQUE>)) |
-                   (assign<&ast::AttributeDecl::domain>(ref<TOK_SYMBOL>))) +
-            many(append<&ast::AttributeDecl::modifiers>(
-                ref<AttributeModifier>)))> {};
+      : rule<ref<TOK_HAT> + assign<&ast::AttributeDecl::name>(Name) +
+             option(flag<&ast::AttributeDecl::compound>(ref<TOK_COMPOUND>)) +
+             option((assign<&ast::AttributeDecl::domain>(ref<TOK_ANY>)) |
+                    (assign<&ast::AttributeDecl::domain>(ref<TOK_INSTANCE>) +
+                     option(ref<TOK_OF> +
+                            assign<&ast::AttributeDecl::domainClass>(Name))) |
+                    (assign<&ast::AttributeDecl::domain>(ref<TOK_INTEGER>)) |
+                    (assign<&ast::AttributeDecl::domain>(ref<TOK_FLOAT>)) |
+                    (assign<&ast::AttributeDecl::domain>(ref<TOK_OPAQUE>)) |
+                    (assign<&ast::AttributeDecl::domain>(ref<TOK_SYMBOL>))) +
+             many(append<&ast::AttributeDecl::modifiers>(
+                 ref<AttributeModifier>))> {};
 
   struct ObjectClassDecl
-      : rule<create<ast::ObjectClassDecl>(
-            ref<TOK_OBJECT_CLASS> + assign<&ast::ObjectClassDecl::name>(Name) +
-            option(ref<TOK_LPAREN> + ref<TOK_INHERITS_FROM> +
-                   assign<&ast::ObjectClassDecl::inheritsFrom>(Name) +
-                   ref<TOK_RPAREN>) +
-            many(append<&ast::ObjectClassDecl::attributes>(
-                ref<AttributeDecl>)))> {};
+      : rule<ref<TOK_OBJECT_CLASS> + assign<&ast::ObjectClassDecl::name>(Name) +
+             option(ref<TOK_LPAREN> + ref<TOK_INHERITS_FROM> +
+                    assign<&ast::ObjectClassDecl::inheritsFrom>(Name) +
+                    ref<TOK_RPAREN>) +
+             many(append<&ast::ObjectClassDecl::attributes>(
+                 ref<AttributeDecl>))> {};
 
   static constexpr auto MethodParamOptions =
       option(flag<&ast::ParamDecl::compound>(ref<TOK_COMPOUND>)) +
@@ -1073,46 +943,42 @@ struct Ruleworks : cursiv::GrammarSpec {
                                         ref<TOK_FLOAT> | ref<TOK_OPAQUE> |
                                         ref<TOK_SYMBOL>));
   struct MethodParamDecl
-      : rule<create<ast::ParamDecl>(
-            assign<&ast::ParamDecl::name>(ref<TOK_VARIABLE>) +
-            MethodParamOptions)> {};
+      : rule<assign<&ast::ParamDecl::name>(ref<TOK_VARIABLE>) +
+             MethodParamOptions> {};
   struct MethodReturnParam
-      : rule<create<ast::ParamDecl>(
-            assign<&ast::ParamDecl::name>(ref<TOK_VARIABLE>) +
-            MethodParamOptions)> {};
+      : rule<assign<&ast::ParamDecl::name>(ref<TOK_VARIABLE>) +
+             MethodParamOptions> {};
 
   struct MethodDecl
-      : rule<create<ast::MethodDecl>(
-            ref<TOK_METHOD> +
-            assign<&ast::MethodDecl::name>(AllowableFuncName) +
-            ref<TOK_LPAREN> + ref<TOK_ACCEPTS> +
-            assign<&ast::MethodDecl::whenVar>(ref<Variable>) + ref<TOK_WHEN> +
-            ref<TOK_INSTANCE> + ref<TOK_OF> +
-            assign<&ast::MethodDecl::whenClassName>(Name) +
-            many(append<&ast::MethodDecl::params>(ref<MethodParamDecl>)) +
-            ref<TOK_RPAREN> +
-            (some(append<&ast::MethodDecl::actions>(ref<ActionLine>)) |
-             (ref<TOK_LPAREN> + ref<TOK_RETURNS> +
-              assign<&ast::MethodDecl::returns>(ref<MethodReturnParam>) +
-              ref<TOK_RPAREN> +
-              many(append<&ast::MethodDecl::actions>(ref<ActionLine>)))))> {};
+      : rule<ref<TOK_METHOD> +
+             assign<&ast::MethodDecl::name>(AllowableFuncName) +
+             ref<TOK_LPAREN> + ref<TOK_ACCEPTS> +
+             assign<&ast::MethodDecl::whenVar>(ref<Variable>) + ref<TOK_WHEN> +
+             ref<TOK_INSTANCE> + ref<TOK_OF> +
+             assign<&ast::MethodDecl::whenClassName>(Name) +
+             many(append<&ast::MethodDecl::params>(ref<MethodParamDecl>)) +
+             ref<TOK_RPAREN> +
+             (some(append<&ast::MethodDecl::actions>(ref<ActionLine>)) |
+              (ref<TOK_LPAREN> + ref<TOK_RETURNS> +
+               assign<&ast::MethodDecl::returns>(ref<MethodReturnParam>) +
+               ref<TOK_RPAREN> +
+               many(append<&ast::MethodDecl::actions>(ref<ActionLine>))))> {};
 
   struct GenericMethodDecl
-      : rule<create<ast::GenericMethodDecl>(
-            ref<TOK_GENERIC_METHOD> +
-            assign<&ast::GenericMethodDecl::name>(AllowableFuncName) +
-            ref<TOK_LPAREN> + ref<TOK_ACCEPTS> +
-            assign<&ast::GenericMethodDecl::whenVar>(ref<Variable>) +
-            ref<TOK_WHEN> + ref<TOK_INSTANCE> +
-            option(ref<TOK_OF> +
-                   assign<&ast::GenericMethodDecl::whenClassName>(Name)) +
-            many(
-                append<&ast::GenericMethodDecl::params>(ref<MethodParamDecl>)) +
-            ref<TOK_RPAREN> +
-            option(ref<TOK_LPAREN> + ref<TOK_RETURNS> +
-                   assign<&ast::GenericMethodDecl::returns>(
-                       ref<MethodReturnParam>) +
-                   ref<TOK_RPAREN>))> {};
+      : rule<ref<TOK_GENERIC_METHOD> +
+             assign<&ast::GenericMethodDecl::name>(AllowableFuncName) +
+             ref<TOK_LPAREN> + ref<TOK_ACCEPTS> +
+             assign<&ast::GenericMethodDecl::whenVar>(ref<Variable>) +
+             ref<TOK_WHEN> + ref<TOK_INSTANCE> +
+             option(ref<TOK_OF> +
+                    assign<&ast::GenericMethodDecl::whenClassName>(Name)) +
+             many(append<&ast::GenericMethodDecl::params>(
+                 ref<MethodParamDecl>)) +
+             ref<TOK_RPAREN> +
+             option(ref<TOK_LPAREN> + ref<TOK_RETURNS> +
+                    assign<&ast::GenericMethodDecl::returns>(
+                        ref<MethodReturnParam>) +
+                    ref<TOK_RPAREN>)> {};
 
   static constexpr auto ExtRtAccepts =
       ref<TOK_LPAREN> + ref<TOK_ACCEPTS> +
@@ -1127,14 +993,13 @@ struct Ruleworks : cursiv::GrammarSpec {
       ref<TOK_RPAREN>;
 
   struct ExternalRoutineDecl
-      : rule<create<ast::ExternalRoutineDecl>(
-            ref<TOK_EXTERNAL_ROUTINE> +
-            assign<&ast::ExternalRoutineDecl::name>(AllowableFuncName) +
-            many(ExtRtAccepts) +
-            option((ExtRtAlias + many(ExtRtAccepts) +
-                    option(ExtRtReturns + many(ExtRtAccepts))) |
-                   (ExtRtReturns + many(ExtRtAccepts) +
-                    option(ExtRtAlias + many(ExtRtAccepts)))))> {};
+      : rule<ref<TOK_EXTERNAL_ROUTINE> +
+             assign<&ast::ExternalRoutineDecl::name>(AllowableFuncName) +
+             many(ExtRtAccepts) +
+             option((ExtRtAlias + many(ExtRtAccepts) +
+                     option(ExtRtReturns + many(ExtRtAccepts))) |
+                    (ExtRtReturns + many(ExtRtAccepts) +
+                     option(ExtRtAlias + many(ExtRtAccepts))))> {};
 
   static constexpr auto ProgramLine =
       ref<DeclarationBlock> | ref<EntryBlock> | ref<RuleBlock> | ref<EndBlock> |
@@ -1144,14 +1009,12 @@ struct Ruleworks : cursiv::GrammarSpec {
       ref<Catcher>;
 
   struct ProgramConstruct
-      : rule<create<ast::ProgramConstruct>(
-            ref<TOK_LPAREN> +
-            append<&ast::ProgramConstruct::lines>(ProgramLine) +
-            ref<TOK_RPAREN>)> {};
+      : rule<ref<TOK_LPAREN> +
+             append<&ast::ProgramConstruct::lines>(ProgramLine) +
+             ref<TOK_RPAREN>> {};
 
   struct Program
-      : rule<create<ast::Program>(
-            some(append<&ast::Program::constructs>(ref<ProgramConstruct>)))> {};
+      : rule<some(append<&ast::Program::constructs>(ref<ProgramConstruct>))> {};
 
   using entry = Program;
   using ignored = WS;

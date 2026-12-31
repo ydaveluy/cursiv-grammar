@@ -109,7 +109,7 @@ struct Less : cursiv::GrammarSpec {
   static constexpr auto UrlBody = ref<STRING> | ref<URL_RAW>;
 
   struct VARIABLE_ID : terminal<some(cr<"a-zA-Z0-9_-">)> {};
-  struct Interp : rule<create<ast::Interp> + lit<"@{"> + gap::none +
+  struct Interp : rule<lit<"@{"> + gap::none +
                        assign<&ast::Interp::name>(ref<VARIABLE_ID>) +
                        gap::none + lit<"}">> {};
 
@@ -119,8 +119,7 @@ struct Less : cursiv::GrammarSpec {
   // The digits and dashes after an interpolation, as in `@{a}-1`.
   struct NAME_TAIL : terminal<some(cr<"0-9-">)> {};
   template <class Token, auto Part>
-  struct NameParts : rule<create<ast::Name> +
-                          append<&ast::Name::parts>(ref<Token> | ref<Interp>) +
+  struct NameParts : rule<append<&ast::Name::parts>(ref<Token> | ref<Interp>) +
                           many(gap::none + append<&ast::Name::parts>(Part)) +
                           !(gap::none + (Part | lit<"@{">))> {};
   struct Name : NameParts<ID, ref<ID> | ref<Interp> | ref<NAME_TAIL>> {};
@@ -209,9 +208,8 @@ struct Less : cursiv::GrammarSpec {
   struct MulTerm : rule<MulItems> {};
   struct MulTail : rule<assign<&ast::MulTerm::op>(MulOp) + MulItems> {};
 
-  struct MulExpr
-      : rule<create<ast::MulExpr> + append<&ast::MulExpr::terms>(ref<MulTerm>) +
-             many(append<&ast::MulExpr::terms>(ref<MulTail>))> {};
+  struct MulExpr : rule<append<&ast::MulExpr::terms>(ref<MulTerm>) +
+                        many(append<&ast::MulExpr::terms>(ref<MulTail>))> {};
 
   struct AddTerm : rule<assign<&ast::AddTerm::operand>(ref<MulExpr>)> {};
   // `3 --@x` does not subtract: after a space, the sign needs one behind it.
@@ -221,13 +219,11 @@ struct Less : cursiv::GrammarSpec {
              assign<&ast::AddTerm::operand>(ref<MulExpr>)> {};
 
   struct CommandStatement
-      : rule<create<ast::CommandStatement> +
-             append<&ast::CommandStatement::terms>(ref<AddTerm>) +
+      : rule<append<&ast::CommandStatement::terms>(ref<AddTerm>) +
              many(append<&ast::CommandStatement::terms>(ref<AddTail>))> {};
 
   struct ValueList
-      : rule<create<ast::ValueList> +
-             some(append<&ast::ValueList::items>(ref<CommandStatement>),
+      : rule<some(append<&ast::ValueList::items>(ref<CommandStatement>),
                   lit<",">)> {};
 
   struct DetachedRuleset
@@ -236,20 +232,17 @@ struct Less : cursiv::GrammarSpec {
   // ownership edge, while keeping detached values out of ExpressionAlt.
   template <class Atom>
   struct AtomicArgument
-      : rule<create<ast::CommandStatement>(
-            append<&ast::CommandStatement::terms>(create<ast::AddTerm>(
-                assign<&ast::AddTerm::operand>(create<ast::MulExpr>(
-                    append<&ast::MulExpr::terms>(create<ast::MulTerm>(
-                        append<&ast::MulTerm::items>(ref<Atom>))))))))> {};
+      : rule<append<&ast::CommandStatement::terms>(create<ast::AddTerm>(
+            assign<&ast::AddTerm::operand>(create<ast::MulExpr>(
+                append<&ast::MulExpr::terms>(create<ast::MulTerm>(
+                    append<&ast::MulTerm::items>(ref<Atom>)))))))> {};
   struct ArgumentValue
       : rule<ref<AtomicArgument<DetachedRuleset>> | ref<CommandStatement>> {};
   struct ArgumentValueList
-      : rule<create<ast::ValueList> +
-             some(append<&ast::ValueList::items>(ref<ArgumentValue>),
+      : rule<some(append<&ast::ValueList::items>(ref<ArgumentValue>),
                   lit<",">)> {};
   struct SingleArgumentValueList
-      : rule<create<ast::ValueList> +
-             append<&ast::ValueList::items>(ref<ArgumentValue>)> {};
+      : rule<append<&ast::ValueList::items>(ref<ArgumentValue>)> {};
   struct NamedArgument
       : rule<assign<&ast::NamedArgument::name>(ref<VariableName>) + lit<":"> +
              assign<&ast::NamedArgument::value>(ref<SingleArgumentValueList>)> {
@@ -259,10 +252,8 @@ struct Less : cursiv::GrammarSpec {
              assign<&ast::NamedArgument::value>(ref<ArgumentValueList>)> {};
   struct MixinArgument
       : rule<ref<AtomicArgument<NamedArgument>> | ref<ArgumentValue>> {};
-  struct NamedArgumentGroup
-      : rule<create<ast::ValueList> +
-             append<&ast::ValueList::items>(
-                 ref<AtomicArgument<NamedArgumentList>>)> {};
+  struct NamedArgumentGroup : rule<append<&ast::ValueList::items>(
+                                  ref<AtomicArgument<NamedArgumentList>>)> {};
   struct MixinArgumentGroup
       : rule<ref<NamedArgumentGroup> | ref<ArgumentValueList>> {};
 
@@ -285,12 +276,10 @@ struct Less : cursiv::GrammarSpec {
              flag<&ast::Element::descendant>(SpaceBefore));
 
   struct Attrib
-      : rule<create<ast::Attrib> + ElementPrefix + lit<"["> +
-             assign<&ast::Attrib::name>(ref<ID>) +
-             option(
-                 assign<&ast::Attrib::relate>(AttribRelateOp) +
-                 assign<&ast::Attrib::value>(ref<STRING> | ref<ID>) +
-                 option(assign<&ast::Attrib::modifier>(ikw<"i"> | ikw<"s">))) +
+      : rule<ElementPrefix + lit<"["> + assign<&ast::Attrib::name>(ref<ID>) +
+             option(assign<&ast::Attrib::relate>(AttribRelateOp) +
+                    assign<&ast::Attrib::value>(ref<STRING> | ref<ID>) +
+                    option(assign<&ast::Attrib::modifier>(ikw<"i", "s">))) +
              lit<"]">> {};
 
   static constexpr auto RawQuote =
@@ -303,7 +292,7 @@ struct Less : cursiv::GrammarSpec {
   struct PseudoName
       : terminal<!(lit<"not"> + many(ref<WS>) + lit<"(">)+ref<ID>> {};
   struct Pseudo
-      : rule<create<ast::Pseudo> + ElementPrefix +
+      : rule<ElementPrefix +
              (flag<&ast::Pseudo::isClass>(lit<"::">) |
               lit<":">)+assign<&ast::Pseudo::name>(ref<PseudoName>) +
              option(
@@ -315,18 +304,16 @@ struct Less : cursiv::GrammarSpec {
   struct ExtendElement;
 
   struct Negation
-      : rule<create<ast::Negation> + ElementPrefix + lit<":"> + kw<"not"> +
-             lit<"("> +
+      : rule<ElementPrefix + lit<":"> + kw<"not"> + lit<"("> +
              some(append<&ast::Negation::alternatives>(ref<Selector>),
                   lit<",">) +
              lit<")">> {};
 
   struct Element
       : rule<ref<Attrib> |
-             create<ast::NamedElement>(
-                 ElementPrefix + assign<&ast::NamedElement::name>(ref<Name>)) |
-             create<ast::IdElement>(ElementPrefix + lit<"#"> +
-                                    assign<&ast::IdElement::name>(ref<Name>)) |
+             (ElementPrefix + assign<&ast::NamedElement::name>(ref<Name>)) |
+             (ElementPrefix + lit<"#"> +
+              assign<&ast::IdElement::name>(ref<Name>)) |
              ref<ExtendElement> | ref<Pseudo> | ref<Negation> |
              create<ast::ParentRefElement>(ElementPrefix + lit<"&">) |
              create<ast::WildcardElement>(ElementPrefix + lit<"*">)> {};
@@ -343,12 +330,10 @@ struct Less : cursiv::GrammarSpec {
                                 assign<&ast::Selector::guard>(ref<Condition>)> {
   };
   struct GuardedSelectors
-      : rule<create<ast::Selectors> +
-             append<&ast::Selectors::items>(ref<GuardedSelector>)> {};
+      : rule<append<&ast::Selectors::items>(ref<GuardedSelector>)> {};
   static constexpr auto ExtendOptionEnd =
       option(lit<"!">) + kw<"all"> + (lit<")"> | lit<",">);
-  struct ExtendSelector
-      : rule<create<ast::Selector> + some(!ExtendOptionEnd + SelectorPart)> {};
+  struct ExtendSelector : rule<some(!ExtendOptionEnd + SelectorPart)> {};
   struct ExtendTarget
       : rule<assign<&ast::ExtendTarget::selector>(ref<ExtendSelector>) +
              option(assign<&ast::ExtendTarget::option>(kw<"all"> |
@@ -360,10 +345,8 @@ struct Less : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct SelectorsRule
-      : rule<create<ast::Selectors> +
-             some(append<&ast::Selectors::items>(ref<Selector>), lit<",">)> {};
+      : rule<some(append<&ast::Selectors::items>(ref<Selector>), lit<",">)> {};
 
-  struct Statement;
   struct BodyStatement;
 
   struct Property : rule<assign<&ast::Property::name>(ref<Name>) + lit<":"> +
@@ -414,22 +397,17 @@ struct Less : cursiv::GrammarSpec {
   static constexpr auto MixinPathPrefix = option(
       assign<&ast::Element::prefix>(as<ast::SelectorPrefix::child>(lit<">">)));
   struct MixinFirstElement
-      : rule<create<ast::NamedElement>(
-                 assign<&ast::NamedElement::name>(ref<MixinFirstClassName>)) |
-             create<ast::IdElement>(
-                 lit<"#"> + gap::none +
-                 assign<&ast::IdElement::name>(ref<MixinIdName>))> {};
+      : rule<assign<&ast::NamedElement::name>(ref<MixinFirstClassName>) |
+             (lit<"#"> + gap::none +
+              assign<&ast::IdElement::name>(ref<MixinIdName>))> {};
   struct MixinNextElement
-      : rule<create<ast::NamedElement>(
-                 MixinPathPrefix +
-                 assign<&ast::NamedElement::name>(ref<MixinClassName>)) |
-             create<ast::IdElement>(
-                 MixinPathPrefix + lit<"#"> + gap::none +
-                 assign<&ast::IdElement::name>(ref<MixinIdName>))> {};
+      : rule<(MixinPathPrefix +
+              assign<&ast::NamedElement::name>(ref<MixinClassName>)) |
+             (MixinPathPrefix + lit<"#"> + gap::none +
+              assign<&ast::IdElement::name>(ref<MixinIdName>))> {};
   struct MixinValueTarget
-      : rule<create<ast::Selector>(
-            append<&ast::Selector::elements>(ref<MixinFirstElement>) +
-            many(append<&ast::Selector::elements>(ref<MixinNextElement>)))> {};
+      : rule<append<&ast::Selector::elements>(ref<MixinFirstElement>) +
+             many(append<&ast::Selector::elements>(ref<MixinNextElement>))> {};
   struct ValueMixinCall
       : rule<assign<&ast::MixinRef::target>(ref<MixinValueTarget>) +
              MixinArguments<MixinArgument, MixinArgumentGroup>> {};
@@ -445,17 +423,16 @@ struct Less : cursiv::GrammarSpec {
       some(lit<"["> + append<&ast::NamespaceValue::lookups>(ref<LookupName>) +
            lit<"]">);
   struct NamespaceValue
-      : rule<create<ast::NamespaceValue>(
-                 assign<&ast::NamespaceValue::call>(ref<ValueMixinCall> |
-                                                    ref<BareLookupMixinCall>) +
-                 RuleLookups) |
+      : rule<(assign<&ast::NamespaceValue::call>(ref<ValueMixinCall> |
+                                                 ref<BareLookupMixinCall>) +
+              RuleLookups) |
              ref<VariableLookup>> {};
   struct VariableLookup
       : rule<assign<&ast::NamespaceValue::variable>(ref<VariableName>) +
              gap::none + RuleLookups> {};
 
   struct Block
-      : rule<create<ast::Block> + lit<"{"> +
+      : rule<lit<"{"> +
              many(append<&ast::Block::items>((ref<Property> + lit<";">) |
                                              ref<BodyStatement> |
                                              ref<MixinRef>)) +
@@ -476,8 +453,7 @@ struct Less : cursiv::GrammarSpec {
   // In comma mode a comma ends the parameter. In semicolon mode it can
   // belong to a default value, so the two default-value rules stay distinct.
   struct MixinCommaDefault
-      : rule<create<ast::ValueList> +
-             append<&ast::ValueList::items>(ref<ArgumentValue>)> {};
+      : rule<append<&ast::ValueList::items>(ref<ArgumentValue>)> {};
   struct MixinSemiParam
       : rule<assign<&ast::VariableDecl::name>(ref<VariableName>) + lit<":"> +
              assign<&ast::VariableDecl::value>(ref<ArgumentValueList>)> {};
@@ -564,8 +540,7 @@ struct Less : cursiv::GrammarSpec {
   struct Statement : rule<ref<MixinCallStatement> | StatementCore> {};
 
   struct Stylesheet
-      : rule<create<ast::Stylesheet> +
-             many(append<&ast::Stylesheet::statements>(ref<Statement>))> {};
+      : rule<many(append<&ast::Stylesheet::statements>(ref<Statement>))> {};
 
   using entry = Stylesheet;
   using ignored = WS;

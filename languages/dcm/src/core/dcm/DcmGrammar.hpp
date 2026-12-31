@@ -47,8 +47,7 @@ struct Dcm : cursiv::GrammarSpec {
                        assign<&ast::VarAbh::value>(ref<NAME>)> {};
 
   struct KgrInfo
-      : rule<create<ast::KgrInfo> +
-             option(kw<"LANGNAME"> +
+      : rule<option(kw<"LANGNAME"> +
                     assign<&ast::KgrInfo::langname>(ref<TEXT>) + line_end) +
              option(kw<"DISPLAYNAME"> +
                     assign<&ast::KgrInfo::displayName>(ref<NAME> | ref<TEXT>) +
@@ -184,7 +183,7 @@ struct Dcm : cursiv::GrammarSpec {
              line_end> {};
 
   struct Document
-      : rule<create<ast::Document> + many(ref<NEWLINE> | ref<INITIAL_COMMENT>) +
+      : rule<many(ref<NEWLINE> | ref<INITIAL_COMMENT>) +
              kw<"KONSERVIERUNG_FORMAT"> + lit<"2.0"> + line_end +
              option(some(
                  append<&ast::Document::moduleHeader>(ref<ModHeaderLine>))) +

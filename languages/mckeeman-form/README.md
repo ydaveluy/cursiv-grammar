@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/mckeemanform/MckeemanFormGrammar.hpp` |
 | The AST | `src/core/mckeemanform/ast.hpp` |
+| Which names a reference sees | `src/core/mckeemanform/references/` |
 | Validation checks | `src/core/mckeemanform/validation/` |
 | Services of your own | `src/core/mckeemanform/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/mckeemanform/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -46,6 +47,9 @@ digits
     digit
     digit digits
 ```
+
+A rule name links to the rule of the same grammar. An unknown name is an
+error.
 
 ## The command line
 

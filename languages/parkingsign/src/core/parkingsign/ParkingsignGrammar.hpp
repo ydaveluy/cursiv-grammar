@@ -143,8 +143,7 @@ struct Parkingsign : cursiv::GrammarSpec {
              ref<TemporaryNoParkingSign> | ref<PermitSign>> {};
 
   struct Document
-      : rule<create<ast::Document> +
-             many(append<&ast::Document::signs>(ref<ParkingSign>))> {};
+      : rule<many(append<&ast::Document::signs>(ref<ParkingSign>))> {};
 
   using entry = Document;
   using ignored = WS;

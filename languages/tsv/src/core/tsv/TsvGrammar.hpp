@@ -38,8 +38,7 @@ struct Tsv : cursiv::GrammarSpec {
 
   struct Row : rule<some(append<&ast::Row::fields>(ref<Field>), lit<"\t">)> {};
 
-  struct Doc : rule<create<ast::Document> +
-                    option(!eof + assign<&ast::Document::header>(ref<Row>) +
+  struct Doc : rule<option(!eof + assign<&ast::Document::header>(ref<Row>) +
                            many(ref<EOL> + !eof +
                                 append<&ast::Document::rows>(ref<Row>)) +
                            option(ref<EOL>))> {};

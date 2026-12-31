@@ -13,18 +13,28 @@ namespace bencoding {
 
 void BencodingValidator::checkUniqueKeys(
     const ast::Dict& dict, cursiv::ValidationAcceptor& accept) const {
-  std::map<std::string_view, const ast::Entry*> first;
   std::string_view previous;
+  bool ordered = true;
   for (const ast::Entry* entry : dict.entries) {
     if (!entry || !entry->key) continue;
     const auto key = entry->key->value();
-    if (previous > key)
-      accept
-          .error(*entry, "Dictionary keys must be in byte order.",
-                 "bencoding.key-order")
-          .property<&ast::Entry::key>();
+    if (previous.data() && previous >= key) {
+      ordered = false;
+      if (previous != key)
+        accept
+            .error(*entry, "Dictionary keys must be in byte order.",
+                   "bencoding.key-order")
+            .property<&ast::Entry::key>();
+    }
     previous = key;
-    // Ordered keys insert at the end. Report the first occurrence once.
+  }
+  if (ordered) return;
+
+  // Only unordered dictionaries can contain duplicate keys.
+  std::map<std::string_view, const ast::Entry*> first;
+  for (const ast::Entry* entry : dict.entries) {
+    if (!entry || !entry->key) continue;
+    const auto key = entry->key->value();
     const auto size = first.size();
     const auto it = first.try_emplace(first.end(), key, entry);
     if (first.size() == size) {

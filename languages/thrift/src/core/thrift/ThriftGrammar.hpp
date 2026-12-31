@@ -91,21 +91,18 @@ struct Thrift : cursiv::GrammarSpec {
                                         as<std::int64_t{1}>(kw<"true">) |
                                         as<std::int64_t{0}>(kw<"false">);
 
-  struct BASE_TYPE : terminal<kw<"bool"> | kw<"byte"> | kw<"i8"> | kw<"uuid"> |
-                              kw<"i16"> | kw<"i32"> | kw<"i64"> | kw<"double"> |
-                              kw<"string"> | kw<"binary">> {};
+  struct BASE_TYPE : terminal<kw<"bool", "byte", "i8", "uuid", "i16", "i32",
+                                 "i64", "double", "string", "binary">> {};
 
   static constexpr auto field_req =
       as<ast::FieldReq::required_>(kw<"required">) |
       as<ast::FieldReq::optional_>(kw<"optional">);
 
-  struct TypeAnnotation;
   struct BaseType;
   struct NamedType;
   struct MapType;
   struct SetType;
   struct ListType;
-  struct Field;
   struct ConstRef;
   struct ConstList;
   struct ConstMap;
@@ -134,10 +131,10 @@ struct Thrift : cursiv::GrammarSpec {
   struct BaseType : rule<assign<&ast::BaseType::keyword>(ref<BASE_TYPE>) +
                          AnnotationsInto<&ast::BaseType::annotations>> {};
 
-  struct NamedType : rule<assign<&ast::NamedType::name>(ref<ID>)> {};
+  struct NamedType : rule<assign<&ast::NamedType::definition>(ref<ID>)> {};
 
   struct MapType
-      : rule<create<ast::MapType> + kw<"map"> +
+      : rule<kw<"map"> +
              option(kw<"cpp_type"> +
                     assign<&ast::MapType::cppType>(ref<LITERAL>)) +
              lit<"<"> + assign<&ast::MapType::key>(ref<FieldType>) + lit<","> +
@@ -145,14 +142,14 @@ struct Thrift : cursiv::GrammarSpec {
              AnnotationsInto<&ast::MapType::annotations>> {};
 
   struct SetType
-      : rule<create<ast::SetType> + kw<"set"> +
+      : rule<kw<"set"> +
              option(kw<"cpp_type"> +
                     assign<&ast::SetType::cppType>(ref<LITERAL>)) +
              lit<"<"> + assign<&ast::SetType::element>(ref<FieldType>) +
              lit<">"> + AnnotationsInto<&ast::SetType::annotations>> {};
 
   struct ListType
-      : rule<create<ast::ListType> + kw<"list"> +
+      : rule<kw<"list"> +
              option(kw<"cpp_type"> +
                     append<&ast::ListType::cppTypes>(ref<LITERAL>)) +
              lit<"<"> + assign<&ast::ListType::element>(ref<FieldType>) +
@@ -179,9 +176,9 @@ struct Thrift : cursiv::GrammarSpec {
              AnnotationsInto<&ast::Field::annotations> +
              option(list_separator)> {};
 
-  struct ConstRef : rule<assign<&ast::ConstRef::name>(ref<ID>)> {};
+  struct ConstRef : rule<assign<&ast::ConstRef::constant>(ref<ID>)> {};
 
-  struct ConstList : rule<create<ast::ConstList> + lit<"["> +
+  struct ConstList : rule<lit<"["> +
                           many(append<&ast::ConstList::items>(const_value) +
                                option(list_separator)) +
                           lit<"]">> {};
@@ -192,7 +189,7 @@ struct Thrift : cursiv::GrammarSpec {
              option(list_separator)> {};
 
   struct ConstMap
-      : rule<create<ast::ConstMap> + lit<"{"> +
+      : rule<lit<"{"> +
              many(append<&ast::ConstMap::entries>(ref<ConstMapEntry>)) +
              lit<"}">> {};
 
@@ -236,7 +233,7 @@ struct Thrift : cursiv::GrammarSpec {
              AnnotationsInto<&ast::StructDef::annotations>> {};
 
   struct Function
-      : rule<option(flag<&ast::Function::oneway>(kw<"oneway"> | kw<"async">)) +
+      : rule<option(flag<&ast::Function::oneway>(kw<"oneway", "async">)) +
              assign<&ast::Function::returnType>(function_type) +
              assign<&ast::Function::name>(ref<ID>) + lit<"("> +
              many(append<&ast::Function::params>(ref<Field>)) + lit<")"> +
@@ -282,8 +279,7 @@ struct Thrift : cursiv::GrammarSpec {
   struct Header : rule<ref<Include> | ref<Namespace> | ref<CppInclude>> {};
 
   struct Document
-      : rule<create<ast::Document> +
-             many(append<&ast::Document::headers>(ref<Header>)) +
+      : rule<many(append<&ast::Document::headers>(ref<Header>)) +
              many(append<&ast::Document::definitions>(ref<Definition>))> {};
 
   using entry = Document;

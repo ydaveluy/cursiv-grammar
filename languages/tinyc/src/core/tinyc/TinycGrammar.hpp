@@ -10,7 +10,7 @@ struct Tinyc : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
 
   struct ID : terminal<some(cr<"a-z">)> {};
-  struct INT : terminal<some(cr<"0-9">)> {};
+  struct INT : terminal<some(d)> {};
 
   struct Statement;
   struct Expr;
@@ -28,9 +28,8 @@ struct Tinyc : cursiv::GrammarSpec {
       : infix<Term, ast::BinaryExpr, levels(left(OpAdd), nonassoc(lit<"<">))> {
   };
 
-  struct Expr : rule<create<ast::Assign>(
-                         assign<&ast::Assign::target>(ref<Identifier>) +
-                         lit<"="> + assign<&ast::Assign::value>(ref<Expr>))  //
+  struct Expr : rule<(assign<&ast::Assign::target>(ref<Identifier>) + lit<"="> +
+                      assign<&ast::Assign::value>(ref<Expr>))  //
                      | ref<Test>> {};
 
   struct ExprStatement
@@ -63,8 +62,7 @@ struct Tinyc : cursiv::GrammarSpec {
                           | ref<ExprStatement>> {};
 
   struct Program
-      : rule<create<ast::Program> +
-             many(append<&ast::Program::statements>(ref<Statement>))> {};
+      : rule<many(append<&ast::Program::statements>(ref<Statement>))> {};
 
   using entry = Program;
   using ignored = WS;

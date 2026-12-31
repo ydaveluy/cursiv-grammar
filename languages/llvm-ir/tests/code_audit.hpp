@@ -49,6 +49,40 @@ inline void run() {
         document, cursiv::kNoCancel);
     return diagnostics;
   };
+  for (const auto* source :
+       {"declare void @f(i8 signext %x, ptr nonnull %y, ...)",
+        "%T = type void (ptr, i32, ...)", "%T = type i32 (i8 %1)*",
+        "%T = type i32 (i8 %\"\")", "declare void @f(i32 (i8)*)",
+        "declare void @f(i32 %1, i32 %4, ptr %x, i32 %5)",
+        "declare void @f(i8**, void ()*, ptr addrspace(2))",
+        R"(declare void @f(i8 %a, i8 %"\41"))",
+        R"(declare void @f(i8 %a, i8 %"\\61"))",
+        "declare void @f(metadata, token)"}) {
+    CHECK(validate(source).empty());
+  }
+  for (const auto* source :
+       {"%T = type void (i8 %9999999999999999999999999)",
+        "declare void @f(i8 %4294967296)"}) {
+    const auto diagnostics = validate(source);
+    REQUIRE(diagnostics.size() == 1);
+    CHECK(diagnostics.front().severity == cursiv::DiagnosticSeverity::Warning);
+  }
+  for (const auto* source :
+       {"%T = type void (i8 %x)", "%T = type void (i8 %\"0\")",
+        "%T = type void (ptr nonnull)", "%T = type i32 (i8 signext)*",
+        "declare void @f(void)", "declare void @f(label)",
+        "declare void @f(i32 (i8))", "%T = type i32 (void)",
+        "declare void @f(i32 %x, i32 %x)", "%T = type i32 (ptr %1, ptr %0)",
+        "declare void @f(i32 %x, i32 %\"x\")", "%T = type void (i32 %u0x1)",
+        R"(declare void @f(i8 %a, i8 %"\61"))",
+        R"(declare void @f(i8 %"\61\30", i8 %a0))",
+        R"(declare void @f(i8 %"\5C", i8 %"\\"))",
+        "declare void @f(void*)", "declare void @f(label*)",
+        "declare void @f(metadata*)", "declare void @f(token*)",
+        "declare void @f(ptr*)",
+        "declare void @f(i8, ptr %0)"}) {
+    CHECK(validate(source).size() == 1);
+  }
   const std::string source =
       cursiv::test::readFile(CURSIV_TEST_DIR "/native_features.ll");
   const auto result = parse(source);

@@ -67,6 +67,20 @@ void checkInlineLayout(const cursiv::AstNode& block, const auto& statements,
 void HaskellValidator::checkDo(const ast::DoExpr& node,
                                cursiv::ValidationAcceptor& accept) const {
   checkInlineLayout(node, node.stmts, accept);
+  if (node.stmts.empty() || !node.stmts.back()->value ||
+      node.stmts.back()->bindPattern)
+    accept.error(node, "A do block must end with an expression.",
+                 "haskell.do-result");
+}
+
+void HaskellValidator::checkFixity(const ast::FixityDecl& node,
+                                   cursiv::ValidationAcceptor& accept) const {
+  if (!node.precedence) return;
+  const auto digits = *node.precedence;
+  if (digits.find_first_not_of("0_") < digits.size() - 1)
+    accept.error(node, "Precedence must be between 0 and 9.",
+                 "haskell.fixity-precedence")
+        .property<&ast::FixityDecl::precedence>();
 }
 
 void HaskellValidator::checkRec(const ast::DoStmt& node,
@@ -77,8 +91,9 @@ void HaskellValidator::checkRec(const ast::DoStmt& node,
 void register_validation_checks(HaskellCoreServices& services) {
   using V = HaskellValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks<&V::checkDo, &V::checkRec>(
-      *services.validator);
+  services.validationRegistry
+      ->registerChecks<&V::checkDo, &V::checkRec, &V::checkFixity>(
+          *services.validator);
 }
 
 }  // namespace haskell

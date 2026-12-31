@@ -65,13 +65,13 @@ void the_examples_parse() {
 
       const auto* prefix = as<turtledoc::ast::PrefixDecl>(doc->statements[0]);
       REQUIRE(prefix != nullptr);
-      CHECK(prefix->prefix == "ex");
+      CHECK(prefix->name == "ex:");
       CHECK(prefix->iri == "http://example.org/");
 
       const auto* sparqlPrefix =
           as<turtledoc::ast::SparqlPrefixDecl>(doc->statements[1]);
       REQUIRE(sparqlPrefix != nullptr);
-      CHECK(sparqlPrefix->prefix == "foaf");
+      CHECK(sparqlPrefix->name == "foaf:");
 
       const auto* alice = as<turtledoc::ast::Triples>(doc->statements[2]);
       REQUIRE(alice != nullptr);
@@ -126,7 +126,8 @@ void the_examples_parse() {
       REQUIRE(id != nullptr);
       CHECK(id->value == "007");
       REQUIRE(idType != nullptr);
-      CHECK(idType->value == "ex:Code");
+      CHECK(idType->prefix.refText == "ex:");
+      CHECK(idType->local == "Code");
 
       const auto* friendNode = as<turtledoc::ast::BlankNode>(
           alice->properties->items[9]->objects[0]);
@@ -147,7 +148,7 @@ void the_examples_parse() {
       const auto* tag = as<turtledoc::ast::PrefixedTerm>(
           alice->properties->items[12]->objects[0]);
       REQUIRE(tag != nullptr);
-      CHECK(tag->value == "ex:x\\~y");
+      CHECK(tag->local == "x\\~y");
 
       const auto* note = as<turtledoc::ast::RdfLiteral>(
           alice->properties->items[13]->objects[0]);

@@ -60,95 +60,12 @@ struct Sqlite : cursiv::GrammarSpec {
   // -- forward declarations: the expression/select/DDL grammar is one large
   // mutually-recursive tangle (an expr can hold a subquery, a select can hold
   // a join, a join holds a table item that can hold a select). ----
-  struct IDENTIFIER;
-  struct NUMERIC_LITERAL;
-  struct STRING_LITERAL;
-  struct BLOB_LITERAL;
-  struct BIND_PARAMETER;
-  struct Name;
-  struct WindowName;
-  struct ColumnName;
-  struct NumberLit;
-  struct StringLit;
-  struct BlobLit;
-  struct NullLit;
-  struct BoolLit;
-  struct CurrentTimeLit;
-  struct BindParam;
-  struct LiteralValue;
-  struct ColumnRef;
-  struct QualifiedRef;
-  struct TypeNameWord;
-  struct TypeNameWords;
-  struct SignedNumber;
-  struct SignedLiteral;
-  struct TypeName;
-  struct NameLit;
-  struct RaiseFunction;
-  struct WhenClause;
-  struct CaseExpr;
-  struct CastExpr;
-  struct RowExpr;
-  struct ValueRow;
-  struct FrameBound;
-  struct FrameSpec;
-  struct OrderTerm;
-  struct WindowDefn;
-  struct FuncCall;
-  struct SubqueryExpr;
-  struct ExprBase;
-  struct ExprUnary;
-  struct ExprCollate;
-  struct ExprComparison;
   struct ExprBinarySuffix;
-  struct ExprNot;
   struct Expression;
 
-  struct IndexedColumn;
-  struct ForeignKeyAction;
-  struct ForeignKeyClause;
-  struct ColumnConstraint;
-  struct ColumnDef;
-  struct TableConstraint;
-
-  struct CommonTableExpr;
-  struct ResultColumn;
-  struct TableItem;
-  struct JoinStep;
   struct JoinClause;
-  struct NamedWindow;
-  struct SelectCore;
-  struct FirstCompoundPart;
   struct CompoundPart;
   struct Select;
-
-  struct QualifiedTableName;
-  struct UpsertAssignment;
-  struct UpsertClause;
-  struct InsertStmt;
-  struct UpdateStmt;
-  struct DeleteStmt;
-  struct PragmaValue;
-  struct PragmaStmt;
-  struct VacuumStmt;
-  struct AttachStmt;
-  struct DetachStmt;
-  struct BeginStmt;
-  struct CommitStmt;
-  struct RollbackStmt;
-  struct SavepointStmt;
-  struct ReleaseStmt;
-  struct AnalyzeStmt;
-  struct ReindexStmt;
-  struct DropStmt;
-  struct CreateIndexStmt;
-  struct CreateTableStmt;
-  struct CreateTriggerStmt;
-  struct CreateViewStmt;
-  struct CreateVirtualTableStmt;
-  struct AlterTableStmt;
-  struct SqlStmt;
-  struct Script;
 
   static constexpr auto IdStart = cr<R"(A-Za-z_\u{80}-\u{10FFFF})">;
   static constexpr auto IdContinue = cr<R"(A-Za-z_0-9$\u{80}-\u{10FFFF})">;
@@ -161,20 +78,15 @@ struct Sqlite : cursiv::GrammarSpec {
   // parse.y: keywords without ID fallback; INDEXED/JOIN_KW and the three
   // contextual window words remain valid bare names.
   static constexpr auto ReservedName =
-      ikw<"ADD"> | ikw<"ALL"> | ikw<"ALTER"> | ikw<"AND"> | ikw<"AS"> |
-      ikw<"AUTOINCREMENT"> | ikw<"BETWEEN"> | ikw<"CASE"> | ikw<"CHECK"> |
-      ikw<"COLLATE"> | ikw<"COMMIT"> | ikw<"CONSTRAINT"> | ikw<"CREATE"> |
-      ikw<"DEFAULT"> | ikw<"DEFERRABLE"> | ikw<"DELETE"> | ikw<"DISTINCT"> |
-      ikw<"DROP"> | ikw<"ELSE"> | ikw<"ESCAPE"> | ikw<"EXCEPT"> |
-      ikw<"EXISTS"> | ikw<"FOREIGN"> | ikw<"FROM"> | ikw<"GROUP"> |
-      ikw<"HAVING"> | ikw<"IN"> | ikw<"INDEX"> | ikw<"INSERT"> |
-      ikw<"INTERSECT"> | ikw<"INTO"> | ikw<"IS"> | ikw<"ISNULL"> | ikw<"JOIN"> |
-      ikw<"LIMIT"> | ikw<"NOT"> | ikw<"NOTHING"> | ikw<"NOTNULL"> |
-      ikw<"NULL"> | ikw<"ON"> | ikw<"OR"> | ikw<"ORDER"> | ikw<"PRIMARY"> |
-      ikw<"REFERENCES"> | ikw<"RETURNING"> | ikw<"SELECT"> | ikw<"SET"> |
-      ikw<"TABLE"> | ikw<"THEN"> | ikw<"TO"> | ikw<"TRANSACTION"> |
-      ikw<"UNION"> | ikw<"UNIQUE"> | ikw<"UPDATE"> | ikw<"USING"> |
-      ikw<"VALUES"> | ikw<"WHEN"> | ikw<"WHERE">;
+      ikw<"ADD", "ALL", "ALTER", "AND", "AS", "AUTOINCREMENT", "BETWEEN",
+          "CASE", "CHECK", "COLLATE", "COMMIT", "CONSTRAINT", "CREATE",
+          "DEFAULT", "DEFERRABLE", "DELETE", "DISTINCT", "DROP", "ELSE",
+          "ESCAPE", "EXCEPT", "EXISTS", "FOREIGN", "FROM", "GROUP", "HAVING",
+          "IN", "INDEX", "INSERT", "INTERSECT", "INTO", "IS", "ISNULL", "JOIN",
+          "LIMIT", "NOT", "NOTHING", "NOTNULL", "NULL", "ON", "OR", "ORDER",
+          "PRIMARY", "REFERENCES", "RETURNING", "SELECT", "SET", "TABLE",
+          "THEN", "TO", "TRANSACTION", "UNION", "UNIQUE", "UPDATE", "USING",
+          "VALUES", "WHEN", "WHERE">;
 
   static constexpr auto IdentBody =
       (lit<"\""> + many(lit<"\"\""> | cr<R"(^")">) + lit<"\"">) |
@@ -183,8 +95,7 @@ struct Sqlite : cursiv::GrammarSpec {
   struct IDENTIFIER : terminal<as<unquote_ident>(!ReservedName + IdentBody)> {};
 
   static constexpr auto Digits = some(d) + many(lit<"_"> + some(d));
-  static constexpr auto HexDigits =
-      some(cr<"0-9A-Fa-f">) + many(lit<"_"> + some(cr<"0-9A-Fa-f">));
+  static constexpr auto HexDigits = some(some(cr<"0-9A-Fa-f">), lit<"_">);
   struct NUMERIC_LITERAL
       : terminal<as<numeric_value>(
             ((((Digits + option(lit<"."> + option(Digits))) |
@@ -258,14 +169,12 @@ struct Sqlite : cursiv::GrammarSpec {
   struct TypeNameWord : rule<ref<ColumnName>> {};
   struct TypeNameWords : rule<some(ref<TypeNameWord>)> {};
   struct SignedNumber
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
-                 assign<&ast::UnaryExpr::operand>(ref<NumberLit>)) |
+      : rule<(assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
+              assign<&ast::UnaryExpr::operand>(ref<NumberLit>)) |
              ref<NumberLit>> {};
   struct SignedLiteral
-      : rule<create<ast::UnaryExpr>(
-            assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
-            assign<&ast::UnaryExpr::operand>(ref<LiteralValue>))> {};
+      : rule<assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
+             assign<&ast::UnaryExpr::operand>(ref<LiteralValue>)> {};
   struct TypeName
       : rule<assign<&ast::TypeName::name>(ref<TypeNameWords>) +
              option(lit<"("> +
@@ -408,17 +317,15 @@ struct Sqlite : cursiv::GrammarSpec {
                          | (lit<"("> + ref<Expression> + lit<")">)> {};
 
   struct ExprUnary
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(ikw<"NOT">) +
-                 assign<&ast::UnaryExpr::operand>(ref<ExprBinarySuffix>)) |
-             create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"-"> | lit<"+"> | lit<"~">) +
-                 assign<&ast::UnaryExpr::operand>(ref<ExprUnary>)) |
+      : rule<(assign<&ast::UnaryExpr::op>(ikw<"NOT">) +
+              assign<&ast::UnaryExpr::operand>(ref<ExprBinarySuffix>)) |
+             (assign<&ast::UnaryExpr::op>(lit<"-"> | lit<"+"> | lit<"~">) +
+              assign<&ast::UnaryExpr::operand>(ref<ExprUnary>)) |
              ref<ExprBase>> {};
 
   struct ExprCollate
       : rule<ref<ExprUnary> +
-             many(nest<ast::CollateExpr, &ast::CollateExpr::operand>(
+             many(nest<&ast::CollateExpr::operand>(
                  ikw<"COLLATE"> +
                  assign<&ast::CollateExpr::collation>(ref<Name>)))> {};
 
@@ -431,14 +338,13 @@ struct Sqlite : cursiv::GrammarSpec {
   static constexpr auto InTargetSubquery =
       lit<"("> + assign<&ast::InExpr::subquery>(ref<Select>) + lit<")">;
   static constexpr auto InTargetList =
-      lit<"("> +
-      option(some(append<&ast::InExpr::list>(ref<Expression>), lit<",">)) +
+      lit<"("> + many(append<&ast::InExpr::list>(ref<Expression>), lit<",">) +
       lit<")">;
   static constexpr auto InTargetTableFunction =
       option(assign<&ast::InExpr::schema>(ref<Name>) + lit<".">) +
       assign<&ast::InExpr::table>(ref<Name>) +
       flag<&ast::InExpr::isTableFunction>(lit<"(">) +
-      option(some(append<&ast::InExpr::tableArgs>(ref<Expression>), lit<",">)) +
+      many(append<&ast::InExpr::tableArgs>(ref<Expression>), lit<",">) +
       lit<")">;
   static constexpr auto InTargetTable =
       option(assign<&ast::InExpr::schema>(ref<Name>) + lit<".">) +
@@ -446,27 +352,27 @@ struct Sqlite : cursiv::GrammarSpec {
 
   struct ExprBinarySuffix
       : rule<ref<ExprComparison> +
-             many(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+             many(nest<&ast::BinaryExpr::left>(
                       assign<&ast::BinaryExpr::op>(OpEquality) +
                       assign<&ast::BinaryExpr::right>(ref<ExprComparison>)) |
-                  nest<ast::IsExpr, &ast::IsExpr::left>(
+                  nest<&ast::IsExpr::left>(
                       ikw<"IS"> +
                       option(flag<&ast::IsExpr::negated>(ikw<"NOT">)) +
                       option(flag<&ast::IsExpr::distinct>(ikw<"DISTINCT"> +
                                                           ikw<"FROM">)) +
                       assign<&ast::IsExpr::right>(ref<ExprComparison>)) |
-                  nest<ast::BetweenExpr, &ast::BetweenExpr::operand>(
+                  nest<&ast::BetweenExpr::operand>(
                       option(flag<&ast::BetweenExpr::negated>(ikw<"NOT">)) +
                       ikw<"BETWEEN"> +
                       assign<&ast::BetweenExpr::low>(ref<ExprBinarySuffix>) +
                       ikw<"AND"> +
                       assign<&ast::BetweenExpr::high>(ref<ExprComparison>)) |
-                  nest<ast::InExpr, &ast::InExpr::operand>(
+                  nest<&ast::InExpr::operand>(
                       option(flag<&ast::InExpr::negated>(ikw<"NOT">)) +
                       ikw<"IN"> +
                       (InTargetSubquery | InTargetList | InTargetTableFunction |
                        InTargetTable)) |
-                  nest<ast::LikeExpr, &ast::LikeExpr::operand>(
+                  nest<&ast::LikeExpr::operand>(
                       option(flag<&ast::LikeExpr::negated>(ikw<"NOT">)) +
                       assign<&ast::LikeExpr::kind>(
                           as<ast::LikeKind::like>(ikw<"LIKE">) |
@@ -476,7 +382,7 @@ struct Sqlite : cursiv::GrammarSpec {
                       assign<&ast::LikeExpr::pattern>(ref<ExprComparison>) +
                       option(ikw<"ESCAPE"> + assign<&ast::LikeExpr::escape>(
                                                  ref<ExprComparison>))) |
-                  nest<ast::NullTest, &ast::NullTest::operand>(
+                  nest<&ast::NullTest::operand>(
                       ikw<"ISNULL"> |
                       flag<&ast::NullTest::negated>(
                           ikw<"NOTNULL"> | (ikw<"NOT"> + ikw<"NULL">))))> {};
@@ -520,11 +426,11 @@ struct Sqlite : cursiv::GrammarSpec {
   struct ForeignKeyClause
       : rule<ikw<"REFERENCES"> +
              assign<&ast::ForeignKeyClause::table>(ref<Name>) +
-             option(lit<"("> +
-                    append<&ast::ForeignKeyClause::columns>(ref<ColumnName>) +
-                    many(lit<","> + append<&ast::ForeignKeyClause::columns>(
-                                        ref<ColumnName>)) +
-                    lit<")">) +
+             option(
+                 lit<"("> +
+                 some(append<&ast::ForeignKeyClause::columns>(ref<ColumnName>),
+                      lit<",">) +
+                 lit<")">) +
              many(append<&ast::ForeignKeyClause::actions>(
                  ref<ForeignKeyAction>)) +
              option(assign<&ast::ForeignKeyClause::deferrable>(
@@ -618,9 +524,8 @@ struct Sqlite : cursiv::GrammarSpec {
                                                               ikw<"KEY">) |
                     as<ast::TableConstraintKind::unique>(ikw<"UNIQUE">)) +
                 lit<"("> +
-                append<&ast::TableConstraint::columns>(ref<IndexedColumn>) +
-                many(lit<","> + append<&ast::TableConstraint::columns>(
-                                    ref<IndexedColumn>)) +
+                some(append<&ast::TableConstraint::columns>(ref<IndexedColumn>),
+                     lit<",">) +
                 option(flag<&ast::TableConstraint::autoincrement>(
                     ikw<"AUTOINCREMENT">)) +
                 lit<")"> +
@@ -635,13 +540,13 @@ struct Sqlite : cursiv::GrammarSpec {
                   option(ikw<"ON"> + ikw<"CONFLICT"> +
                          assign<&ast::TableConstraint::conflict>(
                              ConflictActionAlt)))  //
-               | (ikw<"FOREIGN"> + ikw<"KEY"> + lit<"("> +
-                  append<&ast::TableConstraint::fkColumns>(ref<ColumnName>) +
-                  many(lit<","> + append<&ast::TableConstraint::fkColumns>(
-                                      ref<ColumnName>)) +
-                  lit<")"> +
-                  assign<&ast::TableConstraint::foreignKey>(
-                      ref<ForeignKeyClause>)))) |
+               |
+               (ikw<"FOREIGN"> + ikw<"KEY"> + lit<"("> +
+                some(append<&ast::TableConstraint::fkColumns>(ref<ColumnName>),
+                     lit<",">) +
+                lit<")"> +
+                assign<&ast::TableConstraint::foreignKey>(
+                    ref<ForeignKeyClause>)))) |
              (assign<&ast::TableConstraint::kind>(
                   as<ast::TableConstraintKind::name_only>(ikw<"CONSTRAINT">)) +
               assign<&ast::TableConstraint::name>(ref<Name>))> {};
@@ -649,11 +554,11 @@ struct Sqlite : cursiv::GrammarSpec {
   // -- SELECT machinery ----
   struct CommonTableExpr
       : rule<assign<&ast::CommonTableExpr::name>(ref<Name>) +
-             option(lit<"("> +
-                    append<&ast::CommonTableExpr::columns>(ref<ColumnName>) +
-                    many(lit<","> + append<&ast::CommonTableExpr::columns>(
-                                        ref<ColumnName>)) +
-                    lit<")">) +
+             option(
+                 lit<"("> +
+                 some(append<&ast::CommonTableExpr::columns>(ref<ColumnName>),
+                      lit<",">) +
+                 lit<")">) +
              ikw<"AS"> +
              option(assign<&ast::CommonTableExpr::materialized>(
                  as<true>(ikw<"MATERIALIZED">) |
@@ -681,8 +586,8 @@ struct Sqlite : cursiv::GrammarSpec {
              | (option(assign<&ast::TableItem::schema>(ref<Name>) + lit<".">) +
                 assign<&ast::TableItem::name>(ref<Name>) +
                 ((flag<&ast::TableItem::isTableFunction>(lit<"(">) +
-                  option(some(append<&ast::TableItem::args>(ref<Expression>),
-                              lit<",">)) +
+                  many(append<&ast::TableItem::args>(ref<Expression>),
+                       lit<",">) +
                   lit<")"> +
                   option(option(ikw<"AS">) +
                          assign<&ast::TableItem::alias>(ref<Name>)))  //
@@ -697,17 +602,17 @@ struct Sqlite : cursiv::GrammarSpec {
   struct JoinStep
       : rule<(flag<&ast::JoinStep::comma>(lit<",">) |
               (many(append<&ast::JoinStep::modifiers>(
-                   ikw<"NATURAL"> | ikw<"LEFT"> | ikw<"RIGHT"> | ikw<"FULL"> |
-                   ikw<"OUTER"> | ikw<"INNER"> | ikw<"CROSS">)) +
+                   ikw<"NATURAL", "LEFT", "RIGHT", "FULL", "OUTER", "INNER",
+                       "CROSS">)) +
                ikw<"JOIN">)) +
              assign<&ast::JoinStep::right>(ref<TableItem>) +
              option((ikw<"ON"> +
                      assign<&ast::JoinStep::onExpr>(ref<Expression>))  //
-                    | (ikw<"USING"> + lit<"("> +
-                       append<&ast::JoinStep::usingColumns>(ref<ColumnName>) +
-                       many(lit<","> + append<&ast::JoinStep::usingColumns>(
-                                           ref<ColumnName>)) +
-                       lit<")">))> {};
+                    |
+                    (ikw<"USING"> + lit<"("> +
+                     some(append<&ast::JoinStep::usingColumns>(ref<ColumnName>),
+                          lit<",">) +
+                     lit<")">))> {};
 
   struct JoinClause
       : rule<assign<&ast::JoinClause::first>(ref<TableItem>) +
@@ -733,9 +638,8 @@ struct Sqlite : cursiv::GrammarSpec {
               option(ikw<"HAVING"> +
                      assign<&ast::SelectCore::having>(ref<Expression>)) +
               option(ikw<"WINDOW"> +
-                     append<&ast::SelectCore::windows>(ref<NamedWindow>) +
-                     many(lit<","> + append<&ast::SelectCore::windows>(
-                                         ref<NamedWindow>))))  //
+                     some(append<&ast::SelectCore::windows>(ref<NamedWindow>),
+                          lit<",">)))  //
              | (ikw<"VALUES"> +
                 some(append<&ast::SelectCore::values>(ref<ValueRow>),
                      lit<",">))> {};
@@ -782,9 +686,8 @@ struct Sqlite : cursiv::GrammarSpec {
   struct UpsertAssignment
       : rule<(append<&ast::UpsertAssignment::columns>(ref<ColumnName>)  //
               | (lit<"("> +
-                 append<&ast::UpsertAssignment::columns>(ref<ColumnName>) +
-                 many(lit<","> + append<&ast::UpsertAssignment::columns>(
-                                     ref<ColumnName>)) +
+                 some(append<&ast::UpsertAssignment::columns>(ref<ColumnName>),
+                      lit<",">) +
                  lit<")">)) +
              lit<"="> +
              assign<&ast::UpsertAssignment::value>(ref<Expression>)> {};
@@ -793,29 +696,26 @@ struct Sqlite : cursiv::GrammarSpec {
       : rule<ikw<"ON"> + ikw<"CONFLICT"> +
              option(
                  lit<"("> +
-                 append<&ast::UpsertClause::target>(ref<IndexedColumn>) +
-                 many(lit<","> +
-                      append<&ast::UpsertClause::target>(ref<IndexedColumn>)) +
+                 some(append<&ast::UpsertClause::target>(ref<IndexedColumn>),
+                      lit<",">) +
                  lit<")"> +
                  option(ikw<"WHERE"> + assign<&ast::UpsertClause::targetWhere>(
                                            ref<Expression>))) +
              ikw<"DO"> +
              (flag<&ast::UpsertClause::doNothing>(ikw<"NOTHING">)  //
-              |
-              (ikw<"UPDATE"> + ikw<"SET"> +
-               append<&ast::UpsertClause::assignments>(ref<UpsertAssignment>) +
-               many(lit<","> + append<&ast::UpsertClause::assignments>(
-                                   ref<UpsertAssignment>)) +
-               option(ikw<"WHERE"> + assign<&ast::UpsertClause::updateWhere>(
-                                         ref<Expression>))))> {};
+              | (ikw<"UPDATE"> + ikw<"SET"> +
+                 some(append<&ast::UpsertClause::assignments>(
+                          ref<UpsertAssignment>),
+                      lit<",">) +
+                 option(ikw<"WHERE"> + assign<&ast::UpsertClause::updateWhere>(
+                                           ref<Expression>))))> {};
 
   struct InsertStmt
       : rule<option(
                  ikw<"WITH"> +
                  option(flag<&ast::InsertStmt::recursive>(ikw<"RECURSIVE">)) +
-                 append<&ast::InsertStmt::ctes>(ref<CommonTableExpr>) +
-                 many(lit<","> +
-                      append<&ast::InsertStmt::ctes>(ref<CommonTableExpr>))) +
+                 some(append<&ast::InsertStmt::ctes>(ref<CommonTableExpr>),
+                      lit<",">)) +
              assign<&ast::InsertStmt::mode>(
                  as<ast::InsertMode::insert_or_replace>(
                      ikw<"INSERT"> + ikw<"OR"> + ikw<"REPLACE">) |
@@ -843,37 +743,32 @@ struct Sqlite : cursiv::GrammarSpec {
               | flag<&ast::InsertStmt::useDefaultValues>(ikw<"DEFAULT"> +
                                                          ikw<"VALUES">)) +
              option(ikw<"RETURNING"> +
-                    append<&ast::InsertStmt::returning>(ref<ResultColumn>) +
-                    many(lit<","> + append<&ast::InsertStmt::returning>(
-                                        ref<ResultColumn>)))> {};
+                    some(append<&ast::InsertStmt::returning>(ref<ResultColumn>),
+                         lit<",">))> {};
 
   struct UpdateStmt
       : rule<option(
                  ikw<"WITH"> +
                  option(flag<&ast::UpdateStmt::recursive>(ikw<"RECURSIVE">)) +
-                 append<&ast::UpdateStmt::ctes>(ref<CommonTableExpr>) +
-                 many(lit<","> +
-                      append<&ast::UpdateStmt::ctes>(ref<CommonTableExpr>))) +
+                 some(append<&ast::UpdateStmt::ctes>(ref<CommonTableExpr>),
+                      lit<",">)) +
              ikw<"UPDATE"> +
              option(ikw<"OR"> +
                     assign<&ast::UpdateStmt::conflict>(ConflictActionAlt)) +
              assign<&ast::UpdateStmt::target>(ref<QualifiedTableName>) +
              ikw<"SET"> +
-             append<&ast::UpdateStmt::assignments>(ref<UpsertAssignment>) +
-             many(lit<","> + append<&ast::UpdateStmt::assignments>(
-                                 ref<UpsertAssignment>)) +
+             some(append<&ast::UpdateStmt::assignments>(ref<UpsertAssignment>),
+                  lit<",">) +
              option(ikw<"FROM"> +
                     assign<&ast::UpdateStmt::from>(ref<JoinClause>)) +
              option(ikw<"WHERE"> +
                     assign<&ast::UpdateStmt::where>(ref<Expression>)) +
              option(ikw<"RETURNING"> +
-                    append<&ast::UpdateStmt::returning>(ref<ResultColumn>) +
-                    many(lit<","> + append<&ast::UpdateStmt::returning>(
-                                        ref<ResultColumn>))) +
+                    some(append<&ast::UpdateStmt::returning>(ref<ResultColumn>),
+                         lit<",">)) +
              option(ikw<"ORDER"> + ikw<"BY"> +
-                    append<&ast::UpdateStmt::orderBy>(ref<OrderTerm>) +
-                    many(lit<","> +
-                         append<&ast::UpdateStmt::orderBy>(ref<OrderTerm>))) +
+                    some(append<&ast::UpdateStmt::orderBy>(ref<OrderTerm>),
+                         lit<",">)) +
              option(ikw<"LIMIT"> +
                     ((assign<&ast::UpdateStmt::offset>(ref<Expression>) +
                       lit<","> +
@@ -886,21 +781,18 @@ struct Sqlite : cursiv::GrammarSpec {
       : rule<option(
                  ikw<"WITH"> +
                  option(flag<&ast::DeleteStmt::recursive>(ikw<"RECURSIVE">)) +
-                 append<&ast::DeleteStmt::ctes>(ref<CommonTableExpr>) +
-                 many(lit<","> +
-                      append<&ast::DeleteStmt::ctes>(ref<CommonTableExpr>))) +
+                 some(append<&ast::DeleteStmt::ctes>(ref<CommonTableExpr>),
+                      lit<",">)) +
              ikw<"DELETE"> + ikw<"FROM"> +
              assign<&ast::DeleteStmt::target>(ref<QualifiedTableName>) +
              option(ikw<"WHERE"> +
                     assign<&ast::DeleteStmt::where>(ref<Expression>)) +
              option(ikw<"RETURNING"> +
-                    append<&ast::DeleteStmt::returning>(ref<ResultColumn>) +
-                    many(lit<","> + append<&ast::DeleteStmt::returning>(
-                                        ref<ResultColumn>))) +
+                    some(append<&ast::DeleteStmt::returning>(ref<ResultColumn>),
+                         lit<",">)) +
              option(ikw<"ORDER"> + ikw<"BY"> +
-                    append<&ast::DeleteStmt::orderBy>(ref<OrderTerm>) +
-                    many(lit<","> +
-                         append<&ast::DeleteStmt::orderBy>(ref<OrderTerm>))) +
+                    some(append<&ast::DeleteStmt::orderBy>(ref<OrderTerm>),
+                         lit<",">)) +
              option(ikw<"LIMIT"> +
                     ((assign<&ast::DeleteStmt::offset>(ref<Expression>) +
                       lit<","> +
@@ -909,10 +801,9 @@ struct Sqlite : cursiv::GrammarSpec {
                       option(ikw<"OFFSET"> + assign<&ast::DeleteStmt::offset>(
                                                  ref<Expression>)))))> {};
 
-  struct PragmaValue : rule<ref<SignedNumber> | ref<StringLit> | ref<NameLit> |
-                            create<ast::NameLit>(assign<&ast::NameLit::value>(
-                                ikw<"ON"> | ikw<"DELETE"> | ikw<"DEFAULT">))> {
-  };
+  struct PragmaValue
+      : rule<ref<SignedNumber> | ref<StringLit> | ref<NameLit> |
+             assign<&ast::NameLit::value>(ikw<"ON", "DELETE", "DEFAULT">)> {};
   struct PragmaStmt
       : rule<ikw<"PRAGMA"> +
              option(assign<&ast::PragmaStmt::schema>(ref<Name>) + lit<".">) +
@@ -1003,17 +894,16 @@ struct Sqlite : cursiv::GrammarSpec {
                     lit<".">) +
              assign<&ast::CreateIndexStmt::name>(ref<Name>) + ikw<"ON"> +
              assign<&ast::CreateIndexStmt::table>(ref<Name>) + lit<"("> +
-             append<&ast::CreateIndexStmt::columns>(ref<IndexedColumn>) +
-             many(lit<","> +
-                  append<&ast::CreateIndexStmt::columns>(ref<IndexedColumn>)) +
+             some(append<&ast::CreateIndexStmt::columns>(ref<IndexedColumn>),
+                  lit<",">) +
              lit<")"> +
              option(ikw<"WHERE"> +
                     assign<&ast::CreateIndexStmt::where>(ref<Expression>))> {};
 
   struct CreateTableStmt
       : rule<ikw<"CREATE"> +
-             option(flag<&ast::CreateTableStmt::temp>(ikw<"TEMP"> |
-                                                      ikw<"TEMPORARY">)) +
+             option(
+                 flag<&ast::CreateTableStmt::temp>(ikw<"TEMP", "TEMPORARY">)) +
              ikw<"TABLE"> +
              option(flag<&ast::CreateTableStmt::ifNotExists>(
                  ikw<"IF"> + ikw<"NOT"> + ikw<"EXISTS">)) +
@@ -1024,81 +914,70 @@ struct Sqlite : cursiv::GrammarSpec {
                some(append<&ast::CreateTableStmt::columns>(ref<ColumnDef>),
                     lit<",">) +
                option(lit<","> +
-                      append<&ast::CreateTableStmt::constraints>(
-                          ref<TableConstraint>) +
-                      many(option(lit<",">) +
-                           append<&ast::CreateTableStmt::constraints>(
-                               ref<TableConstraint>))) +
+                      some(append<&ast::CreateTableStmt::constraints>(
+                               ref<TableConstraint>),
+                           option(lit<",">))) +
                lit<")"> +
-               option((append<&ast::CreateTableStmt::options>(
-                           as<ast::TableOption::withoutRowid>(ikw<"WITHOUT"> +
-                                                              ikw<"ROWID">)) |
-                       append<&ast::CreateTableStmt::options>(
-                           as<ast::TableOption::strict>(ikw<"STRICT">))) +
-                      many(lit<","> + (append<&ast::CreateTableStmt::options>(
-                                           as<ast::TableOption::withoutRowid>(
-                                               ikw<"WITHOUT"> + ikw<"ROWID">)) |
-                                       append<&ast::CreateTableStmt::options>(
-                                           as<ast::TableOption::strict>(
-                                               ikw<"STRICT">))))))  //
+               many((append<&ast::CreateTableStmt::options>(
+                         as<ast::TableOption::withoutRowid>(ikw<"WITHOUT"> +
+                                                            ikw<"ROWID">)) |
+                     append<&ast::CreateTableStmt::options>(
+                         as<ast::TableOption::strict>(ikw<"STRICT">))),
+                    lit<",">))  //
               | (ikw<"AS"> +
                  assign<&ast::CreateTableStmt::asSelect>(ref<Select>)))> {};
 
   struct CreateTriggerStmt
-      : rule<ikw<"CREATE"> +
-             option(flag<&ast::CreateTriggerStmt::temp>(ikw<"TEMP"> |
-                                                        ikw<"TEMPORARY">)) +
-             ikw<"TRIGGER"> +
-             option(flag<&ast::CreateTriggerStmt::ifNotExists>(
-                 ikw<"IF"> + ikw<"NOT"> + ikw<"EXISTS">)) +
-             option(assign<&ast::CreateTriggerStmt::schema>(ref<Name>) +
-                    lit<".">) +
-             assign<&ast::CreateTriggerStmt::name>(ref<Name>) +
-             option(assign<&ast::CreateTriggerStmt::when>(
-                 as<ast::TriggerWhen::before>(ikw<"BEFORE">) |
-                 as<ast::TriggerWhen::after>(ikw<"AFTER">) |
-                 as<ast::TriggerWhen::instead_of>(ikw<"INSTEAD"> +
-                                                  ikw<"OF">))) +
-             ((assign<&ast::CreateTriggerStmt::event>(
-                  as<ast::TriggerEvent::delete_>(ikw<"DELETE">)))  //
-              | (assign<&ast::CreateTriggerStmt::event>(
-                    as<ast::TriggerEvent::insert>(ikw<"INSERT">)))  //
-              | (assign<&ast::CreateTriggerStmt::event>(
-                     as<ast::TriggerEvent::update>(ikw<"UPDATE">)) +
-                 option(ikw<"OF"> +
-                        append<&ast::CreateTriggerStmt::updateColumns>(
-                            ref<ColumnName>) +
-                        many(lit<","> +
-                             append<&ast::CreateTriggerStmt::updateColumns>(
-                                 ref<ColumnName>))))) +
-             ikw<"ON"> + assign<&ast::CreateTriggerStmt::table>(ref<Name>) +
-             option(ikw<"FOR"> + ikw<"EACH"> +
-                    flag<&ast::CreateTriggerStmt::forEachRow>(ikw<"ROW">)) +
-             option(ikw<"WHEN"> + assign<&ast::CreateTriggerStmt::whenExpr>(
-                                      ref<Expression>)) +
-             ikw<"BEGIN"> +
-             some(append<&ast::CreateTriggerStmt::body>(
-                      ref<UpdateStmt> | ref<InsertStmt> | ref<DeleteStmt> |
-                      ref<Select>) +
-                  lit<";">) +
-             ikw<"END">> {};
+      : rule<
+            ikw<"CREATE"> +
+            option(
+                flag<&ast::CreateTriggerStmt::temp>(ikw<"TEMP", "TEMPORARY">)) +
+            ikw<"TRIGGER"> +
+            option(flag<&ast::CreateTriggerStmt::ifNotExists>(
+                ikw<"IF"> + ikw<"NOT"> + ikw<"EXISTS">)) +
+            option(assign<&ast::CreateTriggerStmt::schema>(ref<Name>) +
+                   lit<".">) +
+            assign<&ast::CreateTriggerStmt::name>(ref<Name>) +
+            option(assign<&ast::CreateTriggerStmt::when>(
+                as<ast::TriggerWhen::before>(ikw<"BEFORE">) |
+                as<ast::TriggerWhen::after>(ikw<"AFTER">) |
+                as<ast::TriggerWhen::instead_of>(ikw<"INSTEAD"> + ikw<"OF">))) +
+            ((assign<&ast::CreateTriggerStmt::event>(
+                 as<ast::TriggerEvent::delete_>(ikw<"DELETE">)))  //
+             | (assign<&ast::CreateTriggerStmt::event>(
+                   as<ast::TriggerEvent::insert>(ikw<"INSERT">)))  //
+             | (assign<&ast::CreateTriggerStmt::event>(
+                    as<ast::TriggerEvent::update>(ikw<"UPDATE">)) +
+                option(ikw<"OF"> +
+                       some(append<&ast::CreateTriggerStmt::updateColumns>(
+                                ref<ColumnName>),
+                            lit<",">)))) +
+            ikw<"ON"> + assign<&ast::CreateTriggerStmt::table>(ref<Name>) +
+            option(ikw<"FOR"> + ikw<"EACH"> +
+                   flag<&ast::CreateTriggerStmt::forEachRow>(ikw<"ROW">)) +
+            option(ikw<"WHEN"> +
+                   assign<&ast::CreateTriggerStmt::whenExpr>(ref<Expression>)) +
+            ikw<"BEGIN"> +
+            some(append<&ast::CreateTriggerStmt::body>(
+                     ref<UpdateStmt> | ref<InsertStmt> | ref<DeleteStmt> |
+                     ref<Select>) +
+                 lit<";">) +
+            ikw<"END">> {};
 
   struct CreateViewStmt
-      : rule<ikw<"CREATE"> +
-             option(flag<&ast::CreateViewStmt::temp>(ikw<"TEMP"> |
-                                                     ikw<"TEMPORARY">)) +
-             ikw<"VIEW"> +
-             option(flag<&ast::CreateViewStmt::ifNotExists>(
-                 ikw<"IF"> + ikw<"NOT"> + ikw<"EXISTS">)) +
-             option(assign<&ast::CreateViewStmt::schema>(ref<Name>) +
-                    lit<".">) +
-             assign<&ast::CreateViewStmt::name>(ref<Name>) +
-             option(lit<"("> +
-                    append<&ast::CreateViewStmt::columns>(ref<ColumnName>) +
-                    many(lit<","> + append<&ast::CreateViewStmt::columns>(
-                                        ref<ColumnName>)) +
-                    lit<")">) +
-             ikw<"AS"> + assign<&ast::CreateViewStmt::query>(ref<Select>)> {};
+      : rule<
+            ikw<"CREATE"> +
+            option(flag<&ast::CreateViewStmt::temp>(ikw<"TEMP", "TEMPORARY">)) +
+            ikw<"VIEW"> +
+            option(flag<&ast::CreateViewStmt::ifNotExists>(
+                ikw<"IF"> + ikw<"NOT"> + ikw<"EXISTS">)) +
+            option(assign<&ast::CreateViewStmt::schema>(ref<Name>) + lit<".">) +
+            assign<&ast::CreateViewStmt::name>(ref<Name>) +
+            option(lit<"("> +
+                   some(append<&ast::CreateViewStmt::columns>(ref<ColumnName>),
+                        lit<",">) +
+                   lit<")">) +
+            ikw<"AS"> + assign<&ast::CreateViewStmt::query>(ref<Select>)> {};
 
   static constexpr auto ModuleQuoted =
       (lit<"'"> + many(lit<"''"> | cr<"^'">) + lit<"'">) |
@@ -1129,11 +1008,9 @@ struct Sqlite : cursiv::GrammarSpec {
              ikw<"USING"> +
              assign<&ast::CreateVirtualTableStmt::module>(ref<Name>) +
              option(lit<"("> +
-                    append<&ast::CreateVirtualTableStmt::moduleArgs>(
-                        ref<ModuleArgument>) +
-                    many(lit<","> +
-                         append<&ast::CreateVirtualTableStmt::moduleArgs>(
-                             ref<ModuleArgument>)) +
+                    some(append<&ast::CreateVirtualTableStmt::moduleArgs>(
+                             ref<ModuleArgument>),
+                         lit<",">) +
                     lit<")">)> {};
 
   struct AlterTableStmt
@@ -1202,9 +1079,8 @@ struct Sqlite : cursiv::GrammarSpec {
 
   struct Script
       : rule<many(lit<";">) +
-             option(append<&ast::Script::statements>(ref<SqlStmt>) +
-                    many(some(lit<";">) +
-                         append<&ast::Script::statements>(ref<SqlStmt>)) +
+             option(some(append<&ast::Script::statements>(ref<SqlStmt>),
+                         some(lit<";">)) +
                     many(lit<";">))> {};
 
   using entry = Script;

@@ -157,7 +157,7 @@ struct Toml : cursiv::GrammarSpec {
   struct INF : terminal<as<inf_value>(option(cr<"+-">) + lit<"inf">)> {};
   struct NAN_TOK : terminal<as<nan_value>(option(cr<"+-">) + lit<"nan">)> {};
 
-  struct BOOLEAN : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOLEAN : terminal<as<bool>(kw<"true", "false">)> {};
 
   static constexpr auto year_month_day =
       repeat<4>(d) + lit<"-"> + repeat<2>(d) + lit<"-"> + repeat<2>(d);
@@ -204,13 +204,10 @@ struct Toml : cursiv::GrammarSpec {
   // state cannot un-skip a token on exit), so a multi-line array spells its
   // own padding: NL and COMMENT, zero or more, wherever whitespace could sit.
   static constexpr auto array_pad = many(ref<NL> | ref<COMMENT>);
-  static constexpr auto array_item = append<&ast::Array::items>(value);
-
   struct Array
       : rule<lit<"["> + array_pad +
-             option(array_item + array_pad +
-                    many(lit<","> + array_pad + array_item + array_pad) +
-                    option(lit<","> + array_pad)) +
+             many(append<&ast::Array::items>(value) + array_pad,
+                  lit<","> + array_pad, trailing) +
              lit<"]">> {};
 
   struct InlineTable

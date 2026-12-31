@@ -31,6 +31,14 @@ void modern_cases(const Parser& parser) {
       {"class-named-interface", R"AUDIT(class C {}
 C? interface;
 )AUDIT"},
+      {"constructor-invocations",
+       R"AUDIT(void f() { var a = List<int>.filled(3); var b = Map<String,int>.from(a); var c = List<int>.empty(); }
+)AUDIT"},
+      {"compared-arguments",
+       R"AUDIT(void g() { f(a < b, c > d); f(a < b, c >= d); f(a < b, c > -d); }
+)AUDIT"},
+      {"generic-argument", R"AUDIT(void g() { f(a < b, c > (d)); }
+)AUDIT"},
       {"comments-nested", R"AUDIT(/* first /* nested */ last */ void f() {}
 )AUDIT"},
       {"constructor-tearoff", R"AUDIT(class C { C(); }
@@ -124,6 +132,23 @@ class C extends B { int value; C(int super.x, int this.value); }
       REQUIRE(values.size() == 1);
       CHECK(!values[0]->superclass);
       CHECK(values[0]->mixins.size() == 1);
+    } else if (test.name == "constructor-invocations") {
+      const auto values = nodes<ConstructorInvocationExpr>(result);
+      REQUIRE(values.size() == 3);
+      CHECK(values[0]->constructorName == "filled");
+      CHECK(values[1]->constructorName == "from");
+      CHECK(values[2]->constructorName == "empty");
+    } else if (test.name == "compared-arguments") {
+      const auto calls = nodes<CallExpr>(result);
+      CHECK(calls.size() == 3);
+      for (const auto* call : calls) CHECK(call->args->items.size() == 2);
+    } else if (test.name == "generic-argument") {
+      const auto calls = nodes<CallExpr>(result);
+      REQUIRE(calls.size() == 2);
+      CHECK(calls[0]->typeArguments.size() + calls[1]->typeArguments.size() ==
+            2);
+    } else if (test.name == "constructor-tearoff") {
+      CHECK(nodes<ConstructorDecl>(result).size() == 1);
     } else if (test.name == "super-parameters" ||
                test.name == "typed-field-parameters") {
       bool super = false, field = false;

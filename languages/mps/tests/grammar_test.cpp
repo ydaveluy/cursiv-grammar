@@ -15,6 +15,11 @@
 
 namespace {
 
+std::string_view row_of(const mps::ast::Entry* entry) {
+  const auto* const row = cursiv::ast_cast<mps::ast::RowEntry>(entry);
+  return row ? row->row.refText : std::string_view();
+}
+
 void the_examples_parse() {
   const auto language =
       cursiv::createLanguage<mps::MpsCoreServices, mps::MpsSharedCoreServices,
@@ -64,7 +69,7 @@ void the_examples_parse() {
 
     REQUIRE(column);
     REQUIRE(column->entries.size() == 1);
-    CHECK(column->entries[0]->row == "COST");
+    CHECK(row_of(column->entries[0]) == "COST");
     CHECK(column->entries[0]->value == "-3");
     REQUIRE(model->rhs.size() == 1);
     REQUIRE(model->rhs[0]->fields.size() == 3);
@@ -88,9 +93,9 @@ void the_examples_parse() {
 
     REQUIRE(column);
     REQUIRE(column->entries.size() == 2);
-    CHECK(column->entries[0]->row == "COST");
+    CHECK(row_of(column->entries[0]) == "COST");
     CHECK(column->entries[0]->value == "1");
-    CHECK(column->entries[1]->row == "LIMIT");
+    CHECK(row_of(column->entries[1]) == "LIMIT");
     CHECK(column->entries[1]->value == "2");
     REQUIRE(model->rhs.size() == 1);
     REQUIRE(model->rhs[0]->fields.size() == 5);
@@ -133,9 +138,9 @@ void the_examples_parse() {
     REQUIRE(column);
     CHECK(column->name == columnName);
     REQUIRE(column->entries.size() == 2);
-    CHECK(column->entries[0]->row == row);
+    CHECK(row_of(column->entries[0]) == row);
     CHECK(column->entries[0]->value == "1");
-    CHECK(column->entries[1]->row == "LIMIT");
+    CHECK(row_of(column->entries[1]) == "LIMIT");
     CHECK(column->entries[1]->value == "2");
     REQUIRE(model->bounds.size() == 1);
     REQUIRE(model->bounds[0]->fields.size() == (fixed ? 3u : 2u));

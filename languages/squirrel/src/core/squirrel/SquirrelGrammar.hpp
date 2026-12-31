@@ -27,14 +27,12 @@ struct Squirrel : cursiv::GrammarSpec {
   // Expect(TK_IDENTIFIER) explicitly accepts constructor in the native
   // compiler. Every other keyword remains reserved in all name contexts.
   static constexpr auto reserved =
-      kw<"while"> | kw<"do"> | kw<"if"> | kw<"else"> | kw<"break"> |
-      kw<"continue"> | kw<"return"> | kw<"null"> | kw<"function"> |
-      kw<"local"> | kw<"for"> | kw<"foreach"> | kw<"in"> | kw<"typeof"> |
-      kw<"base"> | kw<"delete"> | kw<"try"> | kw<"catch"> | kw<"throw"> |
-      kw<"clone"> | kw<"yield"> | kw<"resume"> | kw<"switch"> | kw<"case"> |
-      kw<"default"> | kw<"this"> | kw<"class"> | kw<"extends"> |
-      kw<"instanceof"> | kw<"true"> | kw<"false"> | kw<"static"> | kw<"enum"> |
-      kw<"const"> | kw<"__LINE__"> | kw<"__FILE__"> | kw<"rawcall">;
+      kw<"while", "do", "if", "else", "break", "continue", "return", "null",
+         "function", "local", "for", "foreach", "in", "typeof", "base",
+         "delete", "try", "catch", "throw", "clone", "yield", "resume",
+         "switch", "case", "default", "this", "class", "extends", "instanceof",
+         "true", "false", "static", "enum", "const", "__LINE__", "__FILE__",
+         "rawcall">;
   struct IDENT : terminal<!reserved + cr<"a-zA-Z_"> + many(w)> {};
 
   static constexpr auto Hex = cr<"0-9a-fA-F">;
@@ -66,20 +64,19 @@ struct Squirrel : cursiv::GrammarSpec {
       : terminal<as<unquote_string>(
             lit<"@\""> + many(cr<R"(^")"> | lit<"\"\"">) + lit<"\"">)> {};
 
-  struct BOOLK : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOLK : terminal<as<bool>(kw<"true", "false">)> {};
 
   static constexpr auto MulOp = lit<"*"> | lit<"/"> | lit<"%">;
   static constexpr auto AddOp = lit<"+", !lit<"+">> | lit<"-", !lit<"-">>;
   static constexpr auto ShiftOp = lit<"<<"> | lit<">>>"> | lit<">>">;
   static constexpr auto RelOp =
-      lit<"<="> | lit<">="> | lit<"<"> | lit<">"> | kw<"instanceof"> | kw<"in">;
+      lit<"<="> | lit<">="> | lit<"<"> | lit<">"> | kw<"instanceof", "in">;
   static constexpr auto EqOp = lit<"=="> | lit<"!="> | lit<"<=>">;
   static constexpr auto AssignOp = lit<"<-"> | lit<"*="> | lit<"/="> |
                                    lit<"%="> | lit<"+="> | lit<"-="> |
                                    lit<"=", !cr<"=">>;
   static constexpr auto UnaryOp = lit<"-"> | lit<"!"> | lit<"~">;
-  static constexpr auto UnaryAction =
-      kw<"typeof"> | kw<"clone"> | kw<"delete"> | kw<"resume">;
+  static constexpr auto UnaryAction = kw<"typeof", "clone", "delete", "resume">;
 
   // Where a statement may end without a `;`.
   static constexpr auto LineEnd = (!SameLine) | &lit<"}"> | eof;
@@ -95,34 +92,25 @@ struct Squirrel : cursiv::GrammarSpec {
   struct Expression;
   struct AssignExpr;
   struct ClosedStatement;
-  struct ClosedBody;
   struct OpenStatement;
   struct StatementOrEmpty;
   struct ClassMember;
   template <class Last>
   struct FunctionDecl;
   struct ConstructorDecl;
-  struct BlockStmt;
-  struct ClassDecl;
-  struct EnumDecl;
-  struct PostfixExpr;
 
   // ---- literals and names ----
 
   struct StringExpr
-      : rule<create<ast::StringLit>(
-            flag<&ast::StringLit::verbatim>(
-                assign<&ast::StringLit::value>(ref<VERBATIM_STRING>)) |
-            assign<&ast::StringLit::value>(ref<STRING>))> {};
+      : rule<flag<&ast::StringLit::verbatim>(
+                 assign<&ast::StringLit::value>(ref<VERBATIM_STRING>)) |
+             assign<&ast::StringLit::value>(ref<STRING>)> {};
 
-  struct LiteralExpr
-      : rule<create<ast::IntLit>(assign<&ast::IntLit::text>(ref<INT>))  //
-             |
-             create<ast::FloatLit>(assign<&ast::FloatLit::text>(ref<FLOAT>))  //
-             | ref<StringExpr>                                                //
-             |
-             create<ast::BoolLit>(assign<&ast::BoolLit::value>(ref<BOOLK>))  //
-             | create<ast::NullLit>(kw<"null">)> {};
+  struct LiteralExpr : rule<assign<&ast::IntLit::text>(ref<INT>)        //
+                            | assign<&ast::FloatLit::text>(ref<FLOAT>)  //
+                            | ref<StringExpr>                           //
+                            | assign<&ast::BoolLit::value>(ref<BOOLK>)  //
+                            | create<ast::NullLit>(kw<"null">)> {};
 
   // Optional leading `-`: reachable only from a `const`/`enum` value. In an
   // ordinary expression a leading `-` is always claimed first by the unary
@@ -130,13 +118,11 @@ struct Squirrel : cursiv::GrammarSpec {
   // same input; folding the sign into a wider terminal here keeps that
   // true instead of introducing a real conflict.
   struct ConstLiteral
-      : rule<
-            create<ast::IntLit>(assign<&ast::IntLit::text>(ref<SIGNED_INT>))  //
-            | create<ast::FloatLit>(
-                  assign<&ast::FloatLit::text>(ref<SIGNED_FLOAT>))            //
-            | ref<StringExpr>                                                 //
-            | create<ast::BoolLit>(assign<&ast::BoolLit::value>(ref<BOOLK>))  //
-            | create<ast::NullLit>(kw<"null">)> {};
+      : rule<assign<&ast::IntLit::text>(ref<SIGNED_INT>)        //
+             | assign<&ast::FloatLit::text>(ref<SIGNED_FLOAT>)  //
+             | ref<StringExpr>                                  //
+             | assign<&ast::BoolLit::value>(ref<BOOLK>)         //
+             | create<ast::NullLit>(kw<"null">)> {};
 
   struct IdentExpr : rule<option(flag<&ast::Ident::rootScoped>(lit<"::">)) +
                           assign<&ast::Ident::name>(ref<IDENT>)> {};
@@ -155,9 +141,8 @@ struct Squirrel : cursiv::GrammarSpec {
              lit<"="> + assign<&ast::KeyValue::value>(ref<AssignExpr>)> {};
 
   struct JsonKeyValue
-      : rule<create<ast::KeyValue>(
-            assign<&ast::KeyValue::key>(ref<StringExpr>) + lit<":"> +
-            assign<&ast::KeyValue::value>(ref<AssignExpr>))> {};
+      : rule<assign<&ast::KeyValue::key>(ref<StringExpr>) + lit<":"> +
+             assign<&ast::KeyValue::value>(ref<AssignExpr>)> {};
 
   struct TableExpr : rule<lit<"{"> +
                           many(append<&ast::TableExpr::items>(
@@ -203,9 +188,7 @@ struct Squirrel : cursiv::GrammarSpec {
 
   template <auto Args, auto Initializers>
   static constexpr auto call_tail =
-      lit<"("> +
-      option(append<Args>(ref<AssignExpr>) +
-             many(option(lit<",">) + append<Args>(ref<AssignExpr>))) +
+      lit<"("> + many(append<Args>(ref<AssignExpr>), option(lit<",">)) +
       lit<")"> +
       option(commit(lit<"{">, many(append<Initializers>(ref<KeyValue>) +
                                    option(lit<",">)) +
@@ -214,8 +197,8 @@ struct Squirrel : cursiv::GrammarSpec {
   struct RawCallExpr
       : rule<kw<"rawcall"> + call_tail<&ast::RawCallExpr::args,
                                        &ast::RawCallExpr::initializers>> {};
-  struct SourceConstant : rule<assign<&ast::SourceConstant::name>(
-                              kw<"__LINE__"> | kw<"__FILE__">)> {};
+  struct SourceConstant
+      : rule<assign<&ast::SourceConstant::name>(kw<"__LINE__", "__FILE__">)> {};
   struct ParenExpr
       : rule<lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
              lit<")">> {};
@@ -242,12 +225,12 @@ struct Squirrel : cursiv::GrammarSpec {
                             | ref<IdentExpr>> {};
 
   static constexpr auto Access =
-      nest<ast::MemberExpr, &ast::MemberExpr::object>(
+      nest<&ast::MemberExpr::object>(
           lit<"."> +
           assign<&ast::MemberExpr::field>(ref<IDENT> | kw<"constructor">)) |
-      nest<ast::CallExpr, &ast::CallExpr::callee>(
+      nest<&ast::CallExpr::callee>(
           call_tail<&ast::CallExpr::args, &ast::CallExpr::initializers>) |
-      nest<ast::IndexExpr, &ast::IndexExpr::object>(
+      nest<&ast::IndexExpr::object>(
           SameLine + lit<"["> +
           assign<&ast::IndexExpr::index>(ref<AssignExpr>) + lit<"]">);
   static constexpr auto IncDec = lit<"++"> | lit<"--">;
@@ -257,12 +240,11 @@ struct Squirrel : cursiv::GrammarSpec {
       (!(cr<"([."> | IncDec)) | (&IncDec + !SameLine);
   // Nothing follows `++` or `--`.
   static constexpr auto AccessEnd =
-      nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
+      nest<&ast::PostfixOpExpr::operand>(
           SameLine + assign<&ast::PostfixOpExpr::op>(IncDec)) |
       NoAccess;
   struct PostfixExpr : rule<ref<PrimaryExpr> + many(Access) + AccessEnd> {};
 
-  struct UnaryExpr;
   // In `-a++.b`, the `.b` applies to `-a++`.
   struct UnaryExpr
       : rule<((create<ast::PrefixExpr>(
@@ -289,14 +271,12 @@ struct Squirrel : cursiv::GrammarSpec {
   // Native Expression chooses one assignment or conditional suffix after
   // the logical ladder; both conditional arms recurse at the same level.
   struct AssignExpr
-      : rule<create<ast::AssignExpr>(
-                 assign<&ast::AssignExpr::target>(ref<Ladder>) +
-                 assign<&ast::AssignExpr::op>(AssignOp) +
-                 assign<&ast::AssignExpr::value>(ref<AssignExpr>)) |
-             create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<Ladder>) + lit<"?"> +
-                 assign<&ast::CondExpr::thenValue>(ref<AssignExpr>) + lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<AssignExpr>)) |
+      : rule<(assign<&ast::AssignExpr::target>(ref<Ladder>) +
+              assign<&ast::AssignExpr::op>(AssignOp) +
+              assign<&ast::AssignExpr::value>(ref<AssignExpr>)) |
+             (assign<&ast::CondExpr::cond>(ref<Ladder>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<AssignExpr>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<AssignExpr>)) |
              ref<Ladder>> {};
 
   struct Expression : infix<AssignExpr, ast::BinaryExpr, left(lit<",">)> {};
@@ -342,8 +322,7 @@ struct Squirrel : cursiv::GrammarSpec {
   };
 
   struct VarDeclarationList
-      : rule<create<ast::LocalVarDecl> +
-             some(append<&ast::LocalVarDecl::vars>(ref<VarItem>), lit<",">)> {};
+      : rule<some(append<&ast::LocalVarDecl::vars>(ref<VarItem>), lit<",">)> {};
 
   template <class Last>
   struct LocalFunction
@@ -446,10 +425,9 @@ struct Squirrel : cursiv::GrammarSpec {
   // `if (a) b = {} else c`: nothing separates `b = {}` from `else`. Such an
   // `if` is an open statement, whatever it ends with.
   struct OneLineIf
-      : rule<create<ast::IfStmt>(
-            IfHead + assign<&ast::IfStmt::thenBranch>(ref<OpenStatement>) +
-            SameLine + kw<"else"> +
-            assign<&ast::IfStmt::elseBranch>(ref<StatementOrEmpty>))> {};
+      : rule<IfHead + assign<&ast::IfStmt::thenBranch>(ref<OpenStatement>) +
+             SameLine + kw<"else"> +
+             assign<&ast::IfStmt::elseBranch>(ref<StatementOrEmpty>)> {};
 
   struct SwitchCase
       : rule<kw<"case"> + assign<&ast::SwitchCase::value>(ref<Expression>) +
@@ -475,17 +453,16 @@ struct Squirrel : cursiv::GrammarSpec {
 
   struct ReturnStmt
       : rule<kw<"return"> +
-             (StatementEnd |
-              (SameLine + assign<&ast::ReturnStmt::value>(ref<Expression>)))> {
-  };
+             ((SameLine + assign<&ast::ReturnStmt::value>(ref<Expression>)) |
+              StatementEnd)> {};
 
   struct BreakStmt : rule<create<ast::BreakStmt>(kw<"break">)> {};
   struct ContinueStmt : rule<create<ast::ContinueStmt>(kw<"continue">)> {};
 
   struct YieldStmt
       : rule<kw<"yield"> +
-             (StatementEnd |
-              (SameLine + assign<&ast::YieldStmt::value>(ref<Expression>)))> {};
+             ((SameLine + assign<&ast::YieldStmt::value>(ref<Expression>)) |
+              StatementEnd)> {};
 
   struct ThrowStmt
       : rule<kw<"throw"> + assign<&ast::ThrowStmt::value>(ref<Expression>)> {};
@@ -514,7 +491,7 @@ struct Squirrel : cursiv::GrammarSpec {
              | ref<ContinueStmt>             //
              | ref<YieldStmt>                //
              | ref<ThrowStmt>                //
-             | (!(kw<"class"> | kw<"function"> | lit<"{">)+ref<ExprStmt>)> {};
+             | (!(kw<"class", "function"> | lit<"{">)+ref<ExprStmt>)> {};
 
   struct Chunk : rule<create<ast::Chunk> + LeadingSeps +
                       many(statement_item<&ast::Chunk::body>)> {};

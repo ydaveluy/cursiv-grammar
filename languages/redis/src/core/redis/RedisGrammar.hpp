@@ -21,13 +21,10 @@ struct Redis : cursiv::GrammarSpec {
   struct Command : rule<assign<&ast::Command::name>(ref<Argument>) +
                         many(append<&ast::Command::arguments>(ref<Argument>))> {
   };
-  struct Root
-      : rule<create<ast::Document>(
-                 many(ref<NEWLINE>) +
-                 option(some(append<&ast::Document::commands>(ref<Command>),
-                             some(ref<NEWLINE>)) +
-                        many(ref<NEWLINE>))) +
-             eof> {};
+  struct Root : rule<many(ref<NEWLINE>) +
+                     many(append<&ast::Document::commands>(ref<Command>),
+                          some(ref<NEWLINE>), trailing) +
+                     eof> {};
   using entry = Root;
   using ignored = SPACE;
 };

@@ -21,10 +21,32 @@ inline constexpr auto inline_text = [](std::string_view t) {
   }
   return out;
 };
+// A name as targets and uses are compared: no escapes, no outer blanks, and one
+// space for each run of blanks.
+inline std::string normalized_name(std::string_view t) {
+  const std::string text = inline_text<0, 0>(t);
+  std::string out;
+  out.reserve(text.size());
+  bool blank = false;
+  for (const char c : text) {
+    if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+      blank = !out.empty();
+      continue;
+    }
+    if (blank) out += ' ';
+    blank = false;
+    out += c;
+  }
+  return out;
+}
 inline constexpr auto target_name = [](std::string_view t) {
   t = t.substr(1, t.size() - 2);  // underscore and colon
   if (t.size() >= 2 && t.front() == '`' && t.back() == '`')
     t = t.substr(1, t.size() - 2);
-  return t;
+  return normalized_name(t);
+};
+// _`target name`
+inline constexpr auto inline_target_name = [](std::string_view t) {
+  return normalized_name(t.substr(2, t.size() - 3));
 };
 }  // namespace restructuredtext

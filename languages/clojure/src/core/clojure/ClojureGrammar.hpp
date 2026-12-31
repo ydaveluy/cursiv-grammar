@@ -160,13 +160,14 @@ struct Clojure : cursiv::GrammarSpec {
       : terminal<lit<"\\u"> + !(cr<"dD"> + cr<"8-9a-fA-F">)+repeat<4>(hexd) +
                  EndToken> {};
   struct CHAR_NAMED
-      : terminal<lit<"\\"> + (kw<"newline"> | kw<"return"> | kw<"space"> |
-                              kw<"tab"> | kw<"formfeed"> |
-                              kw<"backspace">)+EndToken> {};
+      : terminal<
+            lit<"\\"> +
+            kw<"newline", "return", "space", "tab", "formfeed", "backspace"> +
+            EndToken> {};
   struct CHAR_ANY : terminal<lit<"\\"> + any + EndToken> {};
 
   struct NIL : terminal<kw<"nil">> {};
-  struct BOOLEAN : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOLEAN : terminal<as<bool>(kw<"true", "false">)> {};
 
   struct PARAM_NAME : terminal<ParamBody + EndToken> {};
 
@@ -286,8 +287,7 @@ struct Clojure : cursiv::GrammarSpec {
   struct Dispatch
       : rule<lit<"#"> + assign<&ast::DispatchForm::tag>(ref<Symbol>) +
              OperandInto<&ast::DispatchForm::form>> {};
-  struct RegexPattern : rule<create<ast::StringLit> +
-                             assign<&ast::StringLit::text>(ref<REGEX>)> {};
+  struct RegexPattern : rule<assign<&ast::StringLit::text>(ref<REGEX>)> {};
   struct Regex : rule<assign<&ast::RegexForm::pattern>(ref<RegexPattern>)> {};
 
   struct File : rule<many(append<&ast::File::forms>(form))> {};

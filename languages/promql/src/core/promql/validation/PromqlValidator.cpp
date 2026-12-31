@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -15,13 +16,26 @@
 namespace promql {
 namespace {
 
-bool duration_expression(const ast::Expression* expression) {
+std::string lower(std::string_view text) {
+  std::string value(text);
+  for (auto& c : value)
+    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+  return value;
+}
+
+bool duration_expression(const ast::Expression* expression,
+                         bool* hasLiteral = nullptr) {
   if (!expression) return true;
-  if (cursiv::ast_cast<ast::NumberLit>(expression) ||
-      cursiv::ast_cast<ast::DurationLit>(expression))
+  if (const auto* n = cursiv::ast_cast<ast::NumberLit>(expression)) {
+    if (hasLiteral) *hasLiteral = true;
+    return !(std::abs(n->value) > static_cast<double>(INT64_MAX) / 1e9);
+  }
+  if (cursiv::ast_cast<ast::DurationLit>(expression)) {
+    if (hasLiteral) *hasLiteral = true;
     return true;
+  }
   if (const auto* unary = cursiv::ast_cast<ast::UnaryExpr>(expression))
-    return duration_expression(unary->operand);
+    return duration_expression(unary->operand, hasLiteral);
   if (const auto* binary = cursiv::ast_cast<ast::BinaryExpr>(expression)) {
     switch (binary->op) {
       case ast::Operator::add:
@@ -30,35 +44,23 @@ bool duration_expression(const ast::Expression* expression) {
       case ast::Operator::divide:
       case ast::Operator::modulo:
       case ast::Operator::pow:
-        return duration_expression(binary->left) &&
-               duration_expression(binary->right);
+        return duration_expression(binary->left, hasLiteral)
+               && duration_expression(binary->right, hasLiteral);
       default:
         return false;
     }
   }
   if (const auto* call = cursiv::ast_cast<ast::FunctionCall>(expression)) {
-    auto name = std::string(call->name);
-    for (auto& c : name)
-      if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    const auto name = lower(call->name);
     if (name == "step" || name == "range") return call->args.empty();
     if (name == "min_of" || name == "max_of")
-      return call->args.size() == 2 && duration_expression(call->args[0]) &&
-             duration_expression(call->args[1]);
+      return call->args.size() == 2 &&
+             duration_expression(call->args[0], hasLiteral) &&
+             duration_expression(call->args[1], hasLiteral);
   }
   return false;
 }
 
-std::string lower(std::string_view text) {
-  std::string value(text);
-  for (auto& c : value)
-    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-  return value;
-}
-bool durationFunction(std::string_view name) {
-  const auto text = lower(name);
-  return text == "step" || text == "range" || text == "start" ||
-         text == "end" || text == "min_of" || text == "max_of";
-}
 bool durationContext(const cursiv::AstNode& node) {
   const cursiv::AstNode* child = &node;
   for (const auto* parent = node.parent; parent;
@@ -72,6 +74,15 @@ bool durationContext(const cursiv::AstNode& node) {
   }
   return false;
 }
+const FunctionSignature* signatureOf(const ast::FunctionCall& call) {
+  if (const auto* signature = functionSignature(call.name)) return signature;
+  if (!durationContext(call)) return nullptr;
+  const auto name = lower(call.name);
+  if (name == "step" || name == "range" || name == "start" || name == "end" ||
+      name == "min_of" || name == "max_of")
+    return functionSignature(name);
+  return nullptr;
+}
 char expressionType(const ast::Expression* expression) {
   if (!expression) return '?';
   if (cursiv::ast_cast<ast::NumberLit>(expression) ||
@@ -83,10 +94,7 @@ char expressionType(const ast::Expression* expression) {
   if (cursiv::ast_cast<ast::Subquery>(expression)) return 'm';
   if (cursiv::ast_cast<ast::AggregationExpr>(expression)) return 'v';
   if (const auto* call = cursiv::ast_cast<ast::FunctionCall>(expression)) {
-    auto name = std::string(call->name);
-    if (durationContext(*call) && durationFunction(name)) name = lower(name);
-    if (const auto* signature = functionSignature(name))
-      return signature->result;
+    if (const auto* signature = signatureOf(*call)) return signature->result;
   }
   if (const auto* unary = cursiv::ast_cast<ast::UnaryExpr>(expression))
     return expressionType(unary->operand);
@@ -158,11 +166,78 @@ bool hasOffset(const ast::Expression* expression) {
 void positiveRange(const ast::Expression* expression,
                    cursiv::ValidationAcceptor& accept) {
   if (const auto value = constant(expression);
-      value && (!std::isfinite(*value) || *value <= 0))
+      value && (!std::isfinite(*value) || *value <= 0)) {
+    // Prometheus defers the value check for parenthesized duration expressions.
+    const auto* doc = expression->getDocument();
+    if (doc && expression->cstNodeId != cursiv::kNoNode
+        && doc->parseResult.cst().text(expression->cstNodeId).find('(')
+               != std::string_view::npos)
+      return;
     accept.error(
         *expression,
         "A literal range or resolution must be finite and greater than zero.",
         "promql.range");
+  }
+}
+enum class EmptyMatch { Yes, No, Invalid, Unknown };
+
+// Evaluate the empty string only. Leave unsupported RE2 constructs undecided.
+EmptyMatch emptyMatch(std::string_view pattern) {
+  struct Group {
+    bool sequence = true;
+    bool alternative = false;
+  };
+  Group group;
+  std::vector<Group> parents;
+  for (std::size_t i = 0; i < pattern.size();) {
+    const char c = pattern[i++];
+    if (c == '|') {
+      group.alternative |= group.sequence;
+      group.sequence = true;
+      continue;
+    }
+    if (c == '(') {
+      if (pattern.substr(i).starts_with('?')) return EmptyMatch::Unknown;
+      parents.push_back(group);
+      group = {};
+      continue;
+    }
+    bool nullable = c == '^' || c == '$';
+    if (c == ')') {
+      if (parents.empty()) return EmptyMatch::Invalid;
+      nullable = group.sequence || group.alternative;
+      group = parents.back();
+      parents.pop_back();
+    } else if (c == '[') {
+      if (i < pattern.size() && pattern[i] == '^') ++i;
+      if (i < pattern.size() && pattern[i] == ']') ++i;
+      while (i < pattern.size() && pattern[i] != ']') {
+        if (pattern[i] == '[') return EmptyMatch::Unknown;
+        if (pattern[i] == '\\') ++i;
+        ++i;
+      }
+      if (i >= pattern.size()) return EmptyMatch::Invalid;
+      ++i;
+    } else if (c == '\\') {
+      if (i == pattern.size()) return EmptyMatch::Invalid;
+      const auto escaped = pattern[i++];
+      if (escaped == 'A' || escaped == 'z' || escaped == 'B') nullable = true;
+      if (escaped == 'Q' || escaped == 'p' || escaped == 'P' || escaped == 'x')
+        return EmptyMatch::Unknown;
+    } else if (c == '{' || static_cast<unsigned char>(c) >= 128) {
+      return EmptyMatch::Unknown;
+    } else if (c == '*' || c == '+' || c == '?') {
+      return EmptyMatch::Invalid;
+    }
+    if (i < pattern.size()
+        && (pattern[i] == '*' || pattern[i] == '?' || pattern[i] == '+')) {
+      nullable |= pattern[i++] != '+';
+      if (i < pattern.size() && pattern[i] == '?') ++i;
+    }
+    group.sequence &= nullable;
+  }
+  if (!parents.empty()) return EmptyMatch::Invalid;
+  return group.sequence || group.alternative ? EmptyMatch::Yes : EmptyMatch::No;
 }
 }  // namespace
 
@@ -180,8 +255,13 @@ void PromqlValidator::checkSelectorDurations(
 void PromqlValidator::checkSubqueryDurations(
     const ast::Subquery& node, cursiv::ValidationAcceptor& accept) const {
   positiveRange(node.range, accept);
-  if (!duration_expression(node.range))
-    accept.error(node, "A range must be a duration expression.")
+  bool hasLiteral = false;
+  const bool duration = duration_expression(node.range, &hasLiteral);
+  if (!duration || !hasLiteral)
+    accept
+        .error(node, duration
+                         ? "A subquery range must contain a duration literal."
+                         : "A range must be a duration expression.")
         .property<&ast::Subquery::range>();
   positiveRange(node.step, accept);
   if (!duration_expression(node.step))
@@ -197,17 +277,18 @@ void PromqlValidator::checkTimestampTarget(
   const ast::Expression* operand = node.operand;
   while (const auto* modified = cursiv::ast_cast<ast::RangeModifier>(operand))
     operand = modified->operand;
-  if (operand && operand->type != &cursiv::kAstTypeTag<ast::Selector> &&
-      operand->type != &cursiv::kAstTypeTag<ast::Subquery>)
+  if (operand && operand->type != &cursiv::kAstTypeTag<ast::Selector>
+      && operand->type != &cursiv::kAstTypeTag<ast::Subquery>)
     accept.error(node,
                  "The @ modifier applies to a vector selector or subquery.");
   const auto* unary = cursiv::ast_cast<ast::UnaryExpr>(node.timestamp);
-  if (node.timestamp &&
-      node.timestamp->type != &cursiv::kAstTypeTag<ast::NumberLit> &&
-      node.timestamp->type != &cursiv::kAstTypeTag<ast::DurationLit> &&
-      node.timestamp->type != &cursiv::kAstTypeTag<ast::TimestampBoundary> &&
-      !(unary && (cursiv::ast_cast<ast::NumberLit>(unary->operand) ||
-                  cursiv::ast_cast<ast::DurationLit>(unary->operand))))
+  if (node.timestamp
+      && node.timestamp->type != &cursiv::kAstTypeTag<ast::NumberLit>
+      && node.timestamp->type != &cursiv::kAstTypeTag<ast::DurationLit>
+      && node.timestamp->type != &cursiv::kAstTypeTag<ast::TimestampBoundary>
+      && !(unary
+           && (cursiv::ast_cast<ast::NumberLit>(unary->operand)
+               || cursiv::ast_cast<ast::DurationLit>(unary->operand))))
     accept.error(node, "The @ timestamp must be a number, start() or end().")
         .property<&ast::Timestamped::timestamp>();
   if (!duration_expression(node.offset))
@@ -216,8 +297,8 @@ void PromqlValidator::checkTimestampTarget(
   if (node.offset && hasOffset(node.operand))
     accept.error(node, "Offset may not be set twice.", "promql.offset");
   if (const auto value = constant(node.timestamp);
-      value && !std::isfinite(*value))
-    accept.error(node, "Timestamp must be finite.", "promql.timestamp")
+      value && !(std::abs(*value) < static_cast<double>(INT64_MAX)))
+    accept.error(node, "Timestamp must be finite and in range.", "promql.timestamp")
         .property<&ast::Timestamped::timestamp>();
 }
 
@@ -231,9 +312,7 @@ void PromqlValidator::checkDuration(const ast::DurationLit& node,
 }
 void PromqlValidator::checkFunction(const ast::FunctionCall& node,
                                     cursiv::ValidationAcceptor& accept) const {
-  auto name = std::string(node.name);
-  if (durationContext(node) && durationFunction(name)) name = lower(name);
-  const auto* signature = functionSignature(name);
+  const auto* signature = signatureOf(node);
   if (!signature) {
     accept.error(node, "Unknown PromQL function.", "promql.function")
         .property<&ast::FunctionCall::name>();
@@ -343,7 +422,7 @@ void PromqlValidator::checkSubqueryType(
 }
 void PromqlValidator::checkSelector(const ast::Selector& node,
                                     cursiv::ValidationAcceptor& accept) const {
-  bool canDecide = true, matchesEmpty = true;
+  bool matchesEmpty = true;
   for (const auto* matcher : node.matchers) {
     if (!node.metric.empty() && matcher->name == "__name__")
       accept.error(*matcher, "Metric name must not be set twice.",
@@ -352,11 +431,15 @@ void PromqlValidator::checkSelector(const ast::Selector& node,
       matchesEmpty &= matcher->value.empty();
     else if (matcher->op == ast::Operator::ne)
       matchesEmpty &= !matcher->value.empty();
-    else if (matcher->value.empty() || matcher->value == ".*" ||
-             matcher->value == "^.*$" || matcher->value == "^$")
-      matchesEmpty &= matcher->op == ast::Operator::re;
-    else
-      canDecide = false;
+    else {
+      const auto result = emptyMatch(matcher->value);
+      if (result == EmptyMatch::Invalid)
+        accept.error(*matcher, "Malformed regular expression.",
+                     "promql.regexp");
+      matchesEmpty &= result == (matcher->op == ast::Operator::re
+                                     ? EmptyMatch::Yes
+                                     : EmptyMatch::No);
+    }
     if (matcher->name.find(':') != std::string_view::npos) {
       const auto* document = matcher->getDocument();
       const auto span = accept.propertySpan(*matcher, "name", 0);
@@ -370,7 +453,7 @@ void PromqlValidator::checkSelector(const ast::Selector& node,
       }
     }
   }
-  if (node.metric.empty() && canDecide && matchesEmpty)
+  if (node.metric.empty() && matchesEmpty)
     accept.error(node, "A vector selector needs a nonempty matcher.",
                  "promql.selector");
 }

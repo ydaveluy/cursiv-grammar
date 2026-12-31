@@ -28,6 +28,8 @@ class €Euro {
   pkg.var.C c; pkg.record.C d;
   Object f = (@A final String xs[]) -> xs.length;
   Object g = (String @A ... ys) -> ys.length;
+  Object arrayFactory = int[]::new;
+  Object method = list.get(0)::<Byte>with;
   void each(String[] values) { for (@A final String x : values) {} }
   boolean match(Object o) { return o instanceof R(var x); }
   void yield() {} void qualified() { this.yield(); }
@@ -39,6 +41,7 @@ class €Euro {
   CHECK(root);
 
   bool euro = false, combining = false, contextual = false, prefix = false;
+  bool arrayFactory = false, method = false;
   bool lambda = false, varargs = false, compact = false, each = false,
        pattern = false;
   for (const auto* node : result.nodes()) {
@@ -48,6 +51,14 @@ class €Euro {
     }
     if (const auto* p = cursiv::ast_cast<a::VarDeclarator>(node))
       combining |= p->name == "á";
+    if (const auto* p = cursiv::ast_cast<a::MethodRefExpr>(node)) {
+      arrayFactory |= p->name == "new" && !p->target &&
+                      cursiv::ast_cast<a::ArrayTypeRef>(p->typeTarget);
+      method |= p->name == "with" && !p->typeTarget &&
+                cursiv::ast_cast<a::CallExpr>(p->target) &&
+                p->typeArguments.size() == 1 &&
+                cursiv::ast_cast<a::TypeArgType>(p->typeArguments[0]);
+    }
     if (const auto* p = cursiv::ast_cast<a::ClassTypeRef>(node))
       prefix |= p->name == "C" && p->qualifier && p->qualifier->name == "var";
     if (const auto* p = cursiv::ast_cast<a::LambdaParam>(node)) {
@@ -70,6 +81,7 @@ class €Euro {
                  cursiv::ast_cast<a::RecordPattern>(p->parent);
   }
   CHECK(euro && combining && contextual && prefix);
+  CHECK(arrayFactory && method);
   CHECK(lambda && varargs && compact && each && pattern);
   if (root && !result.cst().recovered()) {
     std::unordered_set<const cursiv::AstNode*> seen;
@@ -127,6 +139,31 @@ class €Euro {
           validation.diagnostics.size() == 1 &&
           validation.diagnostics[0].code == c.code);
   }
+  // A type with arguments, then a name: a declaration, not two comparisons.
+  const auto locals = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "class T { void f() { List<String> x; a.b<C> y; } "
+      "void g() { ArrayList<Integer>myList; } }");
+  int declared = 0;
+  for (const auto* node : locals.nodes())
+    declared += cursiv::ast_cast<a::LocalVarDecl>(node) != nullptr;
+  CHECK(declared == 3);
+  // A type then a name after `case` is a pattern.
+  const auto patterns = cursiv::test::expectCleanParse(
+      *language.language.parser,
+      "class T { void f(Object o) { switch (o) { case Box<String> b -> g(); "
+      "case A a when a.x > 0 -> g(); case ONE, TWO -> g(); default -> g(); } "
+      "switch (o) { case Box<String> b: g(); case 1: g(); } } }");
+  int typed = 0, named = 0, constants = 0;
+  for (const auto* node : patterns.nodes()) {
+    typed += cursiv::ast_cast<a::TypePattern>(node) != nullptr;
+    if (const auto* label = cursiv::ast_cast<a::CaseLabel>(node))
+      named += label->patternName == "b";
+    if (const auto* rule = cursiv::ast_cast<a::ExprCaseRule>(node))
+      constants += rule->values.size();
+  }
+  CHECK(typed + named == 3);
+  CHECK(constants == 2);
   const auto valid =
       cursiv::test::validationHelper(language.language, std::string(source));
   CHECK(valid.diagnostics.empty());

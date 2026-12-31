@@ -7,6 +7,7 @@
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
+#include "cursiv/validation/DocumentValidator.hpp"
 #include "native_projection.hpp"
 namespace native_regressions {
 inline void run(const auto& language) {
@@ -88,8 +89,12 @@ inline void run(const auto& language) {
     };
     if (root) visit(visit, *root);
     CHECK(seen.size() == result.nodes().size());
-    CHECK(cursiv::test::validationHelper(language.language, source)
-              .diagnostics.empty());
+    // A case may name objects that it does not hold.
+    auto validation = cursiv::test::validationHelper(language.language, source);
+    std::erase_if(validation.diagnostics, [](const cursiv::Diagnostic& d) {
+      return cursiv::dataCode(d) == cursiv::kLinkingError;
+    });
+    CHECK(validation.diagnostics.empty());
   }
   for (const auto& test :
        {std::pair{"object-number.muddb", "muddb.object-number"},
@@ -119,7 +124,7 @@ inline void run(const auto& language) {
     const auto* room = root->rooms[0];
     if (std::string_view(name) == "10.muddb") {
       const auto* key = cursiv::ast_cast<muddb::ast::KeyReference>(room->key);
-      CHECK(key && key->value == "1");
+      CHECK(key && key->value.refText == "1");
       CHECK(room->flags && *room->flags == "8");
     } else if (std::string_view(name) == "13.muddb") {
       const std::string_view expected[] = {"1234567890", "2345678901", "3",
@@ -129,7 +134,7 @@ inline void run(const auto& language) {
       for (std::size_t i = 0; i < 5; ++i)
         CHECK(room->extras[i]->text == expected[i]);
     } else {
-      CHECK(room->location && *room->location == "+2");
+      CHECK(room->location.refText == "+2");
       CHECK(room->pennies && *room->pennies == "+12");
     }
   }

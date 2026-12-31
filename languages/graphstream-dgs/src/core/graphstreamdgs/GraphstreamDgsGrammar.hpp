@@ -160,8 +160,9 @@ struct GraphstreamDgs : cursiv::GrammarSpec {
              option((lit<"="> |
                      lit<":">)+assign<&ast::Mapping::value>(value_body))> {};
   struct Map : rule<lit<"["> +
-                    many(append<&ast::Map::entries>(ref<Mapping>), lit<",">) +
-                    option(lit<",">) + lit<"]">> {};
+                    many(append<&ast::Map::entries>(ref<Mapping>), lit<",">,
+                         trailing) +
+                    lit<"]">> {};
   struct Attribute
       : rule<((assign<&ast::Attribute::op>(as<ast::AttrOp::Add>(lit<"+">) |
                                            as<ast::AttrOp::Remove>(lit<"-">)) +
@@ -171,7 +172,7 @@ struct GraphstreamDgs : cursiv::GrammarSpec {
                  append<&ast::Attribute::values>(value_body), lit<",">))> {};
 
   struct AddNode
-      : rule<ref<AN> + assign<&ast::AddNode::id>(identifier_body) +
+      : rule<ref<AN> + assign<&ast::AddNode::name>(identifier_body) +
              many(append<&ast::AddNode::attributes>(ref<Attribute>))> {};
 
   struct ChangeNode
@@ -182,7 +183,7 @@ struct GraphstreamDgs : cursiv::GrammarSpec {
   };
 
   struct AddEdge
-      : rule<ref<AE> + assign<&ast::AddEdge::id>(identifier_body) +
+      : rule<ref<AE> + assign<&ast::AddEdge::name>(identifier_body) +
              assign<&ast::AddEdge::source>(identifier_body) +
              option(assign<&ast::AddEdge::direction>(direction_body)) +
              assign<&ast::AddEdge::target>(identifier_body) +

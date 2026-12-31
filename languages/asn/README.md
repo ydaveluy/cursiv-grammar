@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/asn/AsnGrammar.hpp` |
 | The AST | `src/core/asn/ast.hpp` |
+| Which declaration a name links to | `src/core/asn/references/` |
+| Which files a change reaches | `src/core/asn/workspace/AsnIndexManager.hpp` |
 | Validation checks | `src/core/asn/validation/` |
 | Services of your own | `src/core/asn/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/asn/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -55,9 +57,13 @@ END
 ```
 
 A module is a named sequence of type and value assignments, `::=` reading as
-"is defined as". Names are plain text here, not cross references: an ASN.1
-module resolves them against `IMPORTS` and its own assignments, which this
-grammar accepts but does not link.
+"is defined as". The name of a type or class links to its assignment in the
+module, to a parameter, or to the module that `IMPORTS` or `Module.Name` asks
+for, in any file of the workspace; an unknown one is an error, unless that
+module is not loaded. A value, a value set or an object set links where it is
+an actual parameter, stands for a type, or is listed in `EXPORTS` or `IMPORTS`.
+Elsewhere it is plain text, as is a type named inside a constraint, such as
+`INTEGER (Small)`.
 
 Textual ASN.1 subset based on ITU-T X.680 (02/2021), with selected X.681–X.683
 forms. Tags and REAL scalar/associated-sequence values preserve their written structure.

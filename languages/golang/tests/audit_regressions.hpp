@@ -65,6 +65,20 @@ inline void run(const cursiv::Parser& parser) {
     }
   }
 
+  {
+    const auto r = cursiv::test::expectCleanParse(
+        parser, "package p\nfunc f(){ f(fmt.Println) }\n");
+    const auto* b = body(r);
+    const auto* statement =
+        b && b->stmts.size() == 1 ? as<ast::ExprStmt>(b->stmts[0]) : nullptr;
+    const auto* call =
+        statement ? as<ast::CallExpr>(statement->value) : nullptr;
+    const auto* selector = call && call->args.size() == 1
+                               ? as<ast::SelectorExpr>(call->args[0])
+                               : nullptr;
+    CHECK(selector && selector->field == "Println");
+  }
+
   for (const char* op : {"+", "-", "*", "&", "^", "<-"}) {
     const std::string text =
         std::string("package p\nfunc f(){ h()\n") + op + "g() }\n";

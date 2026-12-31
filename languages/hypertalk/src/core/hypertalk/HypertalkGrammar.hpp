@@ -127,91 +127,64 @@ struct Hypertalk : cursiv::GrammarSpec {
       : terminal<as<double>((some(d) + option(lit<"."> + option(some(d)))) |
                             (lit<"."> + some(d)))> {};
 
-  static constexpr auto Of = ikw<"of"> | ikw<"from"> | ikw<"in">;
-  static constexpr auto CardKw = ikw<"card"> | ikw<"cd">;
-  static constexpr auto CardsKw = ikw<"cards"> | ikw<"cds">;
-  static constexpr auto BackgroundKw = ikw<"background"> | ikw<"backgrounds"> |
-                                       ikw<"bkgnd"> | ikw<"bkgnds"> |
-                                       ikw<"bg"> | ikw<"bgs">;
-  static constexpr auto ButtonKw =
-      ikw<"button"> | ikw<"buttons"> | ikw<"btn"> | ikw<"btns">;
-  static constexpr auto FieldKw =
-      ikw<"field"> | ikw<"fields"> | ikw<"fld"> | ikw<"flds">;
+  static constexpr auto Of = ikw<"of", "from", "in">;
+  static constexpr auto CardKw = ikw<"card", "cd">;
+  static constexpr auto CardsKw = ikw<"cards", "cds">;
+  static constexpr auto BackgroundKw =
+      ikw<"background", "backgrounds", "bkgnd", "bkgnds", "bg", "bgs">;
+  static constexpr auto ButtonKw = ikw<"button", "buttons", "btn", "btns">;
+  static constexpr auto FieldKw = ikw<"field", "fields", "fld", "flds">;
   static constexpr auto CharacterKw =
-      ikw<"character"> | ikw<"characters"> | ikw<"char"> | ikw<"chars">;
-  static constexpr auto WordKw = ikw<"word"> | ikw<"words">;
-  static constexpr auto LineKw = ikw<"line"> | ikw<"lines">;
-  static constexpr auto ItemKw = ikw<"item"> | ikw<"items">;
-  static constexpr auto SecondsKw =
-      ikw<"seconds"> | ikw<"secs"> | ikw<"second"> | ikw<"sec">;
+      ikw<"character", "characters", "char", "chars">;
+  static constexpr auto WordKw = ikw<"word", "words">;
+  static constexpr auto LineKw = ikw<"line", "lines">;
+  static constexpr auto ItemKw = ikw<"item", "items">;
+  static constexpr auto SecondsKw = ikw<"seconds", "secs", "second", "sec">;
 
   static constexpr auto CommandNameKw =
-      ikw<"answer"> | ikw<"ask"> | ikw<"put"> | ikw<"get"> | ikw<"set"> |
-      ikw<"send"> | ikw<"wait"> | ikw<"sort"> | ikw<"go"> | ikw<"enable"> |
-      ikw<"disable"> | ikw<"read"> | ikw<"write"> | ikw<"hide"> | ikw<"show"> |
-      ikw<"add"> | ikw<"subtract"> | ikw<"multiply"> | ikw<"divide"> |
-      ikw<"choose"> | ikw<"click"> | ikw<"drag"> | ikw<"type"> | ikw<"lock"> |
-      ikw<"unlock"> | ikw<"pass"> | ikw<"domenu"> | ikw<"visual"> |
-      ikw<"reset"> | ikw<"create"> | ikw<"delete"> | ikw<"play"> | ikw<"dial"> |
-      ikw<"beep"> | ikw<"open"> | ikw<"close"> | ikw<"select"> | ikw<"find"> |
-      ikw<"import"> | ikw<"export">;
+      ikw<"answer", "ask", "put", "get", "set", "send", "wait", "sort", "go",
+          "enable", "disable", "read", "write", "hide", "show", "add",
+          "subtract", "multiply", "divide", "choose", "click", "drag", "type",
+          "lock", "unlock", "pass", "domenu", "visual", "reset", "create",
+          "delete", "play", "dial", "beep", "open", "close", "select", "find",
+          "import", "export">;
 
   // ---- Forward declarations: the expression/part hierarchy is mutually
   // recursive. ---------------------------------------------------------
   struct Expression;
-  struct UnaryExpr;
   struct Factor;
-  struct ChunkFreeFactor;
-  struct FunctionCall;
-  struct BuiltinFunc;
-  struct Property;
-  struct Menu;
-  struct MenuItem;
-  struct Part;
-  struct CardPart;
-  struct BkgndPart;
-  struct StackPart;
-  struct ButtonPart;
-  struct FieldPart;
-  struct WindowPart;
-  struct ContainerBase;
   struct Statement;
 
   struct OrdinalWord
-      : rule<as<ordinal_of>(ikw<"first"> | ikw<"second"> | ikw<"third"> |
-                            ikw<"fourth"> | ikw<"fifth"> | ikw<"sixth"> |
-                            ikw<"seventh"> | ikw<"eighth"> | ikw<"ninth"> |
-                            ikw<"tenth"> | ikw<"mid"> | ikw<"middle"> |
-                            ikw<"last"> | ikw<"any">)> {};
+      : rule<as<ordinal_of>(ikw<"first", "second", "third", "fourth", "fifth",
+                                "sixth", "seventh", "eighth", "ninth", "tenth",
+                                "mid", "middle", "last", "any">)> {};
 
   struct LengthWord
-      : rule<as<length_of>(ikw<"english"> | ikw<"long"> | ikw<"abbreviated"> |
-                           ikw<"abbrev"> | ikw<"abbr"> | ikw<"short">)> {};
+      : rule<as<length_of>(
+            ikw<"english", "long", "abbreviated", "abbrev", "abbr", "short">)> {
+  };
 
   struct ChunkKindWord
       : rule<as<chunk_kind_of>(CharacterKw | WordKw | ItemKw | LineKw)> {};
 
   struct NamedLitWord
       : rule<as<named_lit_of>(
-            ikw<"empty"> | ikw<"true"> | ikw<"false"> | ikw<"pi"> |
-            ikw<"quote"> | ikw<"return"> | ikw<"space"> | ikw<"tab"> |
-            ikw<"formfeed"> | ikw<"linefeed"> | ikw<"comma"> | ikw<"colon"> |
-            ikw<"zero"> | ikw<"one"> | ikw<"two"> | ikw<"three"> | ikw<"four"> |
-            ikw<"five"> | ikw<"six"> | ikw<"seven"> | ikw<"eight"> |
-            ikw<"nine"> | ikw<"ten"> | ikw<"commandkey"> | ikw<"cmdkey"> |
-            ikw<"optionkey"> | ikw<"shiftkey"> | ikw<"up"> | ikw<"down"> |
-            ikw<"number"> | ikw<"integer"> | ikw<"point"> | ikw<"rect"> |
-            ikw<"rectangle"> | ikw<"date"> | ikw<"logical"> | ikw<"boolean"> |
-            ikw<"bool"> | ikw<"word"> | ikw<"chars"> | ikw<"whole"> |
-            ikw<"string">)> {};
+            ikw<"empty", "true", "false", "pi", "quote", "return", "space",
+                "tab", "formfeed", "linefeed", "comma", "colon", "zero", "one",
+                "two", "three", "four", "five", "six", "seven", "eight", "nine",
+                "ten", "commandkey", "cmdkey", "optionkey", "shiftkey", "up",
+                "down", "number", "integer", "point", "rect", "rectangle",
+                "date", "logical", "boolean", "bool", "word", "chars", "whole",
+                "string">)> {};
 
   struct HandlerName : rule<ref<ID> | CommandNameKw> {};
 
   // ---- Literals ---------------------------------------------------------
 
   struct NamedLit : rule<assign<&ast::NamedLit::kind>(ref<NamedLitWord>)> {};
-  struct FindFormWord : rule<as<named_lit_of>(ikw<"word"> | ikw<"chars"> |
-                                              ikw<"whole"> | ikw<"string">)> {};
+  struct FindFormWord
+      : rule<as<named_lit_of>(ikw<"word", "chars", "whole", "string">)> {};
   struct FindForm : rule<assign<&ast::NamedLit::kind>(ref<FindFormWord>)> {};
   struct StringLit : rule<assign<&ast::StringLit::value>(ref<STRING_LITERAL>)> {
   };
@@ -223,68 +196,60 @@ struct Hypertalk : cursiv::GrammarSpec {
   // ---- Chunk expressions --------------------------------------------
 
   struct ChunkItem
-      : rule<create<ast::ChunkItem>(
-            (option(ikw<"the">) +
-             assign<&ast::ChunkItem::ordinal>(ref<OrdinalWord>) +
-             assign<&ast::ChunkItem::kind>(ref<ChunkKindWord>) + Of)  //
-            |
-            (assign<&ast::ChunkItem::kind>(ref<ChunkKindWord>) +
-             assign<&ast::ChunkItem::start>(ref<Expression>) +
-             option(ikw<"to"> + assign<&ast::ChunkItem::end>(ref<Expression>)) +
-             Of))> {};
+      : rule<(option(ikw<"the">) +
+              assign<&ast::ChunkItem::ordinal>(ref<OrdinalWord>) +
+              assign<&ast::ChunkItem::kind>(ref<ChunkKindWord>) + Of)  //
+             | (assign<&ast::ChunkItem::kind>(ref<ChunkKindWord>) +
+                assign<&ast::ChunkItem::start>(ref<Expression>) +
+                option(ikw<"to"> +
+                       assign<&ast::ChunkItem::end>(ref<Expression>)) +
+                Of)> {};
 
   // ---- Properties, menus -------------------------------------------
 
   static constexpr auto PropertyKw =
-      ikw<"marked"> | ikw<"selectedtext"> | ikw<"selectedchunk"> |
-      ikw<"selectedfield"> | ikw<"selectedline"> | ikw<"number"> | ikw<"id"> |
-      ikw<"rect"> | ikw<"rectangle"> | ikw<"bottom"> | ikw<"left"> |
-      ikw<"right"> | ikw<"top"> | ikw<"center"> | ikw<"scroll"> |
-      ikw<"script"> | ikw<"pattern">;
+      ikw<"marked", "selectedtext", "selectedchunk", "selectedfield",
+          "selectedline", "number", "id", "rect", "rectangle", "bottom", "left",
+          "right", "top", "center", "scroll", "script", "pattern">;
   struct PropertyName : rule<ref<ID> | PropertyKw> {};
   static constexpr auto PropertyLength =
       assign<&ast::PropertyRef::length>(ref<LengthWord>);
   static constexpr auto PropertyOwner =
       Of + assign<&ast::PropertyRef::ofTarget>(ref<Factor>);
 
-  struct Property : rule<create<ast::PropertyRef>(
-                        option(ikw<"the">) + option(PropertyLength) +
-                        assign<&ast::PropertyRef::name>(ref<PropertyName>) +
-                        option(PropertyOwner))> {};
+  struct Property : rule<option(ikw<"the">) + option(PropertyLength) +
+                         assign<&ast::PropertyRef::name>(ref<PropertyName>) +
+                         option(PropertyOwner)> {};
   // In an expression, an identifier alone is a variable, not a property.
   struct PropertyFactor
-      : rule<create<ast::PropertyRef>(
-            (((ikw<"the"> + option(PropertyLength)) | PropertyLength) +
-             assign<&ast::PropertyRef::name>(ref<PropertyName>) +
-             option(PropertyOwner))  //
-            | (assign<&ast::PropertyRef::name>(PropertyKw) +
-               option(PropertyOwner))  //
-            | (assign<&ast::PropertyRef::name>(ref<ID>) + PropertyOwner))> {};
+      : rule<(((ikw<"the"> + option(PropertyLength)) | PropertyLength) +
+              assign<&ast::PropertyRef::name>(ref<PropertyName>) +
+              option(PropertyOwner))  //
+             | (assign<&ast::PropertyRef::name>(PropertyKw) +
+                option(PropertyOwner))  //
+             | (assign<&ast::PropertyRef::name>(ref<ID>) + PropertyOwner)> {};
 
   struct Menu
-      : rule<create<ast::MenuRef>(
-            (ikw<"menu"> + assign<&ast::MenuRef::nameExpr>(ref<Factor>))  //
-            |
-            (option(ikw<"the">) +
-             assign<&ast::MenuRef::ordinal>(ref<OrdinalWord>) + ikw<"menu">))> {
+      : rule<(ikw<"menu"> + assign<&ast::MenuRef::nameExpr>(ref<Factor>))  //
+             |
+             (option(ikw<"the">) +
+              assign<&ast::MenuRef::ordinal>(ref<OrdinalWord>) + ikw<"menu">)> {
   };
 
   struct MenuItem
-      : rule<create<ast::MenuItemRef>(
-            (ikw<"menuitem"> +
-             assign<&ast::MenuItemRef::nameExpr>(ref<Factor>) + Of +
-             assign<&ast::MenuItemRef::menu>(ref<Menu>))  //
-            | (option(ikw<"the">) +
-               assign<&ast::MenuItemRef::ordinal>(ref<OrdinalWord>) +
-               ikw<"menuitem"> + Of +
-               assign<&ast::MenuItemRef::menu>(ref<Menu>)))> {};
+      : rule<(ikw<"menuitem"> +
+              assign<&ast::MenuItemRef::nameExpr>(ref<Factor>) + Of +
+              assign<&ast::MenuItemRef::menu>(ref<Menu>))  //
+             | (option(ikw<"the">) +
+                assign<&ast::MenuItemRef::ordinal>(ref<OrdinalWord>) +
+                ikw<"menuitem"> + Of +
+                assign<&ast::MenuItemRef::menu>(ref<Menu>))> {};
 
   // ---- Parts ----------------------------------------------------------
 
   static constexpr auto PositionRef =
       as<ast::Position::Next>(option(ikw<"the">) + ikw<"next">) |
-      as<ast::Position::Prev>(option(ikw<"the">) +
-                              (ikw<"prev"> | ikw<"previous">)) |
+      as<ast::Position::Prev>(option(ikw<"the">) + ikw<"prev", "previous">) |
       as<ast::Position::This>(ikw<"this">);
 
   struct StackPart : rule<create<ast::StackPartRef>(
@@ -293,139 +258,102 @@ struct Hypertalk : cursiv::GrammarSpec {
                                                ref<Factor>)))> {};
 
   struct BkgndPart
-      : rule<create<ast::BkgndPartRef>(
-            ((BackgroundKw + flag<&ast::BkgndPartRef::byId>(ikw<"id">) +
-              assign<&ast::BkgndPartRef::expr>(ref<Factor>))  //
-             | (BackgroundKw +
-                option(assign<&ast::BkgndPartRef::expr>(ref<Factor>)))  //
-             | (option(ikw<"the">) +
-                assign<&ast::BkgndPartRef::ordinal>(ref<OrdinalWord>) +
-                BackgroundKw)  //
-             | (option(assign<&ast::BkgndPartRef::position>(PositionRef)) +
-                BackgroundKw)) +
-            option(Of + assign<&ast::BkgndPartRef::ofStack>(ref<StackPart>)))> {
+      : rule<((BackgroundKw + flag<&ast::BkgndPartRef::byId>(ikw<"id">) +
+               assign<&ast::BkgndPartRef::expr>(ref<Factor>))  //
+              | (BackgroundKw +
+                 option(assign<&ast::BkgndPartRef::expr>(ref<Factor>)))  //
+              | (option(ikw<"the">) +
+                 assign<&ast::BkgndPartRef::ordinal>(ref<OrdinalWord>) +
+                 BackgroundKw)  //
+              | (option(assign<&ast::BkgndPartRef::position>(PositionRef)) +
+                 BackgroundKw)) +
+             option(Of + assign<&ast::BkgndPartRef::ofStack>(ref<StackPart>))> {
   };
 
   struct CardPart
-      : rule<create<ast::CardPartRef>(
-            ((CardKw + flag<&ast::CardPartRef::byId>(ikw<"id">) +
-              assign<&ast::CardPartRef::expr>(ref<Factor>))  //
-             |
-             (option(assign<&ast::CardPartRef::position>(PositionRef)) +
-              CardKw + option(assign<&ast::CardPartRef::expr>(ref<Factor>)))  //
-             |
-             (option(ikw<"the">) +
-              assign<&ast::CardPartRef::ordinal>(ref<OrdinalWord>) + CardKw)) +
-            option(Of + (assign<&ast::CardPartRef::ofBkgnd>(ref<BkgndPart>) |
-                         assign<&ast::CardPartRef::ofStackDirect>(
-                             ref<StackPart>))))> {};
+      : rule<((CardKw + flag<&ast::CardPartRef::byId>(ikw<"id">) +
+               assign<&ast::CardPartRef::expr>(ref<Factor>))  //
+              | (option(assign<&ast::CardPartRef::position>(PositionRef)) +
+                 CardKw +
+                 option(assign<&ast::CardPartRef::expr>(ref<Factor>)))  //
+              |
+              (option(ikw<"the">) +
+               assign<&ast::CardPartRef::ordinal>(ref<OrdinalWord>) + CardKw)) +
+             option(Of + (assign<&ast::CardPartRef::ofBkgnd>(ref<BkgndPart>) |
+                          assign<&ast::CardPartRef::ofStackDirect>(
+                              ref<StackPart>)))> {};
+
+  template <class Part, auto Kind>
+  static constexpr auto ControlPart =
+      ((Kind + option(flag<&Part::byId>(ikw<"id">)) +
+        assign<&Part::expr>(ref<Factor>)) |
+       (option(ikw<"the">) + assign<&Part::ordinal>(ref<OrdinalWord>) + Kind)) +
+      option(Of + assign<&Part::ofCard>(ref<CardPart>));
 
   struct ButtonPart
-      : rule<create<ast::ButtonPartRef>(
-            ((option(CardKw) + ButtonKw +
-              flag<&ast::ButtonPartRef::byId>(ikw<"id">) +
-              assign<&ast::ButtonPartRef::expr>(ref<Factor>))  //
-             | (flag<&ast::ButtonPartRef::background>(BackgroundKw) + ButtonKw +
-                flag<&ast::ButtonPartRef::byId>(ikw<"id">) +
-                assign<&ast::ButtonPartRef::expr>(ref<Factor>))  //
-             | (option(CardKw) + ButtonKw +
-                assign<&ast::ButtonPartRef::expr>(ref<Factor>))  //
-             | (flag<&ast::ButtonPartRef::background>(BackgroundKw) + ButtonKw +
-                assign<&ast::ButtonPartRef::expr>(ref<Factor>))  //
-             | (option(ikw<"the">) +
-                assign<&ast::ButtonPartRef::ordinal>(ref<OrdinalWord>) +
-                option(CardKw) + ButtonKw)  //
-             |
-             (option(ikw<"the">) +
-              assign<&ast::ButtonPartRef::ordinal>(ref<OrdinalWord>) +
-              flag<&ast::ButtonPartRef::background>(BackgroundKw) + ButtonKw)) +
-            option(Of + assign<&ast::ButtonPartRef::ofCard>(ref<CardPart>)))> {
-  };
-
+      : rule<ControlPart<ast::ButtonPartRef,
+                         option(CardKw | flag<&ast::ButtonPartRef::background>(
+                                             BackgroundKw)) +
+                             ButtonKw>> {};
   struct FieldPart
-      : rule<create<ast::FieldPartRef>(
-            ((flag<&ast::FieldPartRef::card>(CardKw) + FieldKw +
-              flag<&ast::FieldPartRef::byId>(ikw<"id">) +
-              assign<&ast::FieldPartRef::expr>(ref<Factor>))  //
-             | (option(BackgroundKw) + FieldKw +
-                flag<&ast::FieldPartRef::byId>(ikw<"id">) +
-                assign<&ast::FieldPartRef::expr>(ref<Factor>))  //
-             | (flag<&ast::FieldPartRef::card>(CardKw) + FieldKw +
-                assign<&ast::FieldPartRef::expr>(ref<Factor>))  //
-             | (option(BackgroundKw) + FieldKw +
-                assign<&ast::FieldPartRef::expr>(ref<Factor>))  //
-             | (option(ikw<"the">) +
-                assign<&ast::FieldPartRef::ordinal>(ref<OrdinalWord>) +
-                flag<&ast::FieldPartRef::card>(CardKw) + FieldKw)  //
-             | (option(ikw<"the">) +
-                assign<&ast::FieldPartRef::ordinal>(ref<OrdinalWord>) +
-                option(BackgroundKw) + FieldKw)) +
-            option(Of + assign<&ast::FieldPartRef::ofCard>(ref<CardPart>)))> {};
+      : rule<ControlPart<ast::FieldPartRef,
+                         option(flag<&ast::FieldPartRef::card>(CardKw) |
+                                BackgroundKw) +
+                             FieldKw>> {};
 
   struct WindowKindWord
-      : rule<(CardKw + ikw<"window">) | (ikw<"tool"> + ikw<"window">) |
-             (ikw<"pattern"> + ikw<"window">) |
-             (ikw<"message"> + ikw<"watcher">) |
-             (ikw<"variable"> + ikw<"watcher">)> {};
+      : rule<((CardKw | ikw<"tool", "pattern">)+ikw<"window">) |
+             (ikw<"message", "variable"> + ikw<"watcher">)> {};
 
   struct WindowPart
-      : rule<create<ast::WindowPartRef>(
-            (option(ikw<"the">) +
-             assign<&ast::WindowPartRef::kind>(ref<WindowKindWord>))  //
-            | (ikw<"window"> + flag<&ast::WindowPartRef::byId>(ikw<"id">) +
-               assign<&ast::WindowPartRef::expr>(ref<Expression>))  //
-            | (ikw<"window"> +
-               assign<&ast::WindowPartRef::expr>(ref<Expression>)))> {};
+      : rule<(option(ikw<"the">) +
+              assign<&ast::WindowPartRef::kind>(ref<WindowKindWord>)) |
+             (ikw<"window"> +
+              option(flag<&ast::WindowPartRef::byId>(ikw<"id">)) +
+              assign<&ast::WindowPartRef::expr>(ref<Expression>))> {};
 
-  struct MessagePart
-      : rule<create<ast::MessageBoxRef>(
-            option(ikw<"the">) +
-            (ikw<"message"> | ikw<"msg">)+option(ikw<"box"> | ikw<"window">))> {
-  };
+  struct MessagePart : rule<create<ast::MessageBoxRef>(
+                           option(ikw<"the">) + ikw<"message", "msg"> +
+                           option(ikw<"box", "window">))> {};
 
-  struct Part
-      : rule<ref<MessagePart>  //
-             | create<ast::GenericPartRef>(
-                   CardKw + ikw<"part"> +
-                   assign<&ast::GenericPartRef::index>(ref<Factor>))  //
-             | create<ast::GenericPartRef>(
-                   flag<&ast::GenericPartRef::background>(BackgroundKw) +
-                   ikw<"part"> +
-                   assign<&ast::GenericPartRef::index>(ref<Factor>))  //
-             | create<ast::MeRef>(ikw<"me">)                          //
-             | ref<ButtonPart>                                        //
-             | ref<FieldPart>                                         //
-             | ref<BkgndPart>                                         //
-             | ref<CardPart>                                          //
-             | ref<StackPart>                                         //
-             | ref<WindowPart>> {};
+  struct Part : rule<ref<MessagePart>  //
+                     | (CardKw + ikw<"part"> +
+                        assign<&ast::GenericPartRef::index>(ref<Factor>))  //
+                     | (flag<&ast::GenericPartRef::background>(BackgroundKw) +
+                        ikw<"part"> +
+                        assign<&ast::GenericPartRef::index>(ref<Factor>))  //
+                     | create<ast::MeRef>(ikw<"me">)                       //
+                     | ref<ButtonPart>                                     //
+                     | ref<FieldPart>                                      //
+                     | ref<BkgndPart>                                      //
+                     | ref<CardPart>                                       //
+                     | ref<StackPart>                                      //
+                     | ref<WindowPart>> {};
 
-  struct ContainerBase
-      : rule<create<ast::NameRef>(assign<&ast::NameRef::name>(ref<ID>))  //
-             | create<ast::SelectionRef>(option(ikw<"the">) +
-                                         ikw<"selection">)  //
-             | create<ast::TargetRef>(ikw<"target">)        //
-             | ref<PropertyFactor>                          //
-             | ref<Menu>                                    //
-             | ref<MenuItem>                                //
-             | ref<Part>> {};
+  struct ContainerBase : rule<assign<&ast::NameRef::name>(ref<ID>)  //
+                              | create<ast::SelectionRef>(option(ikw<"the">) +
+                                                          ikw<"selection">)  //
+                              | create<ast::TargetRef>(ikw<"target">)        //
+                              | ref<PropertyFactor>                          //
+                              | ref<Menu>                                    //
+                              | ref<MenuItem>                                //
+                              | ref<Part>> {};
 
   // ---- Factor, unary, and the operator ladder ------------------------
 
   struct ToolExpr
-      : rule<create<ast::ToolExpr>(
-            assign<&ast::ToolExpr::kind>(
-                as<ast::ToolKind::Polygon>(option(ikw<"reg"> | ikw<"regular">) +
-                                           (ikw<"poly"> | ikw<"polygon">)) |
-                as<ast::ToolKind::Rect>(option(ikw<"round">) +
-                                        (ikw<"rect"> | ikw<"rectangle">)) |
-                as<ast::ToolKind::Spray>(ikw<"spray"> + option(ikw<"can">)) |
-                as<ast::ToolKind::Text>(ikw<"text">) |
-                as<ast::ToolKind::Select>(ikw<"select">) |
-                as<ast::ToolKind::Field>(FieldKw) |
-                as<ast::ToolKind::Button>(ButtonKw) |
-                as<ast::ToolKind::Line>(ikw<"line">))  //
-            | assign<&ast::ToolExpr::expr>(ref<Expression>))> {};
+      : rule<assign<&ast::ToolExpr::kind>(
+                 as<ast::ToolKind::Polygon>(option(ikw<"reg", "regular">) +
+                                            ikw<"poly", "polygon">) |
+                 as<ast::ToolKind::Rect>(option(ikw<"round">) +
+                                         ikw<"rect", "rectangle">) |
+                 as<ast::ToolKind::Spray>(ikw<"spray"> + option(ikw<"can">)) |
+                 as<ast::ToolKind::Text>(ikw<"text">) |
+                 as<ast::ToolKind::Select>(ikw<"select">) |
+                 as<ast::ToolKind::Field>(FieldKw) |
+                 as<ast::ToolKind::Button>(ButtonKw) |
+                 as<ast::ToolKind::Line>(ikw<"line">))  //
+             | assign<&ast::ToolExpr::expr>(ref<Expression>)> {};
 
   static constexpr auto EffectWord =
       as<ast::EffectKind::BarnDoorOpen>(ikw<"barn"> + ikw<"door"> +
@@ -468,31 +396,29 @@ struct Hypertalk : cursiv::GrammarSpec {
 
   static constexpr auto SpeedWord =
       as<ast::SpeedKind::VeryFast>(ikw<"very"> + ikw<"fast">) |
-      as<ast::SpeedKind::VerySlow>(ikw<"very"> +
-                                   (ikw<"slow"> | ikw<"slowly">)) |
+      as<ast::SpeedKind::VerySlow>(ikw<"very"> + ikw<"slow", "slowly">) |
       as<ast::SpeedKind::Fast>(ikw<"fast">) |
-      as<ast::SpeedKind::Slow>(ikw<"slow"> | ikw<"slowly">);
+      as<ast::SpeedKind::Slow>(ikw<"slow", "slowly">);
 
   static constexpr auto ImageWord =
       as<ast::ImageKind::Black>(ikw<"black">) |
       as<ast::ImageKind::Card>(CardKw) |
-      as<ast::ImageKind::Gray>(ikw<"gray"> | ikw<"grey">) |
+      as<ast::ImageKind::Gray>(ikw<"gray", "grey">) |
       as<ast::ImageKind::Inverse>(ikw<"inverse">) |
       as<ast::ImageKind::White>(ikw<"white">);
 
   struct EffectExpr
-      : rule<create<ast::EffectExpr>(
-            option(ikw<"effect">) +
-            assign<&ast::EffectExpr::effect>(EffectWord) +
-            option(assign<&ast::EffectExpr::speed>(SpeedWord)) +
-            option(ikw<"to"> + assign<&ast::EffectExpr::image>(ImageWord)))> {};
+      : rule<option(ikw<"effect">) +
+             assign<&ast::EffectExpr::effect>(EffectWord) +
+             option(assign<&ast::EffectExpr::speed>(SpeedWord)) +
+             option(ikw<"to"> + assign<&ast::EffectExpr::image>(ImageWord))> {};
 
   static constexpr auto ZeroArgFuncName =
-      ikw<"mouseloc"> | ikw<"mouse"> | ikw<"result"> | ikw<"commandkey"> |
-      ikw<"cmdkey"> | ikw<"shiftkey"> | ikw<"optionkey"> | ikw<"ticks"> |
+      ikw<"mouseloc", "mouse", "result", "commandkey", "cmdkey", "shiftkey",
+          "optionkey", "ticks"> |
       SecondsKw | (ref<LengthWord> + ikw<"time">) |
-      (ref<LengthWord> + ikw<"date">) | ikw<"mouseclick"> | ikw<"tool"> |
-      ikw<"date"> | ikw<"time"> |
+      (ref<LengthWord> + ikw<"date">) |
+      ikw<"mouseclick", "tool", "date", "time"> |
       (ikw<"number"> + ikw<"of"> + option(CardKw) + ikw<"parts">) |
       (ikw<"number"> + ikw<"of"> + BackgroundKw + ikw<"parts">) |
       (ikw<"number"> + ikw<"of"> + option(CardKw) + ButtonKw) |
@@ -503,13 +429,13 @@ struct Hypertalk : cursiv::GrammarSpec {
       (ikw<"number"> + ikw<"of"> + BackgroundKw) |
       (ikw<"number"> + ikw<"of"> + ikw<"marked"> + CardsKw) |
       (ikw<"number"> + ikw<"of"> + ikw<"menus">) |
-      (ikw<"number"> + ikw<"of"> + ikw<"windows">) | ikw<"menus"> |
-      ikw<"diskspace"> | ikw<"params"> | ikw<"paramcount"> | ikw<"target"> |
-      ikw<"speech"> | ikw<"voices"> | ikw<"windows"> | ikw<"stacks">;
+      (ikw<"number"> + ikw<"of"> + ikw<"windows">) |
+      ikw<"menus", "diskspace", "params", "paramcount", "target", "speech",
+          "voices", "windows", "stacks">;
   struct ZeroArgFunc : rule<ZeroArgFuncName> {};
 
   static constexpr auto SingleArgFuncWords =
-      ikw<"average"> | ikw<"min"> | ikw<"max"> | ikw<"sum"> |
+      ikw<"average", "min", "max", "sum"> |
       (ikw<"number"> + ikw<"of"> + option(CardKw) + ikw<"parts">) |
       (ikw<"number"> + ikw<"of"> + BackgroundKw + ikw<"parts">) |
       (ikw<"number"> + ikw<"of"> + option(CardKw) + ButtonKw) |
@@ -523,40 +449,34 @@ struct Hypertalk : cursiv::GrammarSpec {
       (ikw<"number"> + ikw<"of"> + WordKw) |
       (ikw<"number"> + ikw<"of"> + ItemKw) |
       (ikw<"number"> + ikw<"of"> + LineKw) |
-      (ikw<"number"> + ikw<"of"> + ikw<"menuitems">) | ikw<"random"> |
-      ikw<"sqrt"> | ikw<"trunc"> | ikw<"sin"> | ikw<"cos"> | ikw<"tan"> |
-      ikw<"atan"> | ikw<"exp1"> | ikw<"exp2"> | ikw<"exp"> | ikw<"ln1"> |
-      ikw<"ln"> | ikw<"log2"> | ikw<"abs"> | ikw<"chartonum"> |
-      ikw<"numtochar"> | ikw<"value"> | ikw<"length"> | ikw<"diskspace"> |
-      ikw<"param">;
+      (ikw<"number"> + ikw<"of"> + ikw<"menuitems">) |
+      ikw<"random", "sqrt", "trunc", "sin", "cos", "tan", "atan", "exp1",
+          "exp2", "exp", "ln1", "ln", "log2", "abs", "chartonum", "numtochar",
+          "value", "length", "diskspace", "param">;
   // `the number of <singular object>` is the property; only the counting
   // forms spelled out above are the function.
   static constexpr auto SingleArgFuncName = SingleArgFuncWords | ikw<"number">;
   struct SingleArgOfFunc : rule<SingleArgFuncWords> {};
 
-  struct MultiArgFunc : rule<SingleArgFuncName | ikw<"annuity"> |
-                             ikw<"compound"> | ikw<"offset">> {};
+  struct MultiArgFunc
+      : rule<SingleArgFuncName | ikw<"annuity", "compound", "offset">> {};
 
   struct BuiltinFunc
-      : rule<create<ast::FuncCall>(
-            (ikw<"the"> + assign<&ast::FuncCall::name>(ref<ZeroArgFunc>))  //
-            | (assign<&ast::FuncCall::name>(ikw<"date"> | ikw<"time">) +
-               lit<"("> + lit<")">)  //
-            | (option(ikw<"the">) +
-               assign<&ast::FuncCall::name>(ref<SingleArgOfFunc>) + Of +
-               assign<&ast::FuncCall::ofTarget>(ref<Factor>))  //
-            | (assign<&ast::FuncCall::name>(ref<MultiArgFunc>) + lit<"("> +
-               option(some(append<&ast::FuncCall::args>(ref<Expression>),
-                           lit<",">)) +
-               lit<")">))> {};
+      : rule<(ikw<"the"> + assign<&ast::FuncCall::name>(ref<ZeroArgFunc>))  //
+             | (assign<&ast::FuncCall::name>(ikw<"date", "time">) + lit<"("> +
+                lit<")">)  //
+             | (option(ikw<"the">) +
+                assign<&ast::FuncCall::name>(ref<SingleArgOfFunc>) + Of +
+                assign<&ast::FuncCall::ofTarget>(ref<Factor>))  //
+             | (assign<&ast::FuncCall::name>(ref<MultiArgFunc>) + lit<"("> +
+                many(append<&ast::FuncCall::args>(ref<Expression>), lit<",">) +
+                lit<")">)> {};
 
   struct FunctionCall
       : rule<ref<BuiltinFunc>  //
-             | create<ast::FuncCall>(
-                   assign<&ast::FuncCall::name>(ref<ID>) + lit<"("> +
-                   option(some(append<&ast::FuncCall::args>(ref<Expression>),
-                               lit<",">)) +
-                   lit<")">)> {};
+             | (assign<&ast::FuncCall::name>(ref<ID>) + lit<"("> +
+                many(append<&ast::FuncCall::args>(ref<Expression>), lit<",">) +
+                lit<")">)> {};
 
   struct ChunkFreeFactor : rule<LiteralExpr                                //
                                 | (lit<"("> + ref<Expression> + lit<")">)  //
@@ -565,22 +485,20 @@ struct Hypertalk : cursiv::GrammarSpec {
                                 | ref<ContainerBase>> {};
 
   struct Factor
-      : rule<create<ast::ChunkExpr>(
-                 some(append<&ast::ChunkExpr::items>(ref<ChunkItem>)) +
-                 assign<&ast::ChunkExpr::target>(ref<ChunkFreeFactor>))  //
+      : rule<(some(append<&ast::ChunkExpr::items>(ref<ChunkItem>)) +
+              assign<&ast::ChunkExpr::target>(ref<ChunkFreeFactor>))  //
              | ref<ChunkFreeFactor>> {};
 
   struct UnaryExpr
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(
-                     as<ast::UnOp::ThereIsNot>(
-                         ikw<"there"> + ikw<"is"> +
-                         (ikw<"no"> | (ikw<"not"> + (ikw<"a"> | ikw<"an">)))) |
-                     as<ast::UnOp::ThereIsA>(ikw<"there"> + ikw<"is"> +
-                                             (ikw<"a"> | ikw<"an">)) |
-                     as<ast::UnOp::LogicalNot>(ikw<"not">) |
-                     as<ast::UnOp::Negate>(lit<"-">)) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
+      : rule<(assign<&ast::UnaryExpr::op>(
+                  as<ast::UnOp::ThereIsNot>(
+                      ikw<"there"> + ikw<"is"> +
+                      (ikw<"no"> | (ikw<"not"> + ikw<"a", "an">))) |
+                  as<ast::UnOp::ThereIsA>(ikw<"there"> + ikw<"is"> +
+                                          ikw<"a", "an">) |
+                  as<ast::UnOp::LogicalNot>(ikw<"not">) |
+                  as<ast::UnOp::Negate>(lit<"-">)) +
+              assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
              | ref<Factor>> {};
 
   struct OpGe : terminal<as<ast::BinOp::GreaterEq>(lit<">="> | lit<"≥">)> {};
@@ -601,9 +519,8 @@ struct Hypertalk : cursiv::GrammarSpec {
       as<ast::BinOp::IsWithin>(ref<IsRelWord> + ikw<"within">) |
       as<ast::BinOp::IsNotIn>(ref<IsRelWord> + ikw<"not"> + ikw<"in">) |
       as<ast::BinOp::IsIn>(ref<IsRelWord> + ikw<"in">) |
-      as<ast::BinOp::IsNotA>(ref<IsRelWord> + ikw<"not"> +
-                             (ikw<"a"> | ikw<"an">)) |
-      as<ast::BinOp::IsA>(ref<IsRelWord> + (ikw<"a"> | ikw<"an">)) | ref<OpGe> |
+      as<ast::BinOp::IsNotA>(ref<IsRelWord> + ikw<"not"> + ikw<"a", "an">) |
+      as<ast::BinOp::IsA>(ref<IsRelWord> + ikw<"a", "an">) | ref<OpGe> |
       ref<OpLe> | as<ast::BinOp::Less>(lit<"<">) |
       as<ast::BinOp::Greater>(lit<">">) |
       as<ast::BinOp::Contains>(ikw<"contains">);
@@ -638,121 +555,113 @@ struct Hypertalk : cursiv::GrammarSpec {
   static constexpr auto ParamList = some(append<Ptr>(ref<ID>), lit<",">);
 
   struct MessageStatement
-      : rule<create<ast::MessageStmt>(
-            assign<&ast::MessageStmt::name>(ref<ID>) +
-            option(some(append<&ast::MessageStmt::args>(ref<Expression>),
-                        lit<",">)))> {};
+      : rule<assign<&ast::MessageStmt::name>(ref<ID>) +
+             many(append<&ast::MessageStmt::args>(ref<Expression>), lit<",">)> {
+  };
 
   struct GlobalStmt : rule<create<ast::GlobalStmt>(
                           ikw<"global"> + ParamList<&ast::GlobalStmt::names>)> {
   };
 
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt>(
-            ikw<"return"> +
-            option(assign<&ast::ReturnStmt::value>(ref<Expression>)))> {};
+      : rule<ikw<"return"> +
+             option(assign<&ast::ReturnStmt::value>(ref<Expression>))> {};
 
   struct IfStatement
-      : rule<create<ast::IfStmt>(
-            ikw<"if"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-            ((option(ref<NEWLINE>) + ikw<"then"> +
-              append<&ast::IfStmt::thenBody>(ref<Statement>) +
-              option(ref<NEWLINE>) +
-              option(flag<&ast::IfStmt::hasElse>(
-                  (ikw<"else"> +
-                   append<&ast::IfStmt::elseBody>(ref<Statement>) +
-                   option(some(ref<NEWLINE>) + ikw<"end"> + ikw<"if">))  //
-                  | (ikw<"else"> + some(ref<NEWLINE>) +
-                     option(StatementListBody<&ast::IfStmt::elseBody>) +
-                     ikw<"end"> + ikw<"if">))))  //
-             | (option(ref<NEWLINE>) + ikw<"then"> + some(ref<NEWLINE>) +
-                option(StatementListBody<&ast::IfStmt::thenBody>) +
-                (flag<&ast::IfStmt::hasElse>(
-                     (ikw<"else"> +
-                      append<&ast::IfStmt::elseBody>(ref<Statement>) +
-                      option(some(ref<NEWLINE>) + ikw<"end"> + ikw<"if">))  //
-                     | (ikw<"else"> + some(ref<NEWLINE>) +
-                        option(StatementListBody<&ast::IfStmt::elseBody>) +
-                        ikw<"end"> + ikw<"if">))  //
-                 | (ikw<"end"> + ikw<"if">)))))> {};
+      : rule<ikw<"if"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+             ((option(ref<NEWLINE>) + ikw<"then"> +
+               append<&ast::IfStmt::thenBody>(ref<Statement>) +
+               option(ref<NEWLINE>) +
+               option(flag<&ast::IfStmt::hasElse>(
+                   (ikw<"else"> +
+                    append<&ast::IfStmt::elseBody>(ref<Statement>) +
+                    option(some(ref<NEWLINE>) + ikw<"end"> + ikw<"if">))  //
+                   | (ikw<"else"> + some(ref<NEWLINE>) +
+                      option(StatementListBody<&ast::IfStmt::elseBody>) +
+                      ikw<"end"> + ikw<"if">))))  //
+              | (option(ref<NEWLINE>) + ikw<"then"> + some(ref<NEWLINE>) +
+                 option(StatementListBody<&ast::IfStmt::thenBody>) +
+                 (flag<&ast::IfStmt::hasElse>(
+                      (ikw<"else"> +
+                       append<&ast::IfStmt::elseBody>(ref<Statement>) +
+                       option(some(ref<NEWLINE>) + ikw<"end"> + ikw<"if">))  //
+                      | (ikw<"else"> + some(ref<NEWLINE>) +
+                         option(StatementListBody<&ast::IfStmt::elseBody>) +
+                         ikw<"end"> + ikw<"if">))  //
+                  | (ikw<"end"> + ikw<"if">))))> {};
 
   struct RepeatStatement
-      : rule<create<ast::RepeatStmt>(
-            ikw<"repeat"> +
-            option((ikw<"until"> +
-                    assign<&ast::RepeatStmt::cond>(ref<Expression>))  //
-                   | (flag<&ast::RepeatStmt::isWhile>(ikw<"while">) +
-                      assign<&ast::RepeatStmt::cond>(ref<Expression>))  //
-                   |
-                   (option(ikw<"for">) +
-                    assign<&ast::RepeatStmt::count>(ref<Expression>) +
-                    option(flag<&ast::RepeatStmt::hasTimes>(ikw<"times">)))  //
-                   | (ikw<"with"> + assign<&ast::RepeatStmt::loopVar>(ref<ID>) +
-                      lit<"="> +
-                      assign<&ast::RepeatStmt::rangeStart>(ref<Expression>) +
-                      option(flag<&ast::RepeatStmt::downTo>(ikw<"down">)) +
-                      ikw<"to"> +
-                      assign<&ast::RepeatStmt::rangeEnd>(ref<Expression>))  //
-                   | ikw<"forever">) +
-            some(ref<NEWLINE>) +
-            option(StatementListBody<&ast::RepeatStmt::body>) + ikw<"end"> +
-            ikw<"repeat">)> {};
+      : rule<ikw<"repeat"> +
+             option((ikw<"until"> +
+                     assign<&ast::RepeatStmt::cond>(ref<Expression>))  //
+                    | (flag<&ast::RepeatStmt::isWhile>(ikw<"while">) +
+                       assign<&ast::RepeatStmt::cond>(ref<Expression>))  //
+                    |
+                    (option(ikw<"for">) +
+                     assign<&ast::RepeatStmt::count>(ref<Expression>) +
+                     option(flag<&ast::RepeatStmt::hasTimes>(ikw<"times">)))  //
+                    | (ikw<"with"> +
+                       assign<&ast::RepeatStmt::loopVar>(ref<ID>) + lit<"="> +
+                       assign<&ast::RepeatStmt::rangeStart>(ref<Expression>) +
+                       option(flag<&ast::RepeatStmt::downTo>(ikw<"down">)) +
+                       ikw<"to"> +
+                       assign<&ast::RepeatStmt::rangeEnd>(ref<Expression>))  //
+                    | ikw<"forever">) +
+             some(ref<NEWLINE>) +
+             option(StatementListBody<&ast::RepeatStmt::body>) + ikw<"end"> +
+             ikw<"repeat">> {};
 
   // ---- Commands -------------------------------------------------------
 
   struct SimpleExprCmd
-      : rule<create<ast::SimpleExprCmd>(
-            (assign<&ast::SimpleExprCmd::verb>(
-                 as<ast::CmdVerb::Delete>(ikw<"delete">) |
-                 as<ast::CmdVerb::Get>(ikw<"get">) |
-                 as<ast::CmdVerb::Visual>(ikw<"visual">)) +
-             assign<&ast::SimpleExprCmd::operand>(ref<Expression>)) |
-            (assign<&ast::SimpleExprCmd::verb>(
-                 as<ast::CmdVerb::Do>(ikw<"do">)) +
-             assign<&ast::SimpleExprCmd::operand>(ref<Expression>) +
-             option(ikw<"as"> +
-                    assign<&ast::SimpleExprCmd::language>(ref<Expression>))) |
-            (assign<&ast::SimpleExprCmd::verb>(
-                 as<ast::CmdVerb::Dial>(ikw<"dial">)) +
-             assign<&ast::SimpleExprCmd::operand>(ref<Expression>) +
-             option(ikw<"with"> +
-                    flag<&ast::SimpleExprCmd::withModem>(ikw<"modem">) +
-                    option(assign<&ast::SimpleExprCmd::modemCommands>(
-                        ref<Expression>)))) |
-            (assign<&ast::SimpleExprCmd::verb>(
-                 as<ast::CmdVerb::Domenu>(ikw<"domenu">)) +
-             assign<&ast::SimpleExprCmd::operand>(ref<Expression>) +
-             option(lit<","> +
-                    assign<&ast::SimpleExprCmd::menuName>(ref<Expression>)) +
-             option(flag<&ast::SimpleExprCmd::withoutDialog>(ikw<"without"> +
-                                                             ikw<"dialog">)) +
-             option(ikw<"with"> +
-                    some(append<&ast::SimpleExprCmd::withKeys>(ref<Expression>),
-                         lit<",">))))> {};
+      : rule<(assign<&ast::SimpleExprCmd::verb>(
+                  as<ast::CmdVerb::Delete>(ikw<"delete">) |
+                  as<ast::CmdVerb::Get>(ikw<"get">) |
+                  as<ast::CmdVerb::Visual>(ikw<"visual">)) +
+              assign<&ast::SimpleExprCmd::operand>(ref<Expression>)) |
+             (assign<&ast::SimpleExprCmd::verb>(
+                  as<ast::CmdVerb::Do>(ikw<"do">)) +
+              assign<&ast::SimpleExprCmd::operand>(ref<Expression>) +
+              option(ikw<"as"> +
+                     assign<&ast::SimpleExprCmd::language>(ref<Expression>))) |
+             (assign<&ast::SimpleExprCmd::verb>(
+                  as<ast::CmdVerb::Dial>(ikw<"dial">)) +
+              assign<&ast::SimpleExprCmd::operand>(ref<Expression>) +
+              option(ikw<"with"> +
+                     flag<&ast::SimpleExprCmd::withModem>(ikw<"modem">) +
+                     option(assign<&ast::SimpleExprCmd::modemCommands>(
+                         ref<Expression>)))) |
+             (assign<&ast::SimpleExprCmd::verb>(
+                  as<ast::CmdVerb::Domenu>(ikw<"domenu">)) +
+              assign<&ast::SimpleExprCmd::operand>(ref<Expression>) +
+              option(lit<","> +
+                     assign<&ast::SimpleExprCmd::menuName>(ref<Expression>)) +
+              option(flag<&ast::SimpleExprCmd::withoutDialog>(ikw<"without"> +
+                                                              ikw<"dialog">)) +
+              option(ikw<"with"> + some(append<&ast::SimpleExprCmd::withKeys>(
+                                            ref<Expression>),
+                                        lit<",">)))> {};
 
   struct AddSubCmd
-      : rule<create<ast::AddSubCmd>(
-            (flag<&ast::AddSubCmd::isAdd>(ikw<"add">) +
-             assign<&ast::AddSubCmd::amount>(ref<Expression>) + ikw<"to"> +
-             assign<&ast::AddSubCmd::target>(ref<Expression>))  //
-            | (ikw<"subtract"> +
-               assign<&ast::AddSubCmd::amount>(ref<Expression>) + ikw<"from"> +
-               assign<&ast::AddSubCmd::target>(ref<Expression>)))> {};
+      : rule<(flag<&ast::AddSubCmd::isAdd>(ikw<"add">) +
+              assign<&ast::AddSubCmd::amount>(ref<Expression>) + ikw<"to"> +
+              assign<&ast::AddSubCmd::target>(ref<Expression>))  //
+             | (ikw<"subtract"> +
+                assign<&ast::AddSubCmd::amount>(ref<Expression>) + ikw<"from"> +
+                assign<&ast::AddSubCmd::target>(ref<Expression>))> {};
 
   struct MulDivCmd
-      : rule<create<ast::MulDivCmd>(
-            (flag<&ast::MulDivCmd::isMultiply>(ikw<"multiply">) +
-             assign<&ast::MulDivCmd::target>(ref<Expression>) + ikw<"by"> +
-             assign<&ast::MulDivCmd::amount>(ref<Expression>))  //
-            |
-            (ikw<"divide"> + assign<&ast::MulDivCmd::target>(ref<Expression>) +
-             ikw<"by"> + assign<&ast::MulDivCmd::amount>(ref<Expression>)))> {};
+      : rule<(flag<&ast::MulDivCmd::isMultiply>(ikw<"multiply">) +
+              assign<&ast::MulDivCmd::target>(ref<Expression>) + ikw<"by"> +
+              assign<&ast::MulDivCmd::amount>(ref<Expression>))  //
+             |
+             (ikw<"divide"> + assign<&ast::MulDivCmd::target>(ref<Expression>) +
+              ikw<"by"> + assign<&ast::MulDivCmd::amount>(ref<Expression>))> {};
 
-  struct EnableCmd : rule<create<ast::EnableCmd>(
-                         (flag<&ast::EnableCmd::enable>(ikw<"enable">) +
-                          assign<&ast::EnableCmd::target>(ref<Expression>))  //
-                         | (ikw<"disable"> + assign<&ast::EnableCmd::target>(
-                                                 ref<Expression>)))> {};
+  struct EnableCmd : rule<(flag<&ast::EnableCmd::enable>(ikw<"enable">) +
+                           assign<&ast::EnableCmd::target>(ref<Expression>))  //
+                          | (ikw<"disable"> + assign<&ast::EnableCmd::target>(
+                                                  ref<Expression>))> {};
 
   static constexpr auto LockTarget =
       as<ast::LockTarget::Screen>(ikw<"screen">) |
@@ -760,289 +669,257 @@ struct Hypertalk : cursiv::GrammarSpec {
       as<ast::LockTarget::Recent>(ikw<"recent">) |
       as<ast::LockTarget::ErrorDialogs>(ikw<"error"> + ikw<"dialogs">);
   struct ScreenLockCmd
-      : rule<create<ast::ScreenLockCmd>(
-            (flag<&ast::ScreenLockCmd::lock>(ikw<"lock">) |
-             ikw<"unlock">)+assign<&ast::ScreenLockCmd::target>(LockTarget) +
-            option(
-                ikw<"with"> + option(ikw<"visual">) +
-                assign<&ast::ScreenLockCmd::visualEffect>(ref<Expression>)))> {
+      : rule<(flag<&ast::ScreenLockCmd::lock>(ikw<"lock">) |
+              ikw<"unlock">)+assign<&ast::ScreenLockCmd::target>(LockTarget) +
+             option(
+                 ikw<"with"> + option(ikw<"visual">) +
+                 assign<&ast::ScreenLockCmd::visualEffect>(ref<Expression>))> {
   };
 
   struct AnswerCmd
-      : rule<create<ast::AnswerCmd>(
-            ikw<"answer"> +
-            (((flag<&ast::AnswerCmd::file>(ikw<"file">) |
-               flag<&ast::AnswerCmd::program>(ikw<"program">)) +
-              assign<&ast::AnswerCmd::prompt>(ref<Expression>) +
-              option(ikw<"of"> + ikw<"type"> +
-                     assign<&ast::AnswerCmd::type>(ref<Expression>))) |
-             (assign<&ast::AnswerCmd::prompt>(ref<Expression>) +
-              option(ikw<"with"> +
-                     append<&ast::AnswerCmd::buttons>(ref<Factor>) +
-                     option(ikw<"or"> +
-                            append<&ast::AnswerCmd::buttons>(ref<Factor>) +
-                            option(ikw<"or"> + append<&ast::AnswerCmd::buttons>(
-                                                   ref<Factor>)))))))> {};
+      : rule<ikw<"answer"> +
+             (((flag<&ast::AnswerCmd::file>(ikw<"file">) |
+                flag<&ast::AnswerCmd::program>(ikw<"program">)) +
+               assign<&ast::AnswerCmd::prompt>(ref<Expression>) +
+               option(ikw<"of"> + ikw<"type"> +
+                      assign<&ast::AnswerCmd::type>(ref<Expression>))) |
+              (assign<&ast::AnswerCmd::prompt>(ref<Expression>) +
+               option(
+                   ikw<"with"> + append<&ast::AnswerCmd::buttons>(ref<Factor>) +
+                   option(ikw<"or"> +
+                          append<&ast::AnswerCmd::buttons>(ref<Factor>) +
+                          option(ikw<"or"> + append<&ast::AnswerCmd::buttons>(
+                                                 ref<Factor>))))))> {};
 
   struct AskCmd
-      : rule<create<ast::AskCmd>(
-            ikw<"ask"> +
-            option(flag<&ast::AskCmd::file>(ikw<"file">) |
-                   (flag<&ast::AskCmd::password>(ikw<"password">) +
-                    option(flag<&ast::AskCmd::clear>(ikw<"clear">)))) +
-            assign<&ast::AskCmd::prompt>(ref<Expression>) +
-            option(ikw<"with"> +
-                   assign<&ast::AskCmd::defaultAnswer>(ref<Expression>)))> {};
+      : rule<ikw<"ask"> +
+             option(flag<&ast::AskCmd::file>(ikw<"file">) |
+                    (flag<&ast::AskCmd::password>(ikw<"password">) +
+                     option(flag<&ast::AskCmd::clear>(ikw<"clear">)))) +
+             assign<&ast::AskCmd::prompt>(ref<Expression>) +
+             option(ikw<"with"> +
+                    assign<&ast::AskCmd::defaultAnswer>(ref<Expression>))> {};
 
-  struct BeepCmd : rule<create<ast::BeepCmd>(
-                       ikw<"beep"> +
-                       option(assign<&ast::BeepCmd::count>(ref<Expression>)))> {
+  struct BeepCmd : rule<ikw<"beep"> +
+                        option(assign<&ast::BeepCmd::count>(ref<Expression>))> {
   };
 
   struct ChooseCmd
-      : rule<create<ast::ChooseCmd>(
-            ikw<"choose"> +
-            ((assign<&ast::ChooseCmd::tool>(ref<ToolExpr>) +
-              option(ikw<"tool">))  //
-             | (ikw<"tool"> + assign<&ast::ChooseCmd::tool>(ref<ToolExpr>))))> {
+      : rule<ikw<"choose"> +
+             ((assign<&ast::ChooseCmd::tool>(ref<ToolExpr>) +
+               option(ikw<"tool">))  //
+              | (ikw<"tool"> + assign<&ast::ChooseCmd::tool>(ref<ToolExpr>)))> {
   };
 
   struct ClickCmd
-      : rule<create<ast::ClickCmd>(
-            ikw<"click"> + ikw<"at"> +
-            some(append<&ast::ClickCmd::at>(ref<Expression>), lit<",">) +
-            option(ikw<"with"> +
-                   some(append<&ast::ClickCmd::withKeys>(ref<Expression>),
-                        lit<",">)))> {};
+      : rule<ikw<"click"> + ikw<"at"> +
+             some(append<&ast::ClickCmd::at>(ref<Expression>), lit<",">) +
+             option(ikw<"with"> +
+                    some(append<&ast::ClickCmd::withKeys>(ref<Expression>),
+                         lit<",">))> {};
 
   struct CloseFileCmd
-      : rule<create<ast::CloseFileCmd>(
-            ikw<"close"> + ikw<"file"> +
-            assign<&ast::CloseFileCmd::file>(ref<Expression>))> {};
+      : rule<ikw<"close"> + ikw<"file"> +
+             assign<&ast::CloseFileCmd::file>(ref<Expression>)> {};
 
   struct ConversionFormat
-      : rule<create<ast::ConversionFormat>(
-            assign<&ast::ConversionFormat::kind>(
-                as<ast::ConversionKind::Seconds>(SecondsKw) |
-                as<ast::ConversionKind::DateItems>(ikw<"dateitems">))  //
-            | (option(assign<&ast::ConversionFormat::length>(ref<LengthWord>)) +
-               assign<&ast::ConversionFormat::kind>(
-                   as<ast::ConversionKind::Date>(ikw<"date">) |
-                   as<ast::ConversionKind::Time>(ikw<"time">))))> {};
+      : rule<assign<&ast::ConversionFormat::kind>(
+                 as<ast::ConversionKind::Seconds>(SecondsKw) |
+                 as<ast::ConversionKind::DateItems>(ikw<"dateitems">))  //
+             |
+             (option(assign<&ast::ConversionFormat::length>(ref<LengthWord>)) +
+              assign<&ast::ConversionFormat::kind>(
+                  as<ast::ConversionKind::Date>(ikw<"date">) |
+                  as<ast::ConversionKind::Time>(ikw<"time">)))> {};
   struct Convertible
-      : rule<create<ast::Convertible>(
-            append<&ast::Convertible::formats>(ref<ConversionFormat>) +
-            option(ikw<"and"> + append<&ast::Convertible::formats>(
-                                    ref<ConversionFormat>)))> {};
+      : rule<append<&ast::Convertible::formats>(ref<ConversionFormat>) +
+             option(ikw<"and"> + append<&ast::Convertible::formats>(
+                                     ref<ConversionFormat>))> {};
 
   struct ConvertCmd
-      : rule<create<ast::ConvertCmd>(
-            ikw<"convert"> + assign<&ast::ConvertCmd::target>(ref<Expression>) +
-            option(ikw<"from"> +
-                   assign<&ast::ConvertCmd::fromFormat>(ref<Convertible>)) +
-            ikw<"to"> + assign<&ast::ConvertCmd::toFormat>(ref<Convertible>))> {
+      : rule<ikw<"convert"> +
+             assign<&ast::ConvertCmd::target>(ref<Expression>) +
+             option(ikw<"from"> +
+                    assign<&ast::ConvertCmd::fromFormat>(ref<Convertible>)) +
+             ikw<"to"> + assign<&ast::ConvertCmd::toFormat>(ref<Convertible>)> {
   };
 
   struct CreateMenuCmd
-      : rule<create<ast::CreateMenuCmd>(
-            ikw<"create"> + ikw<"menu"> +
-            assign<&ast::CreateMenuCmd::name>(ref<Expression>))> {};
+      : rule<ikw<"create"> + ikw<"menu"> +
+             assign<&ast::CreateMenuCmd::name>(ref<Expression>)> {};
 
   struct DragCmd
-      : rule<create<ast::DragCmd>(
-            ikw<"drag"> + ikw<"from"> +
-            some(append<&ast::DragCmd::from>(ref<Expression>), lit<",">) +
-            ikw<"to"> +
-            some(append<&ast::DragCmd::to>(ref<Expression>), lit<",">) +
-            option(ikw<"with"> +
-                   some(append<&ast::DragCmd::withKeys>(ref<Expression>),
-                        lit<",">)))> {};
+      : rule<ikw<"drag"> + ikw<"from"> +
+             some(append<&ast::DragCmd::from>(ref<Expression>), lit<",">) +
+             ikw<"to"> +
+             some(append<&ast::DragCmd::to>(ref<Expression>), lit<",">) +
+             option(ikw<"with"> +
+                    some(append<&ast::DragCmd::withKeys>(ref<Expression>),
+                         lit<",">))> {};
 
   struct EditScriptCmd
-      : rule<create<ast::EditScriptCmd>(
-            ikw<"edit"> + option(ikw<"the">) + ikw<"script"> + Of +
-            assign<&ast::EditScriptCmd::target>(ref<Expression>))> {};
+      : rule<ikw<"edit"> + option(ikw<"the">) + ikw<"script"> + Of +
+             assign<&ast::EditScriptCmd::target>(ref<Expression>)> {};
 
   struct ExitCmd
-      : rule<create<ast::ExitCmd>(
-            ikw<"exit"> + (ikw<"repeat">  //
-                           | flag<&ast::ExitCmd::toHyperCard>(
-                                 ikw<"to"> + ikw<"hypercard">)  //
-                           | assign<&ast::ExitCmd::name>(ref<HandlerName>)))> {
+      : rule<ikw<"exit"> + (ikw<"repeat">  //
+                            | flag<&ast::ExitCmd::toHyperCard>(
+                                  ikw<"to"> + ikw<"hypercard">)  //
+                            | assign<&ast::ExitCmd::name>(ref<HandlerName>))> {
   };
 
   struct ExportPaintCmd
-      : rule<create<ast::ExportPaintCmd>(
-            ikw<"export"> + ikw<"paint"> + ikw<"to"> + ikw<"file"> +
-            assign<&ast::ExportPaintCmd::file>(ref<Expression>))> {};
+      : rule<ikw<"export"> + ikw<"paint"> + ikw<"to"> + ikw<"file"> +
+             assign<&ast::ExportPaintCmd::file>(ref<Expression>)> {};
 
   static constexpr auto FindWhat = assign<&ast::FindCmd::what>(ref<Expression>);
   static constexpr auto MarkedCards =
       flag<&ast::FindCmd::markedCardsOnly>(ikw<"marked">) + CardsKw;
   struct FindCmd
-      : rule<create<ast::FindCmd>(
-            ikw<"find"> + option(assign<&ast::FindCmd::style>(ref<FindForm>)) +
-            option(flag<&ast::FindCmd::international>(ikw<"international">)) +
-            ((FindWhat + Of +
-              ((assign<&ast::FindCmd::field>(ref<Expression>) +
-                option(Of + MarkedCards)) |
-               MarkedCards)) |
-             FindWhat))> {};
+      : rule<ikw<"find"> + option(assign<&ast::FindCmd::style>(ref<FindForm>)) +
+             option(flag<&ast::FindCmd::international>(ikw<"international">)) +
+             ((FindWhat + Of +
+               ((assign<&ast::FindCmd::field>(ref<Expression>) +
+                 option(Of + MarkedCards)) |
+                MarkedCards)) |
+              FindWhat)> {};
 
   struct GoDestination
       : rule<ref<Expression> |
-             create<ast::CardPartRef>(
-                 assign<&ast::CardPartRef::ordinal>(ref<OrdinalWord>)) |
-             create<ast::CardPartRef>(
-                 assign<&ast::CardPartRef::position>(PositionRef))> {};
+             assign<&ast::CardPartRef::ordinal>(ref<OrdinalWord>) |
+             assign<&ast::CardPartRef::position>(PositionRef)> {};
 
   struct GoCmd
-      : rule<create<ast::GoCmd>(
-            ikw<"go"> +
-            ((flag<&ast::GoCmd::back>(ikw<"back">) +
-              option(ikw<"with"> + ikw<"visual"> +
-                     assign<&ast::GoCmd::visualEffect>(ref<Expression>)))  //
-             | (option(ikw<"to">) +
-                assign<&ast::GoCmd::destination>(ref<GoDestination>) +
-                ((ikw<"with"> + ikw<"visual"> +
-                  assign<&ast::GoCmd::visualEffect>(ref<Expression>))  //
-                 | option(assign<&ast::GoCmd::remoteOpt>(
-                       as<ast::RemoteNav::NewWindowNoDialog>(
-                           ikw<"in"> + ikw<"a"> + ikw<"new"> + ikw<"window"> +
-                           ikw<"without"> + ikw<"dialog">) |
-                       as<ast::RemoteNav::NewWindow>(
-                           ikw<"in"> + ikw<"a"> + ikw<"new"> + ikw<"window">) |
-                       as<ast::RemoteNav::NoDialog>(ikw<"without"> +
-                                                    ikw<"dialog">)))))))> {};
+      : rule<ikw<"go"> +
+             ((flag<&ast::GoCmd::back>(ikw<"back">) +
+               option(ikw<"with"> + ikw<"visual"> +
+                      assign<&ast::GoCmd::visualEffect>(ref<Expression>)))  //
+              | (option(ikw<"to">) +
+                 assign<&ast::GoCmd::destination>(ref<GoDestination>) +
+                 ((ikw<"with"> + ikw<"visual"> +
+                   assign<&ast::GoCmd::visualEffect>(ref<Expression>))  //
+                  | option(assign<&ast::GoCmd::remoteOpt>(
+                        as<ast::RemoteNav::NewWindowNoDialog>(
+                            ikw<"in"> + ikw<"a"> + ikw<"new"> + ikw<"window"> +
+                            ikw<"without"> + ikw<"dialog">) |
+                        as<ast::RemoteNav::NewWindow>(
+                            ikw<"in"> + ikw<"a"> + ikw<"new"> + ikw<"window">) |
+                        as<ast::RemoteNav::NoDialog>(ikw<"without"> +
+                                                     ikw<"dialog">))))))> {};
 
   struct ImportPaintCmd
-      : rule<create<ast::ImportPaintCmd>(
-            ikw<"import"> + ikw<"paint"> + ikw<"from"> + ikw<"file"> +
-            assign<&ast::ImportPaintCmd::file>(ref<Expression>))> {};
+      : rule<ikw<"import"> + ikw<"paint"> + ikw<"from"> + ikw<"file"> +
+             assign<&ast::ImportPaintCmd::file>(ref<Expression>)> {};
 
   struct NextRepeatCmd
       : rule<create<ast::NextRepeatCmd>(ikw<"next"> + ikw<"repeat">)> {};
 
-  struct OpenFileCmd : rule<create<ast::OpenFileCmd>(
-                           ikw<"open"> + ikw<"file"> +
-                           assign<&ast::OpenFileCmd::file>(ref<Expression>))> {
+  struct OpenFileCmd : rule<ikw<"open"> + ikw<"file"> +
+                            assign<&ast::OpenFileCmd::file>(ref<Expression>)> {
   };
 
   struct PassCmd
-      : rule<create<ast::PassCmd>(
-            ikw<"pass"> + assign<&ast::PassCmd::name>(ref<HandlerName>))> {};
+      : rule<ikw<"pass"> + assign<&ast::PassCmd::name>(ref<HandlerName>)> {};
 
   struct MusicExpr
-      : rule<create<ast::MusicExpr>(
-            assign<&ast::MusicExpr::voice>(ref<Expression>) +
-            option(ikw<"tempo"> +
-                   assign<&ast::MusicExpr::tempo>(ref<Expression>)) +
-            option(assign<&ast::MusicExpr::notes>(ref<Expression>)))> {};
+      : rule<assign<&ast::MusicExpr::voice>(ref<Expression>) +
+             option(ikw<"tempo"> +
+                    assign<&ast::MusicExpr::tempo>(ref<Expression>)) +
+             option(assign<&ast::MusicExpr::notes>(ref<Expression>))> {};
 
   struct PlayCmd
-      : rule<create<ast::PlayCmd>(
-            ikw<"play"> + assign<&ast::PlayCmd::music>(ref<MusicExpr>))> {};
+      : rule<ikw<"play"> + assign<&ast::PlayCmd::music>(ref<MusicExpr>)> {};
 
   struct PopCardCmd
-      : rule<create<ast::PopCardCmd>(
-            ikw<"pop"> + CardKw +
-            option(assign<&ast::PopCardCmd::prep>(
-                       as<ast::Preposition::Into>(ikw<"into">) |
-                       as<ast::Preposition::Before>(ikw<"before">) |
-                       as<ast::Preposition::After>(ikw<"after">)) +
-                   assign<&ast::PopCardCmd::target>(ref<Expression>)))> {};
+      : rule<ikw<"pop"> + CardKw +
+             option(assign<&ast::PopCardCmd::prep>(
+                        as<ast::Preposition::Into>(ikw<"into">) |
+                        as<ast::Preposition::Before>(ikw<"before">) |
+                        as<ast::Preposition::After>(ikw<"after">)) +
+                    assign<&ast::PopCardCmd::target>(ref<Expression>))> {};
 
   struct PushCmd
-      : rule<create<ast::PushCmd>(
-            ikw<"push"> +
-            ((flag<&ast::PushCmd::card>(CardKw) + &(ref<NEWLINE> | eof))  //
-             | assign<&ast::PushCmd::value>(ref<Expression>)))> {};
+      : rule<ikw<"push"> +
+             ((flag<&ast::PushCmd::card>(CardKw) + &(ref<NEWLINE> | eof))  //
+              | assign<&ast::PushCmd::value>(ref<Expression>))> {};
 
   struct PutCmd
-      : rule<create<ast::PutCmd>(
-            ikw<"put"> +
-            some(append<&ast::PutCmd::values>(ref<Expression>), lit<",">) +
-            option(assign<&ast::PutCmd::prep>(
-                       as<ast::Preposition::Before>(ikw<"before">) |
-                       as<ast::Preposition::After>(ikw<"after">) |
-                       as<ast::Preposition::Into>(ikw<"into">)) +
-                   assign<&ast::PutCmd::target>(ref<Expression>)))> {};
+      : rule<ikw<"put"> +
+             some(append<&ast::PutCmd::values>(ref<Expression>), lit<",">) +
+             option(assign<&ast::PutCmd::prep>(
+                        as<ast::Preposition::Before>(ikw<"before">) |
+                        as<ast::Preposition::After>(ikw<"after">) |
+                        as<ast::Preposition::Into>(ikw<"into">)) +
+                    assign<&ast::PutCmd::target>(ref<Expression>))> {};
 
   struct ReadFileCmd
-      : rule<create<ast::ReadFileCmd>(
-            ikw<"read"> + ikw<"from"> + ikw<"file"> +
-            assign<&ast::ReadFileCmd::file>(ref<Expression>) +
-            option(ikw<"at"> +
-                   assign<&ast::ReadFileCmd::atExpr>(ref<Expression>)) +
-            option((ikw<"until"> +
-                    assign<&ast::ReadFileCmd::untilExpr>(ref<Expression>)) |
-                   (ikw<"for"> +
-                    assign<&ast::ReadFileCmd::forExpr>(ref<Expression>))))> {};
+      : rule<ikw<"read"> + ikw<"from"> + ikw<"file"> +
+             assign<&ast::ReadFileCmd::file>(ref<Expression>) +
+             option(ikw<"at"> +
+                    assign<&ast::ReadFileCmd::atExpr>(ref<Expression>)) +
+             option((ikw<"until"> +
+                     assign<&ast::ReadFileCmd::untilExpr>(ref<Expression>)) |
+                    (ikw<"for"> +
+                     assign<&ast::ReadFileCmd::forExpr>(ref<Expression>)))> {};
 
   struct ResetCmd
-      : rule<create<ast::ResetCmd>(
-            ikw<"reset"> + ((option(ikw<"the">) + ikw<"menubar">)  //
-                            | flag<&ast::ResetCmd::paint>(ikw<"paint">) |
-                            flag<&ast::ResetCmd::printing>(ikw<"printing">)))> {
+      : rule<ikw<"reset"> + ((option(ikw<"the">) + ikw<"menubar">)  //
+                             | flag<&ast::ResetCmd::paint>(ikw<"paint">) |
+                             flag<&ast::ResetCmd::printing>(ikw<"printing">))> {
   };
 
   struct SelectCmd
-      : rule<create<ast::SelectCmd>(
-            ikw<"select"> +
-            (flag<&ast::SelectCmd::empty>(ikw<"empty">)  //
-             | (option(assign<&ast::SelectCmd::pos>(
-                    as<ast::BeforeAfterKind::Before>(ikw<"before">) |
-                    as<ast::BeforeAfterKind::After>(ikw<"after">))) +
-                ((flag<&ast::SelectCmd::text>(ikw<"text">) + Of +
-                  assign<&ast::SelectCmd::target>(ref<Expression>))  //
-                 | assign<&ast::SelectCmd::target>(ref<Expression>)))))> {};
+      : rule<ikw<"select"> +
+             (flag<&ast::SelectCmd::empty>(ikw<"empty">)  //
+              | (option(assign<&ast::SelectCmd::pos>(
+                     as<ast::BeforeAfterKind::Before>(ikw<"before">) |
+                     as<ast::BeforeAfterKind::After>(ikw<"after">))) +
+                 ((flag<&ast::SelectCmd::text>(ikw<"text">) + Of +
+                   assign<&ast::SelectCmd::target>(ref<Expression>))  //
+                  | assign<&ast::SelectCmd::target>(ref<Expression>))))> {};
 
   struct PropertyValue
-      : rule<create<ast::PropertyValue>(
-            assign<&ast::PropertyValue::kw>(
-                as<ast::PropValueKw::Plain>(ikw<"plain">) |
-                as<ast::PropValueKw::Menu>(ikw<"menu">) |
-                as<ast::PropValueKw::Bottom>(ikw<"bottom">) |
-                as<ast::PropValueKw::Left>(ikw<"left">) |
-                as<ast::PropValueKw::Right>(ikw<"right">) |
-                as<ast::PropValueKw::Top>(ikw<"top">) |
-                as<ast::PropValueKw::Center>(ikw<"center">))  //
-            | some(append<&ast::PropertyValue::exprs>(ref<Expression>),
-                   lit<",">))> {};
+      : rule<assign<&ast::PropertyValue::kw>(
+                 as<ast::PropValueKw::Plain>(ikw<"plain">) |
+                 as<ast::PropValueKw::Menu>(ikw<"menu">) |
+                 as<ast::PropValueKw::Bottom>(ikw<"bottom">) |
+                 as<ast::PropValueKw::Left>(ikw<"left">) |
+                 as<ast::PropValueKw::Right>(ikw<"right">) |
+                 as<ast::PropValueKw::Top>(ikw<"top">) |
+                 as<ast::PropValueKw::Center>(ikw<"center">))  //
+             | some(append<&ast::PropertyValue::exprs>(ref<Expression>),
+                    lit<",">)> {};
 
   struct SetCmd
-      : rule<create<ast::SetCmd>(
-            ikw<"set"> + assign<&ast::SetCmd::property>(ref<Property>) +
-            ikw<"to"> + assign<&ast::SetCmd::value>(ref<PropertyValue>))> {};
+      : rule<ikw<"set"> + assign<&ast::SetCmd::property>(ref<Property>) +
+             ikw<"to"> + assign<&ast::SetCmd::value>(ref<PropertyValue>)> {};
 
   struct SendCmd
-      : rule<create<ast::SendCmd>(
-            ikw<"send"> +
-            some(append<&ast::SendCmd::message>(ref<Expression>), lit<",">) +
-            option(ikw<"to"> +
-                   assign<&ast::SendCmd::target>(ref<Expression>)))> {};
+      : rule<ikw<"send"> +
+             some(append<&ast::SendCmd::message>(ref<Expression>), lit<",">) +
+             option(ikw<"to"> +
+                    assign<&ast::SendCmd::target>(ref<Expression>))> {};
 
-  static constexpr auto PictureKw = ikw<"picture"> | ikw<"pict">;
+  static constexpr auto PictureKw = ikw<"picture", "pict">;
 
   struct ShowHideCmd
-      : rule<create<ast::ShowHideCmd>(
-            (flag<&ast::ShowHideCmd::show>(ikw<"show">) | ikw<"hide">)+(
-                (flag<&ast::ShowHideCmd::allCards>(ikw<"all">) + CardsKw) |
-                (flag<&ast::ShowHideCmd::markedCards>(ikw<"marked">) +
-                 CardsKw) |
-                (assign<&ast::ShowHideCmd::cardCount>(ref<Expression>) +
-                 CardsKw) |
-                flag<&ast::ShowHideCmd::titlebar>(ikw<"titlebar">)  //
-                | (flag<&ast::ShowHideCmd::card>(CardKw) +
-                   flag<&ast::ShowHideCmd::picture>(PictureKw))  //
-                | (flag<&ast::ShowHideCmd::background>(BackgroundKw) +
-                   flag<&ast::ShowHideCmd::picture>(PictureKw))  //
-                | (flag<&ast::ShowHideCmd::picture>(PictureKw) + Of +
-                   assign<&ast::ShowHideCmd::target>(ref<Expression>))  //
-                | assign<&ast::ShowHideCmd::target>(ref<Expression>)) +
-            option(ikw<"at"> +
-                   some(append<&ast::ShowHideCmd::at>(ref<Expression>),
-                        lit<",">)))> {};
+      : rule<(flag<&ast::ShowHideCmd::show>(ikw<"show">) | ikw<"hide">)+(
+                 (flag<&ast::ShowHideCmd::allCards>(ikw<"all">) + CardsKw) |
+                 (flag<&ast::ShowHideCmd::markedCards>(ikw<"marked">) +
+                  CardsKw) |
+                 (assign<&ast::ShowHideCmd::cardCount>(ref<Expression>) +
+                  CardsKw) |
+                 flag<&ast::ShowHideCmd::titlebar>(ikw<"titlebar">)  //
+                 | (flag<&ast::ShowHideCmd::card>(CardKw) +
+                    flag<&ast::ShowHideCmd::picture>(PictureKw))  //
+                 | (flag<&ast::ShowHideCmd::background>(BackgroundKw) +
+                    flag<&ast::ShowHideCmd::picture>(PictureKw))  //
+                 | (flag<&ast::ShowHideCmd::picture>(PictureKw) + Of +
+                    assign<&ast::ShowHideCmd::target>(ref<Expression>))  //
+                 | assign<&ast::ShowHideCmd::target>(ref<Expression>)) +
+             option(ikw<"at"> +
+                    some(append<&ast::ShowHideCmd::at>(ref<Expression>),
+                         lit<",">))> {};
 
   static constexpr auto SortDirOpt = option(assign<&ast::SortCmd::direction>(
       as<ast::Ordering::Ascending>(ikw<"ascending">) |
@@ -1054,71 +931,67 @@ struct Hypertalk : cursiv::GrammarSpec {
       as<ast::SortStyleKind::Datetime>(ikw<"datetime">)));
 
   struct SortCmd
-      : rule<create<ast::SortCmd>(
-            ikw<"sort"> +
-            ((option(ikw<"the">) +
-              assign<&ast::SortCmd::chunkType>(ref<ChunkKindWord>) + Of +
-              assign<&ast::SortCmd::target>(ref<Expression>) + SortDirOpt +
-              SortStyleOpt +
-              option(ikw<"by"> +
-                     assign<&ast::SortCmd::byExpr>(ref<Expression>)))  //
-             | (option(ikw<"this">) + flag<&ast::SortCmd::cards>(ikw<"stack">) +
-                SortDirOpt + SortStyleOpt + ikw<"by"> +
-                assign<&ast::SortCmd::byExpr>(ref<Expression>))  //
-             |
-             (option(ikw<"the">) +
-              option(flag<&ast::SortCmd::marked>(ikw<"marked">)) +
-              flag<&ast::SortCmd::cards>(CardsKw) +
-              option(Of + ((ikw<"this"> + ikw<"stack">)  //
-                           | assign<&ast::SortCmd::target>(ref<Expression>))) +
-              SortDirOpt + SortStyleOpt + ikw<"by"> +
-              assign<&ast::SortCmd::byExpr>(ref<Expression>))  //
-             | (SortDirOpt + SortStyleOpt + ikw<"by"> +
-                assign<&ast::SortCmd::byExpr>(ref<Expression>))  //
-             | (assign<&ast::SortCmd::target>(ref<Expression>) + SortDirOpt +
-                SortStyleOpt + ikw<"by"> +
-                assign<&ast::SortCmd::byExpr>(ref<Expression>))))> {};
+      : rule<ikw<"sort"> +
+             ((option(ikw<"the">) +
+               assign<&ast::SortCmd::chunkType>(ref<ChunkKindWord>) + Of +
+               assign<&ast::SortCmd::target>(ref<Expression>) + SortDirOpt +
+               SortStyleOpt +
+               option(ikw<"by"> +
+                      assign<&ast::SortCmd::byExpr>(ref<Expression>)))  //
+              |
+              (option(ikw<"this">) + flag<&ast::SortCmd::cards>(ikw<"stack">) +
+               SortDirOpt + SortStyleOpt + ikw<"by"> +
+               assign<&ast::SortCmd::byExpr>(ref<Expression>))  //
+              |
+              (option(ikw<"the">) +
+               option(flag<&ast::SortCmd::marked>(ikw<"marked">)) +
+               flag<&ast::SortCmd::cards>(CardsKw) +
+               option(Of + ((ikw<"this"> + ikw<"stack">)  //
+                            | assign<&ast::SortCmd::target>(ref<Expression>))) +
+               SortDirOpt + SortStyleOpt + ikw<"by"> +
+               assign<&ast::SortCmd::byExpr>(ref<Expression>))  //
+              | (SortDirOpt + SortStyleOpt + ikw<"by"> +
+                 assign<&ast::SortCmd::byExpr>(ref<Expression>))  //
+              | (assign<&ast::SortCmd::target>(ref<Expression>) + SortDirOpt +
+                 SortStyleOpt + ikw<"by"> +
+                 assign<&ast::SortCmd::byExpr>(ref<Expression>)))> {};
 
   struct SpeakCmd
-      : rule<create<ast::SpeakCmd>(
-            ikw<"speak"> + assign<&ast::SpeakCmd::text>(ref<Expression>) +
-            option(ikw<"with"> +
-                   ((assign<&ast::SpeakCmd::gender>(
-                         as<ast::Gender::Male>(ikw<"male">) |
-                         as<ast::Gender::Female>(ikw<"female">) |
-                         as<ast::Gender::Neuter>(ikw<"neuter">) |
-                         as<ast::Gender::Robotic>(ikw<"robotic">)) +
-                     ikw<"voice">)  //
-                    | (ikw<"voice"> +
-                       assign<&ast::SpeakCmd::voiceExpr>(ref<Expression>)))))> {
+      : rule<ikw<"speak"> + assign<&ast::SpeakCmd::text>(ref<Expression>) +
+             option(ikw<"with"> +
+                    ((assign<&ast::SpeakCmd::gender>(
+                          as<ast::Gender::Male>(ikw<"male">) |
+                          as<ast::Gender::Female>(ikw<"female">) |
+                          as<ast::Gender::Neuter>(ikw<"neuter">) |
+                          as<ast::Gender::Robotic>(ikw<"robotic">)) +
+                      ikw<"voice">)  //
+                     | (ikw<"voice"> +
+                        assign<&ast::SpeakCmd::voiceExpr>(ref<Expression>))))> {
   };
 
   struct TypeCmd
-      : rule<create<ast::TypeCmd>(
-            ikw<"type"> + assign<&ast::TypeCmd::text>(ref<Expression>) +
-            option(ikw<"with"> + flag<&ast::TypeCmd::withCommandKey>(
-                                     ikw<"commandkey"> | ikw<"cmdkey">)))> {};
+      : rule<ikw<"type"> + assign<&ast::TypeCmd::text>(ref<Expression>) +
+             option(ikw<"with"> + flag<&ast::TypeCmd::withCommandKey>(
+                                      ikw<"commandkey", "cmdkey">))> {};
 
   struct WaitCmd
-      : rule<create<ast::WaitCmd>(
-            ikw<"wait"> +
-            ((ikw<"until"> + assign<&ast::WaitCmd::cond>(ref<Expression>))  //
-             | (flag<&ast::WaitCmd::isWhile>(ikw<"while">) +
-                assign<&ast::WaitCmd::cond>(ref<Expression>))  //
-             | (option(ikw<"for">) +
-                assign<&ast::WaitCmd::amount>(ref<Expression>) +
-                option(assign<&ast::WaitCmd::unit>(
-                    as<ast::TimeUnitKind::Ticks>(ikw<"ticks"> | ikw<"tick">) |
-                    as<ast::TimeUnitKind::Seconds>(SecondsKw))))))> {};
+      : rule<ikw<"wait"> +
+             ((ikw<"until"> + assign<&ast::WaitCmd::cond>(ref<Expression>))  //
+              | (flag<&ast::WaitCmd::isWhile>(ikw<"while">) +
+                 assign<&ast::WaitCmd::cond>(ref<Expression>))  //
+              | (option(ikw<"for">) +
+                 assign<&ast::WaitCmd::amount>(ref<Expression>) +
+                 option(assign<&ast::WaitCmd::unit>(
+                     as<ast::TimeUnitKind::Ticks>(ikw<"ticks", "tick">) |
+                     as<ast::TimeUnitKind::Seconds>(SecondsKw)))))> {};
 
   struct WriteFileCmd
-      : rule<create<ast::WriteFileCmd>(
-            ikw<"write"> + assign<&ast::WriteFileCmd::text>(ref<Expression>) +
-            ikw<"to"> + ikw<"file"> +
-            assign<&ast::WriteFileCmd::file>(ref<Expression>) +
-            option(ikw<"at"> +
-                   (flag<&ast::WriteFileCmd::atEof>(ikw<"eof"> | ikw<"end">)  //
-                    | assign<&ast::WriteFileCmd::atExpr>(ref<Expression>))))> {
+      : rule<ikw<"write"> + assign<&ast::WriteFileCmd::text>(ref<Expression>) +
+             ikw<"to"> + ikw<"file"> +
+             assign<&ast::WriteFileCmd::file>(ref<Expression>) +
+             option(ikw<"at"> +
+                    (flag<&ast::WriteFileCmd::atEof>(ikw<"eof", "end">)  //
+                     | assign<&ast::WriteFileCmd::atExpr>(ref<Expression>)))> {
   };
 
   // ---- Statement, handler, function, document ------------------------
@@ -1166,38 +1039,30 @@ struct Hypertalk : cursiv::GrammarSpec {
                           | ref<WriteFileCmd>      //
                           | ref<SimpleExprCmd>     //
                           | ref<MessageStatement>  //
-                          | create<ast::ExprStmt>(assign<&ast::ExprStmt::value>(
-                                ref<Expression>))> {};
+                          | assign<&ast::ExprStmt::value>(ref<Expression>)> {};
 
   struct Handler
-      : rule<create<ast::Handler>(
-            ikw<"on"> + assign<&ast::Handler::name>(ref<HandlerName>) +
-            option(ParamList<&ast::Handler::params>) + some(ref<NEWLINE>) +
-            option(StatementListBody<&ast::Handler::body>) + ikw<"end"> +
-            assign<&ast::Handler::endName>(ref<HandlerName>))> {};
+      : rule<ikw<"on"> + assign<&ast::Handler::name>(ref<HandlerName>) +
+             option(ParamList<&ast::Handler::params>) + some(ref<NEWLINE>) +
+             option(StatementListBody<&ast::Handler::body>) + ikw<"end"> +
+             assign<&ast::Handler::endName>(ref<HandlerName>)> {};
 
   struct Function
-      : rule<create<ast::Function>(
-            ikw<"function"> + assign<&ast::Function::name>(ref<ID>) +
-            option(ParamList<&ast::Function::params>) + some(ref<NEWLINE>) +
-            option(StatementListBody<&ast::Function::body>) + ikw<"end"> +
-            assign<&ast::Function::endName>(ref<ID>))> {};
+      : rule<ikw<"function"> + assign<&ast::Function::name>(ref<ID>) +
+             option(ParamList<&ast::Function::params>) + some(ref<NEWLINE>) +
+             option(StatementListBody<&ast::Function::body>) + ikw<"end"> +
+             assign<&ast::Function::endName>(ref<ID>)> {};
 
-  struct TopItem
-      : rule<create<ast::TopItem>(
-                 assign<&ast::TopItem::handler>(ref<Handler>))  //
-             | create<ast::TopItem>(
-                   assign<&ast::TopItem::function>(ref<Function>))  //
-             | create<ast::TopItem>(
-                   assign<&ast::TopItem::statement>(ref<Statement>))> {};
+  struct TopItem : rule<assign<&ast::TopItem::handler>(ref<Handler>)      //
+                        | assign<&ast::TopItem::function>(ref<Function>)  //
+                        | assign<&ast::TopItem::statement>(ref<Statement>)> {};
 
   // HyperTalk's reference grammar has two start rules -- a script of
   // handlers/functions, a scriptlet of bare statements -- and cursiv has
   // one entry; Document unions both, freely interleaved.
-  struct Document : rule<create<ast::Document>(
-                        many(ref<NEWLINE>) +
-                        many(append<&ast::Document::items>(ref<TopItem>) +
-                             many(ref<NEWLINE>)))> {};
+  struct Document : rule<many(ref<NEWLINE>) +
+                         many(append<&ast::Document::items>(ref<TopItem>) +
+                              many(ref<NEWLINE>))> {};
 
   using entry = Document;
   using ignored = list<WS, BREAK>;

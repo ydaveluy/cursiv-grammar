@@ -38,7 +38,7 @@ struct Bicep : cursiv::GrammarSpec {
   static constexpr auto IdentSpelling = ref<ID>;
   static constexpr auto IdentExprSpelling = ref<ID>;
   static constexpr auto AmbientTypeName =
-      kw<"string"> | kw<"int"> | kw<"bool"> | kw<"array"> | kw<"object">;
+      kw<"string", "int", "bool", "array", "object">;
   static constexpr auto TypeNameSpelling = ref<ID> | AmbientTypeName;
 
   // -- Strings: '...', with '${' / '}' interpolation pieces ----
@@ -59,38 +59,16 @@ struct Bicep : cursiv::GrammarSpec {
   // -- Forward declarations: the expression/type webs are mutually
   // recursive through member access, calls, arrays and objects. ----
   struct Expression;
-  struct MemberExpr_;
-  struct PrimaryExpr_;
-  struct ObjectExpr_;
-  struct ArrayExpr_;
-  struct ForExpr_;
-  struct IfExpr_;
-  struct FunctionCall_;
-  struct LambdaExpr_;
-  struct ParenExpr_;
   struct InterpString;
-  struct Decorator_;
   struct TypeExpression;
-  struct SingularTypeExpr;
-  struct UnaryTypeBase;
-  struct UnaryTypeExpr;
-  struct PrimaryTypeExpr;
-  struct ParenTypeExpr;
-  struct ObjectType_;
-  struct TupleType_;
-  struct ObjectTypeProperty_;
-  struct ObjectTypeAdditionalProperties_;
-  struct TupleItem_;
 
   static constexpr auto ElementSeparator = lit<","> | some(ref<NL>);
   template <auto Item>
   static constexpr auto elements =
-      many(ref<NL>) +
-      option(Item + many(ElementSeparator + Item) + option(ElementSeparator));
+      many(ref<NL>) + option(some(Item, ElementSeparator, trailing));
   template <auto Item>
   static constexpr auto type_arguments =
-      many(ref<NL>) + option(some(Item, lit<","> + many(ref<NL>))) +
-      many(ref<NL>);
+      many(ref<NL>) + many(Item, lit<","> + many(ref<NL>)) + many(ref<NL>);
 
   // -- Interpolated strings ----
   static constexpr auto InterpBody =
@@ -99,19 +77,16 @@ struct Bicep : cursiv::GrammarSpec {
            append<&ast::InterpString::quasis>(ref<StrMiddle>)) +
       append<&ast::InterpString::expressions>(ref<Expression>) +
       append<&ast::InterpString::quasis>(ref<StrRight>);
-  struct InterpString
-      : rule<create<ast::InterpString>(InterpBody) |
-             create<ast::InterpString>(
-                 append<&ast::InterpString::quasis>(ref<StrComplete>))> {};
+  struct InterpString : rule<InterpBody | append<&ast::InterpString::quasis>(
+                                              ref<StrComplete>)> {};
 
   // -- Number, bool, null and identifier literals ----
   struct NumberLit_ : rule<assign<&ast::NumberLit::text>(ref<NUMBER>)> {};
-  struct BOOL_TOK : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL_TOK : terminal<as<bool>(kw<"true", "false">)> {};
   struct BoolLit_ : rule<assign<&ast::BoolLit::value>(ref<BOOL_TOK>)> {};
   struct NullLit_ : rule<create<ast::NullLit>(kw<"null">)> {};
-  struct IdentExpr_
-      : rule<create<ast::Ident>(assign<&ast::Ident::name>(IdentExprSpelling))> {
-  };
+  struct IdentExpr_ : rule<assign<&ast::Ident::symbol>(IdentExprSpelling)> {};
+  struct LocalVar_ : rule<assign<&ast::LocalVar::name>(IdentSpelling)> {};
 
   struct LiteralValue : rule<ref<NumberLit_> | ref<BoolLit_> | ref<NullLit_> |
                              ref<IdentExpr_>> {};
@@ -122,33 +97,28 @@ struct Bicep : cursiv::GrammarSpec {
 
   // -- Primary expressions ----
   struct FunctionCall_
-      : rule<create<ast::FunctionCall>(
-            assign<&ast::FunctionCall::name>(IdentSpelling) + lit<"("> +
-            option(append<&ast::FunctionCall::args>(ref<Expression>) +
-                   many(lit<","> +
-                        append<&ast::FunctionCall::args>(ref<Expression>))) +
-            lit<")">)> {};
+      : rule<assign<&ast::FunctionCall::name>(IdentSpelling) + lit<"("> +
+             many(append<&ast::FunctionCall::args>(ref<Expression>), lit<",">) +
+             lit<")">> {};
 
   struct ParenExpr_
-      : rule<create<ast::ParenExpr>(
-            lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-            lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
+             lit<")">> {};
 
+  // A bare name in a parameter list declares it.
+  static constexpr auto LambdaParam =
+      append<&ast::LambdaExpr::params>(ref<LocalVar_>) |
+      append<&ast::LambdaExpr::params>(ref<Expression>);
   struct LambdaExpr_
-      : rule<create<ast::LambdaExpr>(
-            ((lit<"("> +
-              option(append<&ast::LambdaExpr::params>(ref<Expression>) +
-                     many(lit<","> +
-                          append<&ast::LambdaExpr::params>(ref<Expression>))) +
-              lit<")">) |
-             append<&ast::LambdaExpr::params>(ref<IdentExpr_>)) +
-            lit<"=>"> + assign<&ast::LambdaExpr::body>(ref<Expression>))> {};
+      : rule<((lit<"("> + option(LambdaParam + many(lit<","> + LambdaParam)) +
+               lit<")">) |
+              append<&ast::LambdaExpr::params>(ref<LocalVar_>)) +
+             lit<"=>"> + assign<&ast::LambdaExpr::body>(ref<Expression>)> {};
 
   struct ObjectProperty_
-      : rule<create<ast::ObjectProperty>(
-            (assign<&ast::ObjectProperty::name>(IdentSpelling) |
-             assign<&ast::ObjectProperty::nameExpr>(ref<InterpString>)) +
-            lit<":"> + assign<&ast::ObjectProperty::value>(ref<Expression>))> {
+      : rule<(assign<&ast::ObjectProperty::name>(IdentSpelling) |
+              assign<&ast::ObjectProperty::nameExpr>(ref<InterpString>)) +
+             lit<":"> + assign<&ast::ObjectProperty::value>(ref<Expression>)> {
   };
   struct ObjectExpr_ : rule<create<ast::ObjectExpr>(
                            lit<"{"> +
@@ -163,23 +133,21 @@ struct Bicep : cursiv::GrammarSpec {
             lit<"]">)> {};
 
   struct IfExpr_
-      : rule<create<ast::IfExpr>(
-            kw<"if"> + lit<"("> +
-            assign<&ast::IfExpr::condition>(ref<Expression>) + lit<")"> +
-            assign<&ast::IfExpr::body>(ref<ObjectExpr_>))> {};
+      : rule<kw<"if"> + lit<"("> +
+             assign<&ast::IfExpr::condition>(ref<Expression>) + lit<")"> +
+             assign<&ast::IfExpr::body>(ref<ObjectExpr_>)> {};
 
   static constexpr auto ForVarBlock =
-      lit<"("> + assign<&ast::ForExpr::item>(IdentSpelling) + lit<","> +
-      assign<&ast::ForExpr::index>(IdentSpelling) + lit<")">;
+      lit<"("> + assign<&ast::ForExpr::item>(ref<LocalVar_>) + lit<","> +
+      assign<&ast::ForExpr::index>(ref<LocalVar_>) + lit<")">;
   struct ForExpr_
-      : rule<create<ast::ForExpr>(
-            lit<"["> + kw<"for"> +
-            (assign<&ast::ForExpr::item>(IdentSpelling) | ForVarBlock) +
-            kw<"in"> + assign<&ast::ForExpr::collection>(ref<Expression>) +
-            lit<":"> +
-            (assign<&ast::ForExpr::body>(ref<Expression>) |
-             assign<&ast::ForExpr::guard>(ref<IfExpr_>)) +
-            lit<"]">)> {};
+      : rule<lit<"["> + kw<"for"> +
+             (assign<&ast::ForExpr::item>(ref<LocalVar_>) | ForVarBlock) +
+             kw<"in"> + assign<&ast::ForExpr::collection>(ref<Expression>) +
+             lit<":"> +
+             (assign<&ast::ForExpr::body>(ref<Expression>) |
+              assign<&ast::ForExpr::guard>(ref<IfExpr_>)) +
+             lit<"]">> {};
 
   struct PrimaryExpr_
       : rule<ref<FunctionCall_> | ref<LiteralValue> | ref<InterpString> |
@@ -189,18 +157,18 @@ struct Bicep : cursiv::GrammarSpec {
 
   // -- Member access, indexing and calls (postfix chain) ----
   static constexpr auto MemberTail =
-      nest<ast::IndexExpr, &ast::IndexExpr::object>(
+      nest<&ast::IndexExpr::object>(
           lit<"["> + option(flag<&ast::IndexExpr::safe>(lit<"?">)) +
           option(flag<&ast::IndexExpr::fromEnd>(lit<"^">)) +
           assign<&ast::IndexExpr::index>(ref<Expression>) + lit<"]">) |
-      nest<ast::MethodCallExpr, &ast::MethodCallExpr::object>(
+      nest<&ast::MethodCallExpr::object>(
           lit<"."> + assign<&ast::MethodCallExpr::call>(ref<FunctionCall_>)) |
-      nest<ast::PropertyExpr, &ast::PropertyExpr::object>(
+      nest<&ast::PropertyExpr::object>(
           lit<"."> + option(flag<&ast::PropertyExpr::safe>(lit<"?">)) +
           assign<&ast::PropertyExpr::property>(IdentSpelling)) |
-      nest<ast::NamedAccessExpr, &ast::NamedAccessExpr::object>(
+      nest<&ast::NamedAccessExpr::object>(
           lit<"::"> + assign<&ast::NamedAccessExpr::name>(IdentSpelling)) |
-      nest<ast::NonNullExpr, &ast::NonNullExpr::object>(lit<"!">);
+      nest<&ast::NonNullExpr::object>(lit<"!">);
 
   struct MemberExpr_ : rule<ref<PrimaryExpr_> + many(MemberTail)> {};
 
@@ -219,10 +187,9 @@ struct Bicep : cursiv::GrammarSpec {
 
   // -- The top-level expression, with its optional ternary ----
   struct Expression
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<BinaryExpr>) + lit<"?"> +
-                 assign<&ast::CondExpr::thenValue>(ref<Expression>) + lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<Expression>)) |
+      : rule<(assign<&ast::CondExpr::cond>(ref<BinaryExpr>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<Expression>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<Expression>)) |
              ref<BinaryExpr>> {};
 
   // -- Decorators ----
@@ -231,46 +198,39 @@ struct Bicep : cursiv::GrammarSpec {
   // chain, so the decorator's expression is read as one (a strict
   // superset).
   struct Decorator_
-      : rule<create<ast::Decorator>(
-            lit<"@"> + assign<&ast::Decorator::expression>(ref<MemberExpr_>) +
-            ref<NL>)> {};
+      : rule<lit<"@"> + assign<&ast::Decorator::expression>(ref<MemberExpr_>) +
+             ref<NL>> {};
 
   // -- Types ----
   struct AmbientTypeRef
-      : rule<create<ast::AmbientType>(
-            assign<&ast::AmbientType::name>(AmbientTypeName))> {};
+      : rule<assign<&ast::AmbientType::name>(AmbientTypeName)> {};
   struct TypeReference
-      : rule<create<ast::ParameterizedType>(
-                 assign<&ast::ParameterizedType::name>(TypeNameSpelling) +
-                 lit<"<"> +
-                 type_arguments<append<&ast::ParameterizedType::args>(
-                     ref<TypeExpression>)> +
-                 lit<">">) |
-             create<ast::TypeRef>(
-                 assign<&ast::TypeRef::name>(TypeNameSpelling))> {};
+      : rule<(assign<&ast::ParameterizedType::name>(TypeNameSpelling) +
+              lit<"<"> +
+              type_arguments<append<&ast::ParameterizedType::args>(
+                  ref<TypeExpression>)> +
+              lit<">">) |
+             assign<&ast::TypeRef::name>(TypeNameSpelling)> {};
   struct LiteralTypeExpr
-      : rule<create<ast::LiteralType>(
-            assign<&ast::LiteralType::value>(ref<LiteralValueNoIdent>))> {};
+      : rule<assign<&ast::LiteralType::value>(ref<LiteralValueNoIdent>)> {};
   struct StringTypeExpr
       : rule<assign<&ast::StringType::text>(ref<StrComplete>)> {};
   struct MultilineStringTypeExpr
       : rule<assign<&ast::MultilineStringType::text>(ref<MultilineStr>)> {};
 
   struct ObjectTypeProperty_
-      : rule<create<ast::ObjectTypeProperty>(
-            many(
-                append<&ast::ObjectTypeProperty::decorators>(ref<Decorator_>)) +
-            assign<&ast::ObjectTypeProperty::name>(
-                IdentSpelling | ref<StrComplete> | ref<MultilineStr>) +
-            lit<":"> +
-            assign<&ast::ObjectTypeProperty::type>(ref<TypeExpression>))> {};
+      : rule<many(append<&ast::ObjectTypeProperty::decorators>(
+                 ref<Decorator_>)) +
+             assign<&ast::ObjectTypeProperty::name>(
+                 IdentSpelling | ref<StrComplete> | ref<MultilineStr>) +
+             lit<":"> +
+             assign<&ast::ObjectTypeProperty::type>(ref<TypeExpression>)> {};
   struct ObjectTypeAdditionalProperties_
-      : rule<create<ast::ObjectTypeAdditionalProperties>(
-            many(append<&ast::ObjectTypeAdditionalProperties::decorators>(
-                ref<Decorator_>)) +
-            lit<"*"> + lit<":"> +
-            assign<&ast::ObjectTypeAdditionalProperties::type>(
-                ref<TypeExpression>))> {};
+      : rule<many(append<&ast::ObjectTypeAdditionalProperties::decorators>(
+                 ref<Decorator_>)) +
+             lit<"*"> + lit<":"> +
+             assign<&ast::ObjectTypeAdditionalProperties::type>(
+                 ref<TypeExpression>)> {};
   struct ObjectType_ : rule<create<ast::ObjectType>(
                            lit<"{"> +
                            elements<append<&ast::ObjectType::members>(
@@ -279,9 +239,8 @@ struct Bicep : cursiv::GrammarSpec {
                            lit<"}">)> {};
 
   struct TupleItem_
-      : rule<create<ast::TupleItem>(
-            many(append<&ast::TupleItem::decorators>(ref<Decorator_>)) +
-            assign<&ast::TupleItem::type>(ref<TypeExpression>))> {};
+      : rule<many(append<&ast::TupleItem::decorators>(ref<Decorator_>)) +
+             assign<&ast::TupleItem::type>(ref<TypeExpression>)> {};
   struct TupleType_
       : rule<create<ast::TupleType>(
             lit<"["> +
@@ -294,42 +253,37 @@ struct Bicep : cursiv::GrammarSpec {
              ref<ObjectType_> | ref<TupleType_>> {};
 
   struct ParenTypeExpr
-      : rule<create<ast::ParenType>(
-            lit<"("> + assign<&ast::ParenType::inner>(ref<TypeExpression>) +
-            lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::ParenType::inner>(ref<TypeExpression>) +
+             lit<")">> {};
 
   struct SingularTypeExpr
       : rule<(ref<PrimaryTypeExpr> | ref<ParenTypeExpr>)+many(
-            nest<ast::ArrayType, &ast::ArrayType::element>(lit<"["> +
-                                                           lit<"]">) |
-            nest<ast::TypeItems, &ast::TypeItems::object>(lit<"["> + lit<"*"> +
-                                                          lit<"]">) |
-            nest<ast::TypeIndex, &ast::TypeIndex::object>(
+            nest<&ast::ArrayType::element>(lit<"["> + lit<"]">) |
+            nest<&ast::TypeItems::object>(lit<"["> + lit<"*"> + lit<"]">) |
+            nest<&ast::TypeIndex::object>(
                 lit<"["> + assign<&ast::TypeIndex::index>(ref<Expression>) +
                 lit<"]">) |
-            nest<ast::TypeAdditionalProperties,
-                 &ast::TypeAdditionalProperties::object>(lit<"."> + lit<"*">) |
-            nest<ast::ParameterizedType, &ast::ParameterizedType::object>(
+            nest<&ast::TypeAdditionalProperties::object>(lit<"."> + lit<"*">) |
+            nest<&ast::ParameterizedType::object>(
                 lit<"."> +
                 assign<&ast::ParameterizedType::name>(IdentSpelling) +
                 lit<"<"> +
                 type_arguments<append<&ast::ParameterizedType::args>(
                     ref<TypeExpression>)> +
                 lit<">">) |
-            nest<ast::TypeProperty, &ast::TypeProperty::object>(
+            nest<&ast::TypeProperty::object>(
                 lit<"."> + assign<&ast::TypeProperty::name>(IdentSpelling)))> {
   };
 
   struct UnaryTypeBase
       : rule<ref<SingularTypeExpr> |
-             create<ast::LiteralType>(
-                 assign<&ast::LiteralType::op>(lit<"!"> | lit<"-"> | lit<"+">) +
-                 assign<&ast::LiteralType::value>(ref<LiteralValueNoIdent>)) |
+             (assign<&ast::LiteralType::op>(lit<"!"> | lit<"-"> | lit<"+">) +
+              assign<&ast::LiteralType::value>(ref<LiteralValueNoIdent>)) |
              (assign<&ast::UnaryType::op>(lit<"!"> | lit<"-">) +
               assign<&ast::UnaryType::operand>(ref<SingularTypeExpr>))> {};
   struct UnaryTypeExpr
       : rule<ref<UnaryTypeBase> +
-             many(nest<ast::NullableType, &ast::NullableType::inner>(
+             many(nest<&ast::NullableType::inner>(
                  lit<"?"> | flag<&ast::NullableType::nonNullable>(lit<"!">)))> {
   };
 
@@ -346,10 +300,9 @@ struct Bicep : cursiv::GrammarSpec {
 
   // -- Top-level statements ----
   struct TargetScopeDecl_
-      : rule<create<ast::TargetScopeDecl>(
-            kw<"targetScope"> + lit<"="> +
-            assign<&ast::TargetScopeDecl::value>(ref<Expression>) +
-            StatementEnd)> {};
+      : rule<kw<"targetScope"> + lit<"="> +
+             assign<&ast::TargetScopeDecl::value>(ref<Expression>) +
+             StatementEnd> {};
 
   static constexpr auto ExtensionClauses =
       option(kw<"with"> +
@@ -398,69 +351,62 @@ struct Bicep : cursiv::GrammarSpec {
              assign<&ast::TestDecl::body>(ref<ObjectExpr_>) + StatementEnd> {};
 
   struct MetadataDecl_
-      : rule<create<ast::MetadataDecl>(
-            kw<"metadata"> + assign<&ast::MetadataDecl::name>(IdentSpelling) +
-            lit<"="> + assign<&ast::MetadataDecl::value>(ref<Expression>) +
-            StatementEnd)> {};
+      : rule<kw<"metadata"> + assign<&ast::MetadataDecl::name>(IdentSpelling) +
+             lit<"="> + assign<&ast::MetadataDecl::value>(ref<Expression>) +
+             StatementEnd> {};
 
   struct ParameterDecl_
-      : rule<create<ast::ParameterDecl>(
-            many(append<&ast::ParameterDecl::decorators>(ref<Decorator_>)) +
-            kw<"param"> + assign<&ast::ParameterDecl::name>(IdentSpelling) +
-            ((assign<&ast::ParameterDecl::type>(ref<TypeExpression>) +
-              option(lit<"="> + assign<&ast::ParameterDecl::defaultValue>(
-                                    ref<Expression>))) |
-             (kw<"resource"> +
-              assign<&ast::ParameterDecl::resourceType>(ref<InterpString>) +
-              option(lit<"="> + assign<&ast::ParameterDecl::defaultValue>(
-                                    ref<Expression>)))) +
-            StatementEnd)> {};
+      : rule<many(append<&ast::ParameterDecl::decorators>(ref<Decorator_>)) +
+             kw<"param"> + assign<&ast::ParameterDecl::name>(IdentSpelling) +
+             ((assign<&ast::ParameterDecl::type>(ref<TypeExpression>) +
+               option(lit<"="> + assign<&ast::ParameterDecl::defaultValue>(
+                                     ref<Expression>))) |
+              (kw<"resource"> +
+               assign<&ast::ParameterDecl::resourceType>(ref<InterpString>) +
+               option(lit<"="> + assign<&ast::ParameterDecl::defaultValue>(
+                                     ref<Expression>)))) +
+             StatementEnd> {};
 
   struct TypeDecl_
-      : rule<create<ast::TypeDecl>(
-            many(append<&ast::TypeDecl::decorators>(ref<Decorator_>)) +
-            kw<"type"> + assign<&ast::TypeDecl::name>(IdentSpelling) +
-            lit<"="> + assign<&ast::TypeDecl::type>(ref<TypeExpression>) +
-            StatementEnd)> {};
+      : rule<many(append<&ast::TypeDecl::decorators>(ref<Decorator_>)) +
+             kw<"type"> + assign<&ast::TypeDecl::name>(IdentSpelling) +
+             lit<"="> + assign<&ast::TypeDecl::type>(ref<TypeExpression>) +
+             StatementEnd> {};
 
   struct VariableDecl_
-      : rule<create<ast::VariableDecl>(
-            many(append<&ast::VariableDecl::decorators>(ref<Decorator_>)) +
-            kw<"var"> + assign<&ast::VariableDecl::name>(IdentSpelling) +
-            lit<"="> + assign<&ast::VariableDecl::value>(ref<Expression>) +
-            StatementEnd)> {};
+      : rule<many(append<&ast::VariableDecl::decorators>(ref<Decorator_>)) +
+             kw<"var"> + assign<&ast::VariableDecl::name>(IdentSpelling) +
+             lit<"="> + assign<&ast::VariableDecl::value>(ref<Expression>) +
+             StatementEnd> {};
 
   struct ResourceDecl_
-      : rule<create<ast::ResourceDecl>(
-            many(append<&ast::ResourceDecl::decorators>(ref<Decorator_>)) +
-            kw<"resource"> + assign<&ast::ResourceDecl::name>(IdentSpelling) +
-            assign<&ast::ResourceDecl::type>(ref<InterpString>) +
-            option(flag<&ast::ResourceDecl::existing>(kw<"existing">)) +
-            lit<"="> +
-            (assign<&ast::ResourceDecl::ifValue>(ref<IfExpr_>) |
-             assign<&ast::ResourceDecl::object>(ref<ObjectExpr_>) |
-             assign<&ast::ResourceDecl::forValue>(ref<ForExpr_>)) +
-            StatementEnd)> {};
+      : rule<many(append<&ast::ResourceDecl::decorators>(ref<Decorator_>)) +
+             kw<"resource"> + assign<&ast::ResourceDecl::name>(IdentSpelling) +
+             assign<&ast::ResourceDecl::type>(ref<InterpString>) +
+             option(flag<&ast::ResourceDecl::existing>(kw<"existing">)) +
+             lit<"="> +
+             (assign<&ast::ResourceDecl::ifValue>(ref<IfExpr_>) |
+              assign<&ast::ResourceDecl::object>(ref<ObjectExpr_>) |
+              assign<&ast::ResourceDecl::forValue>(ref<ForExpr_>)) +
+             StatementEnd> {};
 
   struct ModuleDecl_
-      : rule<create<ast::ModuleDecl>(
-            many(append<&ast::ModuleDecl::decorators>(ref<Decorator_>)) +
-            kw<"module"> + assign<&ast::ModuleDecl::name>(IdentSpelling) +
-            assign<&ast::ModuleDecl::type>(ref<InterpString>) + lit<"="> +
-            (assign<&ast::ModuleDecl::ifValue>(ref<IfExpr_>) |
-             assign<&ast::ModuleDecl::object>(ref<ObjectExpr_>) |
-             assign<&ast::ModuleDecl::forValue>(ref<ForExpr_>)) +
-            StatementEnd)> {};
+      : rule<many(append<&ast::ModuleDecl::decorators>(ref<Decorator_>)) +
+             kw<"module"> + assign<&ast::ModuleDecl::name>(IdentSpelling) +
+             assign<&ast::ModuleDecl::type>(ref<InterpString>) + lit<"="> +
+             (assign<&ast::ModuleDecl::ifValue>(ref<IfExpr_>) |
+              assign<&ast::ModuleDecl::object>(ref<ObjectExpr_>) |
+              assign<&ast::ModuleDecl::forValue>(ref<ForExpr_>)) +
+             StatementEnd> {};
 
   struct OutputDecl_
-      : rule<create<ast::OutputDecl>(
-            many(append<&ast::OutputDecl::decorators>(ref<Decorator_>)) +
-            kw<"output"> + assign<&ast::OutputDecl::name>(IdentSpelling) +
-            (assign<&ast::OutputDecl::typeName>(IdentSpelling) |
-             (kw<"resource"> +
-              assign<&ast::OutputDecl::resourceType>(ref<InterpString>))) +
-            lit<"="> + assign<&ast::OutputDecl::value>(ref<Expression>) +
-            StatementEnd)> {};
+      : rule<many(append<&ast::OutputDecl::decorators>(ref<Decorator_>)) +
+             kw<"output"> + assign<&ast::OutputDecl::name>(IdentSpelling) +
+             (assign<&ast::OutputDecl::typeName>(IdentSpelling) |
+              (kw<"resource"> +
+               assign<&ast::OutputDecl::resourceType>(ref<InterpString>))) +
+             lit<"="> + assign<&ast::OutputDecl::value>(ref<Expression>) +
+             StatementEnd> {};
 
   struct FunctionParameter_
       : rule<assign<&ast::FunctionParameter::name>(IdentSpelling) +
@@ -471,10 +417,9 @@ struct Bicep : cursiv::GrammarSpec {
       : rule<many(append<&ast::FunctionDecl::decorators>(ref<Decorator_>)) +
              kw<"func"> + assign<&ast::FunctionDecl::name>(IdentSpelling) +
              lit<"("> + many(ref<NL>) +
-             option(some(append<&ast::FunctionDecl::parameters>(
-                             ref<FunctionParameter_>),
-                         ParameterSeparator) +
-                    option(ParameterSeparator)) +
+             many(append<&ast::FunctionDecl::parameters>(
+                      ref<FunctionParameter_>),
+                  ParameterSeparator, trailing) +
              many(ref<NL>) + lit<")"> +
              assign<&ast::FunctionDecl::returnType>(ref<TypeExpression>) +
              lit<"=>"> + many(ref<NL>) +
@@ -495,9 +440,8 @@ struct Bicep : cursiv::GrammarSpec {
 
   // A blank line is its own (void) statement, so runs of them between
   // declarations need no separate handling.
-  struct Program_ : rule<create<ast::Program>(many(
-                        append<&ast::Program::body>(StatementAlt) | ref<NL>))> {
-  };
+  struct Program_
+      : rule<many(append<&ast::Program::body>(StatementAlt) | ref<NL>)> {};
 
   using entry = Program_;
   using ignored = list<WS, SlComment, MlComment, DisableNextLine>;

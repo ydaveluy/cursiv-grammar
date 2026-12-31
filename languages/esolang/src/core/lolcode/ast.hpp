@@ -10,6 +10,14 @@ namespace lolcode::ast {
 
 struct Statement : cursiv::Extends<cursiv::AstNode> {};
 
+struct Declaration;
+struct FuncDecl;
+
+// A function parameter or a loop variable.
+struct Variable : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+};
+
 // Every expression is also a statement: LOLCODE allows a bare expression as
 // a line of code (an implicit IT assignment in the real language, simplified
 // here to a plain expression statement).
@@ -58,14 +66,13 @@ struct NotExpr : cursiv::Extends<Expr> {
 };
 
 struct FuncCall : cursiv::Extends<Expr> {
-  string_view callee;
+  reference<FuncDecl> callee;
   vector<Expr*> args;
 };
 
-// A name read as a value. Function/program-local binding is left to a
-// semantic pass; this syntax port retains the name as text.
+// A name read as a value.
 struct VarRef : cursiv::Extends<Expr> {
-  string_view name;
+  reference<Declaration, Variable, FuncDecl> variable;
 };
 
 struct BoolLit : cursiv::Extends<Expr> {
@@ -91,8 +98,9 @@ struct Comment : cursiv::Extends<Statement> {
 
 struct LoopStmt : cursiv::Extends<Statement> {
   string_view label;
-  string_view operation;
-  string_view iterator;
+  string_view operation;         // UPPIN or NERFIN
+  reference<FuncDecl> function;  // or else the function that steps
+  Variable* iterator;
   boolean until;
   Expr* condition;
   vector<Statement*> body;
@@ -109,13 +117,18 @@ struct PrintBlock : cursiv::Extends<Statement> {
   vector<Expr*> items;
 };
 
+// The statements of one branch; a name declared in them ends with them.
+struct Branch : cursiv::Extends<cursiv::AstNode> {
+  vector<Statement*> body;
+};
+
 // The MEBBE/NO WAI chain: a right-recursive list of clauses, closed by an
 // optional trailing NO WAI.
 struct ElseClause : cursiv::Extends<cursiv::AstNode> {};
 
 struct MebbeClause : cursiv::Extends<ElseClause> {
   Expr* cond;
-  vector<Statement*> body;
+  Branch* body;
   ElseClause* next;
 };
 
@@ -124,7 +137,7 @@ struct NoWaiClause : cursiv::Extends<ElseClause> {
 };
 
 struct IfBlock : cursiv::Extends<Statement> {
-  vector<Statement*> body;  // the YA RLY branch
+  Branch* body;  // the YA RLY branch
   ElseClause* elseChain;
 };
 
@@ -134,20 +147,19 @@ struct CaseClause : cursiv::Extends<cursiv::AstNode> {
 };
 
 // IT is the selector. Ordered cases and ordinary BreakStmt children retain
-// fallthrough; an empty default still differs from an absent one.
+// fallthrough.
 struct SwitchStmt : cursiv::Extends<Statement> {
   vector<CaseClause*> cases;
-  boolean hasDefault = false;
-  vector<Statement*> defaultBody;
+  Branch* defaultBody;  // null without OMGWTF
 };
 
 struct InputBlock : cursiv::Extends<Statement> {
-  string_view name;
+  reference<Declaration, Variable, FuncDecl> variable;
 };
 
 struct FuncDecl : cursiv::Extends<Statement> {
   string_view name;
-  vector<string_view> params;
+  vector<Variable*> params;
   vector<Statement*> body;
 };
 
@@ -156,12 +168,12 @@ struct ReturnStmt : cursiv::Extends<Statement> {
 };
 struct BreakStmt : cursiv::Extends<Statement> {};
 struct RetypeStmt : cursiv::Extends<Statement> {
-  string_view name;
+  reference<Declaration, Variable, FuncDecl> variable;
   string_view targetType;
 };
 
 struct Assignment : cursiv::Extends<Statement> {
-  string_view name;
+  reference<Declaration, Variable, FuncDecl> variable;
   Expr* value;
 };
 

@@ -204,7 +204,7 @@ void YiniValidator::checkNumber(const ast::Number& node,
 }
 void YiniValidator::checkList(const ast::List& node,
                               cursiv::ValidationAcceptor& accept) const {
-  if (strict(node) && node.trailingComma)
+  if (node.trailingComma && strict(node))
     accept
         .error(node, "Strict mode forbids a trailing comma.",
                "yini.trailing-comma")
@@ -223,7 +223,8 @@ void YiniValidator::checkConcat(const ast::Concat& node,
 }
 void YiniValidator::checkObject(const ast::Object& node,
                                 cursiv::ValidationAcceptor& accept) const {
-  if (strict(node) && node.trailingComma)
+  const bool isStrict = strict(node);
+  if (isStrict && node.trailingComma)
     accept
         .error(node, "Strict mode forbids a trailing comma.",
                "yini.trailing-comma")
@@ -233,13 +234,13 @@ void YiniValidator::checkObject(const ast::Object& node,
     if (!valid_key(member->key))
       accept.error(*member, "Invalid object key.", "yini.key")
           .property<&ast::ObjectMember::key>();
-    if (strict(node) && member->separator == "=")
+    if (isStrict && member->separator == "=")
       accept
           .error(*member, "Strict mode uses ':' in inline objects.",
                  "yini.object-separator")
           .property<&ast::ObjectMember::separator>();
     if (!keys.insert(key_value(member->key)).second) {
-      if (strict(node))
+      if (isStrict)
         accept.error(*member, "Duplicate object key.", "yini.duplicate")
             .property<&ast::ObjectMember::key>();
       else

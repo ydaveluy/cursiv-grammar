@@ -1,6 +1,6 @@
 // The turtle language: its AST. RDF terms share one base so subject,
-// predicate and object positions all read as `Term*`; prefixed names keep
-// their `prefix:local` spelling as one view rather than splitting it.
+// predicate and object positions all read as `Term*`; a prefixed name links its
+// `prefix:` to the declaration and keeps the local part as text.
 #pragma once
 
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -13,8 +13,13 @@ struct IriRef : cursiv::Extends<Term> {
   string value;
 };
 
+struct PrefixDecl;
+struct SparqlPrefixDecl;
+
+// `ex:Type`, `:x` or `ex:`.
 struct PrefixedTerm : cursiv::Extends<Term> {
-  string_view value;  // `ex:Type`, `:x`, `ex:` -- split on the first ':'
+  reference<PrefixDecl, SparqlPrefixDecl> prefix;  // `ex:`, colon included
+  string_view local;                               // empty for `ex:`
 };
 
 struct BlankNode : cursiv::Extends<Term> {
@@ -63,7 +68,7 @@ struct Triples : cursiv::Extends<Statement> {
 };
 
 struct PrefixDecl : cursiv::Extends<Statement> {
-  string_view prefix;  // PNAME_NS text, ':' dropped
+  string_view name;  // `ex:`, colon included
   string iri;
 };
 
@@ -72,7 +77,7 @@ struct BaseDecl : cursiv::Extends<Statement> {
 };
 
 struct SparqlPrefixDecl : cursiv::Extends<Statement> {
-  string_view prefix;
+  string_view name;
   string iri;
 };
 

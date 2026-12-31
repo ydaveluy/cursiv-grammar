@@ -29,10 +29,16 @@ static void audit_regression() {
                                                odin::OdinSharedCoreServices,
                                                odin::install_core_module>();
   odin_native_followup(*language.language.parser);
-  // A native Odin source file starts with a package, after comments/build tags.
+  for (const char* source :
+       {"package p\nf :: proc(x: int,) {}\n", "package p\nf: proc(x: int,)\n",
+        "package p\nforeign x { f :: proc(x: int,) --- }\n"}) {
+    cursiv::test::expectCleanParse(*language.language.parser, source);
+  }
   for (const char* source :
        {"// comment only\n", "/* comment only */", "#!x\n", "#+build linux\n",
-        "x :: 1\n", "import \"core:fmt\"\n"}) {
+        "x :: 1\n", "import \"core:fmt\"\n", "package p\nf :: proc(,) {}\n",
+        "package p\nf: proc(,)\n",
+        "package p\nforeign x { f :: proc(,) --- }\n"}) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
     CHECK(!parsed.accepted || parsed.cst().recovered() ||

@@ -1,4 +1,4 @@
-// Local tag and REAL checks, without resolving imported or defined types.
+// Tag and REAL checks follow linked type aliases.
 #pragma once
 
 #include "asn/ast.hpp"

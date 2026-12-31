@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/yara/YaraGrammar.hpp` |
 | The AST | `src/core/yara/ast.hpp` |
+| What a name can link to | `src/core/yara/references/` |
 | Validation checks | `src/core/yara/validation/` |
 | Services of your own | `src/core/yara/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/yara/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -54,6 +55,14 @@ for (plain text, a case wildcard `??`, a masked nibble `0?`), and
 holds the upstream corpus; `tests/coverage.yar` exercises the
 constructs that corpus does not reach (regex string values, the bitwise and
 case-insensitive operators, `not`/`or`, and the rarer `in`/`of` forms).
+
+`$a`, `#a`, `@a` and `!a` link to the string `$a` of their rule, and a name in a
+condition links to its loop variable or to a rule: one declared above it in the
+file, else one of a file it includes, else one of any other file. Go to
+definition, find references, rename and completion work. An unknown string is an
+error. An unknown name stays quiet, as it may be a module or an external
+variable. `$` alone, patterns such as `$a*` and `abc*`, and `them` are not
+links.
 
 ## The command line
 

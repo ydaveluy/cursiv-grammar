@@ -26,13 +26,16 @@ struct Decorator : cursiv::Extends<cursiv::AstNode> {
   vector<Val> arguments;
 };
 
-// A field of a class body -- the six kinds the language has (string,
-// boolean, numeric, date, identifier-typed, relationship) unified: `typeName`
-// plus `isReference` tell them apart, `regex`/`rangeMin`/`rangeMax` apply
-// only to the string/numeric kinds the grammar allows them on.
+struct Declaration;
+struct ClassDeclaration;
+
+// A field of a class body, of a primitive type, of a declared one or a
+// relationship. `regex`/`rangeMin`/`rangeMax` apply only to the string and
+// numeric kinds the grammar allows them on.
 struct Property : cursiv::Extends<cursiv::AstNode> {
   vector<Decorator*> decorators;
-  string_view typeName;
+  string_view typeName;               // a primitive type
+  reference<Declaration> definition;  // any other type
   boolean isReference;
   boolean isArray;
   boolean isOptional;
@@ -79,7 +82,8 @@ struct ScalarDeclaration : cursiv::Extends<Declaration> {
 // The key or the value of a map.
 struct MapEntry : cursiv::Extends<cursiv::AstNode> {
   vector<Decorator*> decorators;
-  string_view typeName;
+  string_view typeName;               // a primitive type
+  reference<Declaration> definition;  // any other type
   boolean isReference;
 };
 
@@ -94,7 +98,7 @@ struct MapDeclaration : cursiv::Extends<Declaration> {
 struct ClassDeclaration : cursiv::Extends<Declaration> {
   vector<Decorator*> decorators;
   boolean isAbstract;
-  string_view extends;
+  reference<ClassDeclaration> extends;
   boolean isIdentified;
   string_view identifiedBy;
   vector<Property*> properties;
@@ -108,11 +112,13 @@ struct EventDeclaration : cursiv::Extends<ClassDeclaration> {};
 
 // One type of `import namespace.{Type as Alias}`.
 struct ImportedType : cursiv::Extends<cursiv::AstNode> {
-  string_view name;
+  reference<Declaration> definition;
   optional<string_view> alias;
 };
 
+// `import namespace.Type` sets `definition`; `.*` and `.{...}` set `path`.
 struct Import : cursiv::Extends<cursiv::AstNode> {
+  reference<Declaration> definition;
   string_view path;
   boolean wildcard;
   vector<ImportedType*> types;

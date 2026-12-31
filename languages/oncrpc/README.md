@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/oncrpc/OncrpcGrammar.hpp` |
 | The AST | `src/core/oncrpc/ast.hpp` |
+| Which declaration a name links to | `src/core/oncrpc/references/` |
 | Validation checks | `src/core/oncrpc/validation/` |
 | Services of your own | `src/core/oncrpc/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/oncrpc/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -57,6 +58,9 @@ program CALCULATOR {
 `example/types.x` exercises the rest: `const`, `typedef`, fixed and variable
 arrays, `opaque`, `string`, pointers, a discriminated `union` with a
 `default` arm, and anonymous `enum`/`struct` type specifiers.
+
+The name of a type or constant links to its declaration in the same file, in
+any order. An unknown one is not reported, since a C header may declare it.
 
 ## The command line
 

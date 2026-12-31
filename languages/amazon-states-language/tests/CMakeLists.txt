@@ -7,6 +7,15 @@ target_compile_definitions(amazonstateslanguage_grammar_test PRIVATE
     CURSIV_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME amazonstateslanguage_grammar_test COMMAND amazonstateslanguage_grammar_test)
 
+# How state names link, and what the editor makes of it.
+if(TARGET amazonstateslanguageLsp)
+  add_executable(amazonstateslanguage_references_test references_test.cpp)
+  target_link_libraries(amazonstateslanguage_references_test PRIVATE amazonstateslanguageLsp cursiv::test)
+  target_compile_definitions(amazonstateslanguage_references_test PRIVATE
+      CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/example")
+  add_test(NAME amazonstateslanguage_references_test COMMAND amazonstateslanguage_references_test)
+endif()
+
 # ...and the command line reads one of the same documents.
 if(TARGET amazonstateslanguage_cli)
   add_test(NAME amazonstateslanguage_cli_test COMMAND amazonstateslanguage_cli

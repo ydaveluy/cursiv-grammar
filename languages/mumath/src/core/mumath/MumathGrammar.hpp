@@ -20,10 +20,9 @@ struct Mumath : cursiv::GrammarSpec {
   // The trailing chars go beyond the default word class, so a keyword must
   // not be taken as their prefix.
   static constexpr auto word_boundary = cr<"0-9A-Za-z_#}">;
-  static constexpr auto Reserved = kw<"FUNCTION"> | kw<"ENDFUN"> | kw<"BLOCK"> |
-                                   kw<"ENDBLOCK"> | kw<"LOOP"> | kw<"ENDLOOP"> |
-                                   kw<"WHEN"> | kw<"EXIT"> | kw<"AND"> |
-                                   kw<"OR"> | kw<"NOT">;
+  static constexpr auto Reserved =
+      kw<"FUNCTION", "ENDFUN", "BLOCK", "ENDBLOCK", "LOOP", "ENDLOOP", "WHEN",
+         "EXIT", "AND", "OR", "NOT">;
   struct RAW_ID : terminal<cr<"A-Za-z@{#"> + many(cr<"A-Za-z0-9#}">) +
                            option(lit<"["> + some(d) + lit<"]">)> {};
   struct ID : terminal<!Reserved + ref<RAW_ID>> {};
@@ -41,55 +40,37 @@ struct Mumath : cursiv::GrammarSpec {
   static constexpr auto MulOp = lit<"*"> | lit<"/"> | kw<"mod">;
 
   struct Expression;
-  struct Not;
-  struct Comparison;
-  struct Power;
   struct Unary;
-  struct Factor;
   struct FunctionDesignator;
   struct Assignment;
-  struct ExpressionStatement;
-  struct CallStatement;
-  struct Stmt;
   struct Loop;
   struct When;
   struct Block;
-  struct FunctionDefinition;
-  struct ProgramItem;
 
   struct Factor
-      : rule<create<ast::NumberLiteral>(
-                 assign<&ast::NumberLiteral::value>(ref<NUMBER>))  //
-             | create<ast::StringLiteral>(
-                   assign<&ast::StringLiteral::text>(ref<STRING>))  //
-             | create<ast::QuotedName>(
-                   lit<"'"> + assign<&ast::QuotedName::name>(ref<RAW_ID>))  //
-             | create<ast::QuotedString>(
-                   lit<"'"> + assign<&ast::QuotedString::text>(ref<STRING>))  //
-             |
-             create<ast::GroupedExpression>(
-                 lit<"("> +
-                 assign<&ast::GroupedExpression::expression>(ref<Expression>) +
-                 lit<")">)              //
+      : rule<assign<&ast::NumberLiteral::value>(ref<NUMBER>)               //
+             | assign<&ast::StringLiteral::text>(ref<STRING>)              //
+             | (lit<"'"> + assign<&ast::QuotedName::name>(ref<RAW_ID>))    //
+             | (lit<"'"> + assign<&ast::QuotedString::text>(ref<STRING>))  //
+             | (lit<"("> +
+                assign<&ast::GroupedExpression::expression>(ref<Expression>) +
+                lit<")">)               //
              | ref<FunctionDesignator>  //
-             | create<ast::NameExpression>(
-                   assign<&ast::NameExpression::name>(ref<ID>))> {};
+             | assign<&ast::NameExpression::name>(ref<ID>)> {};
 
   // muSIMP-79 table: power 140/139, prefix +/- 130, product 120.
   // A signed power's right operand may itself start with a prefix sign.
-  struct Power
-      : rule<ref<Factor> +
-             option(nest<ast::BinaryExpression, &ast::BinaryExpression::left>(
-                 assign<&ast::BinaryExpression::op>(lit<"^">) +
-                 assign<&ast::BinaryExpression::right>(ref<Unary>)))> {};
+  struct Power : rule<ref<Factor> +
+                      option(nest<&ast::BinaryExpression::left>(
+                          assign<&ast::BinaryExpression::op>(lit<"^">) +
+                          assign<&ast::BinaryExpression::right>(ref<Unary>)))> {
+  };
 
-  struct Unary : rule<create<ast::NegateExpression>(
-                          lit<"-"> +
-                          assign<&ast::NegateExpression::operand>(ref<Unary>)) |
-                      create<ast::PositiveExpression>(
-                          lit<"+"> + assign<&ast::PositiveExpression::operand>(
-                                         ref<Unary>)) |
-                      ref<Power>> {};
+  struct Unary
+      : rule<(lit<"-"> + assign<&ast::NegateExpression::operand>(ref<Unary>)) |
+             (lit<"+"> +
+              assign<&ast::PositiveExpression::operand>(ref<Unary>)) |
+             ref<Power>> {};
 
   // Operands of NOT: product, sum, then comparison, which chains to the left.
   struct Comparison : infix<Unary, ast::BinaryExpression,
@@ -98,8 +79,7 @@ struct Mumath : cursiv::GrammarSpec {
   // NOT is looser than comparison, so `NOT A=B` reads `NOT(A=B)`, not
   // `(NOT A)=B`; stacks (`NOT NOT A`).
   struct Not
-      : rule<create<ast::NotExpression>(
-                 kw<"NOT"> + assign<&ast::NotExpression::operand>(ref<Not>))  //
+      : rule<(kw<"NOT"> + assign<&ast::NotExpression::operand>(ref<Not>))  //
              | ref<Comparison>> {};
 
   // AND/OR are the loosest operators: `A<=B AND A>=B` reads

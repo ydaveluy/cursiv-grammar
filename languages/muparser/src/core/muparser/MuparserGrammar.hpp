@@ -7,33 +7,27 @@ namespace muparser {
 
 struct Muparser : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<"\u0001-\u000D ">)> {};
-  struct ID : terminal<cr<"a-zA-Z_"> + many(cr<"a-zA-Z_0-9">)> {};
+  struct ID : terminal<cr<"a-zA-Z_"> + many(w)> {};
   struct NUMBER : terminal<((some(d) + option(lit<"."> + many(d))) |
                             (lit<"."> + some(d))) +
                            option(cr<"eE"> + option(cr<"+-">) + some(d))> {};
-  struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL : terminal<as<bool>(kw<"true", "false">)> {};
 
   struct AND : terminal<as<ast::Operator::and_>(lit<"&&">)> {};
 
   struct Expression;
 
-  struct Primary
-      : rule<(lit<"("> + ref<Expression> + lit<")">) |
-             create<ast::NumberLiteral>(
-                 assign<&ast::NumberLiteral::value>(ref<NUMBER>)) |
-             create<ast::BoolLiteral>(
-                 assign<&ast::BoolLiteral::value>(ref<BOOL>)) |
-             create<ast::PredefinedConstant>(
-                 assign<&ast::PredefinedConstant::kind>(
-                     as<ast::Constant::e>(kw<"_e">) |
-                     as<ast::Constant::pi>(kw<"_pi">))) |
-             create<ast::FunctionCall>(
-                 assign<&ast::FunctionCall::name>(ref<ID>) + lit<"("> +
-                 many(append<&ast::FunctionCall::args>(ref<Expression>),
-                      lit<",">) +
-                 lit<")">) |
-             create<ast::VariableRef>(
-                 assign<&ast::VariableRef::name>(ref<ID>))> {};
+  struct Primary : rule<(lit<"("> + ref<Expression> + lit<")">) |
+                        assign<&ast::NumberLiteral::value>(ref<NUMBER>) |
+                        assign<&ast::BoolLiteral::value>(ref<BOOL>) |
+                        assign<&ast::PredefinedConstant::kind>(
+                            as<ast::Constant::e>(kw<"_e">) |
+                            as<ast::Constant::pi>(kw<"_pi">)) |
+                        (assign<&ast::FunctionCall::name>(ref<ID>) + lit<"("> +
+                         many(append<&ast::FunctionCall::args>(ref<Expression>),
+                              lit<",">) +
+                         lit<")">) |
+                        assign<&ast::VariableRef::name>(ref<ID>)> {};
 
   // From the tightest: right-associative `^`, prefix `+`/`-`, then the
   // left-associative binary levels.
@@ -57,7 +51,7 @@ struct Muparser : cursiv::GrammarSpec {
 
   struct Conditional
       : rule<ref<Binary> +
-             option(nest<ast::CondExpr, &ast::CondExpr::cond>(
+             option(nest<&ast::CondExpr::cond>(
                  lit<"?"> + assign<&ast::CondExpr::thenValue>(ref<Expression>) +
                  lit<":"> +
                  assign<&ast::CondExpr::elseValue>(ref<Expression>)))> {};

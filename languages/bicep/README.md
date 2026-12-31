@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/bicep/BicepGrammar.hpp` |
 | The AST | `src/core/bicep/ast.hpp` |
+| Which names a use can link to | `src/core/bicep/references/` |
 | Validation checks | `src/core/bicep/validation/` |
 | Services of your own | `src/core/bicep/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/bicep/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -51,6 +52,10 @@ resource stg 'Microsoft.Storage/storageAccounts@2019-06-01' = {
 
 output endpoint string = stg.properties.primaryEndpoints.blob
 ```
+
+A bare name links to the parameter, variable, resource, module, loop variable
+or function parameter of that name in the file, and an unknown one is an error.
+The names that an import or an extension declares are known but have no link.
 
 ## The command line
 

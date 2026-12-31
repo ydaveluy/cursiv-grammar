@@ -17,6 +17,7 @@ namespace amazonstateslanguage::ast {
 
 struct Value : cursiv::Extends<cursiv::AstNode> {};
 struct Binding;
+struct State;
 using Val = std::variant<std::monostate, bool, std::int64_t, double,
                          std::string, Value*, Binding*>;
 
@@ -50,7 +51,7 @@ struct Catcher : cursiv::Extends<cursiv::AstNode> {
   vector<string> members;
   vector<string> error_equals;
   vector<Val> result_path;
-  vector<string> next;
+  vector<reference<State>> next;
   vector<string> comment;
   vector<Object*> assignments;
   vector<Val> outputs;
@@ -61,7 +62,7 @@ struct Catcher : cursiv::Extends<cursiv::AstNode> {
 struct ChoiceRule : cursiv::Extends<cursiv::AstNode> {
   vector<string> members;
   vector<string> comment;
-  vector<string> next;
+  vector<reference<State>> next;
   vector<Object*> assignments;
   vector<Val> outputs;
 };
@@ -108,8 +109,6 @@ struct ItemReader : cursiv::Extends<cursiv::AstNode> {
   vector<Val> arguments;
 };
 
-struct State;
-
 // The body shared by a state machine, an ItemProcessor, an Iterator and a
 // Parallel branch. Which fields a given context allows is the grammar's
 // affair: an Iterator's Program never fills `version`.
@@ -117,7 +116,7 @@ struct Program : cursiv::Extends<cursiv::AstNode> {
   vector<string> members;
   vector<string> comment;
   vector<string> version;
-  vector<string> start_at;
+  vector<reference<State>> start_at;
   vector<int64> timeout_seconds;
   vector<ProcessorConfig*> processor_config;
   vector<State*> states;
@@ -133,9 +132,9 @@ struct State : cursiv::Extends<cursiv::AstNode> {
   vector<Val> output_paths;
   vector<Val> result_paths;
   vector<Val> results;
-  vector<string> next;
+  vector<reference<State>> next;
   vector<bool> end;
-  vector<string> default_states;
+  vector<reference<State>> default_states;
   vector<ChoiceRule*> choices;
   vector<string> errors;
   vector<string> error_paths;

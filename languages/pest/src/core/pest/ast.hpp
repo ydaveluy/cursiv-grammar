@@ -19,6 +19,7 @@ enum class PrefixOp : std::uint8_t { positive_predicate, negative_predicate };
 
 struct Item : cursiv::Extends<cursiv::AstNode> {};
 
+struct RuleDecl;
 struct Term;
 
 struct Sequence : cursiv::Extends<cursiv::AstNode> {
@@ -30,7 +31,7 @@ struct Expression : cursiv::Extends<Item> {
 };
 
 struct RuleRef : cursiv::Extends<Item> {
-  string_view name;
+  reference<RuleDecl> rule;
 };
 
 struct StringLit : cursiv::Extends<Item> {

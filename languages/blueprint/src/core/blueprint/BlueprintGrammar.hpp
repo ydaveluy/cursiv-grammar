@@ -13,8 +13,8 @@ struct Blueprint : cursiv::GrammarSpec {
   struct SL_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n)">)> {};
   struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
 
-  struct BOOLEAN : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
-  struct INT_TEXT : terminal<d + many(cr<"a-zA-Z0-9_">)> {};
+  struct BOOLEAN : terminal<as<bool>(kw<"true", "false">)> {};
+  struct INT_TEXT : terminal<d + many(w)> {};
   struct IntegerText : rule<option(lit<"-">) + ref<INT_TEXT>> {};
   struct Integer : rule<assign<&ast::IntegerLit::raw>(ref<IntegerText>)> {};
   struct STRING
@@ -28,7 +28,6 @@ struct Blueprint : cursiv::GrammarSpec {
   static constexpr auto word_boundary = NameContinue;
   struct IDENT : terminal<NameStart + many(NameContinue)> {};
 
-  struct Expression;
   struct Select;
   struct ListValue;
   struct MapValue;
@@ -39,9 +38,7 @@ struct Blueprint : cursiv::GrammarSpec {
                                 ref<Integer> | ref<String> | ref<ListValue> |
                                 ref<MapValue>;
 
-  struct Expression : rule<append<&ast::Expr::terms>(value) +
-                           many(lit<"+"> + append<&ast::Expr::terms>(value))> {
-  };
+  struct Expression : rule<some(append<&ast::Expr::terms>(value), lit<"+">)> {};
 
   struct ListValue
       : rule<lit<"["> +
@@ -67,7 +64,7 @@ struct Blueprint : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct AnyPattern
-      : rule<create<ast::AnyPattern> + kw<"any"> +
+      : rule<kw<"any"> +
              option(lit<"@"> + assign<&ast::AnyPattern::binding>(ref<IDENT>))> {
   };
 
@@ -81,8 +78,8 @@ struct Blueprint : cursiv::GrammarSpec {
       : rule<(append<&ast::SelectCase::patterns>(selectOnePattern) |
               (flag<&ast::SelectCase::tuple>(lit<"(">) +
                some(append<&ast::SelectCase::patterns>(selectOnePattern),
-                    lit<",">) +
-               option(lit<",">) + lit<")">)) +
+                    lit<",">, trailing) +
+               lit<")">)) +
              lit<":"> +
              (kw<"unset"> | assign<&ast::SelectCase::value>(ref<Expression>)) +
              option(flag<&ast::SelectCase::comma>(lit<",">))> {};
@@ -91,8 +88,8 @@ struct Blueprint : cursiv::GrammarSpec {
                        (append<&ast::Select::conditions>(ref<Condition>) |
                         (flag<&ast::Select::tuple>(lit<"(">) +
                          some(append<&ast::Select::conditions>(ref<Condition>),
-                              lit<",">) +
-                         option(lit<",">) + lit<")">)) +
+                              lit<",">, trailing) +
+                         lit<")">)) +
                        lit<","> + lit<"{"> +
                        many(append<&ast::Select::cases>(ref<SelectCase>)) +
                        lit<"}"> + lit<")">> {};

@@ -86,23 +86,20 @@ struct Codeql : cursiv::GrammarSpec {
   // `predicateName`, ...) although they also open an annotation or a pragma
   // argument list: one spelling, referenced from both positions.
   struct KeywordAllowed
-      : rule<kw<"unique"> | kw<"implements"> | kw<"signature"> | kw<"default"> |
-             kw<"abstract"> | kw<"cached"> | kw<"external"> | kw<"extensible"> |
-             kw<"final"> | kw<"transient"> | kw<"library"> | kw<"private"> |
-             kw<"deprecated"> | kw<"override"> | kw<"additional"> |
-             kw<"query"> | kw<"pragma"> | kw<"inline"> | kw<"inline_late"> |
-             kw<"noinline"> | kw<"nomagic"> | kw<"noopt"> |
-             kw<"assume_small_delta"> | kw<"language"> |
-             kw<"monotonicAggregates"> | kw<"bindingset"> |
-             kw<"only_bind_out"> | kw<"only_bind_into"> | kw<"overlay">> {};
+      : rule<kw<"unique", "implements", "signature", "default", "abstract",
+                "cached", "external", "extensible", "final", "transient",
+                "library", "private", "deprecated", "override", "additional",
+                "query", "pragma", "inline", "inline_late", "noinline",
+                "nomagic", "noopt", "assume_small_delta", "language",
+                "monotonicAggregates", "bindingset", "only_bind_out",
+                "only_bind_into", "overlay">> {};
 
   struct Varname : rule<ref<LOWERID> | ref<KeywordAllowed>> {};
   struct SimpleId : rule<ref<LOWERID> | ref<UPPERID>> {};
   struct Classname : rule<ref<UPPERID>> {};
   struct PredicateName : rule<ref<LOWERID> | ref<KeywordAllowed>> {};
-  struct PredicateCallName
-      : rule<ref<LOWERID> | ref<ATLOWERID> | ref<UPPERID> |
-             ref<KeywordAllowed> | kw<"any"> | kw<"none">> {};
+  struct PredicateCallName : rule<ref<LOWERID> | ref<ATLOWERID> | ref<UPPERID> |
+                                  ref<KeywordAllowed> | kw<"any", "none">> {};
   struct Closure : rule<lit<"*"> | lit<"+">> {};
 
   struct ModuleExpr;
@@ -114,53 +111,44 @@ struct Codeql : cursiv::GrammarSpec {
                                ref<PredicateCallName> + lit<"/"> + some(d)> {};
 
   struct Argument : rule<ref<ModuleExpr> | ref<Type> | ref<PredicateArity>> {};
-  struct Arguments : rule<lit<"<"> + ref<Argument> +
-                          many(lit<","> + ref<Argument>) + lit<">">> {};
+  struct Arguments : rule<lit<"<"> + some(ref<Argument>, lit<",">) + lit<">">> {
+  };
   struct ModuleExpr
       : rule<ref<SimpleId> + option(ref<Arguments>) +
              many(lit<"::"> + ref<SimpleId> + option(ref<Arguments>))> {};
 
-  struct Type : rule<(option(ref<ModuleExpr> + lit<"::">) + ref<Classname>) |
-                     ref<ATLOWERID> | kw<"boolean"> | kw<"date"> | kw<"float"> |
-                     kw<"int"> | kw<"string">> {};
+  struct Type
+      : rule<(option(ref<ModuleExpr> + lit<"::">) + ref<Classname>) |
+             ref<ATLOWERID> | kw<"boolean", "date", "float", "int", "string">> {
+  };
 
   struct Param : rule<assign<&ast::Param::type>(ref<Type>) +
                       assign<&ast::Param::name>(ref<Varname>)> {};
 
-  struct PragmaArg
-      : rule<kw<"inline"> | kw<"inline_late"> | kw<"noinline"> | kw<"nomagic"> |
-             kw<"noopt"> | kw<"assume_small_delta">> {};
+  struct PragmaArg : rule<kw<"inline", "inline_late", "noinline", "nomagic",
+                             "noopt", "assume_small_delta">> {};
 
   struct SimpleAnnotation
-      : rule<create<ast::Annotation>(assign<&ast::Annotation::name>(
-            kw<"abstract"> | kw<"cached"> | kw<"external"> | kw<"extensible"> |
-            kw<"final"> | kw<"transient"> | kw<"library"> | kw<"private"> |
-            kw<"deprecated"> | kw<"override"> | kw<"additional"> |
-            kw<"query">))> {};
+      : rule<assign<&ast::Annotation::name>(
+            kw<"abstract", "cached", "external", "extensible", "final",
+               "transient", "library", "private", "deprecated", "override",
+               "additional", "query">)> {};
 
   struct ArgsAnnotation
-      : rule<create<ast::Annotation>(
-                 assign<&ast::Annotation::name>(kw<"pragma">) + lit<"["> +
-                 append<&ast::Annotation::args>(ref<PragmaArg>) +
-                 many(lit<","> +
-                      append<&ast::Annotation::args>(ref<PragmaArg>)) +
-                 lit<"]">) |
-             create<ast::Annotation>(
-                 assign<&ast::Annotation::name>(kw<"language">) + lit<"["> +
-                 append<&ast::Annotation::args>(kw<"monotonicAggregates">) +
-                 lit<"]">) |
-             create<ast::Annotation>(
-                 assign<&ast::Annotation::name>(kw<"bindingset">) + lit<"["> +
-                 option(append<&ast::Annotation::args>(ref<Varname>) +
-                        many(lit<","> +
-                             append<&ast::Annotation::args>(ref<Varname>))) +
-                 lit<"]">) |
-             create<ast::Annotation>(
-                 assign<&ast::Annotation::name>(kw<"overlay">) + lit<"["> +
-                 append<&ast::Annotation::args>(
-                     kw<"local?"> | kw<"local"> | kw<"global"> | kw<"caller?"> |
-                     kw<"caller"> | kw<"discard_entity">) +
-                 lit<"]">)> {};
+      : rule<(assign<&ast::Annotation::name>(kw<"pragma">) + lit<"["> +
+              some(append<&ast::Annotation::args>(ref<PragmaArg>), lit<",">) +
+              lit<"]">) |
+             (assign<&ast::Annotation::name>(kw<"language">) + lit<"["> +
+              append<&ast::Annotation::args>(kw<"monotonicAggregates">) +
+              lit<"]">) |
+             (assign<&ast::Annotation::name>(kw<"bindingset">) + lit<"["> +
+              many(append<&ast::Annotation::args>(ref<Varname>), lit<",">) +
+              lit<"]">) |
+             (assign<&ast::Annotation::name>(kw<"overlay">) + lit<"["> +
+              append<&ast::Annotation::args>(
+                  kw<"local?", "local", "global", "caller?", "caller",
+                     "discard_entity">) +
+              lit<"]">)> {};
 
   struct Annotation : rule<ref<SimpleAnnotation> | ref<ArgsAnnotation>> {};
   static constexpr auto annotations =
@@ -173,7 +161,7 @@ struct Codeql : cursiv::GrammarSpec {
   // A call reads the same as a formula and as an expression.
   static constexpr auto closure_and_args =
       option(assign<&ast::Call::closure>(ref<Closure>)) + lit<"("> +
-      option(some(append<&ast::Call::args>(ref<Expr>), lit<",">)) + lit<")">;
+      many(append<&ast::Call::args>(ref<Expr>), lit<",">) + lit<")">;
   static constexpr auto predicate_call =
       option(assign<&ast::PredicateCall::modulePath>(ref<ModuleExpr>) +
              lit<"::">) +
@@ -187,79 +175,65 @@ struct Codeql : cursiv::GrammarSpec {
   struct Fparen : rule<lit<"("> + ref<Formula> + lit<")">> {};
 
   struct Range
-      : rule<create<ast::RangeExpr>(
-            lit<"["> + assign<&ast::RangeExpr::lo>(ref<Expr>) + lit<".."> +
-            assign<&ast::RangeExpr::hi>(ref<Expr>) + lit<"]">)> {};
+      : rule<lit<"["> + assign<&ast::RangeExpr::lo>(ref<Expr>) + lit<".."> +
+             assign<&ast::RangeExpr::hi>(ref<Expr>) + lit<"]">> {};
 
-  struct SetLiteral
-      : rule<create<ast::SetLiteralExpr>(
-            lit<"["> + append<&ast::SetLiteralExpr::items>(ref<Expr>) +
-            many(lit<","> + append<&ast::SetLiteralExpr::items>(ref<Expr>)) +
-            option(lit<",">) + lit<"]">)> {};
+  struct SetLiteral : rule<lit<"["> +
+                           some(append<&ast::SetLiteralExpr::items>(ref<Expr>),
+                                lit<",">, trailing) +
+                           lit<"]">> {};
 
   struct Quantified
       : rule<
-            create<ast::QuantifiedFormula>(
-                assign<&ast::QuantifiedFormula::kind>(
-                    as<ast::QuantKind::exists>(kw<"exists">)) +
-                lit<"("> +
-                assign<&ast::QuantifiedFormula::existsExpr>(ref<Expr>) +
-                lit<")">) |
-            create<ast::QuantifiedFormula>(
-                assign<&ast::QuantifiedFormula::kind>(
-                    as<ast::QuantKind::exists>(kw<"exists">)) +
-                lit<"("> +
-                many(append<&ast::QuantifiedFormula::vars>(ref<Param>),
-                     lit<",">) +
-                option(
-                    lit<"|"> +
+            (assign<&ast::QuantifiedFormula::kind>(
+                 as<ast::QuantKind::exists>(kw<"exists">)) +
+             lit<"("> + assign<&ast::QuantifiedFormula::existsExpr>(ref<Expr>) +
+             lit<")">) |
+            (assign<&ast::QuantifiedFormula::kind>(
+                 as<ast::QuantKind::exists>(kw<"exists">)) +
+             lit<"("> +
+             many(append<&ast::QuantifiedFormula::vars>(ref<Param>), lit<",">) +
+             option(lit<"|"> +
                     assign<&ast::QuantifiedFormula::restriction>(ref<Formula>) +
                     option(lit<"|"> + assign<&ast::QuantifiedFormula::body>(
                                           ref<Formula>))) +
-                lit<")">) |
-            create<ast::QuantifiedFormula>(
-                assign<&ast::QuantifiedFormula::kind>(
-                    as<ast::QuantKind::forall>(kw<"forall">)) +
-                lit<"("> +
-                many(append<&ast::QuantifiedFormula::vars>(ref<Param>),
-                     lit<",">) +
-                option(lit<"|"> + assign<&ast::QuantifiedFormula::restriction>(
-                                      ref<Formula>)) +
-                lit<"|"> + assign<&ast::QuantifiedFormula::body>(ref<Formula>) +
-                lit<")">) |
-            create<ast::QuantifiedFormula>(
-                assign<&ast::QuantifiedFormula::kind>(
-                    as<ast::QuantKind::forex>(kw<"forex">)) +
-                lit<"("> +
-                many(append<&ast::QuantifiedFormula::vars>(ref<Param>),
-                     lit<",">) +
-                option(lit<"|"> + assign<&ast::QuantifiedFormula::restriction>(
-                                      ref<Formula>)) +
-                lit<"|"> + assign<&ast::QuantifiedFormula::body>(ref<Formula>) +
-                lit<")">)> {};
+             lit<")">) |
+            (assign<&ast::QuantifiedFormula::kind>(
+                 as<ast::QuantKind::forall>(kw<"forall">)) +
+             lit<"("> +
+             many(append<&ast::QuantifiedFormula::vars>(ref<Param>), lit<",">) +
+             option(lit<"|"> + assign<&ast::QuantifiedFormula::restriction>(
+                                   ref<Formula>)) +
+             lit<"|"> + assign<&ast::QuantifiedFormula::body>(ref<Formula>) +
+             lit<")">) |
+            (assign<&ast::QuantifiedFormula::kind>(
+                 as<ast::QuantKind::forex>(kw<"forex">)) +
+             lit<"("> +
+             many(append<&ast::QuantifiedFormula::vars>(ref<Param>), lit<",">) +
+             option(lit<"|"> + assign<&ast::QuantifiedFormula::restriction>(
+                                   ref<Formula>)) +
+             lit<"|"> + assign<&ast::QuantifiedFormula::body>(ref<Formula>) +
+             lit<")">)> {};
 
-  struct Comparison : rule<create<ast::ComparisonFormula>(
-                          assign<&ast::ComparisonFormula::left>(ref<Expr>) +
-                          assign<&ast::ComparisonFormula::op>(
-                              as<ast::CompareOp::le>(lit<"<=">) |
-                              as<ast::CompareOp::ge>(lit<">=">) |
-                              as<ast::CompareOp::ne>(lit<"!=">) |
-                              as<ast::CompareOp::eq>(lit<"=">) |
-                              as<ast::CompareOp::lt>(lit<"<">) |
-                              as<ast::CompareOp::gt>(lit<">">)) +
-                          assign<&ast::ComparisonFormula::right>(ref<Expr>))> {
+  struct Comparison : rule<assign<&ast::ComparisonFormula::left>(ref<Expr>) +
+                           assign<&ast::ComparisonFormula::op>(
+                               as<ast::CompareOp::le>(lit<"<=">) |
+                               as<ast::CompareOp::ge>(lit<">=">) |
+                               as<ast::CompareOp::ne>(lit<"!=">) |
+                               as<ast::CompareOp::eq>(lit<"=">) |
+                               as<ast::CompareOp::lt>(lit<"<">) |
+                               as<ast::CompareOp::gt>(lit<">">)) +
+                           assign<&ast::ComparisonFormula::right>(ref<Expr>)> {
   };
 
-  struct Instanceof : rule<create<ast::InstanceofFormula>(
-                          assign<&ast::InstanceofFormula::operand>(ref<Expr>) +
-                          kw<"instanceof"> +
-                          assign<&ast::InstanceofFormula::type>(ref<Type>))> {};
+  struct Instanceof : rule<assign<&ast::InstanceofFormula::operand>(ref<Expr>) +
+                           kw<"instanceof"> +
+                           assign<&ast::InstanceofFormula::type>(ref<Type>)> {};
 
   struct InRange
-      : rule<create<ast::InRangeFormula>(
-            assign<&ast::InRangeFormula::operand>(ref<Expr>) + kw<"in"> +
-            assign<&ast::InRangeFormula::range>(ref<Range> |
-                                                ref<SetLiteral>))> {};
+      : rule<assign<&ast::InRangeFormula::operand>(ref<Expr>) + kw<"in"> +
+             assign<&ast::InRangeFormula::range>(ref<Range> |
+                                                 ref<SetLiteral>)> {};
 
   struct CallFormula : rule<create<ast::CallFormula>(predicate_call)> {};
   struct MethodCallFormula : rule<create<ast::MethodCallFormula>(method_call)> {
@@ -270,18 +244,15 @@ struct Codeql : cursiv::GrammarSpec {
              ref<InRange> | ref<CallFormula> | ref<MethodCallFormula>> {};
 
   struct FormulaCond
-      : rule<create<ast::IfThenFormula>(
-                 kw<"if"> + assign<&ast::IfThenFormula::cond>(ref<Formula>) +
-                 kw<"then"> + assign<&ast::IfThenFormula::then_>(ref<Formula>) +
-                 kw<"else"> +
-                 assign<&ast::IfThenFormula::else_>(ref<FormulaCond>)) |
+      : rule<(kw<"if"> + assign<&ast::IfThenFormula::cond>(ref<Formula>) +
+              kw<"then"> + assign<&ast::IfThenFormula::then_>(ref<Formula>) +
+              kw<"else"> +
+              assign<&ast::IfThenFormula::else_>(ref<FormulaCond>)) |
              ref<FormulaAtom>> {};
 
-  struct FormulaNeg
-      : rule<create<ast::NegatedFormula>(
-                 kw<"not"> +
-                 assign<&ast::NegatedFormula::operand>(ref<FormulaNeg>)) |
-             ref<FormulaCond>> {};
+  struct FormulaNeg : rule<(kw<"not"> + assign<&ast::NegatedFormula::operand>(
+                                            ref<FormulaNeg>)) |
+                           ref<FormulaCond>> {};
 
   struct Formula
       : infix<FormulaNeg, ast::BinFormula,
@@ -304,36 +275,31 @@ struct Codeql : cursiv::GrammarSpec {
   struct Eparen : rule<lit<"("> + ref<Expr> + lit<")">> {};
 
   struct Literal
-      : rule<create<ast::Literal>(assign<&ast::Literal::value>(
+      : rule<assign<&ast::Literal::value>(
             as<false>(kw<"false">) | as<true>(kw<"true">) | ref<INT_LITERAL> |
-            ref<FLOAT_LITERAL> | ref<STRING_LITERAL>))> {};
+            ref<FLOAT_LITERAL> | ref<STRING_LITERAL>)> {};
 
-  struct Variable
-      : rule<create<ast::VariableExpr>(
-                 assign<&ast::VariableExpr::name>(ref<Varname>)) |
-             create<ast::VariableExpr>(assign<&ast::VariableExpr::kind>(
-                 as<ast::VarKind::this_>(kw<"this">))) |
-             create<ast::VariableExpr>(assign<&ast::VariableExpr::kind>(
-                 as<ast::VarKind::result>(kw<"result">)))> {};
+  struct Variable : rule<assign<&ast::VariableExpr::name>(ref<Varname>) |
+                         assign<&ast::VariableExpr::kind>(
+                             as<ast::VarKind::this_>(kw<"this">)) |
+                         assign<&ast::VariableExpr::kind>(
+                             as<ast::VarKind::result>(kw<"result">))> {};
 
-  struct Super
-      : rule<create<ast::SuperExpr>(kw<"super">) |
-             create<ast::SuperExpr>(assign<&ast::SuperExpr::type>(ref<Type>) +
-                                    lit<"."> + kw<"super">)> {};
+  struct Super : rule<create<ast::SuperExpr>(kw<"super">) |
+                      (assign<&ast::SuperExpr::type>(ref<Type>) + lit<"."> +
+                       kw<"super">)> {};
 
   struct AsExpr
-      : rule<create<ast::AsExpr>(
-            assign<&ast::AsExpr::value>(ref<Expr>) +
-            option(kw<"as"> + assign<&ast::AsExpr::alias>(ref<LOWERID>)))> {};
+      : rule<assign<&ast::AsExpr::value>(ref<Expr>) +
+             option(kw<"as"> + assign<&ast::AsExpr::alias>(ref<LOWERID>))> {};
 
   struct AggOrderTerm
-      : rule<create<ast::AggOrderTerm>(
-            assign<&ast::AggOrderTerm::key>(ref<Expr>) +
-            option(flag<&ast::AggOrderTerm::descending>(kw<"desc">) |
-                   kw<"asc">))> {};
+      : rule<assign<&ast::AggOrderTerm::key>(ref<Expr>) +
+             option(flag<&ast::AggOrderTerm::descending>(kw<"desc">) |
+                    kw<"asc">)> {};
 
   struct Aggregation
-      : rule<create<ast::AggregationExpr>(
+      : rule<
             (assign<&ast::AggregationExpr::kind>(AggId) +
              option(lit<"["> +
                     assign<&ast::AggregationExpr::rankExpr>(ref<Expr>) +
@@ -368,27 +334,25 @@ struct Codeql : cursiv::GrammarSpec {
              option(lit<"|"> +
                     many(append<&ast::AggregationExpr::results>(ref<AsExpr>),
                          lit<",">)) +
-             lit<")">))> {};
+             lit<")">)> {};
 
   struct PragmaExpr
-      : rule<create<ast::PragmaExpr>(
-            kw<"pragma"> + lit<"["> +
-            (flag<&ast::PragmaExpr::bindOut>(kw<"only_bind_out">) |
-             kw<"only_bind_into">)+lit<"]"> +
-            lit<"("> + assign<&ast::PragmaExpr::operand>(ref<Expr>) +
-            lit<")">)> {};
+      : rule<kw<"pragma"> + lit<"["> +
+             (flag<&ast::PragmaExpr::bindOut>(kw<"only_bind_out">) |
+              kw<"only_bind_into">)+lit<"]"> +
+             lit<"("> + assign<&ast::PragmaExpr::operand>(ref<Expr>) +
+             lit<")">> {};
 
   struct CallExpr : rule<create<ast::CallExpr>(predicate_call)> {};
 
   struct Any
-      : rule<create<ast::AnyExpr>(
-            kw<"any"> + lit<"("> +
-            many(append<&ast::AnyExpr::vars>(ref<Param>), lit<",">) +
-            option(
-                lit<"|"> +
-                option(assign<&ast::AnyExpr::restriction>(ref<Formula>)) +
-                option(lit<"|"> + assign<&ast::AnyExpr::result>(ref<Expr>))) +
-            lit<")">)> {};
+      : rule<kw<"any"> + lit<"("> +
+             many(append<&ast::AnyExpr::vars>(ref<Param>), lit<",">) +
+             option(
+                 lit<"|"> +
+                 option(assign<&ast::AnyExpr::restriction>(ref<Formula>)) +
+                 option(lit<"|"> + assign<&ast::AnyExpr::result>(ref<Expr>))) +
+             lit<")">> {};
 
   struct None : rule<create<ast::NoneExpr> + kw<"none"> + lit<"("> + lit<")">> {
   };
@@ -400,26 +364,23 @@ struct Codeql : cursiv::GrammarSpec {
 
   struct Primary
       : rule<ref<PrimaryBase> |
-             create<ast::PostfixCastExpr>(
-                 assign<&ast::PostfixCastExpr::operand>(ref<Primary>) +
-                 lit<"."> + lit<"("> +
-                 assign<&ast::PostfixCastExpr::type>(ref<Type>) + lit<")">) |
+             (assign<&ast::PostfixCastExpr::operand>(ref<Primary>) + lit<"."> +
+              lit<"("> + assign<&ast::PostfixCastExpr::type>(ref<Type>) +
+              lit<")">) |
              create<ast::MethodCallExpr>(method_call)> {};
 
   struct DontCare : rule<create<ast::DontCareExpr> + lit<"_">> {};
 
   struct UnaryExpr;
   struct CastOrPrimary
-      : rule<create<ast::CastExpr>(
-                 lit<"("> + assign<&ast::CastExpr::type>(ref<Type>) + lit<")"> +
-                 assign<&ast::CastExpr::operand>(ref<UnaryExpr>)) |
+      : rule<(lit<"("> + assign<&ast::CastExpr::type>(ref<Type>) + lit<")"> +
+              assign<&ast::CastExpr::operand>(ref<UnaryExpr>)) |
              ref<DontCare> | ref<Primary>> {};
 
   struct UnaryExpr
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(as<ast::SignOp::plus>(lit<"+">) |
-                                             as<ast::SignOp::minus>(lit<"-">)) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>)) |
+      : rule<(assign<&ast::UnaryExpr::op>(as<ast::SignOp::plus>(lit<"+">) |
+                                          as<ast::SignOp::minus>(lit<"-">)) +
+              assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>)) |
              ref<CastOrPrimary>> {};
 
   struct Expr : infix<UnaryExpr, ast::BinExpr,
@@ -432,21 +393,20 @@ struct Codeql : cursiv::GrammarSpec {
   // ---- top-level entities ----
 
   struct OrderByTerm
-      : rule<create<ast::OrderByTerm>(
-            assign<&ast::OrderByTerm::name>(ref<LOWERID>) +
-            option(flag<&ast::OrderByTerm::descending>(kw<"desc">) |
-                   kw<"asc">))> {};
+      : rule<assign<&ast::OrderByTerm::name>(ref<LOWERID>) +
+             option(flag<&ast::OrderByTerm::descending>(kw<"desc">) |
+                    kw<"asc">)> {};
 
   struct Select
-      : rule<create<ast::Select>(
-            option(kw<"from"> +
-                   many(append<&ast::Select::fromVars>(ref<Param>), lit<",">)) +
-            option(kw<"where"> + assign<&ast::Select::where>(ref<Formula>)) +
-            kw<"select"> +
-            some(append<&ast::Select::results>(ref<AsExpr>), lit<",">) +
-            option(kw<"order"> + kw<"by"> +
-                   some(append<&ast::Select::orderBys>(ref<OrderByTerm>),
-                        lit<",">)))> {};
+      : rule<option(
+                 kw<"from"> +
+                 many(append<&ast::Select::fromVars>(ref<Param>), lit<",">)) +
+             option(kw<"where"> + assign<&ast::Select::where>(ref<Formula>)) +
+             kw<"select"> +
+             some(append<&ast::Select::results>(ref<AsExpr>), lit<",">) +
+             option(kw<"order"> + kw<"by"> +
+                    some(append<&ast::Select::orderBys>(ref<OrderByTerm>),
+                         lit<",">))> {};
 
   struct QualId : rule<some(ref<SimpleId>, lit<".">)> {};
 
@@ -455,19 +415,17 @@ struct Codeql : cursiv::GrammarSpec {
              many(lit<"::"> + ref<SimpleId> + option(ref<Arguments>))> {};
 
   struct Import
-      : rule<create<ast::ImportDecl>(
-            annotations + kw<"import"> +
-            assign<&ast::ImportDecl::modulePath>(ref<ImportModuleExpr>) +
-            option(kw<"as"> +
-                   assign<&ast::ImportDecl::alias>(ref<SimpleId>)))> {};
+      : rule<annotations + kw<"import"> +
+             assign<&ast::ImportDecl::modulePath>(ref<ImportModuleExpr>) +
+             option(kw<"as"> +
+                    assign<&ast::ImportDecl::alias>(ref<SimpleId>))> {};
 
   struct SignatureExpr
       : rule<option(ref<ModuleExpr> + lit<"::">) + ref<SimpleId> +
              option((lit<"/"> + some(d)) | ref<Arguments>)> {};
 
-  struct SignatureParam
-      : rule<create<ast::Param>(assign<&ast::Param::type>(ref<SignatureExpr>) +
-                                assign<&ast::Param::name>(ref<SimpleId>))> {};
+  struct SignatureParam : rule<assign<&ast::Param::type>(ref<SignatureExpr>) +
+                               assign<&ast::Param::name>(ref<SimpleId>)> {};
 
   static constexpr auto PredicateSignatureContent =
       option(assign<&ast::PredicateSignature::resultType>(ref<Type>) |
@@ -476,49 +434,43 @@ struct Codeql : cursiv::GrammarSpec {
       many(append<&ast::PredicateSignature::params>(ref<Param>), lit<",">) +
       lit<")"> + lit<";">;
   struct PredicateSignatureBody
-      : rule<create<ast::PredicateSignature>(annotations +
-                                             PredicateSignatureContent)> {};
+      : rule<annotations + PredicateSignatureContent> {};
 
   struct AliasBody
-      : rule<create<ast::AliasBody>(
-            assign<&ast::AliasBody::charPred>(ref<PredicateCallName>) +
-            lit<"("> +
-            option(append<&ast::AliasBody::charPredArgs>(ref<PredicateArity>) +
-                   many(lit<","> + append<&ast::AliasBody::charPredArgs>(
-                                       ref<PredicateArity>))) +
-            lit<")"> + lit<"("> +
-            option(append<&ast::AliasBody::args>(ref<Expr>) +
-                   many(lit<","> + append<&ast::AliasBody::args>(ref<Expr>))) +
-            lit<")">)> {};
+      : rule<assign<&ast::AliasBody::charPred>(ref<PredicateCallName>) +
+             lit<"("> +
+             many(append<&ast::AliasBody::charPredArgs>(ref<PredicateArity>),
+                  lit<",">) +
+             lit<")"> + lit<"("> +
+             many(append<&ast::AliasBody::args>(ref<Expr>), lit<",">) +
+             lit<")">> {};
 
   struct Predicate
-      : rule<create<ast::Predicate>(
-            annotations +
-            option(assign<&ast::Predicate::resultType>(ref<Type>) |
-                   kw<"predicate">) +
-            assign<&ast::Predicate::name>(ref<PredicateName>) + lit<"("> +
-            many(append<&ast::Predicate::params>(ref<Param>), lit<",">) +
-            lit<")"> +
-            (lit<";"> |
-             (lit<"{"> + assign<&ast::Predicate::body>(ref<Formula>) +
-              lit<"}">) |
-             (lit<"="> +
-              assign<&ast::Predicate::aliasBody>(ref<AliasBody>))))> {};
+      : rule<annotations +
+             option(assign<&ast::Predicate::resultType>(ref<Type>) |
+                    kw<"predicate">) +
+             assign<&ast::Predicate::name>(ref<PredicateName>) + lit<"("> +
+             many(append<&ast::Predicate::params>(ref<Param>), lit<",">) +
+             lit<")"> +
+             (lit<";"> |
+              (lit<"{"> + assign<&ast::Predicate::body>(ref<Formula>) +
+               lit<"}">) |
+              (lit<"="> +
+               assign<&ast::Predicate::aliasBody>(ref<AliasBody>)))> {};
 
   struct PredicateSignature
-      : rule<create<ast::PredicateSignature>(annotations + kw<"signature"> +
-                                             PredicateSignatureContent)> {};
+      : rule<annotations + kw<"signature"> + PredicateSignatureContent> {};
 
   struct DefaultPredicate
-      : rule<create<ast::DefaultPredicate>(
-            annotations + kw<"default"> +
-            option(assign<&ast::DefaultPredicate::resultType>(ref<Type>) |
-                   kw<"predicate">) +
-            assign<&ast::DefaultPredicate::name>(ref<PredicateName>) +
-            lit<"("> +
-            many(append<&ast::DefaultPredicate::params>(ref<Param>), lit<",">) +
-            lit<")"> + lit<"{"> +
-            assign<&ast::DefaultPredicate::body>(ref<Formula>) + lit<"}">)> {};
+      : rule<annotations + kw<"default"> +
+             option(assign<&ast::DefaultPredicate::resultType>(ref<Type>) |
+                    kw<"predicate">) +
+             assign<&ast::DefaultPredicate::name>(ref<PredicateName>) +
+             lit<"("> +
+             many(append<&ast::DefaultPredicate::params>(ref<Param>),
+                  lit<",">) +
+             lit<")"> + lit<"{"> +
+             assign<&ast::DefaultPredicate::body>(ref<Formula>) + lit<"}">> {};
 
   static constexpr auto TypeSignatureContent =
       kw<"class"> + assign<&ast::TypeSignature::name>(ref<Classname>) +
@@ -528,46 +480,40 @@ struct Codeql : cursiv::GrammarSpec {
                    many(append<&ast::TypeSignature::members>(
                        ref<PredicateSignatureBody>)) +
                    lit<"}">));
-  struct SignatureType
-      : rule<create<ast::TypeSignature>(annotations + TypeSignatureContent)> {};
+  struct SignatureType : rule<annotations + TypeSignatureContent> {};
   struct TypeSignature
-      : rule<create<ast::TypeSignature>(annotations + kw<"signature"> +
-                                        TypeSignatureContent)> {};
+      : rule<annotations + kw<"signature"> + TypeSignatureContent> {};
 
   struct ModuleSignature
-      : rule<create<ast::ModuleSignature>(
-            annotations + kw<"signature"> + kw<"module"> +
-            assign<&ast::ModuleSignature::name>(ref<UPPERID>) +
-            option(lit<"<"> +
-                   append<&ast::ModuleSignature::params>(ref<SignatureParam>) +
-                   many(lit<","> + append<&ast::ModuleSignature::params>(
-                                       ref<SignatureParam>)) +
-                   lit<">">) +
-            lit<"{"> +
-            many(append<&ast::ModuleSignature::body>(
-                     ref<PredicateSignatureBody>) |
-                 append<&ast::ModuleSignature::body>(ref<DefaultPredicate>) |
-                 append<&ast::ModuleSignature::body>(ref<SignatureType>)) +
-            lit<"}">)> {};
+      : rule<annotations + kw<"signature"> + kw<"module"> +
+             assign<&ast::ModuleSignature::name>(ref<UPPERID>) +
+             option(lit<"<"> +
+                    some(append<&ast::ModuleSignature::params>(
+                             ref<SignatureParam>),
+                         lit<",">) +
+                    lit<">">) +
+             lit<"{"> +
+             many(append<&ast::ModuleSignature::body>(
+                      ref<PredicateSignatureBody>) |
+                  append<&ast::ModuleSignature::body>(ref<DefaultPredicate>) |
+                  append<&ast::ModuleSignature::body>(ref<SignatureType>)) +
+             lit<"}">> {};
 
   struct Signature : rule<ref<PredicateSignature> | ref<TypeSignature> |
                           ref<ModuleSignature>> {};
 
   struct DtBranch
-      : rule<create<ast::DtBranch>(
-            assign<&ast::DtBranch::name>(ref<UPPERID>) + lit<"("> +
-            many(append<&ast::DtBranch::params>(ref<Param>), lit<",">) +
-            lit<")"> +
-            option(lit<"{"> +
-                   assign<&ast::DtBranch::restriction>(ref<Formula>) +
-                   lit<"}">))> {};
+      : rule<assign<&ast::DtBranch::name>(ref<UPPERID>) + lit<"("> +
+             many(append<&ast::DtBranch::params>(ref<Param>), lit<",">) +
+             lit<")"> +
+             option(lit<"{"> +
+                    assign<&ast::DtBranch::restriction>(ref<Formula>) +
+                    lit<"}">)> {};
 
   struct Datatype
-      : rule<create<ast::Datatype>(
-            annotations + kw<"newtype"> +
-            assign<&ast::Datatype::name>(ref<UPPERID>) + lit<"="> +
-            append<&ast::Datatype::branches>(ref<DtBranch>) +
-            many(kw<"or"> + append<&ast::Datatype::branches>(ref<DtBranch>)))> {
+      : rule<annotations + kw<"newtype"> +
+             assign<&ast::Datatype::name>(ref<UPPERID>) + lit<"="> +
+             some(append<&ast::Datatype::branches>(ref<DtBranch>), kw<"or">)> {
   };
 
   static constexpr auto class_head =
@@ -575,25 +521,22 @@ struct Codeql : cursiv::GrammarSpec {
 
   // `class A = B or C;` joins types; `class A = B;` is an alias.
   struct TypeUnion
-      : rule<create<ast::TypeUnion>(
-            class_head + lit<"="> +
-            append<&ast::TypeUnion::branches>(ref<Type>) +
-            some(kw<"or"> + append<&ast::TypeUnion::branches>(ref<Type>)) +
-            lit<";">)> {};
+      : rule<class_head + lit<"="> +
+             append<&ast::TypeUnion::branches>(ref<Type>) +
+             some(kw<"or"> + append<&ast::TypeUnion::branches>(ref<Type>)) +
+             lit<";">> {};
 
-  struct Field : rule<create<ast::Field>(
-                     many(append<&ast::Field::annotations>(ref<Annotation>)) +
-                     assign<&ast::Field::type>(ref<Type>) +
-                     assign<&ast::Field::name>(ref<Varname>) + lit<";">)> {};
+  struct Field : rule<many(append<&ast::Field::annotations>(ref<Annotation>)) +
+                      assign<&ast::Field::type>(ref<Type>) +
+                      assign<&ast::Field::name>(ref<Varname>) + lit<";">> {};
 
   struct CharacteristicPredicate
-      : rule<create<ast::CharacteristicPredicate>(
-            many(append<&ast::CharacteristicPredicate::annotations>(
-                ref<Annotation>)) +
-            assign<&ast::CharacteristicPredicate::name>(ref<Classname>) +
-            lit<"("> + lit<")"> + lit<"{"> +
-            assign<&ast::CharacteristicPredicate::body>(ref<Formula>) +
-            lit<"}">)> {};
+      : rule<many(append<&ast::CharacteristicPredicate::annotations>(
+                 ref<Annotation>)) +
+             assign<&ast::CharacteristicPredicate::name>(ref<Classname>) +
+             lit<"("> + lit<")"> + lit<"{"> +
+             assign<&ast::CharacteristicPredicate::body>(ref<Formula>) +
+             lit<"}">> {};
 
   // A named rule collapses a choice to the alternatives' common base before
   // append<> sees it, which loses which concrete class matched; a spliced
@@ -603,16 +546,14 @@ struct Codeql : cursiv::GrammarSpec {
       ref<CharacteristicPredicate> | ref<Predicate> | ref<Field>;
 
   struct Class
-      : rule<create<ast::Class_>(
-            class_head +
-            option(kw<"extends"> + append<&ast::Class_::extends_>(ref<Type>) +
-                   many(lit<","> + append<&ast::Class_::extends_>(ref<Type>))) +
-            option(
-                kw<"instanceof"> +
-                append<&ast::Class_::instanceof_>(ref<Type>) +
-                many(lit<","> + append<&ast::Class_::instanceof_>(ref<Type>))) +
-            lit<"{"> + many(append<&ast::Class_::members>(Member)) +
-            lit<"}">)> {};
+      : rule<class_head +
+             option(kw<"extends"> +
+                    some(append<&ast::Class_::extends_>(ref<Type>), lit<",">)) +
+             option(
+                 kw<"instanceof"> +
+                 some(append<&ast::Class_::instanceof_>(ref<Type>), lit<",">)) +
+             lit<"{"> + many(append<&ast::Class_::members>(Member)) +
+             lit<"}">> {};
 
   struct TopLevel;
 
@@ -624,40 +565,34 @@ struct Codeql : cursiv::GrammarSpec {
   // second head), so this is a spliced expression, not a ref<>'d rule.
   static constexpr auto ModuleImplements =
       kw<"implements"> +
-      append<&ast::Module::implements_>(ref<ModuleSignatureExpr>) +
-      many(lit<","> +
-           append<&ast::Module::implements_>(ref<ModuleSignatureExpr>));
+      some(append<&ast::Module::implements_>(ref<ModuleSignatureExpr>),
+           lit<",">);
 
   struct Module
-      : rule<create<ast::Module>(
-            annotations + kw<"module"> +
-            assign<&ast::Module::name>(ref<SimpleId>) +
-            option(lit<"<"> +
-                   append<&ast::Module::params>(ref<SignatureParam>) +
-                   many(lit<","> +
-                        append<&ast::Module::params>(ref<SignatureParam>)) +
-                   lit<">">) +
-            option(ModuleImplements) + lit<"{"> +
-            many(append<&ast::Module::body>(ref<TopLevel>)) + lit<"}">)> {};
+      : rule<annotations + kw<"module"> +
+             assign<&ast::Module::name>(ref<SimpleId>) +
+             option(lit<"<"> +
+                    some(append<&ast::Module::params>(ref<SignatureParam>),
+                         lit<",">) +
+                    lit<">">) +
+             option(ModuleImplements) + lit<"{"> +
+             many(append<&ast::Module::body>(ref<TopLevel>)) + lit<"}">> {};
 
   struct AliasPredicate
-      : rule<create<ast::AliasPredicate>(
-            annotations + kw<"predicate"> +
-            assign<&ast::AliasPredicate::name>(ref<PredicateName>) + lit<"="> +
-            assign<&ast::AliasPredicate::target>(ref<PredicateArity>) +
-            lit<";">)> {};
+      : rule<annotations + kw<"predicate"> +
+             assign<&ast::AliasPredicate::name>(ref<PredicateName>) + lit<"="> +
+             assign<&ast::AliasPredicate::target>(ref<PredicateArity>) +
+             lit<";">> {};
 
   struct AliasClass
-      : rule<create<ast::AliasClass>(class_head + lit<"="> +
-                                     assign<&ast::AliasClass::type>(ref<Type>) +
-                                     lit<";">)> {};
+      : rule<class_head + lit<"="> + assign<&ast::AliasClass::type>(ref<Type>) +
+             lit<";">> {};
 
   struct AliasModule
-      : rule<create<ast::AliasModule>(
-            annotations + kw<"module"> +
-            assign<&ast::AliasModule::name>(ref<SimpleId>) + lit<"="> +
-            assign<&ast::AliasModule::moduleExpr>(ref<ModuleExpr>) +
-            lit<";">)> {};
+      : rule<annotations + kw<"module"> +
+             assign<&ast::AliasModule::name>(ref<SimpleId>) + lit<"="> +
+             assign<&ast::AliasModule::moduleExpr>(ref<ModuleExpr>) +
+             lit<";">> {};
 
   struct Alias
       : rule<ref<AliasPredicate> | ref<AliasClass> | ref<AliasModule>> {};
@@ -670,9 +605,8 @@ struct Codeql : cursiv::GrammarSpec {
   struct FileModule
       : rule<create<ast::FileModule>(annotations + kw<"module"> + lit<";">)> {};
 
-  struct Ql : rule<create<ast::Document>(
-                  option(append<&ast::Document::body>(ref<FileModule>)) +
-                  many(append<&ast::Document::body>(ref<TopLevel>)))> {};
+  struct Ql : rule<option(append<&ast::Document::body>(ref<FileModule>)) +
+                   many(append<&ast::Document::body>(ref<TopLevel>))> {};
 
   using entry = Ql;
   using ignored = WS;

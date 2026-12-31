@@ -96,49 +96,37 @@ struct Swift : cursiv::GrammarSpec {
   struct ID : terminal<IdentifierWord> {};
 
   static constexpr auto ReservedIdentifierKeyword =
-      kw<"associatedtype"> | kw<"class"> | kw<"deinit"> | kw<"enum"> |
-      kw<"extension"> | kw<"fileprivate"> | kw<"func"> | kw<"import"> |
-      kw<"init"> | kw<"inout"> | kw<"internal"> | kw<"let"> | kw<"operator"> |
-      kw<"private"> | kw<"protocol"> | kw<"public"> | kw<"rethrows"> |
-      kw<"static"> | kw<"struct"> | kw<"subscript"> | kw<"typealias"> |
-      kw<"var"> | kw<"break"> | kw<"case"> | kw<"continue"> | kw<"default"> |
-      kw<"defer"> | kw<"do"> | kw<"else"> | kw<"fallthrough"> | kw<"for"> |
-      kw<"guard"> | kw<"if"> | kw<"in"> | kw<"repeat"> | kw<"return"> |
-      kw<"switch"> | kw<"where"> | kw<"while"> | kw<"as"> | kw<"Any"> |
-      kw<"catch"> | kw<"false"> | kw<"is"> | kw<"nil"> | kw<"super"> |
-      kw<"self"> | kw<"Self"> | kw<"throw"> | kw<"throws"> | kw<"true"> |
-      kw<"try">;
+      kw<"associatedtype", "class", "deinit", "enum", "extension",
+         "fileprivate", "func", "import", "init", "inout", "internal", "let",
+         "operator", "private", "protocol", "public", "rethrows", "static",
+         "struct", "subscript", "typealias", "var", "break", "case", "continue",
+         "default", "defer", "do", "else", "fallthrough", "for", "guard", "if",
+         "in", "repeat", "return", "switch", "where", "while", "as", "Any",
+         "catch", "false", "is", "nil", "super", "self", "Self", "throw",
+         "throws", "true", "try">;
 
   struct Keyword
       : rule<ReservedIdentifierKeyword | kw<"open"> | lit<"_"> |
-             kw<"#available"> | kw<"#colorLiteral"> | kw<"#column"> |
-             kw<"#else"> | kw<"#elseif"> | kw<"#endif"> | kw<"#error"> |
-             kw<"#file"> | kw<"#fileID"> | kw<"#fileLiteral"> |
-             kw<"#filePath"> | kw<"#function"> | kw<"#if"> |
-             kw<"#imageLiteral"> | kw<"#line"> | kw<"#selector"> |
-             kw<"#sourceLocation"> | kw<"#warning">> {};
+             kw<"#available", "#colorLiteral", "#column", "#else", "#elseif",
+                "#endif", "#error", "#file", "#fileID", "#fileLiteral",
+                "#filePath", "#function", "#if", "#imageLiteral", "#line",
+                "#selector", "#sourceLocation", "#warning">> {};
 
   struct ESCAPED_ID : terminal<EscapedWord> {};
   static constexpr auto EscapedIdentifier = ref<ESCAPED_ID>;
-  static constexpr auto ContextualKeyword =
-      kw<"open"> | kw<"get"> | kw<"set"> | kw<"willSet"> | kw<"didSet"> |
-      kw<"associativity"> | kw<"convenience"> | kw<"dynamic"> | kw<"final"> |
-      kw<"indirect"> | kw<"infix"> | kw<"lazy"> | kw<"left"> | kw<"mutating"> |
-      kw<"none"> | kw<"nonmutating"> | kw<"optional"> | kw<"override"> |
-      kw<"postfix"> | kw<"precedence"> | kw<"prefix"> | kw<"required"> |
-      kw<"right"> | kw<"type"> | kw<"unowned"> | kw<"weak"> | kw<"alpha"> |
-      kw<"arch"> | kw<"arm"> | kw<"arm64"> | kw<"assignment"> | kw<"blue"> |
-      kw<"canImport"> | kw<"compiler"> | kw<"file"> | kw<"green"> |
-      kw<"higherThan"> | kw<"i386"> | kw<"iOS"> | kw<"OSX"> |
-      kw<"iOSApplicationExtension"> | kw<"line"> | kw<"lowerThan"> |
-      kw<"macCatalyst"> | kw<"macCatalystApplicationExtension"> | kw<"macOS"> |
-      kw<"macOSApplicationExtension"> | kw<"os"> | kw<"precedencegroup"> |
-      kw<"red"> | kw<"resourceName"> | kw<"safe"> | kw<"simulator"> |
-      kw<"some"> | kw<"swift"> | kw<"targetEnvironment"> | kw<"tvOS"> |
-      kw<"unsafe"> | kw<"watchOS"> | kw<"x86_64"> | kw<"async"> |
-      kw<"reasync"> | kw<"await"> | kw<"actor"> | kw<"any"> | kw<"each"> |
-      kw<"copy"> | kw<"consume"> | kw<"borrowing"> | kw<"consuming"> |
-      kw<"isolated"> | kw<"nonisolated"> | kw<"distributed"> | kw<"sending">;
+  static constexpr auto ContextualKeyword = kw<
+      "open", "get", "set", "willSet", "didSet", "associativity", "convenience",
+      "dynamic", "final", "indirect", "infix", "lazy", "left", "mutating",
+      "none", "nonmutating", "optional", "override", "postfix", "precedence",
+      "prefix", "required", "right", "type", "unowned", "weak", "alpha", "arch",
+      "arm", "arm64", "assignment", "blue", "canImport", "compiler", "file",
+      "green", "higherThan", "i386", "iOS", "OSX", "iOSApplicationExtension",
+      "line", "lowerThan", "macCatalyst", "macCatalystApplicationExtension",
+      "macOS", "macOSApplicationExtension", "os", "precedencegroup", "red",
+      "resourceName", "safe", "simulator", "some", "swift", "targetEnvironment",
+      "tvOS", "unsafe", "watchOS", "x86_64", "async", "reasync", "await",
+      "actor", "any", "each", "copy", "consume", "borrowing", "consuming",
+      "isolated", "nonisolated", "distributed", "sending">;
   struct ReferenceID : terminal<!ReservedIdentifierKeyword + IdentifierWord> {};
   // Labels and names after a dot can use bare keywords.
   struct Identifier : rule<as<identifier_text>(
@@ -230,151 +218,141 @@ struct Swift : cursiv::GrammarSpec {
                  (NonSlashOpStart + many(OpChar)) | (lit<"="> + some(OpChar)) |
                  (lit<"."> + some(OpChar | lit<".">))> {};
 
+  // Closes type arguments in an expression, where `>` may also begin an
+  // operator such as `>=` or `>>`.
+  static constexpr auto ExprCloseAngle = lit<">", !cr<R"(/=+*%&|<>^~\x2d)">>;
+
   // -- Forward declarations ------------------------------------------
 
   struct Type;
   struct Pattern;
   struct BindingPattern;
   struct Expression;
-  struct PrefixExpression;
-  struct PostfixExpression;
   struct Statement;
   struct Declaration;
   struct IfStatement;
   struct DoStatement;
   struct SwitchStatement;
   struct Argument;
-  struct TryOrPrefix;
 
   template <class Owner>
   static constexpr auto Effects =
-      option(assign<&Owner::asyncKind>(kw<"async"> | kw<"reasync">)) +
+      option(assign<&Owner::asyncKind>(kw<"async", "reasync">)) +
       option(
-          assign<&Owner::throwsKind>(kw<"throws"> | kw<"rethrows">) +
+          assign<&Owner::throwsKind>(kw<"throws", "rethrows">) +
           option(lit<"("> + assign<&Owner::thrownType>(ref<Type>) + lit<")">));
   static constexpr auto ParameterSpecifier =
-      kw<"borrowing"> | kw<"consuming"> | kw<"isolated"> | kw<"sending">;
+      kw<"borrowing", "consuming", "isolated", "sending">;
 
   // -- Attributes -----------------------------------------------------
 
   struct BalancedTokens;
   struct StringLiteral;
   struct BalancedToken
-      : rule<create<ast::Opaque>(
-                 assign<&ast::Opaque::text>(lit<"(">) +
-                 option(append<&ast::Opaque::children>(ref<BalancedTokens>)) +
-                 lit<")">) |
-             create<ast::Opaque>(
-                 assign<&ast::Opaque::text>(lit<"[">) +
-                 option(append<&ast::Opaque::children>(ref<BalancedTokens>)) +
-                 lit<"]">) |
-             create<ast::Opaque>(
-                 assign<&ast::Opaque::text>(lit<"{">) +
-                 option(append<&ast::Opaque::children>(ref<BalancedTokens>)) +
-                 lit<"}">) |
-             create<ast::Opaque>(
-                 assign<&ast::Opaque::literal>(ref<StringLiteral>)) |
-             create<ast::Opaque>(assign<&ast::Opaque::text>(
+      : rule<(assign<&ast::Opaque::text>(lit<"(">) +
+              option(append<&ast::Opaque::children>(ref<BalancedTokens>)) +
+              lit<")">) |
+             (assign<&ast::Opaque::text>(lit<"[">) +
+              option(append<&ast::Opaque::children>(ref<BalancedTokens>)) +
+              lit<"]">) |
+             (assign<&ast::Opaque::text>(lit<"{">) +
+              option(append<&ast::Opaque::children>(ref<BalancedTokens>)) +
+              lit<"}">) |
+             assign<&ast::Opaque::literal>(ref<StringLiteral>) |
+             assign<&ast::Opaque::text>(
                  ref<Identifier> | ref<Keyword> | ref<INT_LIT> |
                  ref<FLOAT_LIT> | ref<OPERATOR> | lit<"="> | lit<"<"> |
                  lit<">"> | lit<"."> | lit<"/"> | lit<"\\"> | lit<","> |
-                 lit<":"> | lit<";"> | lit<"@"> | lit<"#">))> {};
+                 lit<":"> | lit<";"> | lit<"@"> | lit<"#">)> {};
   struct BalancedTokens
-      : rule<create<ast::Opaque>(
-            some(append<&ast::Opaque::children>(ref<BalancedToken>)))> {};
+      : rule<some(append<&ast::Opaque::children>(ref<BalancedToken>))> {};
 
   struct Attribute_
-      : rule<create<ast::Attribute>(
-            lit<"@"> +
-            some(append<&ast::Attribute::nameParts>(ref<Identifier>),
-                 lit<".">) +
-            option(
-                flag<&ast::Attribute::hasArguments>(lit<"(">) +
-                option(assign<&ast::Attribute::rawArgs>(ref<BalancedTokens>)) +
-                lit<")">))> {};
+      : rule<lit<"@"> +
+             some(append<&ast::Attribute::nameParts>(ref<Identifier>),
+                  lit<".">) +
+             option(
+                 flag<&ast::Attribute::hasArguments>(lit<"(">) +
+                 option(assign<&ast::Attribute::rawArgs>(ref<BalancedTokens>)) +
+                 lit<")">)> {};
 
   // -- Generics -------------------------------------------------------
 
   struct GenericParam
-      : rule<create<ast::GenericParam>(
-            option(flag<&ast::GenericParam::isPack>(kw<"each">)) +
-            assign<&ast::GenericParam::name>(ref<BindingIdentifier>) +
-            option(lit<":"> +
-                   assign<&ast::GenericParam::constraint>(ref<Type>)))> {};
+      : rule<option(flag<&ast::GenericParam::isPack>(kw<"each">)) +
+             assign<&ast::GenericParam::name>(ref<BindingIdentifier>) +
+             option(lit<":"> +
+                    assign<&ast::GenericParam::constraint>(ref<Type>))> {};
   struct GenericParamClause
-      : rule<create<ast::GenericParams>(
-            lit<"<"> +
-            some(append<&ast::GenericParams::params>(ref<GenericParam>),
-                 lit<",">) +
-            option(lit<",">) + lit<">">)> {};
+      : rule<lit<"<"> +
+             some(append<&ast::GenericParams::params>(ref<GenericParam>),
+                  lit<",">, trailing) +
+             lit<">">> {};
 
   struct Requirement
       : rule<ref<Type> +
-             (nest<ast::SameTypeReq, &ast::SameTypeReq::left>(
+             (nest<&ast::SameTypeReq::left>(
                   lit<"=="> + assign<&ast::SameTypeReq::right>(ref<Type>)) |
-              nest<ast::ConformanceReq, &ast::ConformanceReq::type>(
+              nest<&ast::ConformanceReq::type>(
                   lit<":"> +
                   assign<&ast::ConformanceReq::constraint>(ref<Type>)))> {};
 
   // -- Types ----------------------------------------------------------
 
-  struct TYPE_HEAD : terminal<as<identifier_text>(!(kw<"Any"> | kw<"Self">)+(
-                         IdentifierWord | EscapedWord))> {};
+  struct TYPE_HEAD : terminal<as<identifier_text>(
+                         !kw<"Any", "Self"> + (IdentifierWord | EscapedWord))> {
+  };
   struct TYPE_MEMBER
-      : terminal<as<identifier_text>(
-            !(kw<"Type"> | kw<"Protocol">)+(IdentifierWord | EscapedWord))> {};
+      : terminal<as<identifier_text>(!kw<"Type", "Protocol"> +
+                                     (IdentifierWord | EscapedWord))> {};
   template <class Name>
   static constexpr auto TypeNameComponent =
       assign<&ast::NamedType::name>(ref<Name>) +
       option(lit<"<"> +
-             some(append<&ast::NamedType::genericArgs>(ref<Type>), lit<",">) +
-             option(lit<",">) + lit<">">);
+             some(append<&ast::NamedType::genericArgs>(ref<Type>), lit<",">,
+                  trailing) +
+             lit<">">);
   struct TypeIdentifier
       : rule<create<ast::NamedType>(TypeNameComponent<TYPE_HEAD>) +
-             many(lit<"."> + nest<ast::NamedType, &ast::NamedType::qualifier>(
+             many(lit<"."> + nest<&ast::NamedType::qualifier>(
                                  TypeNameComponent<TYPE_MEMBER>))> {};
 
   struct TupleTypeElement
-      : rule<create<ast::TupleTypeElement>(
-            option(assign<&ast::TupleTypeElement::label>(ref<Identifier>) +
-                   lit<":">) +
-            assign<&ast::TupleTypeElement::type>(ref<Type>) +
-            option(lit<"="> + assign<&ast::TupleTypeElement::defaultValue>(
-                                  ref<Expression>)))> {};
+      : rule<option(assign<&ast::TupleTypeElement::label>(ref<Identifier>) +
+                    lit<":">) +
+             assign<&ast::TupleTypeElement::type>(ref<Type>) +
+             option(lit<"="> + assign<&ast::TupleTypeElement::defaultValue>(
+                                   ref<Expression>))> {};
   // `(T)` is `T` parenthesized: a tuple has none or at least two elements.
   struct TupleType
-      : rule<create<ast::TupleType>(
-            lit<"("> +
-            option(append<&ast::TupleType::elements>(ref<TupleTypeElement>) +
-                   some(lit<","> + append<&ast::TupleType::elements>(
-                                       ref<TupleTypeElement>))) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             option(append<&ast::TupleType::elements>(ref<TupleTypeElement>) +
+                    some(lit<","> + append<&ast::TupleType::elements>(
+                                        ref<TupleTypeElement>))) +
+             lit<")">> {};
   struct EnumCaseParameterClause
-      : rule<create<ast::TupleType>(
-            lit<"("> +
-            option(
-                some(append<&ast::TupleType::elements>(ref<TupleTypeElement>),
-                     lit<",">)) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             many(append<&ast::TupleType::elements>(ref<TupleTypeElement>),
+                  lit<",">) +
+             lit<")">> {};
 
   struct ArrayType
-      : rule<create<ast::ArrayType>(
-            lit<"["> + assign<&ast::ArrayType::element>(ref<Type>) + !lit<":"> +
-            lit<"]">)> {};
+      : rule<lit<"["> + assign<&ast::ArrayType::element>(ref<Type>) +
+             !lit<":"> + lit<"]">> {};
   struct DictionaryType
-      : rule<create<ast::DictionaryType>(
-            lit<"["> + assign<&ast::DictionaryType::key>(ref<Type>) + lit<":"> +
-            assign<&ast::DictionaryType::value>(ref<Type>) + lit<"]">)> {};
+      : rule<lit<"["> + assign<&ast::DictionaryType::key>(ref<Type>) +
+             lit<":"> + assign<&ast::DictionaryType::value>(ref<Type>) +
+             lit<"]">> {};
 
   struct FunctionTypeParam
-      : rule<create<ast::FunctionTypeParam>(
-            many(append<&ast::FunctionTypeParam::attributes>(ref<Attribute_>)) +
-            option(assign<&ast::FunctionTypeParam::label>(ref<Identifier>) +
-                   lit<":">) +
-            option(flag<&ast::FunctionTypeParam::inoutFlag>(kw<"inout">)) +
-            many(append<&ast::FunctionTypeParam::specifiers>(
-                ParameterSpecifier)) +
-            assign<&ast::FunctionTypeParam::type>(ref<Type>))> {};
+      : rule<many(
+                 append<&ast::FunctionTypeParam::attributes>(ref<Attribute_>)) +
+             option(assign<&ast::FunctionTypeParam::label>(ref<Identifier>) +
+                    lit<":">) +
+             option(flag<&ast::FunctionTypeParam::inoutFlag>(kw<"inout">)) +
+             many(append<&ast::FunctionTypeParam::specifiers>(
+                 ParameterSpecifier)) +
+             assign<&ast::FunctionTypeParam::type>(ref<Type>)> {};
 
   struct FunctionType
       : rule<create<ast::FunctionType>(
@@ -388,26 +366,21 @@ struct Swift : cursiv::GrammarSpec {
             assign<&ast::FunctionType::result>(ref<Type>))> {};
 
   struct ProtocolCompositionType
-      : rule<create<ast::ProtocolCompositionType>(
-            append<&ast::ProtocolCompositionType::members>(
-                ref<TypeIdentifier>) +
-            some(lit<"&"> + append<&ast::ProtocolCompositionType::members>(
-                                ref<TypeIdentifier>)))> {};
+      : rule<append<&ast::ProtocolCompositionType::members>(
+                 ref<TypeIdentifier>) +
+             some(lit<"&"> + append<&ast::ProtocolCompositionType::members>(
+                                 ref<TypeIdentifier>))> {};
 
   struct OpaqueType
-      : rule<create<ast::OpaqueType>(
-            kw<"some"> + assign<&ast::OpaqueType::constraint>(ref<Type>))> {};
+      : rule<kw<"some"> + assign<&ast::OpaqueType::constraint>(ref<Type>)> {};
   struct ExistentialType
-      : rule<create<ast::ExistentialType>(
-            kw<"any"> + assign<&ast::ExistentialType::constraint>(ref<Type>))> {
+      : rule<kw<"any"> + assign<&ast::ExistentialType::constraint>(ref<Type>)> {
   };
   struct PackElementType
-      : rule<create<ast::PackElementType>(
-            kw<"each"> + assign<&ast::PackElementType::pack>(ref<Type>))> {};
+      : rule<kw<"each"> + assign<&ast::PackElementType::pack>(ref<Type>)> {};
   struct PackExpansionType
-      : rule<create<ast::PackExpansionType>(
-            kw<"repeat"> +
-            assign<&ast::PackExpansionType::pattern>(ref<Type>))> {};
+      : rule<kw<"repeat"> +
+             assign<&ast::PackExpansionType::pattern>(ref<Type>)> {};
   struct AnyType : rule<create<ast::AnyType> + kw<"Any">> {};
   struct SelfBigType : rule<create<ast::SelfType> + kw<"Self">> {};
 
@@ -420,13 +393,11 @@ struct Swift : cursiv::GrammarSpec {
 
   struct Type
       : rule<TypeAtom +
-             many(nest<ast::OptionalType, &ast::OptionalType::wrapped>(
-                      lit<"?">) |
-                  nest<ast::OptionalType, &ast::OptionalType::wrapped>(
+             many(nest<&ast::OptionalType::wrapped>(lit<"?">) |
+                  nest<&ast::OptionalType::wrapped>(
                       flag<&ast::OptionalType::implicitlyUnwrapped>(lit<"!">)) |
-                  nest<ast::MetatypeType, &ast::MetatypeType::base>(
-                      lit<"."> + kw<"Type">) |
-                  nest<ast::MetatypeType, &ast::MetatypeType::base>(
+                  nest<&ast::MetatypeType::base>(lit<"."> + kw<"Type">) |
+                  nest<&ast::MetatypeType::base>(
                       lit<"."> +
                       flag<&ast::MetatypeType::isProtocol>(kw<"Protocol">)))> {
   };
@@ -435,24 +406,21 @@ struct Swift : cursiv::GrammarSpec {
   // -- Patterns -------------------------------------------------------
 
   struct TuplePatternElement
-      : rule<create<ast::TuplePatternElement>(
-            option(assign<&ast::TuplePatternElement::label>(ref<Identifier>) +
-                   lit<":">) +
-            assign<&ast::TuplePatternElement::pattern>(ref<Pattern>))> {};
+      : rule<option(assign<&ast::TuplePatternElement::label>(ref<Identifier>) +
+                    lit<":">) +
+             assign<&ast::TuplePatternElement::pattern>(ref<Pattern>)> {};
   struct TuplePattern
-      : rule<create<ast::TuplePattern>(
-            lit<"("> +
-            option(some(
-                append<&ast::TuplePattern::elements>(ref<TuplePatternElement>),
-                lit<",">)) +
-            lit<")"> +
-            option(assign<&ast::TuplePattern::type>(TypeAnnotationType)))> {};
+      : rule<lit<"("> +
+             many(
+                 append<&ast::TuplePattern::elements>(ref<TuplePatternElement>),
+                 lit<",">) +
+             lit<")"> +
+             option(assign<&ast::TuplePattern::type>(TypeAnnotationType))> {};
 
   struct TupleBindingElement
-      : rule<create<ast::TuplePatternElement>(
-            option(assign<&ast::TuplePatternElement::label>(ref<Identifier>) +
-                   lit<":">) +
-            assign<&ast::TuplePatternElement::pattern>(ref<BindingPattern>))> {
+      : rule<option(assign<&ast::TuplePatternElement::label>(ref<Identifier>) +
+                    lit<":">) +
+             assign<&ast::TuplePatternElement::pattern>(ref<BindingPattern>)> {
   };
   struct BindingPattern
       : rule<create<ast::BindingPattern>(
@@ -475,35 +443,27 @@ struct Swift : cursiv::GrammarSpec {
                      TypeAnnotationType)))> {};
 
   struct EnumCasePattern
-      : rule<create<ast::EnumCasePattern>(
-            option(assign<&ast::EnumCasePattern::typeIdentifier>(
-                ref<TypeIdentifier>)) +
-            lit<"."> +
-            assign<&ast::EnumCasePattern::caseName>(ref<Identifier>) +
-            option(assign<&ast::EnumCasePattern::args>(ref<TuplePattern>)))> {};
+      : rule<option(assign<&ast::EnumCasePattern::typeIdentifier>(
+                 ref<TypeIdentifier>)) +
+             lit<"."> +
+             assign<&ast::EnumCasePattern::caseName>(ref<Identifier>) +
+             option(assign<&ast::EnumCasePattern::args>(ref<TuplePattern>))> {};
 
   struct Pattern
-      : rule<create<ast::BindingPattern>(
-                 flag<&ast::BindingPattern::isVar>(kw<"var">) +
-                 assign<&ast::BindingPattern::sub>(ref<Pattern>)) |
-             create<ast::BindingPattern>(
-                 kw<"let"> + assign<&ast::BindingPattern::sub>(ref<Pattern>)) |
+      : rule<(flag<&ast::BindingPattern::isVar>(kw<"var">) +
+              assign<&ast::BindingPattern::sub>(ref<Pattern>)) |
+             (kw<"let"> + assign<&ast::BindingPattern::sub>(ref<Pattern>)) |
              ref<EnumCasePattern> |
-             create<ast::OptionalPattern>(
-                 assign<&ast::OptionalPattern::name>(ref<BindingIdentifier>) +
-                 lit<"?">) |
-             create<ast::IsTypePattern>(
-                 kw<"is"> + assign<&ast::IsTypePattern::type>(ref<Type>)) |
+             (assign<&ast::OptionalPattern::name>(ref<BindingIdentifier>) +
+              lit<"?">) |
+             (kw<"is"> + assign<&ast::IsTypePattern::type>(ref<Type>)) |
              ref<TuplePattern> |
-             create<ast::WildcardPattern>(
-                 lit<"_"> + option(assign<&ast::WildcardPattern::type>(
-                                TypeAnnotationType))) |
-             create<ast::IdentifierPattern>(
-                 assign<&ast::IdentifierPattern::name>(ref<BindingIdentifier>) +
-                 option(assign<&ast::IdentifierPattern::type>(
-                     TypeAnnotationType))) |
-             create<ast::ExprPattern>(
-                 assign<&ast::ExprPattern::expr>(ref<Expression>))> {};
+             (lit<"_"> +
+              option(assign<&ast::WildcardPattern::type>(TypeAnnotationType))) |
+             (assign<&ast::IdentifierPattern::name>(ref<BindingIdentifier>) +
+              option(
+                  assign<&ast::IdentifierPattern::type>(TypeAnnotationType))) |
+             assign<&ast::ExprPattern::expr>(ref<Expression>)> {};
 
   // -- Literals as expressions ------------------------------------------
 
@@ -517,8 +477,7 @@ struct Swift : cursiv::GrammarSpec {
   static constexpr auto StringInterpolation = create<ast::StringPart>(
       flag<&ast::StringPart::interpolation>(ref<InterpOpen>) +
       skip(ignore<WS>, hide<SL_COMMENT, ML_COMMENT>,
-           option(some(append<&ast::StringPart::arguments>(ref<Argument>),
-                       lit<",">)) +
+           many(append<&ast::StringPart::arguments>(ref<Argument>), lit<",">) +
                lit<")">));
   struct StringLiteral
       : rule<create<ast::StringLit>(
@@ -536,60 +495,52 @@ struct Swift : cursiv::GrammarSpec {
                              assign<&ast::StringPart::text>(ref<QuotedText>)) |
                          StringInterpolation)) +
                      ref<StringClose>)) |
-             create<ast::RawStringLit>(assign<&ast::RawStringLit::text>(
-                 ref<RawMultiString> | ref<RawSingleString>))> {};
+             assign<&ast::RawStringLit::text>(ref<RawMultiString> |
+                                              ref<RawSingleString>)> {};
 
-  struct ArrayLit
-      : rule<create<ast::ArrayLit>(
-            lit<"["> +
-            option(some(append<&ast::ArrayLit::elements>(ref<Expression>),
-                        lit<",">) +
-                   option(lit<",">)) +
-            lit<"]">)> {};
+  struct ArrayLit : rule<lit<"["> +
+                         many(append<&ast::ArrayLit::elements>(ref<Expression>),
+                              lit<",">, trailing) +
+                         lit<"]">> {};
   struct DictLit
-      : rule<create<ast::DictLit>(
-            lit<"["> +
-            (lit<":">  //
-             | (some(append<&ast::DictLit::entries>(create<ast::DictEntry>(
-                         assign<&ast::DictEntry::key>(ref<Expression>) +
-                         lit<":"> +
-                         assign<&ast::DictEntry::value>(ref<Expression>))),
-                     lit<",">) +
-                option(lit<",">))) +
-            lit<"]">)> {};
+      : rule<lit<"["> +
+             (lit<":">  //
+              | (some(append<&ast::DictLit::entries>(create<ast::DictEntry>(
+                          assign<&ast::DictEntry::key>(ref<Expression>) +
+                          lit<":"> +
+                          assign<&ast::DictEntry::value>(ref<Expression>))),
+                      lit<",">, trailing))) +
+             lit<"]">> {};
 
   struct PlaygroundColorLit
-      : rule<create<ast::PlaygroundColorLit>(
-            kw<"#colorLiteral"> + lit<"("> + kw<"red"> + lit<":"> +
-            assign<&ast::PlaygroundColorLit::red>(ref<Expression>) + lit<","> +
-            kw<"green"> + lit<":"> +
-            assign<&ast::PlaygroundColorLit::green>(ref<Expression>) +
-            lit<","> + kw<"blue"> + lit<":"> +
-            assign<&ast::PlaygroundColorLit::blue>(ref<Expression>) + lit<","> +
-            kw<"alpha"> + lit<":"> +
-            assign<&ast::PlaygroundColorLit::alpha>(ref<Expression>) +
-            lit<")">)> {};
+      : rule<kw<"#colorLiteral"> + lit<"("> + kw<"red"> + lit<":"> +
+             assign<&ast::PlaygroundColorLit::red>(ref<Expression>) + lit<","> +
+             kw<"green"> + lit<":"> +
+             assign<&ast::PlaygroundColorLit::green>(ref<Expression>) +
+             lit<","> + kw<"blue"> + lit<":"> +
+             assign<&ast::PlaygroundColorLit::blue>(ref<Expression>) +
+             lit<","> + kw<"alpha"> + lit<":"> +
+             assign<&ast::PlaygroundColorLit::alpha>(ref<Expression>) +
+             lit<")">> {};
   struct PlaygroundResourceLit
-      : rule<create<ast::PlaygroundResourceLit>(
-            (flag<&ast::PlaygroundResourceLit::isImage>(kw<"#imageLiteral">) +
-             lit<"("> + kw<"resourceName"> + lit<":"> +
-             assign<&ast::PlaygroundResourceLit::resourceName>(
-                 ref<Expression>) +
-             lit<")">) |
-            (kw<"#fileLiteral"> + lit<"("> + kw<"resourceName"> + lit<":"> +
-             assign<&ast::PlaygroundResourceLit::resourceName>(
-                 ref<Expression>) +
-             lit<")">))> {};
+      : rule<(flag<&ast::PlaygroundResourceLit::isImage>(kw<"#imageLiteral">) +
+              lit<"("> + kw<"resourceName"> + lit<":"> +
+              assign<&ast::PlaygroundResourceLit::resourceName>(
+                  ref<Expression>) +
+              lit<")">) |
+             (kw<"#fileLiteral"> + lit<"("> + kw<"resourceName"> + lit<":"> +
+              assign<&ast::PlaygroundResourceLit::resourceName>(
+                  ref<Expression>) +
+              lit<")">)> {};
 
   struct LiteralExpr
       : rule<ref<FloatLiteral> | ref<IntLiteral> | ref<StringLiteral> |
-             create<ast::RegexLit>(
-                 assign<&ast::RegexLit::text>(ref<RAW_REGEX> | ref<REGEX>)) |
+             assign<&ast::RegexLit::text>(ref<RAW_REGEX> | ref<REGEX>) |
              ref<BoolLiteral> | ref<NilLiteral> | ref<ArrayLit> | ref<DictLit> |
              ref<PlaygroundColorLit> | ref<PlaygroundResourceLit> |
-             create<ast::MacroLiteralExpr>(assign<&ast::MacroLiteralExpr::kind>(
-                 kw<"#file"> | kw<"#fileID"> | kw<"#filePath"> | kw<"#line"> |
-                 kw<"#column"> | kw<"#function"> | kw<"#dsohandle">))> {};
+             assign<&ast::MacroLiteralExpr::kind>(
+                 kw<"#file", "#fileID", "#filePath", "#line", "#column",
+                    "#function", "#dsohandle">)> {};
 
   struct SelfExpr : rule<create<ast::SelfExpr> + kw<"self">> {};
   struct SuperExpr : rule<create<ast::SuperExpr> + kw<"super">> {};
@@ -597,53 +548,47 @@ struct Swift : cursiv::GrammarSpec {
   struct CaptureSpecifier
       : rule<kw<"weak"> |
              (kw<"unowned"> +
-              option(lit<"("> + (kw<"safe"> | kw<"unsafe">)+lit<")">))> {};
+              option(lit<"("> + kw<"safe", "unsafe"> + lit<")">))> {};
   struct CaptureItem
-      : rule<create<ast::CaptureItem>(
-            option(
-                assign<&ast::CaptureItem::specifier>(ref<CaptureSpecifier>)) +
-            ((assign<&ast::CaptureItem::name>(ref<BindingIdentifier>) +
-              option(lit<"="> +
-                     assign<&ast::CaptureItem::value>(ref<Expression>))) |
-             assign<&ast::CaptureItem::value>(ref<SelfExpr>)))> {};
+      : rule<option(
+                 assign<&ast::CaptureItem::specifier>(ref<CaptureSpecifier>)) +
+             ((assign<&ast::CaptureItem::name>(ref<BindingIdentifier>) +
+               option(lit<"="> +
+                      assign<&ast::CaptureItem::value>(ref<Expression>))) |
+              assign<&ast::CaptureItem::value>(ref<SelfExpr>))> {};
   struct ClosureParam
-      : rule<create<ast::ClosureParam>(
-            option(lit<"_">) +
-            assign<&ast::ClosureParam::name>(ref<BindingIdentifier>) +
-            option(assign<&ast::ClosureParam::type>(TypeAnnotationType) +
-                   option(flag<&ast::ClosureParam::variadic>(lit<"...">))))> {};
+      : rule<option(lit<"_">) +
+             assign<&ast::ClosureParam::name>(ref<BindingIdentifier>) +
+             option(assign<&ast::ClosureParam::type>(TypeAnnotationType) +
+                    option(flag<&ast::ClosureParam::variadic>(lit<"...">)))> {};
   static constexpr auto CaptureList =
       lit<"["> +
       some(append<&ast::ClosureExpr::captures>(ref<CaptureItem>), lit<",">) +
       lit<"]">;
   struct ClosureExpr
-      : rule<create<ast::ClosureExpr>(
-            lit<"{"> +
-            option(flag<&ast::ClosureExpr::hasSignature>(
-                option(CaptureList) +
-                option(
-                    (lit<"("> +
-                     option(some(
-                         append<&ast::ClosureExpr::params>(ref<ClosureParam>),
-                         lit<",">)) +
-                     lit<")">) |
-                    some(append<&ast::ClosureExpr::params>(ref<ClosureParam>),
-                         lit<",">)) +
-                Effects<ast::ClosureExpr> +
-                option(lit<"->"> +
-                       assign<&ast::ClosureExpr::resultType>(ref<Type>)) +
-                kw<"in">)) +
-            many(append<&ast::ClosureExpr::body>(ref<Statement>)) + lit<"}">)> {
+      : rule<lit<"{"> +
+             option(flag<&ast::ClosureExpr::hasSignature>(
+                 option(CaptureList) +
+                 option(
+                     (lit<"("> +
+                      many(append<&ast::ClosureExpr::params>(ref<ClosureParam>),
+                           lit<",">) +
+                      lit<")">) |
+                     some(append<&ast::ClosureExpr::params>(ref<ClosureParam>),
+                          lit<",">)) +
+                 Effects<ast::ClosureExpr> +
+                 option(lit<"->"> +
+                        assign<&ast::ClosureExpr::resultType>(ref<Type>)) +
+                 kw<"in">)) +
+             many(append<&ast::ClosureExpr::body>(ref<Statement>)) + lit<"}">> {
   };
 
   struct OperatorRefExpr
-      : rule<create<ast::OperatorRefExpr>(
-            assign<&ast::OperatorRefExpr::op>(ref<OPERATOR> | lit<"=">))> {};
+      : rule<assign<&ast::OperatorRefExpr::op>(ref<OPERATOR> | lit<"=">)> {};
   struct TupleElement
-      : rule<create<ast::TupleElement>(
-            option(assign<&ast::TupleElement::label>(ref<Identifier>) +
-                   lit<":">) +
-            assign<&ast::TupleElement::value>(ref<Expression>))> {};
+      : rule<option(assign<&ast::TupleElement::label>(ref<Identifier>) +
+                    lit<":">) +
+             assign<&ast::TupleElement::value>(ref<Expression>)> {};
   struct TupleOrParenExpr
       : rule<create<ast::TupleExpr>(lit<"("> + lit<")">) |
              create<ast::TupleExpr>(
@@ -659,40 +604,34 @@ struct Swift : cursiv::GrammarSpec {
   struct WildcardExpr : rule<create<ast::WildcardExpr> + lit<"_">> {};
 
   struct KeyPathComponent
-      : rule<create<ast::KeyPathComponent>(
-                 assign<&ast::KeyPathComponent::name>(ref<Identifier>) +
-                 many(append<&ast::KeyPathComponent::postfixes>(
-                          lit<"?"> | lit<"!"> | kw<"self">) |
-                      (lit<"["> +
-                       option(append<&ast::KeyPathComponent::subscriptArgs>(
-                           ref<BalancedTokens>)) +
-                       lit<"]">))) |
-             create<ast::KeyPathComponent>(
-                 some(append<&ast::KeyPathComponent::postfixes>(
-                          lit<"?"> | lit<"!"> | kw<"self">) |
-                      (lit<"["> +
-                       option(append<&ast::KeyPathComponent::subscriptArgs>(
-                           ref<BalancedTokens>)) +
-                       lit<"]">)))> {};
+      : rule<(assign<&ast::KeyPathComponent::name>(ref<Identifier>) +
+              many(append<&ast::KeyPathComponent::postfixes>(
+                       lit<"?"> | lit<"!"> | kw<"self">) |
+                   (lit<"["> +
+                    option(append<&ast::KeyPathComponent::subscriptArgs>(
+                        ref<BalancedTokens>)) +
+                    lit<"]">))) |
+             some(append<&ast::KeyPathComponent::postfixes>(
+                      lit<"?"> | lit<"!"> | kw<"self">) |
+                  (lit<"["> +
+                   option(append<&ast::KeyPathComponent::subscriptArgs>(
+                       ref<BalancedTokens>)) +
+                   lit<"]">))> {};
   struct KeyPathExpr
-      : rule<create<ast::KeyPathExpr>(
-            lit<"\\"> + option(assign<&ast::KeyPathExpr::root>(TypeAtom)) +
-            lit<"."> +
-            some(append<&ast::KeyPathExpr::components>(ref<KeyPathComponent>),
-                 lit<".">))> {};
+      : rule<lit<"\\"> + option(assign<&ast::KeyPathExpr::root>(TypeAtom)) +
+             lit<"."> +
+             some(append<&ast::KeyPathExpr::components>(ref<KeyPathComponent>),
+                  lit<".">)> {};
 
   struct SelectorExpr
-      : rule<create<ast::SelectorExpr>(
-            kw<"#selector"> + lit<"("> +
-            option(
-                assign<&ast::SelectorExpr::kind>(kw<"getter"> | kw<"setter">) +
-                lit<":">) +
-            assign<&ast::SelectorExpr::value>(ref<Expression>) + lit<")">)> {};
+      : rule<kw<"#selector"> + lit<"("> +
+             option(assign<&ast::SelectorExpr::kind>(kw<"getter", "setter">) +
+                    lit<":">) +
+             assign<&ast::SelectorExpr::value>(ref<Expression>) + lit<")">> {};
   struct KeyPathStringExpr
-      : rule<create<ast::KeyPathStringExpr>(
-            kw<"#keyPath"> + lit<"("> +
-            assign<&ast::KeyPathStringExpr::value>(ref<Expression>) +
-            lit<")">)> {};
+      : rule<kw<"#keyPath"> + lit<"("> +
+             assign<&ast::KeyPathStringExpr::value>(ref<Expression>) +
+             lit<")">> {};
 
   // The argument labels of a function's name, as in `move(from:to:)`.
   template <auto Member>
@@ -701,43 +640,39 @@ struct Swift : cursiv::GrammarSpec {
       some(append<Member>(ref<Identifier>) + lit<":">) + lit<")">);
 
   struct PrimaryExpression
-      : rule<create<ast::Ident>(
-                 assign<&ast::Ident::name>(ref<ReferenceIdentifier>) +
-                 option(lit<"<"> +
-                        some(append<&ast::Ident::genericArgs>(ref<Type>),
-                             lit<",">) +
-                        lit<">">) +
-                 ArgumentLabels<&ast::Ident::argumentLabels>) |
+      : rule<(assign<&ast::Ident::name>(ref<ReferenceIdentifier>) +
+              option(
+                  lit<"<"> +
+                  some(append<&ast::Ident::genericArgs>(ref<Type>), lit<",">) +
+                  ExprCloseAngle) +
+              ArgumentLabels<&ast::Ident::argumentLabels>) |
              ref<LiteralExpr> | ref<SelfExpr> | ref<SuperExpr> |
              ref<ClosureExpr> | ref<TupleOrParenExpr> |
-             create<ast::ImplicitMemberExpr>(
-                 lit<"."> + assign<&ast::ImplicitMemberExpr::name>(
-                                ref<Identifier> | ref<Keyword>)) |
+             (lit<"."> + assign<&ast::ImplicitMemberExpr::name>(
+                             ref<Identifier> | ref<Keyword>)) |
              ref<WildcardExpr> | ref<KeyPathExpr> | ref<SelectorExpr> |
              ref<KeyPathStringExpr>> {};
 
   // -- Postfix chain ----------------------------------------------------
 
   struct Argument
-      : rule<create<ast::Argument>(
-            option(assign<&ast::Argument::label>(ref<Identifier>) + lit<":">) +
-            assign<&ast::Argument::value>(ref<Expression> |
-                                          ref<OperatorRefExpr>))> {};
+      : rule<option(assign<&ast::Argument::label>(ref<Identifier>) + lit<":">) +
+             assign<&ast::Argument::value>(ref<Expression> |
+                                           ref<OperatorRefExpr>)> {};
   // Another identifier may start a statement after the trailing closure.
   // Its colon and opening brace distinguish it from a labeled statement.
   struct LabeledClosure
-      : rule<&(ref<Identifier> + lit<":"> + lit<"{">)+create<
-            ast::LabeledClosure>(
-            assign<&ast::LabeledClosure::label>(ref<Identifier>) + lit<":"> +
-            assign<&ast::LabeledClosure::closure>(ref<ClosureExpr>))> {};
+      : rule<&(ref<Identifier> + lit<":"> +
+               lit<"{">)+assign<&ast::LabeledClosure::label>(ref<Identifier>) +
+             lit<":"> +
+             assign<&ast::LabeledClosure::closure>(ref<ClosureExpr>)> {};
 
   struct PostfixExpression
       : rule<ref<PrimaryExpression> +
-             many(nest<ast::CallExpr, &ast::CallExpr::callee>(
+             many(nest<&ast::CallExpr::callee>(
                       (lit<"("> +
-                       option(some(append<&ast::CallExpr::args>(ref<Argument>),
-                                   lit<",">) +
-                              option(lit<",">)) +
+                       many(append<&ast::CallExpr::args>(ref<Argument>),
+                            lit<",">, trailing) +
                        lit<")"> +
                        option(
                            assign<&ast::CallExpr::trailingClosure>(
@@ -748,60 +683,53 @@ struct Swift : cursiv::GrammarSpec {
                            ref<ClosureExpr>) +
                        many(append<&ast::CallExpr::labeledTrailingClosures>(
                            ref<LabeledClosure>))))  //
-                  | nest<ast::InitExpr, &ast::InitExpr::base>(
+                  | nest<&ast::InitExpr::base>(
                         lit<"."> + kw<"init"> +
                         ArgumentLabels<&ast::InitExpr::argumentLabels>)  //
-                  | nest<ast::MemberExpr, &ast::MemberExpr::base>(
-                        lit<"."> +
-                        (assign<&ast::MemberExpr::name>(ref<DECIMAL_DIGITS>) |
-                         (!(kw<"self"> | kw<"init">)+assign<
-                              &ast::MemberExpr::name>(ref<Identifier>) +
-                          option(lit<"<"> +
-                                 some(append<&ast::MemberExpr::genericArgs>(
-                                          ref<Type>),
-                                      lit<",">) +
-                                 lit<">">) +
-                          ArgumentLabels<
-                              &ast::MemberExpr::argumentLabels>)))  //
-                  | nest<ast::SelfPostfixExpr, &ast::SelfPostfixExpr::base>(
-                        lit<"."> + kw<"self">)  //
-                  | nest<ast::SubscriptExpr, &ast::SubscriptExpr::base>(
+                  |
+                  nest<&ast::MemberExpr::base>(
+                      lit<"."> +
+                      (assign<&ast::MemberExpr::name>(ref<DECIMAL_DIGITS>) |
+                       (!kw<"self", "init"> +
+                        assign<&ast::MemberExpr::name>(ref<Identifier>) +
+                        option(lit<"<"> +
+                               some(append<&ast::MemberExpr::genericArgs>(
+                                        ref<Type>),
+                                    lit<",">) +
+                               ExprCloseAngle) +
+                        ArgumentLabels<&ast::MemberExpr::argumentLabels>)))   //
+                  | nest<&ast::SelfPostfixExpr::base>(lit<"."> + kw<"self">)  //
+                  | nest<&ast::SubscriptExpr::base>(
                         lit<"["> +
                         some(append<&ast::SubscriptExpr::args>(ref<Argument>),
                              lit<",">) +
-                        lit<"]">)  //
-                  | nest<ast::ForceUnwrapExpr, &ast::ForceUnwrapExpr::base>(
-                        lit<"!">)  //
-                  | nest<ast::OptionalChainExpr, &ast::OptionalChainExpr::base>(
-                        lit<"?">)  //
+                        lit<"]">)                                  //
+                  | nest<&ast::ForceUnwrapExpr::base>(lit<"!">)    //
+                  | nest<&ast::OptionalChainExpr::base>(lit<"?">)  //
                   // `postfix_operator: {isPostfixOp}? operator;` -- no gap
                   // before (glued to the operand), a gap after.
-                  | nest<ast::PostfixOpExpr, &ast::PostfixOpExpr::operand>(
+                  | nest<&ast::PostfixOpExpr::operand>(
                         gap::none +
                         assign<&ast::PostfixOpExpr::op>(ref<OPERATOR>) +
                         !gap::none))> {};
 
   struct PrefixExpression
-      : rule<create<ast::ControlExpr>(assign<&ast::ControlExpr::statement>(
-                 ref<IfStatement> | ref<SwitchStatement>)) |
-             create<ast::PrefixExpr>(
-                 assign<&ast::PrefixExpr::op>(ref<OPERATOR>) +
-                 assign<&ast::PrefixExpr::operand>(ref<PrefixExpression>)) |
+      : rule<assign<&ast::ControlExpr::statement>(ref<IfStatement> |
+                                                  ref<SwitchStatement>) |
+             (assign<&ast::PrefixExpr::op>(ref<OPERATOR>) +
+              assign<&ast::PrefixExpr::operand>(ref<PrefixExpression>)) |
              ref<PostfixExpression>> {};
 
   struct TryKind : rule<kw<"try"> + option(lit<"?"> | lit<"!">)> {};
   struct TryOrPrefix
-      : rule<create<ast::TryExpr>(
-                 assign<&ast::TryExpr::kind>(ref<TryKind>) +
-                 assign<&ast::TryExpr::operand>(ref<TryOrPrefix>)) |
-             create<ast::AwaitExpr>(
-                 kw<"await"> +
-                 assign<&ast::AwaitExpr::operand>(ref<TryOrPrefix>)) |
-             create<ast::OwnershipExpr>(
-                 assign<&ast::OwnershipExpr::kind>(kw<"consume"> | kw<"copy">) +
-                 !gap::line +
-                 &(ref<ID> | kw<"self">)+assign<&ast::OwnershipExpr::operand>(
-                     ref<TryOrPrefix>)) |
+      : rule<(assign<&ast::TryExpr::kind>(ref<TryKind>) +
+              assign<&ast::TryExpr::operand>(ref<TryOrPrefix>)) |
+             (kw<"await"> +
+              assign<&ast::AwaitExpr::operand>(ref<TryOrPrefix>)) |
+             (assign<&ast::OwnershipExpr::kind>(kw<"consume", "copy">) +
+              !gap::line +
+              &(ref<ID> | kw<"self">)+assign<&ast::OwnershipExpr::operand>(
+                  ref<TryOrPrefix>)) |
              ref<PrefixExpression>> {};
 
   // -- Binary chain ------------------------------------------------------
@@ -810,31 +738,26 @@ struct Swift : cursiv::GrammarSpec {
   // whitespace on both, or on neither.
   static constexpr auto BinaryOperator = ref<OPERATOR> | lit<"<"> | lit<">">;
   struct BinaryOp
-      : rule<create<ast::BinaryOp>(
-            ((gap::none + assign<&ast::BinaryOp::op>(BinaryOperator) +
-              gap::none) |
-             (!gap::none + assign<&ast::BinaryOp::op>(BinaryOperator) +
-              !gap::none)) +
-            assign<&ast::BinaryOp::operand>(ref<TryOrPrefix>))> {};
-  struct AssignOp : rule<create<ast::AssignOp>(
-                        ((gap::none + lit<"="> + gap::none) |
-                         (!gap::none + lit<"="> + !gap::none)) +
-                        assign<&ast::AssignOp::operand>(ref<TryOrPrefix>))> {};
+      : rule<((gap::none + assign<&ast::BinaryOp::op>(BinaryOperator) +
+               gap::none) |
+              (!gap::none + assign<&ast::BinaryOp::op>(BinaryOperator) +
+               !gap::none)) +
+             assign<&ast::BinaryOp::operand>(ref<TryOrPrefix>)> {};
+  struct AssignOp : rule<((gap::none + lit<"="> + gap::none) |
+                          (!gap::none + lit<"="> + !gap::none)) +
+                         assign<&ast::AssignOp::operand>(ref<TryOrPrefix>)> {};
   struct TernaryOp
-      : rule<create<ast::TernaryOp>(
-            lit<"?"> + assign<&ast::TernaryOp::thenExpr>(ref<Expression>) +
-            lit<":"> + assign<&ast::TernaryOp::operand>(ref<TryOrPrefix>))> {};
-  struct IsCastOp : rule<create<ast::IsCastOp>(
-                        kw<"is"> + assign<&ast::IsCastOp::type>(ref<Type>))> {};
+      : rule<lit<"?"> + assign<&ast::TernaryOp::thenExpr>(ref<Expression>) +
+             lit<":"> + assign<&ast::TernaryOp::operand>(ref<TryOrPrefix>)> {};
+  struct IsCastOp : rule<kw<"is"> + assign<&ast::IsCastOp::type>(ref<Type>)> {};
   struct AsCastOp
-      : rule<create<ast::AsCastOp>(
-            kw<"as"> +
-            option(assign<&ast::AsCastOp::marker>(lit<"?"> | lit<"!">)) +
-            assign<&ast::AsCastOp::type>(ref<Type>))> {};
+      : rule<kw<"as"> +
+             option(assign<&ast::AsCastOp::marker>(lit<"?"> | lit<"!">)) +
+             assign<&ast::AsCastOp::type>(ref<Type>)> {};
 
   struct Expression
       : rule<ref<TryOrPrefix> +
-             option(nest<ast::BinaryChainExpr, &ast::BinaryChainExpr::first>(
+             option(nest<&ast::BinaryChainExpr::first>(
                  some(append<&ast::BinaryChainExpr::items>(
                      ref<BinaryOp> | ref<AssignOp> | ref<TernaryOp> |
                      ref<IsCastOp> | ref<AsCastOp>))))> {};
@@ -843,255 +766,222 @@ struct Swift : cursiv::GrammarSpec {
 
   struct VERSION : terminal<some(d | lit<".">)> {};
   struct AvailabilityArg
-      : rule<create<ast::AvailabilityArg>(
-                 flag<&ast::AvailabilityArg::wildcard>(lit<"*">)) |
-             create<ast::AvailabilityArg>(
-                 assign<&ast::AvailabilityArg::platform>(ref<Identifier>) +
-                 assign<&ast::AvailabilityArg::version>(ref<VERSION>))> {};
+      : rule<flag<&ast::AvailabilityArg::wildcard>(lit<"*">) |
+             (assign<&ast::AvailabilityArg::platform>(ref<Identifier>) +
+              assign<&ast::AvailabilityArg::version>(ref<VERSION>))> {};
   struct AvailabilityCondition
-      : rule<create<ast::Condition>(
-            flag<&ast::Condition::isAvailability>(
-                kw<"#available"> |
-                flag<&ast::Condition::isUnavailable>(kw<"#unavailable">)) +
-            lit<"("> +
-            some(append<&ast::Condition::availability>(ref<AvailabilityArg>),
-                 lit<",">) +
-            lit<")">)> {};
+      : rule<flag<&ast::Condition::isAvailability>(
+                 kw<"#available"> |
+                 flag<&ast::Condition::isUnavailable>(kw<"#unavailable">)) +
+             lit<"("> +
+             some(append<&ast::Condition::availability>(ref<AvailabilityArg>),
+                  lit<",">) +
+             lit<")">> {};
 
   struct Condition
-      : rule<create<ast::Condition>(
-                 assign<&ast::Condition::bindingKeyword>(kw<"let"> |
-                                                         kw<"var">) +
-                 assign<&ast::Condition::pattern>(ref<BindingPattern>) +
-                 option(lit<"="> +
-                        assign<&ast::Condition::expr>(ref<Expression>))) |
-             create<ast::Condition>(
-                 flag<&ast::Condition::isCase>(kw<"case">) +
-                 assign<&ast::Condition::pattern>(ref<Pattern>) + lit<"="> +
-                 assign<&ast::Condition::expr>(ref<Expression>)) |
+      : rule<(assign<&ast::Condition::bindingKeyword>(kw<"let", "var">) +
+              assign<&ast::Condition::pattern>(ref<BindingPattern>) +
+              option(lit<"="> +
+                     assign<&ast::Condition::expr>(ref<Expression>))) |
+             (flag<&ast::Condition::isCase>(kw<"case">) +
+              assign<&ast::Condition::pattern>(ref<Pattern>) + lit<"="> +
+              assign<&ast::Condition::expr>(ref<Expression>)) |
              ref<AvailabilityCondition> |
-             create<ast::Condition>(
-                 assign<&ast::Condition::expr>(ref<Expression>))> {};
+             assign<&ast::Condition::expr>(ref<Expression>)> {};
 
   // -- Statements -------------------------------------------------------
 
   struct CodeBlock
-      : rule<create<ast::Block>(
-            lit<"{"> + many(append<&ast::Block::statements>(ref<Statement>)) +
-            lit<"}">)> {};
+      : rule<lit<"{"> + many(append<&ast::Block::statements>(ref<Statement>)) +
+             lit<"}">> {};
 
   struct ForInStatement
-      : rule<create<ast::ForInStmt>(
-            kw<"for"> + option(flag<&ast::ForInStmt::tryFlag>(kw<"try">)) +
-            option(flag<&ast::ForInStmt::awaitFlag>(kw<"await">)) +
-            ((flag<&ast::ForInStmt::isCase>(kw<"case">) +
-              assign<&ast::ForInStmt::pattern>(ref<Pattern>)) |
-             assign<&ast::ForInStmt::pattern>(ref<BindingPattern>)) +
-            kw<"in"> + assign<&ast::ForInStmt::collection>(ref<Expression>) +
-            option(kw<"where"> +
-                   assign<&ast::ForInStmt::whereClause>(ref<Expression>)) +
-            assign<&ast::ForInStmt::body>(ref<CodeBlock>))> {};
+      : rule<kw<"for"> + option(flag<&ast::ForInStmt::tryFlag>(kw<"try">)) +
+             option(flag<&ast::ForInStmt::awaitFlag>(kw<"await">)) +
+             ((flag<&ast::ForInStmt::isCase>(kw<"case">) +
+               assign<&ast::ForInStmt::pattern>(ref<Pattern>)) |
+              assign<&ast::ForInStmt::pattern>(ref<BindingPattern>)) +
+             kw<"in"> + assign<&ast::ForInStmt::collection>(ref<Expression>) +
+             option(kw<"where"> +
+                    assign<&ast::ForInStmt::whereClause>(ref<Expression>)) +
+             assign<&ast::ForInStmt::body>(ref<CodeBlock>)> {};
   struct WhileStatement
-      : rule<create<ast::WhileStmt>(
-            kw<"while"> +
-            some(append<&ast::WhileStmt::conditions>(ref<Condition>),
-                 lit<",">) +
-            assign<&ast::WhileStmt::body>(ref<CodeBlock>))> {};
+      : rule<kw<"while"> +
+             some(append<&ast::WhileStmt::conditions>(ref<Condition>),
+                  lit<",">) +
+             assign<&ast::WhileStmt::body>(ref<CodeBlock>)> {};
   struct RepeatWhileStatement
-      : rule<create<ast::RepeatWhileStmt>(
-            kw<"repeat"> + assign<&ast::RepeatWhileStmt::body>(ref<CodeBlock>) +
-            kw<"while"> +
-            assign<&ast::RepeatWhileStmt::cond>(ref<Expression>))> {};
+      : rule<kw<"repeat"> +
+             assign<&ast::RepeatWhileStmt::body>(ref<CodeBlock>) + kw<"while"> +
+             assign<&ast::RepeatWhileStmt::cond>(ref<Expression>)> {};
   struct LoopStatement : rule<ref<ForInStatement> | ref<WhileStatement> |
                               ref<RepeatWhileStatement>> {};
 
   struct IfStatement
-      : rule<create<ast::IfStmt>(
-            kw<"if"> +
-            some(append<&ast::IfStmt::conditions>(ref<Condition>), lit<",">) +
-            assign<&ast::IfStmt::thenBranch>(ref<CodeBlock>) +
-            option(kw<"else"> + assign<&ast::IfStmt::elseBranch>(
-                                    ref<CodeBlock> | ref<IfStatement>)))> {};
+      : rule<kw<"if"> +
+             some(append<&ast::IfStmt::conditions>(ref<Condition>), lit<",">) +
+             assign<&ast::IfStmt::thenBranch>(ref<CodeBlock>) +
+             option(kw<"else"> + assign<&ast::IfStmt::elseBranch>(
+                                     ref<CodeBlock> | ref<IfStatement>))> {};
   struct GuardStatement
-      : rule<create<ast::GuardStmt>(
-            kw<"guard"> +
-            some(append<&ast::GuardStmt::conditions>(ref<Condition>),
-                 lit<",">) +
-            kw<"else"> + assign<&ast::GuardStmt::elseBranch>(ref<CodeBlock>))> {
+      : rule<kw<"guard"> +
+             some(append<&ast::GuardStmt::conditions>(ref<Condition>),
+                  lit<",">) +
+             kw<"else"> + assign<&ast::GuardStmt::elseBranch>(ref<CodeBlock>)> {
   };
 
   struct CaseItem
-      : rule<create<ast::CaseItem>(
-            assign<&ast::CaseItem::pattern>(ref<Pattern>) +
-            option(kw<"where"> +
-                   assign<&ast::CaseItem::whereClause>(ref<Expression>)))> {};
+      : rule<assign<&ast::CaseItem::pattern>(ref<Pattern>) +
+             option(kw<"where"> +
+                    assign<&ast::CaseItem::whereClause>(ref<Expression>))> {};
   struct SwitchCase;
   struct IfConfigSwitchCase;
   struct SwitchCaseOrConfig : rule<ref<SwitchCase> | ref<IfConfigSwitchCase>> {
   };
   struct SwitchCase
-      : rule<create<ast::SwitchCase>(
-            many(append<&ast::SwitchCase::attributes>(ref<Attribute_>)) +
-            ((kw<"case"> +
-              some(append<&ast::SwitchCase::items>(ref<CaseItem>), lit<",">) +
-              lit<":">)  //
-             | (flag<&ast::SwitchCase::isDefault>(kw<"default">) + lit<":">)) +
-            some(append<&ast::SwitchCase::body>(ref<Statement>)))> {};
+      : rule<many(append<&ast::SwitchCase::attributes>(ref<Attribute_>)) +
+             ((kw<"case"> +
+               some(append<&ast::SwitchCase::items>(ref<CaseItem>), lit<",">) +
+               lit<":">)  //
+              | (flag<&ast::SwitchCase::isDefault>(kw<"default">) + lit<":">)) +
+             some(append<&ast::SwitchCase::body>(ref<Statement>))> {};
   struct CompilationCondition;
   struct IfConfigSwitchCase
-      : rule<create<ast::IfConfigStmt>(
-            append<&ast::IfConfigStmt::branches>(create<ast::IfConfigBranch>(
-                kw<"#if"> +
-                assign<&ast::IfConfigBranch::condition>(
-                    ref<CompilationCondition>) +
-                many(append<&ast::IfConfigBranch::body>(
-                    ref<SwitchCaseOrConfig>)))) +
-            many(append<&ast::IfConfigStmt::branches>(
-                create<ast::IfConfigBranch>(
-                    kw<"#elseif"> +
-                    assign<&ast::IfConfigBranch::condition>(
-                        ref<CompilationCondition>) +
-                    many(append<&ast::IfConfigBranch::body>(
-                        ref<SwitchCaseOrConfig>))))) +
-            option(append<&ast::IfConfigStmt::branches>(
-                create<ast::IfConfigBranch>(
-                    kw<"#else"> + many(append<&ast::IfConfigBranch::body>(
-                                      ref<SwitchCaseOrConfig>))))) +
-            kw<"#endif">)> {};
+      : rule<append<&ast::IfConfigStmt::branches>(create<ast::IfConfigBranch>(
+                 kw<"#if"> +
+                 assign<&ast::IfConfigBranch::condition>(
+                     ref<CompilationCondition>) +
+                 many(append<&ast::IfConfigBranch::body>(
+                     ref<SwitchCaseOrConfig>)))) +
+             many(append<&ast::IfConfigStmt::branches>(
+                 create<ast::IfConfigBranch>(
+                     kw<"#elseif"> +
+                     assign<&ast::IfConfigBranch::condition>(
+                         ref<CompilationCondition>) +
+                     many(append<&ast::IfConfigBranch::body>(
+                         ref<SwitchCaseOrConfig>))))) +
+             option(append<&ast::IfConfigStmt::branches>(
+                 create<ast::IfConfigBranch>(
+                     kw<"#else"> + many(append<&ast::IfConfigBranch::body>(
+                                       ref<SwitchCaseOrConfig>))))) +
+             kw<"#endif">> {};
 
   struct SwitchStatement
-      : rule<create<ast::SwitchStmt>(
-            kw<"switch"> + assign<&ast::SwitchStmt::subject>(ref<Expression>) +
-            lit<"{"> +
-            many(append<&ast::SwitchStmt::cases>(ref<SwitchCaseOrConfig>)) +
-            lit<"}">)> {};
+      : rule<kw<"switch"> + assign<&ast::SwitchStmt::subject>(ref<Expression>) +
+             lit<"{"> +
+             many(append<&ast::SwitchStmt::cases>(ref<SwitchCaseOrConfig>)) +
+             lit<"}">> {};
   struct BranchStatement
       : rule<ref<IfStatement> | ref<GuardStatement> | ref<SwitchStatement>> {};
 
   struct LabeledStatement
-      : rule<create<ast::LabeledStmt>(
-            assign<&ast::LabeledStmt::label>(ref<Identifier>) + lit<":"> +
-            assign<&ast::LabeledStmt::body>(
-                ref<LoopStatement> | ref<IfStatement> | ref<SwitchStatement> |
-                ref<DoStatement>))> {};
+      : rule<assign<&ast::LabeledStmt::label>(ref<Identifier>) + lit<":"> +
+             assign<&ast::LabeledStmt::body>(
+                 ref<LoopStatement> | ref<IfStatement> | ref<SwitchStatement> |
+                 ref<DoStatement>)> {};
 
   struct BreakStatement
-      : rule<create<ast::BreakStmt>(
-            kw<"break"> + option(!gap::line + assign<&ast::BreakStmt::label>(
-                                                  ref<Identifier>)))> {};
+      : rule<kw<"break"> + option(!gap::line + assign<&ast::BreakStmt::label>(
+                                                   ref<Identifier>))> {};
   struct ContinueStatement
-      : rule<create<ast::ContinueStmt>(
-            kw<"continue"> +
-            option(!gap::line +
-                   assign<&ast::ContinueStmt::label>(ref<Identifier>)))> {};
+      : rule<kw<"continue"> +
+             option(!gap::line +
+                    assign<&ast::ContinueStmt::label>(ref<Identifier>))> {};
   struct FallthroughStatement
       : rule<create<ast::FallthroughStmt> + kw<"fallthrough">> {};
   struct ReturnStatement
-      : rule<create<ast::ReturnStmt>(
-            kw<"return"> + option(!gap::line + assign<&ast::ReturnStmt::value>(
-                                                   ref<Expression>)))> {};
+      : rule<kw<"return"> + option(!gap::line + assign<&ast::ReturnStmt::value>(
+                                                    ref<Expression>))> {};
   struct ThrowStatement
-      : rule<create<ast::ThrowStmt>(
-            kw<"throw"> + assign<&ast::ThrowStmt::value>(ref<Expression>))> {};
+      : rule<kw<"throw"> + assign<&ast::ThrowStmt::value>(ref<Expression>)> {};
   struct ControlTransferStatement
       : rule<ref<BreakStatement> | ref<ContinueStatement> |
              ref<FallthroughStatement> | ref<ReturnStatement> |
              ref<ThrowStatement>> {};
 
   struct DeferStatement
-      : rule<create<ast::DeferStmt>(
-            kw<"defer"> + assign<&ast::DeferStmt::body>(ref<CodeBlock>))> {};
+      : rule<kw<"defer"> + assign<&ast::DeferStmt::body>(ref<CodeBlock>)> {};
 
   // `where` opens the guard, never a pattern, though `Identifier` admits it.
   struct CatchPattern
-      : rule<create<ast::CatchPattern>(
-            (!kw<"where"> + assign<&ast::CatchPattern::pattern>(ref<Pattern>) +
-             option(kw<"where"> +
-                    assign<&ast::CatchPattern::whereClause>(ref<Expression>))) |
-            (kw<"where"> +
-             assign<&ast::CatchPattern::whereClause>(ref<Expression>)))> {};
+      : rule<(!kw<"where"> + assign<&ast::CatchPattern::pattern>(ref<Pattern>) +
+              option(kw<"where"> + assign<&ast::CatchPattern::whereClause>(
+                                       ref<Expression>))) |
+             (kw<"where"> +
+              assign<&ast::CatchPattern::whereClause>(ref<Expression>))> {};
   struct CatchClause
-      : rule<create<ast::CatchClause>(
-            kw<"catch"> +
-            option(some(append<&ast::CatchClause::patterns>(ref<CatchPattern>),
-                        lit<",">)) +
-            assign<&ast::CatchClause::body>(ref<CodeBlock>))> {};
+      : rule<kw<"catch"> +
+             many(append<&ast::CatchClause::patterns>(ref<CatchPattern>),
+                  lit<",">) +
+             assign<&ast::CatchClause::body>(ref<CodeBlock>)> {};
   struct DoStatement
-      : rule<create<ast::DoStmt>(
-            kw<"do"> + assign<&ast::DoStmt::body>(ref<CodeBlock>) +
-            many(append<&ast::DoStmt::catches>(ref<CatchClause>)))> {};
+      : rule<kw<"do"> + assign<&ast::DoStmt::body>(ref<CodeBlock>) +
+             many(append<&ast::DoStmt::catches>(ref<CatchClause>))> {};
 
   // -- Compiler control ---------------------------------------------------
 
-  static constexpr auto PlatformWord = kw<"os"> | kw<"arch"> | kw<"swift"> |
-                                       kw<"compiler"> | kw<"canImport"> |
-                                       kw<"targetEnvironment">;
+  static constexpr auto PlatformWord =
+      kw<"os", "arch", "swift", "compiler", "canImport", "targetEnvironment">;
   struct PlatformArgument : terminal<some(cr<"^()">)> {};
   struct PlatformCondition
-      : rule<create<ast::PlatformCondition>(
-            assign<&ast::PlatformCondition::kind>(PlatformWord) + lit<"("> +
-            assign<&ast::PlatformCondition::argument>(ref<PlatformArgument>) +
-            lit<")">)> {};
+      : rule<assign<&ast::PlatformCondition::kind>(PlatformWord) + lit<"("> +
+             assign<&ast::PlatformCondition::argument>(ref<PlatformArgument>) +
+             lit<")">> {};
 
   struct CompilationAtom
       : rule<ref<PlatformCondition> |
-             create<ast::PrefixExpr>(
-                 assign<&ast::PrefixExpr::op>(lit<"!">) +
-                 assign<&ast::PrefixExpr::operand>(ref<CompilationAtom>)) |
+             (assign<&ast::PrefixExpr::op>(lit<"!">) +
+              assign<&ast::PrefixExpr::operand>(ref<CompilationAtom>)) |
              (lit<"("> + ref<CompilationCondition> + lit<")">) |
              ref<BoolLiteral> |
-             create<ast::Ident>(!(PlatformWord + &lit<"(">)+assign<
-                                &ast::Ident::name>(ref<Identifier>))> {};
+             (!(PlatformWord +
+                &lit<"(">)+assign<&ast::Ident::name>(ref<Identifier>))> {};
   struct CompilationCondition
       : rule<ref<CompilationAtom> +
-             option(
-                 nest<ast::BinaryChainExpr, &ast::BinaryChainExpr::first>(some(
-                     append<&ast::BinaryChainExpr::items>(create<ast::BinaryOp>(
-                         assign<&ast::BinaryOp::op>(lit<"&&"> | lit<"||">) +
-                         assign<&ast::BinaryOp::operand>(
-                             ref<CompilationAtom>))))))> {};
+             option(nest<&ast::BinaryChainExpr::first>(some(
+                 append<&ast::BinaryChainExpr::items>(create<ast::BinaryOp>(
+                     assign<&ast::BinaryOp::op>(lit<"&&"> | lit<"||">) +
+                     assign<&ast::BinaryOp::operand>(
+                         ref<CompilationAtom>))))))> {};
 
   struct IfConfigBlock
-      : rule<create<ast::IfConfigStmt>(
-            append<&ast::IfConfigStmt::branches>(create<ast::IfConfigBranch>(
-                kw<"#if"> +
-                assign<&ast::IfConfigBranch::condition>(
-                    ref<CompilationCondition>) +
-                many(append<&ast::IfConfigBranch::body>(ref<Statement>)))) +
-            many(append<
-                 &ast::IfConfigStmt::branches>(create<ast::IfConfigBranch>(
-                kw<"#elseif"> +
-                assign<&ast::IfConfigBranch::condition>(
-                    ref<CompilationCondition>) +
-                many(append<&ast::IfConfigBranch::body>(ref<Statement>))))) +
-            option(append<&ast::IfConfigStmt::branches>(
-                create<ast::IfConfigBranch>(
-                    kw<"#else"> + many(append<&ast::IfConfigBranch::body>(
-                                      ref<Statement>))))) +
-            kw<"#endif">)> {};
+      : rule<append<&ast::IfConfigStmt::branches>(create<ast::IfConfigBranch>(
+                 kw<"#if"> +
+                 assign<&ast::IfConfigBranch::condition>(
+                     ref<CompilationCondition>) +
+                 many(append<&ast::IfConfigBranch::body>(ref<Statement>)))) +
+             many(append<
+                  &ast::IfConfigStmt::branches>(create<ast::IfConfigBranch>(
+                 kw<"#elseif"> +
+                 assign<&ast::IfConfigBranch::condition>(
+                     ref<CompilationCondition>) +
+                 many(append<&ast::IfConfigBranch::body>(ref<Statement>))))) +
+             option(append<&ast::IfConfigStmt::branches>(
+                 create<ast::IfConfigBranch>(
+                     kw<"#else"> + many(append<&ast::IfConfigBranch::body>(
+                                       ref<Statement>))))) +
+             kw<"#endif">> {};
 
   // Assign even the empty span, keeping file: "" distinct from a reset.
   struct LineFileText : rule<option(ref<QuotedText>)> {};
 
   struct LineControlStatement
-      : rule<create<ast::LineControlStmt>(
-            kw<"#sourceLocation"> + lit<"("> +
-            option(kw<"file"> + lit<":"> +
-                   tight(ref<StringOpen> +
-                         assign<&ast::LineControlStmt::fileName>(
-                             ref<LineFileText>) +
-                         ref<StringClose>) +
-                   lit<","> + kw<"line"> + lit<":"> +
-                   assign<&ast::LineControlStmt::line>(ref<DECIMAL_DIGITS>)) +
-            lit<")">)> {};
+      : rule<kw<"#sourceLocation"> + lit<"("> +
+             option(kw<"file"> + lit<":"> +
+                    tight(ref<StringOpen> +
+                          assign<&ast::LineControlStmt::fileName>(
+                              ref<LineFileText>) +
+                          ref<StringClose>) +
+                    lit<","> + kw<"line"> + lit<":"> +
+                    assign<&ast::LineControlStmt::line>(ref<DECIMAL_DIGITS>)) +
+             lit<")">> {};
   struct DiagnosticStatement
-      : rule<create<ast::DiagnosticStmt>(
-            (flag<&ast::DiagnosticStmt::isError>(kw<"#error">) + lit<"("> +
-             assign<&ast::DiagnosticStmt::message>(ref<Expression>) +
-             lit<")">) |
-            (kw<"#warning"> + lit<"("> +
-             assign<&ast::DiagnosticStmt::message>(ref<Expression>) +
-             lit<")">))> {};
+      : rule<(flag<&ast::DiagnosticStmt::isError>(kw<"#error">) + lit<"("> +
+              assign<&ast::DiagnosticStmt::message>(ref<Expression>) +
+              lit<")">) |
+             (kw<"#warning"> + lit<"("> +
+              assign<&ast::DiagnosticStmt::message>(ref<Expression>) +
+              lit<")">)> {};
   struct CompilerControlStatement
       : rule<ref<IfConfigBlock> | ref<LineControlStatement> |
              ref<DiagnosticStatement>> {};
@@ -1099,8 +989,8 @@ struct Swift : cursiv::GrammarSpec {
   // Bare reserved words introduce declarations or statements; an expression
   // may still use escaped names and keyword members/argument labels.
   static constexpr auto ReservedStatementHead =
-      kw<"class"> | kw<"struct"> | kw<"protocol"> | kw<"for"> | kw<"do"> |
-      kw<"guard"> | kw<"while"> | kw<"public"> | kw<"private"> | kw<"internal">;
+      kw<"class", "struct", "protocol", "for", "do", "guard", "while", "public",
+         "private", "internal">;
 
   struct Statement
       : rule<ref<Declaration> | (ref<LoopStatement> + eos) |
@@ -1108,66 +998,60 @@ struct Swift : cursiv::GrammarSpec {
              (ref<ControlTransferStatement> + eos) |
              (ref<DeferStatement> + eos) | (ref<DoStatement> + eos) |
              (!ReservedStatementHead +
-              create<ast::ExprStmt>(
-                  assign<&ast::ExprStmt::value>(ref<Expression>)) +
-              eos) |
+              assign<&ast::ExprStmt::value>(ref<Expression>) + eos) |
              ref<CompilerControlStatement>> {};
 
   // -- Declaration modifiers ----------------------------------------------
 
-  static constexpr auto AccessLevelWord = kw<"private"> | kw<"fileprivate"> |
-                                          kw<"internal"> | kw<"public"> |
-                                          kw<"open">;
+  static constexpr auto AccessLevelWord =
+      kw<"private", "fileprivate", "internal", "public", "open">;
   static constexpr auto DeclModifierWord =
-      kw<"class"> | kw<"convenience"> | kw<"dynamic"> | kw<"final"> |
-      kw<"infix"> | kw<"lazy"> | kw<"optional"> | kw<"override"> |
-      kw<"postfix"> | kw<"prefix"> | kw<"required"> | kw<"static"> |
-      kw<"unowned"> | kw<"weak"> | AccessLevelWord | kw<"mutating"> |
-      kw<"nonmutating"> | kw<"nonisolated"> | kw<"isolated"> |
-      kw<"distributed"> | kw<"consuming"> | kw<"borrowing"> | kw<"indirect">;
+      kw<"class", "convenience", "dynamic", "final", "infix", "lazy",
+         "optional", "override", "postfix", "prefix", "required", "static",
+         "unowned", "weak"> |
+      AccessLevelWord |
+      kw<"mutating", "nonmutating", "nonisolated", "isolated", "distributed",
+         "consuming", "borrowing", "indirect">;
   // The parenthesized qualifier changes what the modifier means
   // (`private` vs `private(set)`, `unowned` vs `unowned(safe)`), so it is
   // kept on the node rather than only being matched and dropped.
-  struct Modifier_ : rule<create<ast::Modifier>(
-                         assign<&ast::Modifier::keyword>(DeclModifierWord) +
-                         option(lit<"("> +
-                                assign<&ast::Modifier::qualifier>(
-                                    kw<"safe"> | kw<"unsafe"> | kw<"set"> |
-                                    kw<"nonsending">) +
-                                lit<")">))> {};
+  struct Modifier_
+      : rule<assign<&ast::Modifier::keyword>(DeclModifierWord) +
+             option(lit<"("> +
+                    assign<&ast::Modifier::qualifier>(
+                        kw<"safe", "unsafe", "set", "nonsending">) +
+                    lit<")">)> {};
 
   // -- Declarations -------------------------------------------------------
 
   struct ImportDecl
-      : rule<create<ast::ImportDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            kw<"import"> +
-            option(assign<&ast::ImportDecl::kind>(
-                kw<"typealias"> | kw<"struct"> | kw<"class"> | kw<"enum"> |
-                kw<"protocol"> | kw<"let"> | kw<"var"> | kw<"func">)) +
-            append<&ast::ImportDecl::path>(ref<Identifier>) +
-            many(lit<"."> + append<&ast::ImportDecl::path>(ref<Identifier> |
-                                                           ref<OPERATOR>)) +
-            eos)> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             kw<"import"> +
+             option(assign<&ast::ImportDecl::kind>(
+                 kw<"typealias", "struct", "class", "enum", "protocol", "let",
+                    "var", "func">)) +
+             append<&ast::ImportDecl::path>(ref<Identifier>) +
+             many(lit<"."> + append<&ast::ImportDecl::path>(ref<Identifier> |
+                                                            ref<OPERATOR>)) +
+             eos> {};
 
   struct PatternInitializer
-      : rule<create<ast::PatternBinding>(
-            assign<&ast::PatternBinding::pattern>(ref<BindingPattern>) +
-            option(lit<"="> + assign<&ast::PatternBinding::initializer>(
-                                  ref<Expression>)))> {};
+      : rule<assign<&ast::PatternBinding::pattern>(ref<BindingPattern>) +
+             option(lit<"="> + assign<&ast::PatternBinding::initializer>(
+                                   ref<Expression>))> {};
 
   struct AccessorClauseRule
       : rule<create<ast::Accessor>(
             many(append<&ast::Accessor::attributes>(ref<Attribute_>)) +
-            ((option(assign<&ast::Accessor::mutability>(kw<"mutating"> |
-                                                        kw<"nonmutating">)) +
+            ((option(assign<&ast::Accessor::mutability>(
+                  kw<"mutating", "nonmutating">)) +
               (assign<&ast::Accessor::kind>(kw<"get">) |
                (assign<&ast::Accessor::kind>(kw<"set">) +
                 option(lit<"("> +
                        assign<&ast::Accessor::parameterName>(
                            ref<BindingIdentifier>) +
                        lit<")">)))) |
-             (assign<&ast::Accessor::kind>(kw<"willSet"> | kw<"didSet">) +
+             (assign<&ast::Accessor::kind>(kw<"willSet", "didSet">) +
               option(lit<"("> +
                      assign<&ast::Accessor::parameterName>(
                          ref<BindingIdentifier>) +
@@ -1191,48 +1075,45 @@ struct Swift : cursiv::GrammarSpec {
           many(append<&ast::Accessor::body>(ref<Statement>))));
 
   struct VariableDecl
-      : rule<create<ast::VariableDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            ((kw<"var"> +
-              append<&ast::VariableDecl::bindings>(create<ast::PatternBinding>(
-                  assign<&ast::PatternBinding::pattern>(
-                      create<ast::IdentifierPattern>(
-                          assign<&ast::IdentifierPattern::name>(
-                              ref<BindingIdentifier>) +
-                          option(assign<&ast::IdentifierPattern::type>(
-                              TypeAnnotationType)))) +
-                  option(lit<"="> + assign<&ast::PatternBinding::initializer>(
-                                        ref<Expression>)))) +
-              lit<"{"> + VarAccessorBody + lit<"}">) |
-             ((flag<&ast::VariableDecl::isConstant>(kw<"let">) | kw<"va"
-                                                                    "r">)+some(
-                 append<&ast::VariableDecl::bindings>(ref<PatternInitializer>),
-                 lit<",">))))> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
+             ((kw<"var"> +
+               append<&ast::VariableDecl::bindings>(create<ast::PatternBinding>(
+                   assign<&ast::PatternBinding::pattern>(
+                       create<ast::IdentifierPattern>(
+                           assign<&ast::IdentifierPattern::name>(
+                               ref<BindingIdentifier>) +
+                           option(assign<&ast::IdentifierPattern::type>(
+                               TypeAnnotationType)))) +
+                   option(lit<"="> + assign<&ast::PatternBinding::initializer>(
+                                         ref<Expression>)))) +
+               lit<"{"> + VarAccessorBody + lit<"}">) |
+              ((flag<&ast::VariableDecl::isConstant>(kw<"let">) | (kw<"var">)) +
+               some(append<&ast::VariableDecl::bindings>(
+                        ref<PatternInitializer>),
+                    lit<",">)))> {};
 
   struct TypealiasDecl
-      : rule<create<ast::TypealiasDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"typealias"> +
-            assign<&ast::TypealiasDecl::name>(ref<BindingIdentifier>) +
-            option(assign<&ast::TypealiasDecl::generics>(
-                ref<GenericParamClause>)) +
-            lit<"="> + assign<&ast::TypealiasDecl::target>(ref<Type>))> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
+             kw<"typealias"> +
+             assign<&ast::TypealiasDecl::name>(ref<BindingIdentifier>) +
+             option(assign<&ast::TypealiasDecl::generics>(
+                 ref<GenericParamClause>)) +
+             lit<"="> + assign<&ast::TypealiasDecl::target>(ref<Type>)> {};
 
   struct Param
-      : rule<create<ast::Param>(
-            many(append<&ast::Param::attributes>(ref<Attribute_>)) +
-            ((assign<&ast::Param::externalName>(ref<Identifier>) +
-              assign<&ast::Param::localName>(ref<Identifier>)) |
-             assign<&ast::Param::localName>(ref<Identifier>)) +
-            lit<":"> + many(append<&ast::Param::attributes>(ref<Attribute_>)) +
-            option(flag<&ast::Param::inoutFlag>(kw<"inout">)) +
-            many(append<&ast::Param::specifiers>(ParameterSpecifier)) +
-            assign<&ast::Param::type>(ref<Type>) +
-            option((lit<"="> +
-                    assign<&ast::Param::defaultValue>(ref<Expression>)) |
-                   flag<&ast::Param::variadic>(lit<"...">)))> {};
+      : rule<many(append<&ast::Param::attributes>(ref<Attribute_>)) +
+             ((assign<&ast::Param::externalName>(ref<Identifier>) +
+               assign<&ast::Param::localName>(ref<Identifier>)) |
+              assign<&ast::Param::localName>(ref<Identifier>)) +
+             lit<":"> + many(append<&ast::Param::attributes>(ref<Attribute_>)) +
+             option(flag<&ast::Param::inoutFlag>(kw<"inout">)) +
+             many(append<&ast::Param::specifiers>(ParameterSpecifier)) +
+             assign<&ast::Param::type>(ref<Type>) +
+             option((lit<"="> +
+                     assign<&ast::Param::defaultValue>(ref<Expression>)) |
+                    flag<&ast::Param::variadic>(lit<"...">))> {};
 
   struct FunctionDecl
       : rule<create<ast::FunctionDecl>(
@@ -1244,9 +1125,8 @@ struct Swift : cursiv::GrammarSpec {
             option(
                 assign<&ast::FunctionDecl::generics>(ref<GenericParamClause>)) +
             lit<"("> +
-            option(
-                some(append<&ast::FunctionDecl::params>(ref<Param>), lit<",">) +
-                option(lit<",">)) +
+            many(append<&ast::FunctionDecl::params>(ref<Param>), lit<",">,
+                 trailing) +
             lit<")"> + Effects<ast::FunctionDecl> +
             option(lit<"->"> +
                    many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
@@ -1259,143 +1139,133 @@ struct Swift : cursiv::GrammarSpec {
                    lit<"}">))> {};
 
   struct EnumCaseElement
-      : rule<create<ast::EnumCaseElement>(
-            assign<&ast::EnumCaseElement::name>(ref<BindingIdentifier>) +
-            option(assign<&ast::EnumCaseElement::associatedValue>(
-                       ref<EnumCaseParameterClause>) |
-                   (lit<"="> + assign<&ast::EnumCaseElement::rawValue>(
-                                   ref<Expression>))))> {};
+      : rule<assign<&ast::EnumCaseElement::name>(ref<BindingIdentifier>) +
+             option(assign<&ast::EnumCaseElement::associatedValue>(
+                        ref<EnumCaseParameterClause>) |
+                    (lit<"="> + assign<&ast::EnumCaseElement::rawValue>(
+                                    ref<Expression>)))> {};
   struct EnumCaseDecl
-      : rule<create<ast::EnumCaseDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) + kw<"case"> +
-            some(append<&ast::EnumCaseDecl::cases>(ref<EnumCaseElement>),
-                 lit<",">))> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) + kw<"case"> +
+             some(append<&ast::EnumCaseDecl::cases>(ref<EnumCaseElement>),
+                  lit<",">)> {};
   struct EnumDecl
-      : rule<create<ast::EnumDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) + kw<"enum"> +
-            assign<&ast::EnumDecl::name>(ref<BindingIdentifier>) +
-            option(assign<&ast::EnumDecl::generics>(ref<GenericParamClause>)) +
-            option(lit<":"> + some(append<&ast::EnumDecl::inheritance>(
-                                       ref<TypeIdentifier>),
-                                   lit<",">)) +
-            option(kw<"where"> +
-                   some(append<&ast::EnumDecl::whereClause>(ref<Requirement>),
-                        lit<",">)) +
-            lit<"{"> +
-            many(append<&ast::EnumDecl::members>(
-                ref<EnumCaseDecl> | ref<Declaration> |
-                ref<CompilerControlStatement>)) +
-            lit<"}">)> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) + kw<"enum"> +
+             assign<&ast::EnumDecl::name>(ref<BindingIdentifier>) +
+             option(assign<&ast::EnumDecl::generics>(ref<GenericParamClause>)) +
+             option(lit<":"> + some(append<&ast::EnumDecl::inheritance>(
+                                        ref<TypeIdentifier>),
+                                    lit<",">)) +
+             option(kw<"where"> +
+                    some(append<&ast::EnumDecl::whereClause>(ref<Requirement>),
+                         lit<",">)) +
+             lit<"{"> +
+             many(append<&ast::EnumDecl::members>(
+                 ref<EnumCaseDecl> | ref<Declaration> |
+                 ref<CompilerControlStatement>)) +
+             lit<"}">> {};
 
   struct StructDecl
-      : rule<create<ast::StructDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) + kw<"struct"> +
-            assign<&ast::StructDecl::name>(ref<BindingIdentifier>) +
-            option(
-                assign<&ast::StructDecl::generics>(ref<GenericParamClause>)) +
-            option(lit<":"> + some(append<&ast::StructDecl::inheritance>(
-                                       ref<TypeIdentifier>),
-                                   lit<",">)) +
-            option(kw<"where"> +
-                   some(append<&ast::StructDecl::whereClause>(ref<Requirement>),
-                        lit<",">)) +
-            lit<"{"> +
-            many(append<&ast::StructDecl::members>(
-                ref<Declaration> | ref<CompilerControlStatement>)) +
-            lit<"}">)> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
+             kw<"struct"> +
+             assign<&ast::StructDecl::name>(ref<BindingIdentifier>) +
+             option(
+                 assign<&ast::StructDecl::generics>(ref<GenericParamClause>)) +
+             option(lit<":"> + some(append<&ast::StructDecl::inheritance>(
+                                        ref<TypeIdentifier>),
+                                    lit<",">)) +
+             option(kw<"where"> + some(append<&ast::StructDecl::whereClause>(
+                                           ref<Requirement>),
+                                       lit<",">)) +
+             lit<"{"> +
+             many(append<&ast::StructDecl::members>(
+                 ref<Declaration> | ref<CompilerControlStatement>)) +
+             lit<"}">> {};
 
   struct ClassDecl
-      : rule<create<ast::ClassDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) + kw<"class"> +
-            assign<&ast::ClassDecl::name>(ref<BindingIdentifier>) +
-            option(assign<&ast::ClassDecl::generics>(ref<GenericParamClause>)) +
-            option(lit<":"> + some(append<&ast::ClassDecl::inheritance>(
-                                       ref<TypeIdentifier>),
-                                   lit<",">)) +
-            option(kw<"where"> +
-                   some(append<&ast::ClassDecl::whereClause>(ref<Requirement>),
-                        lit<",">)) +
-            lit<"{"> +
-            many(append<&ast::ClassDecl::members>(
-                ref<Declaration> | ref<CompilerControlStatement>)) +
-            lit<"}">)> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) + kw<"class"> +
+             assign<&ast::ClassDecl::name>(ref<BindingIdentifier>) +
+             option(
+                 assign<&ast::ClassDecl::generics>(ref<GenericParamClause>)) +
+             option(lit<":"> + some(append<&ast::ClassDecl::inheritance>(
+                                        ref<TypeIdentifier>),
+                                    lit<",">)) +
+             option(kw<"where"> +
+                    some(append<&ast::ClassDecl::whereClause>(ref<Requirement>),
+                         lit<",">)) +
+             lit<"{"> +
+             many(append<&ast::ClassDecl::members>(
+                 ref<Declaration> | ref<CompilerControlStatement>)) +
+             lit<"}">> {};
 
   struct ActorDecl
-      : rule<create<ast::ActorDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) + kw<"actor"> +
-            assign<&ast::ActorDecl::name>(ref<BindingIdentifier>) +
-            option(assign<&ast::ActorDecl::generics>(ref<GenericParamClause>)) +
-            option(lit<":"> + some(append<&ast::ActorDecl::inheritance>(
-                                       ref<TypeIdentifier>),
-                                   lit<",">)) +
-            option(kw<"where"> +
-                   some(append<&ast::ActorDecl::whereClause>(ref<Requirement>),
-                        lit<",">)) +
-            lit<"{"> +
-            many(append<&ast::ActorDecl::members>(
-                ref<Declaration> | ref<CompilerControlStatement>)) +
-            lit<"}">)> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) + kw<"actor"> +
+             assign<&ast::ActorDecl::name>(ref<BindingIdentifier>) +
+             option(
+                 assign<&ast::ActorDecl::generics>(ref<GenericParamClause>)) +
+             option(lit<":"> + some(append<&ast::ActorDecl::inheritance>(
+                                        ref<TypeIdentifier>),
+                                    lit<",">)) +
+             option(kw<"where"> +
+                    some(append<&ast::ActorDecl::whereClause>(ref<Requirement>),
+                         lit<",">)) +
+             lit<"{"> +
+             many(append<&ast::ActorDecl::members>(
+                 ref<Declaration> | ref<CompilerControlStatement>)) +
+             lit<"}">> {};
 
   struct AssociatedTypeDecl
-      : rule<create<ast::AssociatedTypeDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"associatedtype"> +
-            assign<&ast::AssociatedTypeDecl::name>(ref<BindingIdentifier>) +
-            option(
-                lit<":"> +
-                append<&ast::AssociatedTypeDecl::inheritance>(
-                    ref<TypeIdentifier>) +
-                many(lit<"&"> + append<&ast::AssociatedTypeDecl::inheritance>(
-                                    ref<TypeIdentifier>))) +
-            option(lit<"="> +
-                   assign<&ast::AssociatedTypeDecl::defaultType>(ref<Type>)) +
-            option(kw<"where"> +
-                   some(append<&ast::AssociatedTypeDecl::whereClause>(
-                            ref<Requirement>),
-                        lit<",">)))> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
+             kw<"associatedtype"> +
+             assign<&ast::AssociatedTypeDecl::name>(ref<BindingIdentifier>) +
+             option(lit<":"> +
+                    some(append<&ast::AssociatedTypeDecl::inheritance>(
+                             ref<TypeIdentifier>),
+                         lit<"&">)) +
+             option(lit<"="> +
+                    assign<&ast::AssociatedTypeDecl::defaultType>(ref<Type>)) +
+             option(kw<"where"> +
+                    some(append<&ast::AssociatedTypeDecl::whereClause>(
+                             ref<Requirement>),
+                         lit<",">))> {};
   struct ProtocolMember : rule<ref<Declaration> | ref<AssociatedTypeDecl> |
                                ref<CompilerControlStatement>> {};
 
   struct ProtocolDecl
-      : rule<create<ast::ProtocolDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"protocol"> +
-            assign<&ast::ProtocolDecl::name>(ref<BindingIdentifier>) +
-            option(lit<":"> + some(append<&ast::ProtocolDecl::inheritance>(
-                                       ref<TypeIdentifier>),
-                                   lit<",">)) +
-            option(kw<"where"> + some(append<&ast::ProtocolDecl::whereClause>(
-                                          ref<Requirement>),
-                                      lit<",">)) +
-            lit<"{"> +
-            many(append<&ast::ProtocolDecl::members>(ref<ProtocolMember>)) +
-            lit<"}">)> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
+             kw<"protocol"> +
+             assign<&ast::ProtocolDecl::name>(ref<BindingIdentifier>) +
+             option(lit<":"> + some(append<&ast::ProtocolDecl::inheritance>(
+                                        ref<TypeIdentifier>),
+                                    lit<",">)) +
+             option(kw<"where"> + some(append<&ast::ProtocolDecl::whereClause>(
+                                           ref<Requirement>),
+                                       lit<",">)) +
+             lit<"{"> +
+             many(append<&ast::ProtocolDecl::members>(ref<ProtocolMember>)) +
+             lit<"}">> {};
 
   struct ExtensionDecl
-      : rule<create<ast::ExtensionDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"extension"> +
-            assign<&ast::ExtensionDecl::type>(ref<TypeIdentifier>) +
-            option(
-                lit<":"> +
-                append<&ast::ExtensionDecl::inheritance>(ref<TypeIdentifier>) +
-                many(lit<","> + append<&ast::ExtensionDecl::inheritance>(
-                                    ref<TypeIdentifier>))) +
-            option(kw<"where"> + some(append<&ast::ExtensionDecl::whereClause>(
-                                          ref<Requirement>),
-                                      lit<",">)) +
-            lit<"{"> +
-            many(append<&ast::ExtensionDecl::members>(
-                ref<Declaration> | ref<CompilerControlStatement>)) +
-            lit<"}">)> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
+             kw<"extension"> +
+             assign<&ast::ExtensionDecl::type>(ref<TypeIdentifier>) +
+             option(lit<":"> + some(append<&ast::ExtensionDecl::inheritance>(
+                                        ref<TypeIdentifier>),
+                                    lit<",">)) +
+             option(kw<"where"> + some(append<&ast::ExtensionDecl::whereClause>(
+                                           ref<Requirement>),
+                                       lit<",">)) +
+             lit<"{"> +
+             many(append<&ast::ExtensionDecl::members>(
+                 ref<Declaration> | ref<CompilerControlStatement>)) +
+             lit<"}">> {};
 
   struct InitializerDecl
       : rule<create<ast::InitializerDecl>(
@@ -1406,9 +1276,8 @@ struct Swift : cursiv::GrammarSpec {
             option(assign<&ast::InitializerDecl::generics>(
                 ref<GenericParamClause>)) +
             lit<"("> +
-            option(some(append<&ast::InitializerDecl::params>(ref<Param>),
-                        lit<",">) +
-                   option(lit<",">)) +
+            many(append<&ast::InitializerDecl::params>(ref<Param>), lit<",">,
+                 trailing) +
             lit<")"> + Effects<ast::InitializerDecl> +
             option(kw<"where"> +
                    some(append<&ast::InitializerDecl::whereClause>(
@@ -1419,64 +1288,54 @@ struct Swift : cursiv::GrammarSpec {
                    lit<"}">))> {};
 
   struct DeinitializerDecl
-      : rule<create<ast::DeinitializerDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            kw<"deinit"> + lit<"{"> +
-            many(append<&ast::DeinitializerDecl::body>(ref<Statement>)) +
-            lit<"}">)> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             kw<"deinit"> + lit<"{"> +
+             many(append<&ast::DeinitializerDecl::body>(ref<Statement>)) +
+             lit<"}">> {};
 
   struct SubscriptDecl
-      : rule<create<ast::SubscriptDecl>(
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
-            kw<"subscript"> +
-            option(assign<&ast::SubscriptDecl::generics>(
-                ref<GenericParamClause>)) +
-            lit<"("> +
-            option(some(append<&ast::SubscriptDecl::params>(ref<Param>),
-                        lit<",">) +
-                   option(lit<",">)) +
-            lit<")"> + lit<"->"> +
-            many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
-            assign<&ast::SubscriptDecl::resultType>(ref<Type>) +
-            option(kw<"where"> + some(append<&ast::SubscriptDecl::whereClause>(
-                                          ref<Requirement>),
-                                      lit<",">)) +
-            lit<"{"> + SubscriptAccessorBody + lit<"}">)> {};
+      : rule<many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             many(append<&ast::Decl::modifiers>(ref<Modifier_>)) +
+             kw<"subscript"> +
+             option(assign<&ast::SubscriptDecl::generics>(
+                 ref<GenericParamClause>)) +
+             lit<"("> +
+             many(append<&ast::SubscriptDecl::params>(ref<Param>), lit<",">,
+                  trailing) +
+             lit<")"> + lit<"->"> +
+             many(append<&ast::Decl::attributes>(ref<Attribute_>)) +
+             assign<&ast::SubscriptDecl::resultType>(ref<Type>) +
+             option(kw<"where"> + some(append<&ast::SubscriptDecl::whereClause>(
+                                           ref<Requirement>),
+                                       lit<",">)) +
+             lit<"{"> + SubscriptAccessorBody + lit<"}">> {};
 
   struct OperatorDecl
-      : rule<
-            create<ast::OperatorDecl>(
-                assign<&ast::OperatorDecl::kind>(kw<"prefix"> | kw<"postfix">) +
-                kw<"operator"> +
-                assign<&ast::OperatorDecl::op>(ref<OPERATOR>)) |
-            create<ast::OperatorDecl>(
-                assign<&ast::OperatorDecl::kind>(kw<"infix">) + kw<"operator"> +
-                assign<&ast::OperatorDecl::op>(ref<OPERATOR>) +
-                option(lit<":"> + assign<&ast::OperatorDecl::precedenceGroup>(
-                                      ref<Identifier>)))> {};
+      : rule<(assign<&ast::OperatorDecl::kind>(kw<"prefix", "postfix">) +
+              kw<"operator"> + assign<&ast::OperatorDecl::op>(ref<OPERATOR>)) |
+             (assign<&ast::OperatorDecl::kind>(kw<"infix">) + kw<"operator"> +
+              assign<&ast::OperatorDecl::op>(ref<OPERATOR>) +
+              option(lit<":"> + assign<&ast::OperatorDecl::precedenceGroup>(
+                                    ref<Identifier>)))> {};
   static constexpr auto PrecedenceGroupAttribute =
       (kw<"higherThan"> + lit<":"> +
-       append<&ast::PrecedenceGroupDecl::higherThan>(ref<Identifier>) +
-       many(lit<","> +
-            append<&ast::PrecedenceGroupDecl::higherThan>(ref<Identifier>))) |
+       some(append<&ast::PrecedenceGroupDecl::higherThan>(ref<Identifier>),
+            lit<",">)) |
       (kw<"lowerThan"> + lit<":"> +
-       append<&ast::PrecedenceGroupDecl::lowerThan>(ref<Identifier>) +
-       many(lit<","> +
-            append<&ast::PrecedenceGroupDecl::lowerThan>(ref<Identifier>))) |
+       some(append<&ast::PrecedenceGroupDecl::lowerThan>(ref<Identifier>),
+            lit<",">)) |
       (kw<"assignment"> + lit<":"> +
        append<&ast::PrecedenceGroupDecl::assignments>(as<true>(kw<"true">) |
                                                       as<false>(kw<"false">)));
   struct PrecedenceGroupDecl
-      : rule<create<ast::PrecedenceGroupDecl>(
-            kw<"precedencegroup"> +
-            assign<&ast::PrecedenceGroupDecl::name>(ref<BindingIdentifier>) +
-            lit<"{"> + many(PrecedenceGroupAttribute) +
-            option(kw<"associativity"> + lit<":"> +
-                   assign<&ast::PrecedenceGroupDecl::associativity>(
-                       kw<"left"> | kw<"right"> | kw<"none">) +
-                   many(PrecedenceGroupAttribute)) +
-            lit<"}">)> {};
+      : rule<kw<"precedencegroup"> +
+             assign<&ast::PrecedenceGroupDecl::name>(ref<BindingIdentifier>) +
+             lit<"{"> + many(PrecedenceGroupAttribute) +
+             option(kw<"associativity"> + lit<":"> +
+                    assign<&ast::PrecedenceGroupDecl::associativity>(
+                        kw<"left", "right", "none">) +
+                    many(PrecedenceGroupAttribute)) +
+             lit<"}">> {};
 
   struct Declaration
       : rule<(ref<ImportDecl>) | (ref<VariableDecl> + eos) |
@@ -1488,7 +1347,7 @@ struct Swift : cursiv::GrammarSpec {
              (ref<SubscriptDecl> + eos) | (ref<OperatorDecl> + eos) |
              (ref<PrecedenceGroupDecl> + eos)> {};
 
-  struct File : rule<create<ast::File> + option(lit<"\xEF\xBB\xBF">) +
+  struct File : rule<option(lit<"\xEF\xBB\xBF">) +
                      option(assign<&ast::File::hashbang>(ref<HASHBANG>)) +
                      many(append<&ast::File::statements>(ref<Statement>))> {};
 

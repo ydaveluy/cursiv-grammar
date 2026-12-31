@@ -11,15 +11,16 @@ namespace flowmatic::ast {
 
 struct Statement : cursiv::Extends<cursiv::AstNode> {};
 
-// An INPUT/OUTPUT filename and file-designator token (e.g. FILE-A).
-// The source spelling is kept rather than resolving the designator to A.
+struct Line;
+
+// An INPUT/OUTPUT file and its letter: `INVENTORY FILE-A` declares `A`.
 struct FileBinding : cursiv::Extends<cursiv::AstNode> {
   string_view filename;
-  string_view fileletter;
+  string_view name;  // the letter, without `FILE-`
 };
 
 struct HspStmt : cursiv::Extends<Statement> {
-  string_view file;
+  reference<FileBinding> file;
 };
 
 struct OutputStmt : cursiv::Extends<Statement> {
@@ -31,50 +32,50 @@ struct InputStmt : cursiv::Extends<Statement> {
 };
 
 struct JumpToStmt : cursiv::Extends<Statement> {
-  string_view target;
+  reference<Line> target;
 };
 
 struct ReadItemStmt : cursiv::Extends<Statement> {
-  string_view file;
+  reference<FileBinding> file;
 };
 
 struct WriteItemStmt : cursiv::Extends<Statement> {
-  string_view file;
+  reference<FileBinding> file;
   bool punched = false;
 };
 
 struct TransferStmt : cursiv::Extends<Statement> {
-  string_view from;
-  string_view to;
+  reference<FileBinding> from;
+  reference<FileBinding> to;
 };
 
 enum class Cond : std::uint8_t { equal, greater, less, end_of_data };
 
 struct IfStmt : cursiv::Extends<Statement> {
   Cond cond;
-  string_view target;
+  reference<Line> target;
 };
 
 struct OtherwiseStmt : cursiv::Extends<Statement> {
-  string_view target;
+  reference<Line> target;
 };
 
 struct RewindStmt : cursiv::Extends<Statement> {
-  string_view file;
+  reference<FileBinding> file;
 };
 
 struct StopStmt : cursiv::Extends<Statement> {};
 
 struct CompareStmt : cursiv::Extends<Statement> {
   string_view leftField;
-  string_view leftFile;
+  reference<FileBinding> leftFile;
   string_view rightField;
-  string_view rightFile;
+  reference<FileBinding> rightFile;
 };
 
 struct Value : cursiv::Extends<cursiv::AstNode> {
   string_view text;
-  string_view file;
+  reference<FileBinding> file;
   bool quoted = false;
 };
 
@@ -93,33 +94,33 @@ struct ArithmeticStmt : cursiv::Extends<Statement> {
 };
 
 struct PrintItemStmt : cursiv::Extends<Statement> {
-  string_view file;
+  reference<FileBinding> file;
 };
 
 struct ExecuteStmt : cursiv::Extends<Statement> {
-  string_view first;
-  string_view last;
+  reference<Line> first;
+  reference<Line> last;
 };
 
 // SET patches the target of a prior operation: `which` names the operation
 // being rewritten, `target` its new destination.
 struct SetStmt : cursiv::Extends<Statement> {
-  string_view which;
-  string_view target;
+  reference<Line> which;
+  reference<Line> target;
 };
 
 struct TestStmt : cursiv::Extends<Statement> {
   string_view field;
-  string_view file;
+  reference<FileBinding> file;
   Value* against = nullptr;
 };
 
 struct CloseOutStmt : cursiv::Extends<Statement> {
-  vector<string_view> files;
+  vector<reference<FileBinding>> files;
 };
 
 struct Line : cursiv::Extends<cursiv::AstNode> {
-  string_view label;
+  string_view name;  // the operation number, without leading zeros
   vector<Statement*> statements;
 };
 

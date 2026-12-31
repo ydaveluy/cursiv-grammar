@@ -1,7 +1,9 @@
 #include "protobuf/validation/ProtobufValidator.hpp"
 
 #include <algorithm>
+#include <list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -11,6 +13,7 @@
 #include "cursiv/workspace/Document.hpp"
 #include "protobuf/CoreServices.hpp"
 #include "protobuf/Numbers.hpp"
+#include "protobuf/references/Names.hpp"
 
 namespace protobuf {
 namespace {
@@ -182,7 +185,7 @@ void ProtobufValidator::checkDefault(const ast::FieldOption& node,
   }
   const auto* literal = std::get_if<ast::NumberLiteral*>(&node.value);
   if (!literal || !*literal || (!field && !oneof)) return;
-  const auto type = field ? field->type : oneof->type;
+  const auto type = field ? field->scalarType : oneof->scalarType;
   const bool signed32 =
                  type == "int32" || type == "sint32" || type == "sfixed32",
              signed64 =
@@ -223,43 +226,119 @@ void ProtobufValidator::checkDefault(const ast::FieldOption& node,
         .property<&ast::FieldOption::value>();
 }
 namespace {
-bool reservedName(const auto& declarations, std::string_view name) {
+// Keep short scopes on the stack and hash larger declarations once.
+template <class Key>
+class Seen {
+ public:
+  bool insert(Key value) {
+    if (_size < std::size(_keys)) {
+      for (std::size_t i = 0; i < _size; ++i)
+        if (_keys[i] == value) return false;
+      _keys[_size++] = value;
+      return true;
+    }
+    if (!_all) _all.emplace(std::begin(_keys), std::end(_keys));
+    return _all->insert(value).second;
+  }
+
+ private:
+  Key _keys[8];
+  std::size_t _size = 0;
+  std::optional<std::unordered_set<Key>> _all;
+};
+
+// Enum values share the scope of the enum's containing declaration.
+void declareTypes(const auto& scope, Seen<std::string_view>& names,
+                  cursiv::ValidationAcceptor& accept) {
+  const auto declare = [&](const auto* node) {
+    if (!names.insert(node->name))
+      accept.error(*node, "Duplicate declaration in this scope.",
+                   "protobuf.duplicate-declaration");
+  };
+  for (const auto* message : scope.messages) declare(message);
+  for (const auto* e : scope.enums) {
+    declare(e);
+    for (const auto* value : e->fields)
+      if (!names.insert(value->name))
+        accept.error(*value, "Duplicate enum name.", "protobuf.duplicate-enum");
+  }
+  if constexpr (requires { scope.services; }) {
+    for (const auto* service : scope.services) {
+      declare(service);
+      Seen<std::string_view> methods;
+      for (const auto* rpc : service->rpcs)
+        if (!methods.insert(rpc->name))
+          accept.error(*rpc, "Duplicate RPC name.", "protobuf.duplicate-rpc");
+    }
+  } else {
+    for (const auto* group : scope.groups) declare(group);
+    for (const auto* oneof : scope.oneofs)
+      for (const auto* group : oneof->groups) declare(group);
+  }
+}
+
+std::unordered_set<std::string_view> reservedNames(
+    const auto& declarations, cursiv::ValidationAcceptor& accept) {
+  std::unordered_set<std::string_view> names;
   for (const auto* declaration : declarations)
     for (const auto& value : declaration->fieldNames)
-      if (value == name) return true;
-  return false;
-}
-bool reservedNumber(const auto& declarations, std::int64_t value,
-                    std::int64_t max) {
-  for (const auto* declaration : declarations)
-    for (const auto* range : declaration->ranges) {
-      const auto from = integer_value(range->from);
-      const auto to = range->toMax ? std::optional<std::int64_t>(max)
-                      : range->to  ? integer_value(*range->to)
-                                   : from;
-      if (from && to && value >= *from && value <= *to) return true;
-    }
-  return false;
+      if (!names.insert(value).second)
+        accept.error(*declaration, "This name was already reserved.",
+                     "protobuf.duplicate-reservation");
+  return names;
 }
 
-std::string messageScope(const cursiv::AstNode* owner,
-                         std::string_view package) {
-  std::vector<std::string_view> names;
-  for (; owner; owner = owner->parent)
-    if (const auto* message = cursiv::ast_cast<ast::MessageDef>(owner))
-      names.emplace_back(message->name);
-  std::string scope(package);
-  for (auto name = names.rbegin(); name != names.rend(); ++name) {
-    if (!scope.empty()) scope += '.';
-    scope += *name;
+class NumberRanges {
+ public:
+  NumberRanges(const auto& declarations, std::int64_t max) {
+    for (const auto* declaration : declarations)
+      for (const auto* range : declaration->ranges) {
+        const auto from = integer_value(range->from);
+        const auto to = range->toMax ? std::optional<std::int64_t>(max)
+                        : range->to  ? integer_value(*range->to)
+                                     : from;
+        if (from && to && *from <= *to)
+          _ranges.push_back({*from, *to, *to, range});
+      }
+    if (_ranges.size() < 2) return;
+    std::ranges::sort(_ranges, {}, &Interval::from);
+    // Keep the furthest end seen so nested ranges cannot hide an overlap.
+    for (std::size_t i = 1; i < _ranges.size(); ++i)
+      _ranges[i].through = std::max(_ranges[i].to, _ranges[i - 1].through);
   }
-  return scope;
-}
 
-std::string_view packageOf(const ast::Document& node) {
-  return node.packages.empty() ? std::string_view{}
-                               : node.packages.front()->name;
-}
+  bool contains(std::int64_t n) const { return overlaps(n, n); }
+
+  void check(cursiv::ValidationAcceptor& accept,
+             const NumberRanges* reserved = nullptr) const {
+    for (std::size_t i = 0; i < _ranges.size(); ++i) {
+      const auto& range = _ranges[i];
+      if (i && range.from <= _ranges[i - 1].through) {
+        if (reserved)
+          accept.error(*range.source, "Extension ranges overlap.",
+                       "protobuf.extension-overlap");
+        else
+          accept.error(*range.source, "Reserved ranges overlap.",
+                       "protobuf.reserved-overlap");
+      }
+      if (reserved && reserved->overlaps(range.from, range.to))
+        accept.error(*range.source, "An extension range overlaps a reserved range.",
+                     "protobuf.extension-overlap");
+    }
+  }
+
+ private:
+  struct Interval {
+    std::int64_t from, to, through;
+    const ast::ReservedRange* source;
+  };
+  std::vector<Interval> _ranges;
+  bool overlaps(std::int64_t from, std::int64_t to) const {
+    if (_ranges.empty()) return false;
+    const auto end = std::ranges::upper_bound(_ranges, to, {}, &Interval::from);
+    return end != _ranges.begin() && (end - 1)->through >= from;
+  }
+};
 
 }  // namespace
 
@@ -292,12 +371,11 @@ void ProtobufValidator::checkExtensionRanges(
     }
     for (const auto* child : source.parseResult.nodes()) {
       if (const auto* message = cursiv::ast_cast<ast::MessageDef>(child))
-        symbols.emplace(
-            qualify(messageScope(child->parent, package), message->name),
-            message);
+        symbols.emplace(qualify(scopeOf(child->parent, package), message->name),
+                        message);
       else if (const auto* enumeration = cursiv::ast_cast<ast::EnumDef>(child))
         symbols.emplace(
-            qualify(messageScope(child->parent, package), enumeration->name),
+            qualify(scopeOf(child->parent, package), enumeration->name),
             enumeration);
       else if (const auto* service = cursiv::ast_cast<ast::ServiceDef>(child))
         symbols.emplace(qualify(package, service->name), service);
@@ -312,42 +390,34 @@ void ProtobufValidator::checkExtensionRanges(
 
   const auto resolve =
       [&](const ast::ExtendDef& extension) -> const ast::MessageDef* {
-    const auto findMessage = [&](std::string name) -> const ast::MessageDef* {
-      const auto found = symbols.find(name);
-      return found == symbols.end()
-                 ? nullptr
-                 : cursiv::ast_cast<ast::MessageDef>(found->second);
-    };
-    if (extension.target.starts_with('.'))
-      return findMessage(std::string(extension.target.substr(1)));
-    const auto firstPart =
-        extension.target.substr(0, extension.target.find('.'));
-    const auto scope = messageScope(extension.parent, packageOf(node));
-    auto prefix = std::string_view(scope);
-    for (;;) {
-      const auto found = symbols.find(qualify(prefix, firstPart));
-      if (found != symbols.end()) {
-        if (firstPart != extension.target)
-          return findMessage(qualify(prefix, extension.target));
-        if (const auto* message =
-                cursiv::ast_cast<ast::MessageDef>(found->second))
-          return message;
-        if (cursiv::ast_cast<ast::EnumDef>(found->second)) return nullptr;
-      }
-      if (prefix.empty()) return nullptr;
-      const auto dot = prefix.rfind('.');
-      prefix = dot == std::string_view::npos ? std::string_view{}
-                                             : prefix.substr(0, dot);
-    }
+    const std::string_view target = extension.target.refText;
+    const bool qualified = target.find('.') != std::string_view::npos;
+    const ast::MessageDef* message = nullptr;
+    resolveName(
+        scopeOf(extension.parent, packageOf(node)), target,
+        [&](const std::string& name) {
+          const auto found = symbols.find(name);
+          if (found != symbols.end())
+            message = cursiv::ast_cast<ast::MessageDef>(found->second);
+          return message != nullptr;
+        },
+        [&](const std::string& name) {
+          const auto found = symbols.find(name);
+          return found != symbols.end() &&
+                 (qualified ||
+                  cursiv::ast_cast<ast::EnumDef>(found->second) != nullptr);
+        });
+    return message;
   };
   for (const auto* extension : extensions) {
     cursiv::throwIfCancelled(token);
     const auto* message = resolve(*extension);
     if (!message) continue;
     const auto max = messageSet(*message) ? INT32_MAX - 1 : 536870911;
+    const NumberRanges ranges(message->extensions, max);
     const auto check = [&](const auto& fieldNode) {
       const auto number = integer_value(fieldNode.number);
-      if (number && !reservedNumber(message->extensions, *number, max))
+      if (number && !ranges.contains(*number))
         accept
             .error(fieldNode,
                    "The extendee has no extension range for this field number.",
@@ -371,53 +441,49 @@ void ProtobufValidator::checkDocument(
     accept.error(*node.packages[i],
                  "A file can have only one package declaration.",
                  "protobuf.package");
+  Seen<std::string_view> names;
+  declareTypes(node, names, accept);
   checkExtensionRanges(node, accept, token);
 }
 void ProtobufValidator::checkMessage(const ast::MessageDef& node,
                                      cursiv::ValidationAcceptor& accept) const {
-  std::unordered_set<std::string> names;
-  std::unordered_set<std::int64_t> numbers;
-  std::vector<const ast::ReservedRange*> extensionRanges;
-  for (const auto* declaration : node.extensions)
-    for (const auto* range : declaration->ranges)
-      extensionRanges.push_back(range);
-  const auto bounds = [](const ast::ReservedRange& range) {
-    const auto from = integer_value(range.from);
-    const auto to = range.toMax ? std::optional<std::int64_t>(rangeMax(range))
-                    : range.to  ? integer_value(*range.to)
-                                : from;
-    return std::pair(from, to);
-  };
+  Seen<std::string_view> names;
+  Seen<std::int64_t> numbers;
+  declareTypes(node, names, accept);
+  const auto reserved = reservedNames(node.reserved, accept);
+  const auto max = messageSet(node) ? INT32_MAX - 1 : 536870911;
+  const NumberRanges reservations(node.reserved, max);
+  const NumberRanges extensions(node.extensions, max);
+  reservations.check(accept);
+  extensions.check(accept, &reservations);
   const auto add = [&](const cursiv::AstNode& field, std::string_view name,
                        std::string_view text) {
-    if (!names.insert(std::string(name)).second)
+    if (!names.insert(name))
       accept.error(field, "Duplicate field name.", "protobuf.duplicate-field");
-    if (reservedName(node.reserved, name))
+    if (reserved.contains(name))
       accept.error(field, "Field name is reserved.", "protobuf.reserved-field");
     if (const auto number = integer_value(text)) {
-      if (!numbers.insert(*number).second)
+      if (!numbers.insert(*number))
         accept.error(field, "Duplicate field number.",
                      "protobuf.duplicate-field");
-      if (reservedNumber(node.reserved, *number, 536870911))
+      if (reservations.contains(*number))
         accept.error(field, "Field number is reserved.",
                      "protobuf.reserved-field");
-      for (const auto* range : extensionRanges) {
-        const auto [from, to] = bounds(*range);
-        if (from && to && *from <= *number && *number <= *to)
-          accept.error(field, "A regular field cannot use an extension range.",
-                       "protobuf.extension-field");
-      }
+      if (extensions.contains(*number))
+        accept.error(field, "A regular field cannot use an extension range.",
+                     "protobuf.extension-field");
     }
   };
+  std::list<std::string> groupNames;
   const auto addGroup = [&](const ast::Group* group) {
-    add(*group, groupFieldName(*group), group->number);
+    add(*group, groupNames.emplace_back(groupFieldName(*group)), group->number);
   };
   for (const auto* field : node.fields) add(*field, field->name, field->number);
   for (const auto* field : node.mapFields)
     add(*field, field->name, field->number);
   for (const auto* group : node.groups) addGroup(group);
   for (const auto* oneof : node.oneofs) {
-    if (!names.insert(std::string(oneof->name)).second)
+    if (!names.insert(oneof->name))
       accept
           .error(*oneof, "Duplicate oneof or field name.",
                  "protobuf.duplicate-field")
@@ -425,24 +491,6 @@ void ProtobufValidator::checkMessage(const ast::MessageDef& node,
     for (const auto* field : oneof->fields)
       add(*field, field->name, field->number);
     for (const auto* group : oneof->groups) addGroup(group);
-  }
-  const auto overlaps = [&](const ast::ReservedRange& a,
-                            const ast::ReservedRange& b) {
-    const auto [af, at] = bounds(a);
-    const auto [bf, bt] = bounds(b);
-    return af && at && bf && bt && *af <= *bt && *bf <= *at;
-  };
-  for (std::size_t i = 0; i < extensionRanges.size(); ++i) {
-    const auto& range = *extensionRanges[i];
-    for (std::size_t j = 0; j < i; ++j)
-      if (overlaps(range, *extensionRanges[j]))
-        accept.error(range, "Extension ranges overlap.",
-                     "protobuf.extension-overlap");
-    for (const auto* reserved : node.reserved)
-      for (const auto* other : reserved->ranges)
-        if (overlaps(range, *other))
-          accept.error(range, "An extension range overlaps a reserved range.",
-                       "protobuf.extension-overlap");
   }
 }
 void ProtobufValidator::checkEnumDef(const ast::EnumDef& node,
@@ -456,21 +504,21 @@ void ProtobufValidator::checkEnumDef(const ast::EnumDef& node,
                  "protobuf.enum-first");
   bool alias = false;
   for (const auto* option : node.options)
-    if (option->name && !option->name->isExtension &&
-        option->name->name == "allow_alias")
+    if (option->name && !option->name->isExtension
+        && option->name->name == "allow_alias")
       if (const auto* value = std::get_if<bool>(&option->value)) alias = *value;
-  std::unordered_set<std::string_view> names;
-  std::unordered_set<std::int64_t> numbers;
+  const auto reserved = reservedNames(node.reserved, accept);
+  const NumberRanges reservations(node.reserved, INT32_MAX);
+  reservations.check(accept);
+  Seen<std::int64_t> numbers;
   for (const auto* field : node.fields) {
-    if (!names.insert(field->name).second)
-      accept.error(*field, "Duplicate enum name.", "protobuf.duplicate-enum");
-    if (reservedName(node.reserved, field->name))
+    if (reserved.contains(field->name))
       accept.error(*field, "Enum name is reserved.", "protobuf.reserved-enum");
     if (const auto number = integer_value(field->value)) {
-      if (!numbers.insert(*number).second && !alias)
+      if (!alias && !numbers.insert(*number))
         accept.error(*field, "Duplicate enum number needs allow_alias=true.",
                      "protobuf.duplicate-enum");
-      if (reservedNumber(node.reserved, *number, INT32_MAX))
+      if (reservations.contains(*number))
         accept.error(*field, "Enum number is reserved.",
                      "protobuf.reserved-enum");
     }

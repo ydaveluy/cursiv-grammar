@@ -28,19 +28,16 @@ struct Lpc : cursiv::GrammarSpec {
   // -- Lexical atoms --
 
   static constexpr auto reserved =
-      kw<"asm"> | kw<"if"> | kw<"else"> | kw<"switch"> | kw<"case"> |
-      kw<"default"> | kw<"while"> | kw<"do"> | kw<"for"> | kw<"foreach"> |
-      kw<"in"> | kw<"break"> | kw<"continue"> | kw<"return"> | kw<"inherit"> |
-      kw<"efun"> | kw<"sscanf"> | kw<"catch"> | kw<"acatch"> | kw<"await"> |
-      kw<"array"> | kw<"ref"> | kw<"parse_command"> | kw<"time_expression"> |
-      kw<"class"> | kw<"new"> | kw<"promise"> | kw<"async"> | kw<"nomask"> |
-      kw<"private"> | kw<"protected"> | kw<"public"> | kw<"static"> |
-      kw<"varargs"> | kw<"nosave"> | kw<"buffer"> | kw<"float"> |
-      kw<"function"> | kw<"int"> | kw<"mapping"> | kw<"mixed"> | kw<"object"> |
-      kw<"string"> | kw<"void">;
+      kw<"asm", "if", "else", "switch", "case", "default", "while", "do", "for",
+         "foreach", "in", "break", "continue", "return", "inherit", "efun",
+         "sscanf", "catch", "acatch", "await", "array", "ref", "parse_command",
+         "time_expression", "class", "new", "promise", "async", "nomask",
+         "private", "protected", "public", "static", "varargs", "nosave",
+         "buffer", "float", "function", "int", "mapping", "mixed", "object",
+         "string", "void">;
   struct ID : terminal<!reserved + cr<"a-zA-Z_"> + many(w)> {};
 
-  static constexpr auto Digit = cr<"0-9">;
+  static constexpr auto Digit = d;
   static constexpr auto HexDigit = cr<"0-9a-fA-F">;
   static constexpr auto OctalDigit = cr<"0-7">;
   static constexpr auto NonzeroDigit = cr<"1-9">;
@@ -75,11 +72,10 @@ struct Lpc : cursiv::GrammarSpec {
                    (!cr<R"(\x0089uU)"> + any));
 
   struct HeredocTag {};
-  static constexpr auto HeredocEnd = same<HeredocTag> + !cr<"a-zA-Z0-9_">;
+  static constexpr auto HeredocEnd = same<HeredocTag> + !w;
   static constexpr auto HeredocBody =
-      mark<HeredocTag>(some(cr<"a-zA-Z0-9_">)) + many(cr<R"( \t\v\f\r)">) +
-      lit<"\n"> + many(!HeredocEnd + many(cr<R"(^\n)">) + lit<"\n">) +
-      HeredocEnd;
+      mark<HeredocTag>(some(w)) + many(cr<R"( \t\v\f\r)">) + lit<"\n"> +
+      many(!HeredocEnd + many(cr<R"(^\n)">) + lit<"\n">) + HeredocEnd;
 
   struct STRING : terminal<option(lit<"@">) + lit<"\""> +
                            many(Escape | lit<"\r\n"> | lit<"\n"> |
@@ -106,11 +102,11 @@ struct Lpc : cursiv::GrammarSpec {
       : terminal<lit<"("> + many(cr<R"( \t)">) + lit<":", !lit<":">>> {};
 
   static constexpr auto TypeModifierKw =
-      kw<"nomask"> | kw<"private"> | kw<"protected"> | kw<"public"> |
-      kw<"static"> | kw<"varargs"> | kw<"async"> | kw<"nosave">;
+      kw<"nomask", "private", "protected", "public", "static", "varargs",
+         "async", "nosave">;
   static constexpr auto BasicTypeKw =
-      kw<"buffer"> | kw<"float"> | kw<"function"> | kw<"int"> | kw<"mapping"> |
-      kw<"mixed"> | kw<"object"> | kw<"string"> | kw<"object_tx"> | kw<"void">;
+      kw<"buffer", "float", "function", "int", "mapping", "mixed", "object",
+         "string", "object_tx", "void">;
 
   static constexpr auto OpMul = lit<"*"> | lit<"%"> | lit<"/">;
   static constexpr auto OpAdd = lit<"+"> | lit<"-">;
@@ -136,43 +132,15 @@ struct Lpc : cursiv::GrammarSpec {
 
   struct TypeSpec;
   struct SimpleType;
-  struct LocalType;
   struct Param;
-  struct TypedVar;
-  struct VarName;
-  struct MemberName;
-  struct Arg;
-  struct ClassInit;
-  struct AssocPair;
-  struct NameExpr;
-  struct EfunRef;
-  struct NewCallCallee;
-  struct CallRule;
-  struct Primary;
   struct PostfixExpr;
-  struct UnaryExpr;
-  struct BinaryExprRule;
-  struct CondExpr;
   struct AssignExpr;
   struct CommaExpr;
-  struct StringLit;
-  struct StringPrimary;
   struct StringExpr;
-  struct CaseLabel;
-  struct SscanfExpr;
-  struct ParseCommandExpr;
-  struct TimeExpr;
-  struct CatchExpr;
-  struct FuncLitExpr;
   struct ClosureExpr;
-  struct MappingExpr;
-  struct ArrayExpr;
   struct Statement;
   struct CompoundStmt;
   struct LocalVarDecl;
-  struct CaseStmt;
-  struct DefaultStmt;
-  struct Definition;
 
   // -- Types --
 
@@ -198,17 +166,14 @@ struct Lpc : cursiv::GrammarSpec {
             DeclBase)> {};
   struct LocalType : rule<create<ast::TypeSpec>(DeclBase)> {};
   struct SimpleType
-      : rule<create<ast::SimpleType>(
-            SimpleBase + option(flag<&ast::SimpleType::isArray>(lit<"*">)))> {};
+      : rule<SimpleBase + option(flag<&ast::SimpleType::isArray>(lit<"*">))> {};
   struct ParameterType
-      : rule<create<ast::SimpleType>(
-            SimpleBase +
-            option(flag<&ast::SimpleType::byReference>(kw<"ref"> | lit<"&">)) +
-            option(flag<&ast::SimpleType::isArray>(lit<"*">)))> {};
+      : rule<SimpleBase +
+             option(flag<&ast::SimpleType::byReference>(kw<"ref"> | lit<"&">)) +
+             option(flag<&ast::SimpleType::isArray>(lit<"*">))> {};
 
-  struct TypedVar
-      : rule<create<ast::Param>(assign<&ast::Param::type>(ref<ParameterType>) +
-                                assign<&ast::Param::name>(ref<ID>))> {};
+  struct TypedVar : rule<assign<&ast::Param::type>(ref<ParameterType>) +
+                         assign<&ast::Param::name>(ref<ID>)> {};
 
   struct Param
       : rule<(assign<&ast::Param::type>(ref<ParameterType>) +
@@ -233,77 +198,61 @@ struct Lpc : cursiv::GrammarSpec {
 
   // -- Argument/init helpers --
 
-  struct Arg
-      : rule<create<ast::Arg>(assign<&ast::Arg::value>(ref<AssignExpr>) +
-                              option(flag<&ast::Arg::spread>(lit<"...">)))> {};
+  struct Arg : rule<assign<&ast::Arg::value>(ref<AssignExpr>) +
+                    option(flag<&ast::Arg::spread>(lit<"...">))> {};
 
   // Shared contents of an argument list; the caller supplies its delimiters.
   static constexpr auto ArgListBody = create<ast::ArgList>(
-      many(append<&ast::ArgList::items>(ref<Arg>), lit<",">) +
-      option(lit<",">));
+      many(append<&ast::ArgList::items>(ref<Arg>), lit<",">, trailing));
 
-  struct ClassInit : rule<create<ast::ClassInit>(
-                         assign<&ast::ClassInit::name>(ref<ID>) + lit<":"> +
-                         assign<&ast::ClassInit::value>(ref<AssignExpr>))> {};
+  struct ClassInit : rule<assign<&ast::ClassInit::name>(ref<ID>) + lit<":"> +
+                          assign<&ast::ClassInit::value>(ref<AssignExpr>)> {};
 
   struct AssocPair
-      : rule<create<ast::AssocPair>(
-            assign<&ast::AssocPair::key>(ref<AssignExpr>) + lit<":"> +
-            assign<&ast::AssocPair::value>(ref<AssignExpr>))> {};
+      : rule<assign<&ast::AssocPair::key>(ref<AssignExpr>) + lit<":"> +
+             assign<&ast::AssocPair::value>(ref<AssignExpr>)> {};
 
   // -- Call callees --
 
-  struct NameExpr
-      : rule<create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<ID>))  //
-             | create<ast::NameExpr>(
-                   flag<&ast::NameExpr::hasQualifier>(lit<"::">) +
-                   assign<&ast::NameExpr::name>(ref<ID>))  //
-             | create<ast::NameExpr>(
-                   assign<&ast::NameExpr::qualifier>(BasicTypeKw) +
-                   flag<&ast::NameExpr::hasQualifier>(lit<"::">) +
-                   assign<&ast::NameExpr::name>(ref<ID>))  //
-             | create<ast::NameExpr>(
-                   assign<&ast::NameExpr::qualifier>(ref<ID>) +
-                   flag<&ast::NameExpr::hasQualifier>(lit<"::">) +
-                   assign<&ast::NameExpr::name>(ref<ID>))> {};
+  struct NameExpr : rule<assign<&ast::NameExpr::name>(ref<ID>)  //
+                         | (flag<&ast::NameExpr::hasQualifier>(lit<"::">) +
+                            assign<&ast::NameExpr::name>(ref<ID>))  //
+                         | (assign<&ast::NameExpr::qualifier>(BasicTypeKw) +
+                            flag<&ast::NameExpr::hasQualifier>(lit<"::">) +
+                            assign<&ast::NameExpr::name>(ref<ID>))  //
+                         | (assign<&ast::NameExpr::qualifier>(ref<ID>) +
+                            flag<&ast::NameExpr::hasQualifier>(lit<"::">) +
+                            assign<&ast::NameExpr::name>(ref<ID>))> {};
 
-  struct EfunRef : rule<create<ast::NameExpr>(
-                       assign<&ast::NameExpr::qualifier>(kw<"efun">) +
-                       flag<&ast::NameExpr::hasQualifier>(lit<"::">) +
-                       assign<&ast::NameExpr::name>(ref<ID> | kw<"new">))> {};
+  struct EfunRef : rule<assign<&ast::NameExpr::qualifier>(kw<"efun">) +
+                        flag<&ast::NameExpr::hasQualifier>(lit<"::">) +
+                        assign<&ast::NameExpr::name>(ref<ID> | kw<"new">)> {};
 
-  struct NewCallCallee
-      : rule<create<ast::NameExpr>(assign<&ast::NameExpr::name>(kw<"new">))> {};
+  struct NewCallCallee : rule<assign<&ast::NameExpr::name>(kw<"new">)> {};
 
   static constexpr auto ArrowCallTail =
       lit<"->"> + assign<&ast::MethodCallExpr::method>(ref<ID>) + lit<"("> +
       assign<&ast::MethodCallExpr::args>(ArgListBody) + lit<")">;
 
   struct CallRule
-      : rule<create<ast::CallExpr>(
-                 assign<&ast::CallExpr::callee>(ref<EfunRef>) + lit<"("> +
-                 assign<&ast::CallExpr::args>(ArgListBody) + lit<")">)  //
-             |
-             create<ast::CallExpr>(
-                 assign<&ast::CallExpr::callee>(ref<NewCallCallee>) + lit<"("> +
-                 assign<&ast::CallExpr::args>(ArgListBody) + lit<")">)  //
-             | create<ast::NewClassExpr>(
-                   kw<"new"> + lit<"("> + kw<"class"> +
-                   assign<&ast::NewClassExpr::className>(ref<ID>) +
-                   many(lit<","> +
-                        append<&ast::NewClassExpr::inits>(ref<ClassInit>)) +
-                   lit<")">)  //
-             | create<ast::CallExpr>(
-                   assign<&ast::CallExpr::callee>(ref<NameExpr>) + lit<"("> +
-                   assign<&ast::CallExpr::args>(ArgListBody) + lit<")">)  //
-             | create<ast::MethodCallExpr>(ArrowCallTail)                 //
-             | create<ast::CallExpr>(
-                   lit<"("> +
-                   assign<&ast::CallExpr::callee>(create<ast::PrefixExpr>(
-                       assign<&ast::PrefixExpr::op>(lit<"*">) +
-                       assign<&ast::PrefixExpr::operand>(ref<CommaExpr>))) +
-                   lit<")"> + lit<"("> +
-                   assign<&ast::CallExpr::args>(ArgListBody) + lit<")">)> {};
+      : rule<(assign<&ast::CallExpr::callee>(ref<EfunRef>) + lit<"("> +
+              assign<&ast::CallExpr::args>(ArgListBody) + lit<")">)  //
+             | (assign<&ast::CallExpr::callee>(ref<NewCallCallee>) + lit<"("> +
+                assign<&ast::CallExpr::args>(ArgListBody) + lit<")">)  //
+             | (kw<"new"> + lit<"("> + kw<"class"> +
+                assign<&ast::NewClassExpr::className>(ref<ID>) +
+                many(lit<","> +
+                     append<&ast::NewClassExpr::inits>(ref<ClassInit>)) +
+                lit<")">)  //
+             | (assign<&ast::CallExpr::callee>(ref<NameExpr>) + lit<"("> +
+                assign<&ast::CallExpr::args>(ArgListBody) + lit<")">)  //
+             | ArrowCallTail                                           //
+             | (lit<"("> +
+                assign<&ast::CallExpr::callee>(create<ast::PrefixExpr>(
+                    assign<&ast::PrefixExpr::op>(lit<"*">) +
+                    assign<&ast::PrefixExpr::operand>(ref<CommaExpr>))) +
+                lit<")"> + lit<"("> +
+                assign<&ast::CallExpr::args>(ArgListBody) + lit<")">)> {};
 
   // -- Expressions, tightest to loosest --
 
@@ -319,14 +268,13 @@ struct Lpc : cursiv::GrammarSpec {
                       lit<"}">))) +
              lit<"`">> {};
   static constexpr auto StringPiece = ref<STRING> | ref<HEREDOC>;
-  struct StringLit : rule<create<ast::StringLit>(
-                         some(append<&ast::StringLit::pieces>(StringPiece)) +
-                         !StringPiece)> {};
+  struct StringLit : rule<some(append<&ast::StringLit::pieces>(StringPiece)) +
+                          !StringPiece> {};
 
-  struct StringLike : rule<(ref<StringLit> | ref<TemplateString>)+many(
-                          nest<ast::StringConcat, &ast::StringConcat::left>(
-                              assign<&ast::StringConcat::right>(
-                                  ref<StringLit> | ref<TemplateString>)))> {};
+  struct StringLike
+      : rule<(ref<StringLit> | ref<TemplateString>)+many(
+            nest<&ast::StringConcat::left>(assign<&ast::StringConcat::right>(
+                ref<StringLit> | ref<TemplateString>)))> {};
 
   struct StringPrimary : rule<ref<StringLit>  //
                               | (lit<"("> + ref<StringExpr> + lit<")">)> {};
@@ -335,118 +283,104 @@ struct Lpc : cursiv::GrammarSpec {
       : infix<StringPrimary, ast::BinaryExpr, left(ref<StringPlusOp>)> {};
 
   struct CatchExpr
-      : rule<create<ast::CatchExpr>(
-            kw<"catch"> +
-            (assign<&ast::CatchExpr::body>(ref<CompoundStmt>)  //
-             | (lit<"("> + assign<&ast::CatchExpr::body>(ref<CommaExpr>) +
-                lit<")">)))> {};
+      : rule<kw<"catch"> +
+             (assign<&ast::CatchExpr::body>(ref<CompoundStmt>)  //
+              | (lit<"("> + assign<&ast::CatchExpr::body>(ref<CommaExpr>) +
+                 lit<")">))> {};
 
   struct AcatchExpr
-      : rule<create<ast::AcatchExpr>(
-            kw<"acatch"> +
-            (assign<&ast::AcatchExpr::body>(ref<CompoundStmt>) |
-             (lit<"("> + assign<&ast::AcatchExpr::body>(ref<CommaExpr>) +
-              lit<")">)))> {};
+      : rule<kw<"acatch"> +
+             (assign<&ast::AcatchExpr::body>(ref<CompoundStmt>) |
+              (lit<"("> + assign<&ast::AcatchExpr::body>(ref<CommaExpr>) +
+               lit<")">))> {};
 
   struct TimeExpr
-      : rule<create<ast::TimeExpr>(
-            kw<"time_expression"> +
-            (assign<&ast::TimeExpr::body>(ref<CompoundStmt>)  //
-             | (lit<"("> + assign<&ast::TimeExpr::body>(ref<CommaExpr>) +
-                lit<")">)))> {};
+      : rule<kw<"time_expression"> +
+             (assign<&ast::TimeExpr::body>(ref<CompoundStmt>)  //
+              | (lit<"("> + assign<&ast::TimeExpr::body>(ref<CommaExpr>) +
+                 lit<")">))> {};
 
   struct SscanfExpr
-      : rule<create<ast::SscanfExpr>(
-            kw<"sscanf"> + lit<"("> +
-            assign<&ast::SscanfExpr::input>(ref<AssignExpr>) + lit<","> +
-            assign<&ast::SscanfExpr::format>(ref<AssignExpr>) +
-            many(lit<","> +
-                 append<&ast::SscanfExpr::lvalues>(ref<PostfixExpr>)) +
-            lit<")">)> {};
+      : rule<kw<"sscanf"> + lit<"("> +
+             assign<&ast::SscanfExpr::input>(ref<AssignExpr>) + lit<","> +
+             assign<&ast::SscanfExpr::format>(ref<AssignExpr>) +
+             many(lit<","> +
+                  append<&ast::SscanfExpr::lvalues>(ref<PostfixExpr>)) +
+             lit<")">> {};
 
   struct ParseCommandExpr
-      : rule<create<ast::ParseCommandExpr>(
-            kw<"parse_command"> + lit<"("> +
-            assign<&ast::ParseCommandExpr::command>(ref<AssignExpr>) +
-            lit<","> + assign<&ast::ParseCommandExpr::rule1>(ref<AssignExpr>) +
-            lit<","> + assign<&ast::ParseCommandExpr::rule2>(ref<AssignExpr>) +
-            many(lit<","> +
-                 append<&ast::ParseCommandExpr::lvalues>(ref<PostfixExpr>)) +
-            lit<")">)> {};
+      : rule<kw<"parse_command"> + lit<"("> +
+             assign<&ast::ParseCommandExpr::command>(ref<AssignExpr>) +
+             lit<","> + assign<&ast::ParseCommandExpr::rule1>(ref<AssignExpr>) +
+             lit<","> + assign<&ast::ParseCommandExpr::rule2>(ref<AssignExpr>) +
+             many(lit<","> +
+                  append<&ast::ParseCommandExpr::lvalues>(ref<PostfixExpr>)) +
+             lit<")">> {};
 
   struct FuncLitExpr
-      : rule<create<ast::FuncLitExpr>(
-            assign<&ast::FuncLitExpr::returnType>(BasicTypeKw) + lit<"("> +
-            assign<&ast::FuncLitExpr::params>(ParamListBody) + lit<")"> +
-            assign<&ast::FuncLitExpr::body>(ref<CompoundStmt>))> {};
+      : rule<assign<&ast::FuncLitExpr::returnType>(BasicTypeKw) + lit<"("> +
+             assign<&ast::FuncLitExpr::params>(ParamListBody) + lit<")"> +
+             assign<&ast::FuncLitExpr::body>(ref<CompoundStmt>)> {};
 
   struct ClosureExpr
-      : rule<create<ast::ClosureExpr>(
-            ref<FUNCTION_OPEN> +
-            ((assign<&ast::ClosureExpr::callee>(ref<EfunRef>) +
-              option(lit<","> +
-                     assign<&ast::ClosureExpr::arguments>(create<ast::ArgList>(
-                         some(append<&ast::ArgList::items>(ref<Arg>),
-                              lit<",">))))) |
-             assign<&ast::ClosureExpr::body>(ref<CommaExpr>)) +
-            lit<":"> + lit<")">)> {};
+      : rule<ref<FUNCTION_OPEN> +
+             ((assign<&ast::ClosureExpr::callee>(ref<EfunRef>) +
+               option(lit<","> +
+                      assign<&ast::ClosureExpr::arguments>(create<ast::ArgList>(
+                          some(append<&ast::ArgList::items>(ref<Arg>),
+                               lit<",">))))) |
+              assign<&ast::ClosureExpr::body>(ref<CommaExpr>)) +
+             lit<":"> + lit<")">> {};
 
   struct MappingExpr
-      : rule<create<ast::MappingExpr>(
-            ref<MAPPING_OPEN> +
-            option(some(append<&ast::MappingExpr::pairs>(ref<AssocPair>),
-                        lit<",">) +
-                   option(lit<",">)) +
-            lit<"]"> + lit<")">)> {};
+      : rule<ref<MAPPING_OPEN> +
+             many(append<&ast::MappingExpr::pairs>(ref<AssocPair>), lit<",">,
+                  trailing) +
+             lit<"]"> + lit<")">> {};
 
   struct ArrayExpr
-      : rule<create<ast::ArrayExpr>(
-            ref<ARRAY_OPEN> + assign<&ast::ArrayExpr::items>(ArgListBody) +
-            lit<"}"> + lit<")">)> {};
+      : rule<ref<ARRAY_OPEN> + assign<&ast::ArrayExpr::items>(ArgListBody) +
+             lit<"}"> + lit<")">> {};
 
   struct Primary
-      : rule<ref<CallRule>  //
-             |
-             create<ast::IdentExpr>(assign<&ast::IdentExpr::name>(ref<ID>))  //
-             | create<ast::ParamRefExpr>(
-                   assign<&ast::ParamRefExpr::text>(ref<PARAMETER>))  //
-             | create<ast::EvalExpr>(
-                   lit<"$"> + lit<"("> +
-                   assign<&ast::EvalExpr::index>(ref<CommaExpr>) + lit<")">)  //
-             | ref<StringLike>                                                //
-             | assign<&ast::ArrayHeredocExpr::text>(ref<ARRAY_HEREDOC>)       //
-             | create<ast::CharLit>(
-                   assign<&ast::CharLit::text>(ref<CHAR_LIT>))  //
-             | (lit<"("> + ref<CommaExpr> + lit<")">)           //
-             | ref<AcatchExpr> | ref<CatchExpr>                 //
-             | ref<FuncLitExpr>                                 //
-             | ref<ClosureExpr>                                 //
-             | ref<MappingExpr>                                 //
+      : rule<ref<CallRule>                                       //
+             | assign<&ast::IdentExpr::name>(ref<ID>)            //
+             | assign<&ast::ParamRefExpr::text>(ref<PARAMETER>)  //
+             | (lit<"$"> + lit<"("> +
+                assign<&ast::EvalExpr::index>(ref<CommaExpr>) + lit<")">)  //
+             | ref<StringLike>                                             //
+             | assign<&ast::ArrayHeredocExpr::text>(ref<ARRAY_HEREDOC>)    //
+             | assign<&ast::CharLit::text>(ref<CHAR_LIT>)                  //
+             | (lit<"("> + ref<CommaExpr> + lit<")">)                      //
+             | ref<AcatchExpr> | ref<CatchExpr>                            //
+             | ref<FuncLitExpr>                                            //
+             | ref<ClosureExpr>                                            //
+             | ref<MappingExpr>                                            //
              | ref<ArrayExpr>> {};
 
   struct PostfixExpr
       : rule<ref<Primary> +
              many(
-                 nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                 nest<&ast::MemberExpr::object>(
                      flag<&ast::MemberExpr::optional>(lit<"?.">) +
                      assign<&ast::MemberExpr::field>(ref<ID>)) |
-                 nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                 nest<&ast::MemberExpr::object>(
                      flag<&ast::MemberExpr::dot>(lit<".">) +
                      assign<&ast::MemberExpr::field>(ref<ID>)) |
-                 nest<ast::IndexExpr, &ast::IndexExpr::array>(
+                 nest<&ast::IndexExpr::array>(
                      flag<&ast::IndexExpr::optional>(lit<"?."> | lit<".?">) +
                      lit<"["> + assign<&ast::IndexExpr::index>(ref<CommaExpr>) +
                      lit<"]">) |
-                 (nest<ast::IndexExpr, &ast::IndexExpr::array>(
+                 (nest<&ast::IndexExpr::array>(
                       lit<"["> +
                       option(flag<&ast::IndexExpr::fromEnd>(lit<"<">)) +
                       assign<&ast::IndexExpr::index>(ref<CommaExpr>) +
                       lit<"]">) +
-                  option(nest<ast::CallExpr, &ast::CallExpr::callee>(
+                  option(nest<&ast::CallExpr::callee>(
                       lit<"("> + assign<&ast::CallExpr::args>(ArgListBody) +
                       lit<")">)))  //
                  |
-                 nest<ast::SliceExpr, &ast::SliceExpr::array>(
+                 nest<&ast::SliceExpr::array>(
                      lit<"["> +
                      option(flag<&ast::SliceExpr::lowFromEnd>(lit<"<">)) +
                      option(assign<&ast::SliceExpr::low>(ref<CommaExpr>)) +
@@ -454,31 +388,24 @@ struct Lpc : cursiv::GrammarSpec {
                      option(option(flag<&ast::SliceExpr::exclusive>(
                                 flag<&ast::SliceExpr::highFromEnd>(lit<"<">))) +
                             assign<&ast::SliceExpr::high>(ref<CommaExpr>)) +
-                     lit<"]">)  //
-                 | nest<ast::MethodCallExpr, &ast::MethodCallExpr::object>(
-                       ArrowCallTail)  //
-                 | nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                     lit<"]">)                                        //
+                 | nest<&ast::MethodCallExpr::object>(ArrowCallTail)  //
+                 | nest<&ast::MemberExpr::object>(
                        lit<"->"> + assign<&ast::MemberExpr::field>(ref<ID>))  //
-                 | nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
+                 | nest<&ast::PostfixExpr::operand>(
                        assign<&ast::PostfixExpr::op>(lit<"++"> | lit<"--">)))> {
   };
 
   struct UnaryExpr
-      : rule<create<ast::PrefixExpr>(
-                 assign<&ast::PrefixExpr::op>(lit<"++"> | lit<"--">) +
-                 assign<&ast::PrefixExpr::operand>(ref<PostfixExpr>))  //
-             | create<ast::PrefixExpr>(
-                   assign<&ast::PrefixExpr::op>(lit<"!"> | lit<"~"> | lit<"-"> |
-                                                kw<"await"> | kw<"ref"> |
-                                                lit<"&">) +
-                   assign<&ast::PrefixExpr::operand>(ref<UnaryExpr>))  //
-             |
-             create<ast::CastExpr>(
-                 lit<"("> + assign<&ast::CastExpr::type>(ref<SimpleType>) +
-                 lit<")"> + assign<&ast::CastExpr::operand>(ref<UnaryExpr>))  //
-             | create<ast::IntLit>(assign<&ast::IntLit::text>(ref<NUMBER>))   //
-             |
-             create<ast::FloatLit>(assign<&ast::FloatLit::text>(ref<REAL>))  //
+      : rule<(assign<&ast::PrefixExpr::op>(lit<"++"> | lit<"--">) +
+              assign<&ast::PrefixExpr::operand>(ref<PostfixExpr>))  //
+             | (assign<&ast::PrefixExpr::op>(lit<"!"> | lit<"~"> | lit<"-"> |
+                                             kw<"await", "ref"> | lit<"&">) +
+                assign<&ast::PrefixExpr::operand>(ref<UnaryExpr>))  //
+             | (lit<"("> + assign<&ast::CastExpr::type>(ref<SimpleType>) +
+                lit<")"> + assign<&ast::CastExpr::operand>(ref<UnaryExpr>))  //
+             | assign<&ast::IntLit::text>(ref<NUMBER>)                       //
+             | assign<&ast::FloatLit::text>(ref<REAL>)                       //
              | ref<SscanfExpr>                                               //
              | ref<ParseCommandExpr>                                         //
              | ref<TimeExpr>                                                 //
@@ -491,17 +418,15 @@ struct Lpc : cursiv::GrammarSpec {
                      left(OpLogAnd), left(OpLogOr), left(lit<"??">))> {};
 
   struct CondExpr
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<BinaryExprRule>) + lit<"?"> +
-                 assign<&ast::CondExpr::thenValue>(ref<AssignExpr>) + lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<CondExpr>))  //
+      : rule<(assign<&ast::CondExpr::cond>(ref<BinaryExprRule>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<AssignExpr>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<CondExpr>))  //
              | ref<BinaryExprRule>> {};
 
   struct AssignExpr
-      : rule<create<ast::AssignExpr>(
-                 assign<&ast::AssignExpr::target>(ref<PostfixExpr>) +
-                 assign<&ast::AssignExpr::op>(OpAssign) +
-                 assign<&ast::AssignExpr::value>(ref<AssignExpr>))  //
+      : rule<(assign<&ast::AssignExpr::target>(ref<PostfixExpr>) +
+              assign<&ast::AssignExpr::op>(OpAssign) +
+              assign<&ast::AssignExpr::value>(ref<AssignExpr>))  //
              | ref<CondExpr>> {};
 
   struct CommaExpr : infix<AssignExpr, ast::BinaryExpr, left(lit<",">)> {};
@@ -512,17 +437,15 @@ struct Lpc : cursiv::GrammarSpec {
   // -- Statements --
 
   struct ExprStmt
-      : rule<create<ast::ExprStmt>(
-            assign<&ast::ExprStmt::value>(ref<CommaExpr>) + lit<";">)> {};
+      : rule<assign<&ast::ExprStmt::value>(ref<CommaExpr>) + lit<";">> {};
   struct EmptyStmt : rule<create<ast::EmptyStmt>(lit<";">)> {};
   struct BreakStmt : rule<create<ast::BreakStmt>(kw<"break"> + lit<";">)> {};
   struct ContinueStmt
       : rule<create<ast::ContinueStmt>(kw<"continue"> + lit<";">)> {};
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt>(
-            kw<"return"> +
-            option(assign<&ast::ReturnStmt::value>(ref<CommaExpr>)) +
-            lit<";">)> {};
+      : rule<kw<"return"> +
+             option(assign<&ast::ReturnStmt::value>(ref<CommaExpr>)) +
+             lit<";">> {};
 
   struct IfStmt
       : rule<kw<"if"> + lit<"("> + assign<&ast::IfStmt::cond>(ref<CommaExpr>) +
@@ -552,9 +475,8 @@ struct Lpc : cursiv::GrammarSpec {
              lit<";"> + option(assign<&ast::ForStmt::step>(ref<CommaExpr>)) +
              lit<")"> + assign<&ast::ForStmt::body>(ref<Statement>)> {};
 
-  struct ForeachVar
-      : rule<ref<TypedVar>  //
-             | create<ast::Param>(assign<&ast::Param::name>(ref<ID>))> {};
+  struct ForeachVar : rule<ref<TypedVar>  //
+                           | assign<&ast::Param::name>(ref<ID>)> {};
 
   struct ForeachStmt
       : rule<kw<"foreach"> + lit<"("> +
@@ -565,14 +487,13 @@ struct Lpc : cursiv::GrammarSpec {
              lit<")"> + assign<&ast::ForeachStmt::body>(ref<Statement>)> {};
 
   struct CaseStmt
-      : rule<create<ast::CaseStmt>(
-            kw<"case"> +
-            ((assign<&ast::CaseStmt::low>(ref<CaseLabel>) +
-              option(flag<&ast::CaseStmt::range>(lit<"..">) +
-                     option(assign<&ast::CaseStmt::high>(ref<CaseLabel>)))) |
-             (flag<&ast::CaseStmt::range>(lit<"..">) +
-              assign<&ast::CaseStmt::high>(ref<CaseLabel>))) +
-            lit<":">)> {};
+      : rule<kw<"case"> +
+             ((assign<&ast::CaseStmt::low>(ref<CaseLabel>) +
+               option(flag<&ast::CaseStmt::range>(lit<"..">) +
+                      option(assign<&ast::CaseStmt::high>(ref<CaseLabel>)))) |
+              (flag<&ast::CaseStmt::range>(lit<"..">) +
+               assign<&ast::CaseStmt::high>(ref<CaseLabel>))) +
+             lit<":">> {};
   struct DefaultStmt
       : rule<create<ast::DefaultStmt>(kw<"default"> + lit<":">)> {};
 
@@ -650,8 +571,7 @@ struct Lpc : cursiv::GrammarSpec {
                            | ref<ClassDecl>      //
                            | ref<ModifierChange>> {};
 
-  struct Program : rule<create<ast::Program> +
-                        many(append<&ast::Program::items>(ref<Definition>) +
+  struct Program : rule<many(append<&ast::Program::items>(ref<Definition>) +
                              option(lit<";">))> {};
 
   using entry = Program;

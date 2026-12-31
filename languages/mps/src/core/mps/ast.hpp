@@ -8,8 +8,14 @@ struct RowDecl : cursiv::Extends<cursiv::AstNode> {
   string_view name;
 };
 struct Entry : cursiv::Extends<cursiv::AstNode> {
-  string_view row;
   string_view value;
+};
+struct RowEntry : cursiv::Extends<Entry> {
+  reference<RowDecl> row;
+};
+// An entry of a quadratic section names a column.
+struct ColumnEntry : cursiv::Extends<Entry> {
+  string_view column;
 };
 struct ColumnItem : cursiv::Extends<cursiv::AstNode> {};
 struct ColumnCard : cursiv::Extends<ColumnItem> {
@@ -29,7 +35,7 @@ struct BoundCard : cursiv::Extends<cursiv::AstNode> {
 };
 struct QuadraticSection : cursiv::Extends<cursiv::AstNode> {
   string_view kind;
-  optional<string_view> row;
+  optional<reference<RowDecl>> row;
   vector<ColumnCard*> cards;
 };
 struct Model : cursiv::Extends<cursiv::AstNode> {

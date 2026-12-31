@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/pegen/PegenGrammar.hpp` |
 | The AST | `src/core/pegen/ast.hpp` |
-| Validation checks | `src/core/pegen/validation/` |
+| Which rules a name can link to | `src/core/pegen/references/` |
+| Validation checks and token names | `src/core/pegen/validation/` |
 | Services of your own | `src/core/pegen/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/pegen/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -51,7 +52,14 @@ statement[stmt_ty]:
 expression[expr_ty]:
     | l=expression '+' r=term { make_add(l, r) }
     | term
+
+term[expr_ty]: NAME | NUMBER
 ```
+
+A name in a rule links to the rule of that name, in the same file or across an
+`@include` line. Token names such as `NAME` need no rule. Any other unknown name
+is an error, except in a part of a grammar, which has no `@trailer` and no
+`start` rule.
 
 ## The command line
 

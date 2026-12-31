@@ -10,14 +10,22 @@ struct LiteralRange : cursiv::Extends<Value> {
   string_view lo;
   string_view hi;
 };
-struct NameRef : cursiv::Extends<Value> {
+struct Declaration;
+
+// A name declared without a definition: a template parameter, or a name that
+// `%declare` or `%import` brings in.
+struct Binding : cursiv::Extends<cursiv::AstNode> {
   string_view name;
+};
+
+struct NameRef : cursiv::Extends<Value> {
+  reference<Declaration, Binding> symbol;
 };
 struct Literal : cursiv::Extends<Value> {
   string_view text;
 };
 struct TemplateUsage : cursiv::Extends<Value> {
-  string_view name;
+  reference<Declaration, Binding> symbol;
   vector<Value*> args;
 };
 struct Expansions;
@@ -44,7 +52,7 @@ struct Expansions : cursiv::Extends<cursiv::AstNode> {
 struct Declaration : cursiv::Extends<Item> {
   string_view name;
   string_view modifiers;
-  vector<string_view> params;
+  vector<Binding*> params;
   optional<string_view> priority;
   Expansions* body;
   boolean terminal;
@@ -54,16 +62,16 @@ struct IgnoreStmt : cursiv::Extends<Item> {
 };
 struct ImportStmt : cursiv::Extends<Item> {
   boolean relative;
-  vector<string_view> path;
-  string_view alias;
-  vector<string_view> names;
+  vector<string_view> path;  // The imported file.
+  string_view symbol;        // The name in that file, when renamed by `->`.
+  vector<Binding*> names;    // The names declared here.
 };
 struct OverrideStmt : cursiv::Extends<Item> {
   Declaration* declaration;
   boolean extend;
 };
 struct DeclareStmt : cursiv::Extends<Item> {
-  vector<string_view> names;
+  vector<Binding*> names;
 };
 struct Start : cursiv::Extends<cursiv::AstNode> {
   vector<Item*> items;

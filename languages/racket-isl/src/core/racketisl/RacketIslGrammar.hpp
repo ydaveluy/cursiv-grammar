@@ -89,9 +89,7 @@ struct RacketIsl : cursiv::GrammarSpec {
   struct Prefix : rule<assign<&ast::Prefix::marker>(ref<PREFIX>) +
                        OperandInto<&ast::Prefix::value>> {};
   struct Discard : rule<lit<"#;"> + OperandInto<&ast::Discard::value>> {};
-  struct Program
-      : rule<create<ast::Program> + many(append<&ast::Program::forms>(datum))> {
-  };
+  struct Program : rule<many(append<&ast::Program::forms>(datum))> {};
   using entry = Program;
   using ignored = WS;
   using hidden = list<COMMENT, BLOCK_COMMENT>;

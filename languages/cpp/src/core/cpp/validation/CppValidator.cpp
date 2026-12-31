@@ -66,11 +66,27 @@ void CppValidator::checkClass(const ast::ClassType& type,
 void CppValidator::checkPureSpecifier(
     const ast::MemberDeclarator& member,
     cursiv::ValidationAcceptor& accept) const {
-  if (!member.isPure || !member.init) return;
+  if (!member.init) return;
+  if (!member.isPure) {
+    // The operator closest to the name distinguishes f() from (*f)().
+    const ast::Declarator* inner = nullptr;
+    for (auto* d = member.declarator; d; d = d->nested)
+      if (!d->pointers.empty() || !d->suffixes.empty()) inner = d;
+    if (!inner || inner->suffixes.empty() ||
+        !cursiv::ast_cast<ast::FunctionSuffix>(inner->suffixes.front()))
+      return;
+  }
   const auto* value = cursiv::ast_cast<ast::IntLit>(member.init);
-  if (!value || value->text != "0")
-    accept.error(member, "A pure-specifier must be exactly '= 0'.")
-        .property<&ast::MemberDeclarator::init>();
+  if (value && value->text == "0") {
+    if (member.isPure) return;
+    // Parenthesized expressions share the literal's AST node.
+    const auto* doc = member.getDocument();
+    if (doc && value->cstNodeId != cursiv::kNoNode &&
+        doc->parseResult.cst().text(value->cstNodeId) == "0")
+      return;
+  }
+  accept.error(member, "A pure-specifier must be exactly '= 0'.")
+      .property<&ast::MemberDeclarator::init>();
 }
 namespace {
 bool longRawDelimiter(std::string_view text) {

@@ -134,38 +134,35 @@ struct Powerbuilderdw : cursiv::GrammarSpec {
   struct FALSE_KW : terminal<as<false_value>(ikw<"FALSE">)> {};
 
   static constexpr auto DataTypeKw =
-      ikw<"ANY"> | ikw<"BLOB"> | ikw<"BOOLEAN"> | ikw<"BYTE"> |
-      ikw<"CHARACTER"> | ikw<"CHAR"> | ikw<"DATE"> | ikw<"DATETIME"> |
-      ikw<"DECIMAL"> | ikw<"DEC"> | ikw<"DOUBLE"> | ikw<"INTEGER"> |
-      ikw<"INT"> | ikw<"LONG"> | ikw<"LONGLONG"> | ikw<"REAL"> | ikw<"STRING"> |
-      ikw<"TIME"> | ikw<"NUMBER"> | ikw<"UNSIGNEDINTEGER"> | ikw<"UINT"> |
-      ikw<"UNSIGNEDLONG"> | ikw<"ULONG"> | ikw<"WINDOW">;
+      ikw<"ANY", "BLOB", "BOOLEAN", "BYTE", "CHARACTER", "CHAR", "DATE",
+          "DATETIME", "DECIMAL", "DEC", "DOUBLE", "INTEGER", "INT", "LONG",
+          "LONGLONG", "REAL", "STRING", "TIME", "NUMBER", "UNSIGNEDINTEGER",
+          "UINT", "UNSIGNEDLONG", "ULONG", "WINDOW">;
 
   // `x::name` may end on any of these words -- IdentifierNameEx admits the
   // digit-shaped TIME token here rather than requiring the TIME_TYPE
   // keyword, so `x::12:34:56` is accepted as written.
   static constexpr auto IdentifierNameEx =
-      ref<ID> | ikw<"SELECT"> | ikw<"TYPE"> | ikw<"UPDATE"> | ikw<"DELETE"> |
-      ikw<"OPEN"> | ikw<"CLOSE"> | ikw<"GOTO"> | ikw<"INSERT"> |
-      ikw<"DESCRIBE"> | ref<TIME> | ikw<"READONLY">;
+      ref<ID> |
+      ikw<"SELECT", "TYPE", "UPDATE", "DELETE", "OPEN", "CLOSE", "GOTO",
+          "INSERT", "DESCRIBE"> |
+      ref<TIME> | ikw<"READONLY">;
 
-  struct Identifier
-      : rule<ref<ID> |
-             (ikw<"SUPER"> + lit<"::"> +
-              (ikw<"CREATE"> | ikw<"DESTROY"> | IdentifierNameEx)) |
-             (ref<ID> + lit<"::"> + (ikw<"CREATE"> | ikw<"DESTROY">)) |
-             (ref<ID> + lit<"."> + (ikw<"CREATE"> | ikw<"DESTROY">)) |
-             (ref<ID> + lit<"::"> + IdentifierNameEx)> {};
+  struct Identifier : rule<ref<ID> |
+                           (ikw<"SUPER"> + lit<"::"> +
+                            (ikw<"CREATE", "DESTROY"> | IdentifierNameEx)) |
+                           (ref<ID> + lit<"::"> + ikw<"CREATE", "DESTROY">) |
+                           (ref<ID> + lit<"."> + ikw<"CREATE", "DESTROY">) |
+                           (ref<ID> + lit<"::"> + IdentifierNameEx)> {};
 
-  static constexpr auto AttrNameHead = ref<ID> | ikw<"TYPE"> | ikw<"UPDATE">;
+  static constexpr auto AttrNameHead = ref<ID> | ikw<"TYPE", "UPDATE">;
   static constexpr auto AttrNameTail =
-      ref<ID> | ikw<"CASE"> | ikw<"TYPE"> | ikw<"ON"> | ikw<"DYNAMIC">;
+      ref<ID> | ikw<"CASE", "TYPE", "ON", "DYNAMIC">;
   struct AttrName : rule<AttrNameHead + option(ref<NUMBER>) +
                          many(lit<"."> + AttrNameTail)> {};
 
-  struct SignedNumber
-      : rule<create<ast::NumberValue>(assign<&ast::NumberValue::text>(
-            option(lit<"+"> | lit<"-">) + ref<NUMBER>))> {};
+  struct SignedNumber : rule<assign<&ast::NumberValue::text>(
+                            option(lit<"+"> | lit<"-">) + ref<NUMBER>)> {};
 
   struct SignedNumberText : rule<option(lit<"+"> | lit<"-">) + ref<NUMBER>> {};
 
@@ -183,16 +180,14 @@ struct Powerbuilderdw : cursiv::GrammarSpec {
                lit<"]">))> {};
 
   struct TypeSpec
-      : rule<create<ast::TypeSpec>(
-            assign<&ast::TypeSpec::name>(DataTypeKw) +
-            option(lit<"("> +
-                   assign<&ast::TypeSpec::size>(ref<ConvertedNumber>) +
-                   lit<")">))> {};
+      : rule<assign<&ast::TypeSpec::name>(DataTypeKw) +
+             option(lit<"("> +
+                    assign<&ast::TypeSpec::size>(ref<ConvertedNumber>) +
+                    lit<")">)> {};
 
   struct Expression;
-  struct Argument : rule<create<ast::Argument>(
-                        option(flag<&ast::Argument::byRef>(ikw<"REF">)) +
-                        assign<&ast::Argument::value>(ref<Expression>))> {};
+  struct Argument : rule<option(flag<&ast::Argument::byRef>(ikw<"REF">)) +
+                         assign<&ast::Argument::value>(ref<Expression>)> {};
 
   struct Expression
       : rule<create<ast::CloseCall>(
@@ -203,34 +198,30 @@ struct Powerbuilderdw : cursiv::GrammarSpec {
              create<ast::BraceExpr>(lit<"{">)> {};
 
   struct FuncCall
-      : rule<create<ast::FuncCall>(
-            assign<&ast::FuncCall::name>(ref<Identifier> | ikw<"DESCRIBE">) +
-            lit<"("> +
-            many(append<&ast::FuncCall::args>(ref<Argument>), lit<",">) +
-            lit<")">)> {};
+      : rule<assign<&ast::FuncCall::name>(ref<Identifier> | ikw<"DESCRIBE">) +
+             lit<"("> +
+             many(append<&ast::FuncCall::args>(ref<Argument>), lit<",">) +
+             lit<")">> {};
 
   struct ValueGroup
-      : rule<create<ast::ValueGroup>(
-            lit<"("> +
-            append<&ast::ValueGroup::items>(ref<Expression> | DataTypeKw) +
-            option(lit<","> + append<&ast::ValueGroup::items>(ref<Expression> |
-                                                              DataTypeKw)) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             append<&ast::ValueGroup::items>(ref<Expression> | DataTypeKw) +
+             option(lit<","> + append<&ast::ValueGroup::items>(ref<Expression> |
+                                                               DataTypeKw)) +
+             lit<")">> {};
 
   struct NestedValue
-      : rule<create<ast::NestedValue>(
-            lit<"("> + append<&ast::NestedValue::groups>(ref<ValueGroup>) +
-            many(lit<","> +
-                 append<&ast::NestedValue::groups>(ref<ValueGroup>)) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             some(append<&ast::NestedValue::groups>(ref<ValueGroup>),
+                  lit<",">) +
+             lit<")">> {};
 
   static constexpr auto AttrValueExpr =
       ref<FuncCall> | ref<Identifier> | ref<SignedNumber> | ref<TRUE_KW> |
       ref<FALSE_KW> | ref<ENUM> | ref<DQUOTED_STRING> | ref<QUOTED_STRING> |
-      ref<DATE> | ref<TIME> | ikw<"TYPE"> | ikw<"TO"> | ikw<"FROM"> |
-      ikw<"REF"> | ikw<"NULL"> | ikw<"OPEN"> | ref<NestedValue> | ref<TypeSpec>;
+      ref<DATE> | ref<TIME> | ikw<"TYPE", "TO", "FROM", "REF", "NULL", "OPEN"> |
+      ref<NestedValue> | ref<TypeSpec>;
 
-  struct Attr;
   struct Attr
       : rule<(create<ast::LiteralAttr>(assign<&ast::LiteralAttr::value>(
                   ikw<"NULL"> | ref<SignedNumber> | ref<DQUOTED_STRING> |
@@ -247,68 +238,57 @@ struct Powerbuilderdw : cursiv::GrammarSpec {
              option(lit<",">)> {};
 
   struct ColumnTypeAttr
-      : rule<create<ast::ColumnTypeAttr>(
-            ikw<"COLUMN"> + lit<"="> + lit<"("> + ikw<"TYPE"> + lit<"="> +
-            assign<&ast::ColumnTypeAttr::dataType>(DataTypeKw) +
-            option(lit<"("> +
-                   assign<&ast::ColumnTypeAttr::size>(ref<ConvertedNumber>) +
-                   lit<")">) +
-            some(append<&ast::ColumnTypeAttr::attrs>(ref<Attr>)) + lit<")">)> {
+      : rule<ikw<"COLUMN"> + lit<"="> + lit<"("> + ikw<"TYPE"> + lit<"="> +
+             assign<&ast::ColumnTypeAttr::dataType>(DataTypeKw) +
+             option(lit<"("> +
+                    assign<&ast::ColumnTypeAttr::size>(ref<ConvertedNumber>) +
+                    lit<")">) +
+             some(append<&ast::ColumnTypeAttr::attrs>(ref<Attr>)) + lit<")">> {
   };
 
   struct RetrieveAttr
-      : rule<create<ast::RetrieveAttr>(
-            ikw<"RETRIEVE"> + lit<"="> +
-            assign<&ast::RetrieveAttr::retrieveText>(ref<DQUOTED_STRING>))> {};
+      : rule<ikw<"RETRIEVE"> + lit<"="> +
+             assign<&ast::RetrieveAttr::retrieveText>(ref<DQUOTED_STRING>)> {};
   struct RetrievalArgument
-      : rule<create<ast::RetrievalArgument>(
-            lit<"("> +
-            assign<&ast::RetrievalArgument::name>(
-                ref<DQUOTED_STRING> | ref<QUOTED_STRING> | ref<Identifier>) +
-            lit<","> +
-            assign<&ast::RetrievalArgument::type>(DataTypeKw | ikw<"NUMBER">) +
-            option(flag<&ast::RetrievalArgument::list>(ikw<"LIST">)) +
-            lit<")">)> {};
-  struct RetrievalArguments : rule<create<ast::RetrievalArguments>(
-                                  ikw<"ARGUMENTS"> + lit<"="> + lit<"("> +
-                                  some(append<&ast::RetrievalArguments::items>(
-                                           ref<RetrievalArgument>),
-                                       lit<",">) +
-                                  lit<")">)> {};
-  struct TableValueAttr
-      : rule<create<ast::TableValueAttr>(!(
-            ikw<"COLUMN"> | ikw<"RETRIEVE"> |
-            ikw<"ARGUMENTS">)+assign<&ast::TableValueAttr::attr>(ref<Attr>))> {
+      : rule<lit<"("> +
+             assign<&ast::RetrievalArgument::name>(
+                 ref<DQUOTED_STRING> | ref<QUOTED_STRING> | ref<Identifier>) +
+             lit<","> +
+             assign<&ast::RetrievalArgument::type>(DataTypeKw | ikw<"NUMBER">) +
+             option(flag<&ast::RetrievalArgument::list>(ikw<"LIST">)) +
+             lit<")">> {};
+  struct RetrievalArguments : rule<ikw<"ARGUMENTS"> + lit<"="> + lit<"("> +
+                                   some(append<&ast::RetrievalArguments::items>(
+                                            ref<RetrievalArgument>),
+                                        lit<",">) +
+                                   lit<")">> {};
+  struct TableValueAttr : rule<assign<&ast::TableValueAttr::attr>(ref<Attr>)> {
   };
   struct TableProperty
-      : rule<create<ast::TableProperty>(
-            ikw<"TABLE"> + lit<"("> +
-            some(append<&ast::TableProperty::items>(
-                ref<ColumnTypeAttr> | ref<RetrieveAttr> |
-                ref<RetrievalArguments> | ref<TableValueAttr>)) +
-            lit<")">)> {};
+      : rule<ikw<"TABLE"> + lit<"("> +
+             some(append<&ast::TableProperty::items>(
+                 ref<ColumnTypeAttr> | ref<RetrieveAttr> |
+                 ref<RetrievalArguments> | ref<TableValueAttr>)) +
+             lit<")">> {};
 
   struct ColumnProperty
-      : rule<create<ast::ColumnProperty>(
-            ikw<"COLUMN"> + lit<"("> +
-            many(append<&ast::ColumnProperty::attrs>(ref<Attr>)) + lit<")">)> {
+      : rule<ikw<"COLUMN"> + lit<"("> +
+             many(append<&ast::ColumnProperty::attrs>(ref<Attr>)) + lit<")">> {
   };
 
   struct AttrProperty
-      : rule<create<ast::AttrProperty>(
-            assign<&ast::AttrProperty::name>(ref<AttrName>) + lit<"("> +
-            many(append<&ast::AttrProperty::attrs>(ref<Attr>)) + lit<")">)> {};
+      : rule<assign<&ast::AttrProperty::name>(ref<AttrName>) + lit<"("> +
+             many(append<&ast::AttrProperty::attrs>(ref<Attr>)) + lit<")">> {};
 
   struct Property
       : rule<ref<TableProperty> | ref<ColumnProperty> | ref<AttrProperty>> {};
 
   struct Document
-      : rule<create<ast::Document>(
-            many(append<&ast::Document::headerLines>(ref<EXPORT_HEADER>)) +
-            option(ikw<"RELEASE"> +
-                   assign<&ast::Document::release>(ref<ConvertedNumber>) +
-                   lit<";">) +
-            some(append<&ast::Document::properties>(ref<Property>)))> {};
+      : rule<many(append<&ast::Document::headerLines>(ref<EXPORT_HEADER>)) +
+             option(ikw<"RELEASE"> +
+                    assign<&ast::Document::release>(ref<ConvertedNumber>) +
+                    lit<";">) +
+             some(append<&ast::Document::properties>(ref<Property>))> {};
 
   using entry = Document;
   using ignored = WS;

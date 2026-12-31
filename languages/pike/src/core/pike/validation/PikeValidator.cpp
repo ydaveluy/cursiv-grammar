@@ -15,9 +15,20 @@ void PikeValidator::checkNumber(const ast::NumberLit& node,
         .property<&ast::NumberLit::value>();
 }
 
+// Only a prototype, a lambda or a local function may have unnamed parameters.
+void PikeValidator::checkArgument(const ast::Argument& node,
+                                  cursiv::ValidationAcceptor& accept) const {
+  const auto* const owner = node.parent;
+  if (node.name.empty() && !cursiv::ast_cast<ast::FunctionDeclaration>(owner) &&
+      !cursiv::ast_cast<ast::LambdaExpr>(owner) &&
+      !cursiv::ast_cast<ast::LocalDeclaration>(owner->parent))
+    accept.error(node, "Missing name for argument.", "pike.argument");
+}
+
 void register_validation_checks(PikeCoreServices& services) {
   services.validator = std::make_unique<const PikeValidator>(services);
-  services.validationRegistry->registerChecks<&PikeValidator::checkNumber>(
+  services.validationRegistry->registerChecks<&PikeValidator::checkNumber,
+                                              &PikeValidator::checkArgument>(
       *services.validator);
 }
 

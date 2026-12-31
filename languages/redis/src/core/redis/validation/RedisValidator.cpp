@@ -23,9 +23,10 @@ const CommandSpec* command(std::string_view name) {
                        [](const auto& c, auto n) { return c.name < n; });
   return p != end && p->name == name ? p : nullptr;
 }
-bool integer(std::string_view s) {
-  if (s == "0") return true;
+bool integer(std::string_view s, bool positive) {
+  if (s == "0") return !positive;
   const auto start = s.starts_with('-') ? 1u : 0u;
+  if (positive && start) return false;
   if (start >= s.size() || s[start] < '1' || s[start] > '9') return false;
   std::int64_t value;
   const auto r = std::from_chars(s.data(), s.data() + s.size(), value);
@@ -34,7 +35,7 @@ bool integer(std::string_view s) {
 }  // namespace
 void RedisValidator::checkArgument(const ast::Argument& v,
                                    cursiv::ValidationAcceptor& a) const {
-  if (!argument_value(v).closed)
+  if (v.raw.find_first_of("\"'") != v.raw.npos && !argument_value(v).closed)
     a.error(v, "The quoted argument requires a closing quote.")
         .code("redis.quote");
 }
@@ -43,7 +44,7 @@ void RedisValidator::checkCommand(const ast::Command& c,
   if (!c.name) return;
   const auto name = upper(argument_value(*c.name).text);
   const auto* spec = command(name);
-  if (!spec) {
+  if (!spec || name.find(' ') != name.npos) {
     a.error(*c.name, "Unknown Redis command.").code("redis.command");
     return;
   }
@@ -73,21 +74,59 @@ void RedisValidator::checkCommand(const ast::Command& c,
         .code("redis.arity");
     return;
   }
-  auto checkInteger = [&](std::size_t i) {
-    if (i < c.arguments.size() &&
-        !integer(argument_value(*c.arguments[i]).text))
-      a.error(*c.arguments[i],
-              "Expected a canonical signed 64-bit integer; "
-              "the original argument is retained.")
+  const auto checkInteger = [&](std::size_t i, bool positive = false) {
+    if (!integer(argument_value(*c.arguments[i]).text, positive))
+      a.error(*c.arguments[i], positive
+                                   ? "Expected a positive 64-bit integer."
+                                   : "Expected a canonical signed 64-bit integer.")
           .code("redis.integer");
   };
-  if (name == "INCRBY" || name == "DECRBY" || name == "EXPIRE" ||
-      name == "EXPIREAT" || name == "PEXPIRE" || name == "PEXPIREAT" ||
-      name == "GETRANGE" || name == "SUBSTR")
+  const auto badOption = [&](std::size_t i) {
+    a.error(*c.arguments[i], "Invalid or incompatible command option.")
+        .code("redis.option");
+  };
+  if (name == "INCRBY" || name == "DECRBY")
     checkInteger(1);
-  if (name == "GETRANGE" || name == "SUBSTR") checkInteger(2);
-  if (name == "HINCRBY") checkInteger(2);
-  if (name == "SETEX" || name == "PSETEX") checkInteger(1);
+  else if (name == "GETRANGE" || name == "SUBSTR") {
+    checkInteger(1);
+    checkInteger(2);
+  } else if (name == "HINCRBY")
+    checkInteger(2);
+  else if (name == "SETEX" || name == "PSETEX")
+    checkInteger(1, true);
+  else if (name == "EXPIRE" || name == "EXPIREAT" || name == "PEXPIRE" ||
+           name == "PEXPIREAT") {
+    checkInteger(1);
+    bool nx = false, xx = false, gt = false, lt = false;
+    for (std::size_t i = 2; i < c.arguments.size(); ++i) {
+      const auto option = upper(argument_value(*c.arguments[i]).text);
+      if (option == "NX") nx = true;
+      else if (option == "XX") xx = true;
+      else if (option == "GT") gt = true;
+      else if (option == "LT") lt = true;
+      else return badOption(i);
+      if ((nx && (xx || gt || lt)) || (gt && lt)) return badOption(i);
+    }
+  } else if (name == "SET" || name == "GETEX") {
+    const bool set = name == "SET";
+    std::string condition, expiry;
+    for (std::size_t i = set ? 2 : 1; i < c.arguments.size(); ++i) {
+      const auto option = upper(argument_value(*c.arguments[i]).text);
+      if (set && option == "GET") continue;
+      if (set && (option == "NX" || option == "XX")) {
+        if (!condition.empty() && condition != option) return badOption(i);
+        condition = option;
+        continue;
+      }
+      if (!expiry.empty() && expiry != option) return badOption(i);
+      expiry = option;
+      if (option == (set ? "KEEPTTL" : "PERSIST")) continue;
+      if ((option != "EX" && option != "PX" && option != "EXAT" &&
+           option != "PXAT") || i + 1 == c.arguments.size())
+        return badOption(i);
+      checkInteger(++i, true);
+    }
+  }
 }
 void register_validation_checks(RedisCoreServices& services) {
   using V = RedisValidator;

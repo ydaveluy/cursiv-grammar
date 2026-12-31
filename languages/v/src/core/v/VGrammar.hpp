@@ -13,50 +13,17 @@ struct V : cursiv::GrammarSpec {
   struct Type;
   struct Expression;
   struct Block;
-  struct Statement;
   struct LabelStmt;
   struct Signature;
   struct Result_;
   struct Param;
-  struct NamedType;
-  struct QualifiedType;
-  struct ArrayType;
-  struct FunctionType;
-  struct MethodSpec;
-  struct InterfaceType;
-  struct MapType;
-  struct TypeLit;
-  struct KeyedElement;
   struct LiteralValue;
-  struct LiteralType;
-  struct CompositeLit;
-  struct ArrayLit;
-  struct FunctionLit;
-  struct Operand;
   struct ComptimeCall;
-  struct PrimaryExpr;
-  struct ExprStmt;
-  struct IncDecStmt;
-  struct AssignStmt;
-  struct SimpleStmt;
-  struct ReturnStmt;
-  struct BreakStmt;
-  struct ContinueStmt;
   struct IfStmt;
   struct InterpolatedStringLiteral;
-  struct ForStmt;
-  struct ConstSpec;
-  struct ConstDecl;
   struct VarDecl;
   struct PlainVarDecl;
-  struct FieldDecl;
-  struct StructDecl;
   struct FunctionDecl;
-  struct TopLevelDecl;
-  struct ModuleClause;
-  struct ImportSpec;
-  struct SourceFile;
-  struct SizeofExpr;
 
   // V 0.4.12 uses ASCII identifiers.
   static constexpr auto word_boundary = cr<"_a-zA-Z0-9">;
@@ -77,16 +44,13 @@ struct V : cursiv::GrammarSpec {
 
   struct IdentifierToken : terminal<cr<"_a-zA-Z"> + many(cr<"_a-zA-Z0-9">)> {};
   static constexpr auto Reserved =
-      kw<"assert"> | kw<"struct"> | kw<"if"> | kw<"else"> | kw<"asm"> |
-      kw<"return"> | kw<"module"> | kw<"sizeof"> | kw<"isreftype"> |
-      kw<"_likely_"> | kw<"_unlikely_"> | kw<"go"> | kw<"goto"> | kw<"const"> |
-      kw<"mut"> | kw<"shared"> | kw<"lock"> | kw<"rlock"> | kw<"type"> |
-      kw<"for"> | kw<"fn"> | kw<"true"> | kw<"false"> | kw<"continue"> |
-      kw<"break"> | kw<"import"> | kw<"unsafe"> | kw<"typeof"> | kw<"dump"> |
-      kw<"enum"> | kw<"interface"> | kw<"pub"> | kw<"in"> | kw<"atomic"> |
-      kw<"or"> | kw<"__global"> | kw<"union"> | kw<"static"> | kw<"volatile"> |
-      kw<"as"> | kw<"defer"> | kw<"match"> | kw<"select"> | kw<"none"> |
-      kw<"nil"> | kw<"__offsetof"> | kw<"is"> | kw<"spawn"> | kw<"implements">;
+      kw<"assert", "struct", "if", "else", "asm", "return", "module", "sizeof",
+         "isreftype", "_likely_", "_unlikely_", "go", "goto", "const", "mut",
+         "shared", "lock", "rlock", "type", "for", "fn", "true", "false",
+         "continue", "break", "import", "unsafe", "typeof", "dump", "enum",
+         "interface", "pub", "in", "atomic", "or", "__global", "union",
+         "static", "volatile", "as", "defer", "match", "select", "none", "nil",
+         "__offsetof", "is", "spawn", "implements">;
   struct ID : rule<as<std::string_view>(!Reserved + ref<IdentifierToken>)> {};
   struct Identifier : rule<assign<&ast::Ident::name>(ref<ID>)> {};
 
@@ -108,8 +72,14 @@ struct V : cursiv::GrammarSpec {
                  (lit<"."> + DecimalRun + option(Exponent))> {};
   struct FloatingLiteral : rule<assign<&ast::FloatLit::text>(ref<FLOAT_LIT>)> {
   };
+  static constexpr auto ShortScalar =
+      !(cr<"dD"> + cr<"8-9a-fA-F">)+repeat<4>(HexDigit);
+  static constexpr auto LongScalar =
+      lit<"00"> +
+      ((lit<"00"> + ShortScalar) |
+       (((lit<"0"> + cr<"1-9a-fA-F">) | lit<"10">)+repeat<4>(HexDigit)));
   static constexpr auto StrEscape =
-      (lit<"\\u"> + repeat<4>(HexDigit)) | (lit<"\\U"> + repeat<8>(HexDigit)) |
+      (lit<"\\u"> + ShortScalar) | (lit<"\\U"> + LongScalar) |
       (lit<"\\x"> + repeat<2>(HexDigit)) | (lit<"\\"> + repeat<3>(OctalDigit)) |
       (lit<"\\"> + cr<R"(abfnrtv\\'"$`)">);
   static constexpr auto InterpolationStart =
@@ -146,10 +116,7 @@ struct V : cursiv::GrammarSpec {
 
   template <auto Ptr>
   static constexpr auto ParametersFor =
-      lit<"("> +
-      option(append<Ptr>(ref<v::V::Param>) +
-             many(lit<","> + append<Ptr>(ref<v::V::Param>)) +
-             option(lit<",">)) +
+      lit<"("> + many(append<Ptr>(ref<v::V::Param>), lit<",">, trailing) +
       lit<")">;
 
   // -- Attributes ----
@@ -161,25 +128,21 @@ struct V : cursiv::GrammarSpec {
       : rule<as<std::string_view>(some(ref<IdentifierToken>, lit<".">) |
                                   ref<STRING_LIT>)> {};
   struct AttributeArgument
-      : rule<create<ast::AttributeArgument>(
-            option(assign<&ast::AttributeArgument::name>(ref<IdentifierToken>) +
-                   lit<":">) +
-            assign<&ast::AttributeArgument::value>(AttributeWord))> {};
+      : rule<option(
+                 assign<&ast::AttributeArgument::name>(ref<IdentifierToken>) +
+                 lit<":">) +
+             assign<&ast::AttributeArgument::value>(AttributeWord)> {};
   // `name`, `name: value`, `name(arguments)` or `if condition ?`.
   struct Attribute
-      : rule<create<ast::Attribute>(
-                 assign<&ast::Attribute::name>(ref<AttributeName>) +
-                 option((lit<":"> +
-                         assign<&ast::Attribute::value>(AttributeWord)) |
-                        (lit<"("> +
-                         option(some(append<&ast::Attribute::args>(
-                                         ref<AttributeArgument>),
-                                     lit<",">)) +
-                         lit<")">)))  //
-             | create<ast::Attribute>(
-                   kw<"if"> +
-                   assign<&ast::Attribute::condition>(ref<Expression>) +
-                   option(flag<&ast::Attribute::optional>(lit<"?">)))> {};
+      : rule<(assign<&ast::Attribute::name>(ref<AttributeName>) +
+              option(
+                  (lit<":"> + assign<&ast::Attribute::value>(AttributeWord)) |
+                  (lit<"("> +
+                   many(append<&ast::Attribute::args>(ref<AttributeArgument>),
+                        lit<",">) +
+                   lit<")">)))  //
+             | (kw<"if"> + assign<&ast::Attribute::condition>(ref<Expression>) +
+                option(flag<&ast::Attribute::optional>(lit<"?">)))> {};
   // `@[first; second]`, or one attribute per line. Each `@[` starts a line.
   template <auto Ptr>
   static constexpr auto AttributesFor =
@@ -196,76 +159,64 @@ struct V : cursiv::GrammarSpec {
   // -- Types ----
 
   // `'&'? 'mut'? IDENTIFIER`.
-  struct NamedType : rule<create<ast::NamedType>(
-                         option(flag<&ast::NamedType::pointer>(lit<"&">)) +
-                         option(flag<&ast::NamedType::mut>(kw<"mut">)) +
-                         assign<&ast::NamedType::name>(ref<ID>))> {};
+  struct NamedType : rule<option(flag<&ast::NamedType::pointer>(lit<"&">)) +
+                          option(flag<&ast::NamedType::mut>(kw<"mut">)) +
+                          assign<&ast::NamedType::name>(ref<ID>)> {};
 
   // `name '.' name`, a type position only: an expression-level qualified
   // name is folded into SelectorExpr instead.
   struct QualifiedType
-      : rule<create<ast::QualifiedType>(
-            assign<&ast::QualifiedType::pkg>(ref<ID>) + lit<"."> +
-            assign<&ast::QualifiedType::name>(ref<ID>))> {};
+      : rule<assign<&ast::QualifiedType::pkg>(ref<ID>) + lit<"."> +
+             assign<&ast::QualifiedType::name>(ref<ID>)> {};
 
   struct PointerQualifiedType
-      : rule<create<ast::QualifiedType>(
-            flag<&ast::QualifiedType::pointer>(lit<"&">) +
-            assign<&ast::QualifiedType::pkg>(ref<ID>) + lit<"."> +
-            assign<&ast::QualifiedType::name>(ref<ID>))> {};
+      : rule<flag<&ast::QualifiedType::pointer>(lit<"&">) +
+             assign<&ast::QualifiedType::pkg>(ref<ID>) + lit<"."> +
+             assign<&ast::QualifiedType::name>(ref<ID>)> {};
 
   struct GenericType
-      : rule<create<ast::GenericType>(
-            assign<&ast::GenericType::base>(ref<NamedType> |
-                                            ref<QualifiedType> |
-                                            ref<PointerQualifiedType>) +
-            gap::none + lit<"["> +
-            some(append<&ast::GenericType::args>(ref<Type>), lit<",">) +
-            lit<"]">)> {};
+      : rule<assign<&ast::GenericType::base>(ref<NamedType> |
+                                             ref<QualifiedType> |
+                                             ref<PointerQualifiedType>) +
+             gap::none + lit<"["> +
+             some(append<&ast::GenericType::args>(ref<Type>), lit<",">) +
+             lit<"]">> {};
 
   struct ArrayType
-      : rule<create<ast::ArrayType>(
-            lit<"["> +
-            option(assign<&ast::ArrayType::length>(ref<Expression>)) +
-            lit<"]"> + assign<&ast::ArrayType::element>(ref<Type>))> {};
+      : rule<lit<"["> +
+             option(assign<&ast::ArrayType::length>(ref<Expression>)) +
+             lit<"]"> + assign<&ast::ArrayType::element>(ref<Type>)> {};
 
   struct FunctionType
-      : rule<create<ast::FunctionType>(
-            kw<"fn"> + assign<&ast::FunctionType::signature>(ref<Signature>))> {
+      : rule<kw<"fn"> + assign<&ast::FunctionType::signature>(ref<Signature>)> {
   };
 
-  struct Param
-      : rule<create<ast::Param>(option(flag<&ast::Param::mut>(kw<"mut">)) +
-                                option(append<&ast::Param::names>(ref<ID>)) +
-                                assign<&ast::Param::type>(ref<Type>))> {};
-  struct NamedParam
-      : rule<create<ast::Param>(option(flag<&ast::Param::mut>(kw<"mut">)) +
-                                append<&ast::Param::names>(ref<ID>) +
-                                assign<&ast::Param::type>(ref<Type>))> {};
+  struct Param : rule<option(flag<&ast::Param::mut>(kw<"mut">)) +
+                      option(append<&ast::Param::names>(ref<ID>)) +
+                      assign<&ast::Param::type>(ref<Type>)> {};
+  struct NamedParam : rule<option(flag<&ast::Param::mut>(kw<"mut">)) +
+                           append<&ast::Param::names>(ref<ID>) +
+                           assign<&ast::Param::type>(ref<Type>)> {};
 
   struct MethodSpec
-      : rule<create<ast::MethodSpec>(
-                 assign<&ast::MethodSpec::name>(ref<ID>) +
-                 ParametersFor<&ast::MethodSpec::params> +
-                 option(!gap::line +
-                        assign<&ast::MethodSpec::result>(ref<Result_>)))  //
-             | create<ast::MethodSpec>(
-                   assign<&ast::MethodSpec::name>(ref<ID>) +
-                   assign<&ast::MethodSpec::fieldType>(ref<Type>)) |
-             create<ast::MethodSpec>(assign<&ast::MethodSpec::embedded>(
-                 ref<NamedType> | ref<QualifiedType>))> {};
+      : rule<(assign<&ast::MethodSpec::name>(ref<ID>) +
+              ParametersFor<&ast::MethodSpec::params> +
+              option(!gap::line +
+                     assign<&ast::MethodSpec::result>(ref<Result_>)))  //
+             | (assign<&ast::MethodSpec::name>(ref<ID>) +
+                assign<&ast::MethodSpec::fieldType>(ref<Type>)) |
+             assign<&ast::MethodSpec::embedded>(ref<NamedType> |
+                                                ref<QualifiedType>)> {};
 
   struct InterfaceType
-      : rule<create<ast::InterfaceType>(
-            kw<"interface"> + assign<&ast::InterfaceType::name>(ref<ID>) +
-            option(TypeParamsFor<&ast::InterfaceType::typeParams>) + lit<"{"> +
-            many(append<&ast::InterfaceType::methods>(ref<MethodSpec>) + Eos) +
-            lit<"}">)> {};
+      : rule<kw<"interface"> + assign<&ast::InterfaceType::name>(ref<ID>) +
+             option(TypeParamsFor<&ast::InterfaceType::typeParams>) + lit<"{"> +
+             many(append<&ast::InterfaceType::methods>(ref<MethodSpec>) + Eos) +
+             lit<"}">> {};
 
   struct MapType
-      : rule<create<ast::MapType>(
-            kw<"map"> + lit<"["> + assign<&ast::MapType::key>(ref<Type>) +
-            lit<"]"> + assign<&ast::MapType::element>(ref<Type>))> {};
+      : rule<kw<"map"> + lit<"["> + assign<&ast::MapType::key>(ref<Type>) +
+             lit<"]"> + assign<&ast::MapType::element>(ref<Type>)> {};
 
   // Array/function/interface/map types: disjoint from an expression's own
   // start (except `fn`, resolved by FunctionLit's mandatory trailing block),
@@ -278,63 +229,53 @@ struct V : cursiv::GrammarSpec {
   static constexpr auto PlainType =
       ref<NamedType> | ref<QualifiedType> | ref<ArrayType> | ref<FunctionType> |
       ref<MapType> | ref<PointerQualifiedType> | ref<GenericType>;
-  struct OptionType : rule<create<ast::OptionType>(
-                          OptionMarker + !gap::line +
-                          assign<&ast::OptionType::element>(PlainType))> {};
+  struct OptionType : rule<OptionMarker + !gap::line +
+                           assign<&ast::OptionType::element>(PlainType)> {};
   // `fn f() ! {}`: a result that carries no value.
   struct BareOptionType : rule<create<ast::OptionType>(OptionMarker)> {};
 
   struct Type : rule<PlainType | ref<OptionType>> {};
 
   struct Result_
-      : rule<create<ast::Result_>(
-                 option(assign<&ast::Result_::marker>(lit<"!"> | lit<"?">)) +
-                 flag<&ast::Result_::isParams>(lit<"(">) +
-                 option(
-                     some(append<&ast::Result_::params>(ref<Param>), lit<",">) +
-                     option(lit<",">)) +
-                 lit<")">)  //
-             | create<ast::Result_>(assign<&ast::Result_::type>(
-                   ref<Type> | ref<BareOptionType>))> {};
+      : rule<(option(assign<&ast::Result_::marker>(lit<"!"> | lit<"?">)) +
+              flag<&ast::Result_::isParams>(lit<"(">) +
+              many(append<&ast::Result_::params>(ref<Param>), lit<",">,
+                   trailing) +
+              lit<")">)  //
+             | assign<&ast::Result_::type>(ref<Type> | ref<BareOptionType>)> {};
 
-  struct Signature : rule<create<ast::Signature>(
-                         ParametersFor<&ast::Signature::params> +
-                         option(!gap::line + assign<&ast::Signature::result>(
-                                                 ref<Result_>)))> {};
+  struct Signature : rule<ParametersFor<&ast::Signature::params> +
+                          option(!gap::line + assign<&ast::Signature::result>(
+                                                  ref<Result_>))> {};
 
-  struct TypeParam
-      : rule<create<ast::Param>(option(flag<&ast::Param::mut>(kw<"mut">)) +
-                                assign<&ast::Param::type>(ref<Type>))> {};
+  struct TypeParam : rule<option(flag<&ast::Param::mut>(kw<"mut">)) +
+                          assign<&ast::Param::type>(ref<Type>)> {};
   // A signature with a parameter that has no name: `(int, b string)`.
   struct UnnamedSignature
-      : rule<create<ast::Signature>(
-            lit<"("> +
-            many(append<&ast::Signature::params>(ref<NamedParam>) + lit<",">) +
-            append<&ast::Signature::params>(ref<TypeParam>) +
-            many(lit<","> + append<&ast::Signature::params>(ref<Param>)) +
-            option(lit<",">) + lit<")"> +
-            option(!gap::line +
-                   assign<&ast::Signature::result>(ref<Result_>)))> {};
+      : rule<lit<"("> +
+             many(append<&ast::Signature::params>(ref<NamedParam>) + lit<",">) +
+             append<&ast::Signature::params>(ref<TypeParam>) +
+             many(lit<","> + append<&ast::Signature::params>(ref<Param>)) +
+             option(lit<",">) + lit<")"> +
+             option(!gap::line +
+                    assign<&ast::Signature::result>(ref<Result_>))> {};
 
   struct NamedSignature
-      : rule<create<ast::Signature>(
-            lit<"("> +
-            option(some(append<&ast::Signature::params>(ref<NamedParam>),
-                        lit<",">) +
-                   option(lit<",">)) +
-            lit<")"> +
-            option(!gap::line +
-                   assign<&ast::Signature::result>(ref<Result_>)))> {};
+      : rule<lit<"("> +
+             many(append<&ast::Signature::params>(ref<NamedParam>), lit<",">,
+                  trailing) +
+             lit<")"> +
+             option(!gap::line +
+                    assign<&ast::Signature::result>(ref<Result_>))> {};
 
   // -- Expressions ----
 
   struct KeyedElement
-      : rule<create<ast::KeyedElement>(
-            option(assign<&ast::KeyedElement::key>(ref<Expression> |
-                                                   ref<v::V::LiteralValue>) +
-                   lit<":">) +
-            assign<&ast::KeyedElement::value>(ref<Expression> |
-                                              ref<v::V::LiteralValue>))> {};
+      : rule<option(assign<&ast::KeyedElement::key>(ref<Expression> |
+                                                    ref<v::V::LiteralValue>) +
+                    lit<":">) +
+             assign<&ast::KeyedElement::value>(ref<Expression> |
+                                               ref<v::V::LiteralValue>)> {};
 
   // Struct fields may also be separated by a line break.
   struct LiteralValue
@@ -358,16 +299,14 @@ struct V : cursiv::GrammarSpec {
       lit<".", &(many(s) + many(cr<"_a-zA-Z0-9">) +
                  ((many(s) + cr<"{/">) | (lit<"["> + TypeArgumentStart)))>;
   struct QualifiedLiteralType
-      : rule<create<ast::QualifiedType>(
-            assign<&ast::QualifiedType::pkg>(ref<ID>) + LiteralDot +
-            assign<&ast::QualifiedType::name>(ref<ID>))> {};
+      : rule<assign<&ast::QualifiedType::pkg>(ref<ID>) + LiteralDot +
+             assign<&ast::QualifiedType::name>(ref<ID>)> {};
   struct GenericLiteralType
-      : rule<create<ast::GenericType>(
-            assign<&ast::GenericType::base>(ref<NamedType> |
-                                            ref<QualifiedLiteralType>) +
-            gap::none + lit<"[", &TypeArgumentStart> +
-            some(append<&ast::GenericType::args>(ref<Type>), lit<",">) +
-            lit<"]"> + gap::none)> {};
+      : rule<assign<&ast::GenericType::base>(ref<NamedType> |
+                                             ref<QualifiedLiteralType>) +
+             gap::none + lit<"[", &TypeArgumentStart> +
+             some(append<&ast::GenericType::args>(ref<Type>), lit<",">) +
+             lit<"]"> + gap::none> {};
   struct LiteralType
       : rule<ref<ArrayType> | ref<NamedType> | ref<QualifiedLiteralType> |
              ref<GenericLiteralType>> {};
@@ -375,11 +314,10 @@ struct V : cursiv::GrammarSpec {
   struct EmptyLiteralValue
       : rule<create<ast::LiteralValue>(lit<"{"> + lit<"}">)> {};
   struct CompositeLit
-      : rule<create<ast::CompositeLit>(
-            (assign<&ast::CompositeLit::type>(ref<MapType>) +
-             assign<&ast::CompositeLit::value>(ref<EmptyLiteralValue>)) |
-            (assign<&ast::CompositeLit::type>(ref<LiteralType>) +
-             assign<&ast::CompositeLit::value>(ref<LiteralValue>)))> {};
+      : rule<(assign<&ast::CompositeLit::type>(ref<MapType>) +
+              assign<&ast::CompositeLit::value>(ref<EmptyLiteralValue>)) |
+             (assign<&ast::CompositeLit::type>(ref<LiteralType>) +
+              assign<&ast::CompositeLit::value>(ref<LiteralValue>))> {};
 
   struct ArrayLit : rule<create<ast::ArrayLit>(
                         lit<"["> +
@@ -388,10 +326,9 @@ struct V : cursiv::GrammarSpec {
                         lit<"]">)> {};
 
   struct FunctionLit
-      : rule<create<ast::FunctionLit>(
-            kw<"fn"> +
-            assign<&ast::FunctionLit::signature>(ref<NamedSignature>) +
-            assign<&ast::FunctionLit::body>(ref<Block>))> {};
+      : rule<kw<"fn"> +
+             assign<&ast::FunctionLit::signature>(ref<NamedSignature>) +
+             assign<&ast::FunctionLit::body>(ref<Block>)> {};
 
   struct MatchArm;
   struct MatchExpr
@@ -413,12 +350,11 @@ struct V : cursiv::GrammarSpec {
   // `sizeof(T)` and `isreftype(T)` take a type or an expression: `[` starts a
   // type.
   struct SizeofExpr
-      : rule<create<ast::SizeofExpr>(
-            assign<&ast::SizeofExpr::op>(kw<"sizeof"> | kw<"isreftype">) +
-            lit<"("> +
-            (assign<&ast::SizeofExpr::type>(ref<TypeLit>) |
-             (!lit<"["> + assign<&ast::SizeofExpr::value>(ref<Expression>))) +
-            lit<")">)> {};
+      : rule<assign<&ast::SizeofExpr::op>(kw<"sizeof", "isreftype">) +
+             lit<"("> +
+             (assign<&ast::SizeofExpr::type>(ref<TypeLit>) |
+              (!lit<"["> + assign<&ast::SizeofExpr::value>(ref<Expression>))) +
+             lit<")">> {};
   struct Operand
       : rule<ref<IfExpression> | ref<UnsafeExpression> | ref<MatchExpr> |
              ref<EnumValue> | ref<IntegerLiteral> | ref<FloatingLiteral> |
@@ -430,17 +366,15 @@ struct V : cursiv::GrammarSpec {
 
   // An argument, which `mut` or `shared` may hand over for writing.
   struct Argument
-      : rule<create<ast::PrefixExpr>(
-                 assign<&ast::PrefixExpr::op>(kw<"mut"> | kw<"shared">) +
-                 assign<&ast::PrefixExpr::operand>(ref<Expression>))  //
+      : rule<(assign<&ast::PrefixExpr::op>(kw<"mut", "shared">) +
+              assign<&ast::PrefixExpr::operand>(ref<Expression>))  //
              | ref<Expression>> {};
   static constexpr auto ArgumentList =
       some(append<&ast::CallExpr::args>(ref<Argument>), lit<",">);
   // Fields of a trailing struct literal, one per line or after a comma.
   struct FieldArgument
-      : rule<create<ast::FieldArgument>(
-            assign<&ast::FieldArgument::name>(ref<ID>) + lit<":"> +
-            assign<&ast::FieldArgument::value>(ref<Expression>))> {};
+      : rule<assign<&ast::FieldArgument::name>(ref<ID>) + lit<":"> +
+             assign<&ast::FieldArgument::value>(ref<Expression>)> {};
   static constexpr auto FieldList = some(
       append<&ast::CallExpr::args>(ref<FieldArgument>), lit<","> | gap::line);
   static constexpr auto PositionalList =
@@ -455,13 +389,12 @@ struct V : cursiv::GrammarSpec {
 
   // A call that V runs at compile time, such as `$embed_file('a.png')`.
   struct ComptimeName
-      : rule<create<ast::Ident>(assign<&ast::Ident::name>(
-            kw<"$tmpl"> | kw<"$env"> | kw<"$embed_file"> | kw<"$pkgconfig"> |
-            kw<"$compile_error"> | kw<"$compile_warn"> | kw<"$d"> | kw<"$res"> |
-            ((kw<"$vweb"> | kw<"$veb">)+lit<"."> + kw<"html">)))> {};
-  struct ComptimeCall : rule<create<ast::CallExpr>(
-                            assign<&ast::CallExpr::callee>(ref<ComptimeName>) +
-                            ArgumentsOf<PositionalList>)> {};
+      : rule<assign<&ast::Ident::name>(
+            kw<"$tmpl", "$env", "$embed_file", "$pkgconfig", "$compile_error",
+               "$compile_warn", "$d", "$res"> |
+            (kw<"$vweb", "$veb"> + lit<"."> + kw<"html">))> {};
+  struct ComptimeCall : rule<assign<&ast::CallExpr::callee>(ref<ComptimeName>) +
+                             ArgumentsOf<PositionalList>> {};
 
   struct STRING_ESCAPE : terminal<StrEscape> {};
   // A one-byte pattern lets the literal suffixes '.', '(' and '$' take
@@ -485,13 +418,11 @@ struct V : cursiv::GrammarSpec {
   struct ShortIdentifier
       : rule<assign<&ast::Ident::name>(ref<ShortName<Quote>>)> {};
   template <auto Quote>
-  static constexpr auto ShortSelector =
-      nest<ast::SelectorExpr, &ast::SelectorExpr::object>(skip(
-          ignore<WS>, hide<SL_COMMENT, ML_COMMENT>,
-          lit<"."> + assign<&ast::SelectorExpr::field>(ref<ShortName<Quote>>)));
-  static constexpr auto ShortCall = nest<ast::CallExpr, &ast::CallExpr::callee>(
-      skip(ignore<WS>, hide<SL_COMMENT, ML_COMMENT>,
-           ArgumentsOf<PositionalList>));
+  static constexpr auto ShortSelector = nest<&ast::SelectorExpr::object>(skip(
+      ignore<WS>, hide<SL_COMMENT, ML_COMMENT>,
+      lit<"."> + assign<&ast::SelectorExpr::field>(ref<ShortName<Quote>>)));
+  static constexpr auto ShortCall = nest<&ast::CallExpr::callee>(skip(
+      ignore<WS>, hide<SL_COMMENT, ML_COMMENT>, ArgumentsOf<PositionalList>));
   template <auto Quote>
   struct ShortExpression;
   template <auto Quote>
@@ -509,14 +440,13 @@ struct V : cursiv::GrammarSpec {
 
   struct FORMAT_CODE : terminal<cr<"_a-zA-Z"> + !cr<"_a-zA-Z0-9">> {};
   struct InterpolationFormat
-      : rule<create<ast::InterpolationFormat>(
-            lit<":"> +
-            option(
-                assign<&ast::InterpolationFormat::sign>(lit<"+"> | lit<"-">)) +
-            option(assign<&ast::InterpolationFormat::number>(ref<FLOAT_LIT> |
-                                                             ref<INT_LIT>)) +
-            option(
-                assign<&ast::InterpolationFormat::code>(ref<FORMAT_CODE>)))> {};
+      : rule<lit<":"> +
+             option(
+                 assign<&ast::InterpolationFormat::sign>(lit<"+"> | lit<"-">)) +
+             option(assign<&ast::InterpolationFormat::number>(ref<FLOAT_LIT> |
+                                                              ref<INT_LIT>)) +
+             option(
+                 assign<&ast::InterpolationFormat::code>(ref<FORMAT_CODE>))> {};
   // The native parser constructs an empty StringLiteral for `${}`.
   struct EmptyInterpolationExpr : rule<create<ast::StringLit>(&lit<"}">)> {};
   struct ClosedInterpolation
@@ -545,16 +475,13 @@ struct V : cursiv::GrammarSpec {
           append<&ast::InterpolatedString::texts>(as<empty_text>(Quote)));
   template <auto Quote>
   struct QuotedInterpolation
-      : rule<create<ast::InterpolatedString>(
-            tight(Quote +
-                  append<&ast::InterpolatedString::texts>(
-                      ref<MaybeStringText<Quote>>) +
-                  many(append<&ast::InterpolatedString::interpolations>(
-                           ref<ClosedInterpolation> |
-                           ref<ShortInterpolation<Quote>>) +
-                       append<&ast::InterpolatedString::texts>(
-                           ref<MaybeStringText<Quote>>)) +
-                  (Quote | FinalInterpolation<Quote>)))> {};
+      : rule<tight(Quote +
+                   some(append<&ast::InterpolatedString::texts>(
+                            ref<MaybeStringText<Quote>>),
+                        append<&ast::InterpolatedString::interpolations>(
+                            ref<ClosedInterpolation> |
+                            ref<ShortInterpolation<Quote>>)) +
+                   (Quote | FinalInterpolation<Quote>))> {};
   struct InterpolatedStringLiteral : rule<ref<QuotedInterpolation<lit<"'">>> |
                                           ref<QuotedInterpolation<lit<"\"">>>> {
   };
@@ -563,12 +490,9 @@ struct V : cursiv::GrammarSpec {
   // `i`, or a slice `lo..hi` with either bound left out.
   static constexpr auto HighBound =
       OpRange + option(assign<&ast::RangeExpr::high>(ref<Expression>));
-  struct IndexPart
-      : rule<create<ast::RangeExpr>(HighBound)  //
-             |
-             (ref<Expression> +
-              option(nest<ast::RangeExpr, &ast::RangeExpr::low>(HighBound)))> {
-  };
+  struct IndexPart : rule<HighBound  //
+                          | (ref<Expression> +
+                             option(nest<&ast::RangeExpr::low>(HighBound)))> {};
 
   static constexpr auto IndexOpen =
       flag<&ast::IndexExpr::isGated>(lit<"#[">) | lit<"[">;
@@ -579,15 +503,15 @@ struct V : cursiv::GrammarSpec {
   // conversion for a named type.
   struct PrimaryExpr
       : rule<ref<Operand> +
-             many(nest<ast::OrExpr, &ast::OrExpr::operand>(
+             many(nest<&ast::OrExpr::operand>(
                       kw<"or"> + assign<&ast::OrExpr::handler>(ref<Block>)) |
-                  nest<ast::SelectorExpr, &ast::SelectorExpr::object>(
+                  nest<&ast::SelectorExpr::object>(
                       lit<"."> + assign<&ast::SelectorExpr::field>(ref<ID>))  //
-                  | nest<ast::IndexExpr, &ast::IndexExpr::array>(
+                  | nest<&ast::IndexExpr::array>(
                         IndexOpen +
                         assign<&ast::IndexExpr::index>(ref<IndexPart>) +
                         lit<"]">)  //
-                  | nest<ast::CallExpr, &ast::CallExpr::callee>(Arguments))> {};
+                  | nest<&ast::CallExpr::callee>(Arguments))> {};
 
   static constexpr auto OpUnary =
       lit<"-"> | lit<"!"> | lit<"~"> | lit<"*"> | lit<"&">;
@@ -601,7 +525,7 @@ struct V : cursiv::GrammarSpec {
   // The native scanner distinguishes logical && from & followed by prefix &.
   static constexpr auto OpLogAnd =
       lit<"&&", s | lit<"!"> | lit<"\x85"> | lit<"\xA0">>;
-  static constexpr auto OpMembership = kw<"in"> | kw<"!in">;
+  static constexpr auto OpMembership = kw<"in", "!in">;
   static constexpr auto OpLogOr = lit<"||">;
 
   // Prefix operators bind tighter than every binary level.
@@ -611,15 +535,12 @@ struct V : cursiv::GrammarSpec {
   // What follows `in`: `a in list`, or a range as in `a in 0 .. 3`.
   struct Members
       : rule<(ref<Comparison> + !OpRange) |
-             create<ast::RangeExpr>(
-                 assign<&ast::RangeExpr::low>(ref<Comparison>) + OpRange +
-                 assign<&ast::RangeExpr::high>(ref<Comparison>))> {};
-  struct Membership
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<Membership>) +
-                 assign<&ast::BinaryExpr::op>(OpMembership) +
-                 assign<&ast::BinaryExpr::right>(ref<Members>))  //
-             | ref<Comparison>> {};
+             (assign<&ast::RangeExpr::low>(ref<Comparison>) + OpRange +
+              assign<&ast::RangeExpr::high>(ref<Comparison>))> {};
+  struct Membership : rule<(assign<&ast::BinaryExpr::left>(ref<Membership>) +
+                            assign<&ast::BinaryExpr::op>(OpMembership) +
+                            assign<&ast::BinaryExpr::right>(ref<Members>))  //
+                           | ref<Comparison>> {};
   struct Expression
       : infix<Membership, ast::BinaryExpr, left(OpLogAnd | OpLogOr)> {};
 
@@ -628,18 +549,16 @@ struct V : cursiv::GrammarSpec {
   struct ExprStmt : rule<assign<&ast::ExprStmt::value>(ref<Expression>)> {};
 
   struct IncDecStmt
-      : rule<create<ast::IncDecStmt>(
-            assign<&ast::IncDecStmt::operand>(ref<Expression>) +
-            assign<&ast::IncDecStmt::op>(lit<"++"> | lit<"--">))> {};
+      : rule<assign<&ast::IncDecStmt::operand>(ref<Expression>) +
+             assign<&ast::IncDecStmt::op>(lit<"++"> | lit<"--">)> {};
 
   static constexpr auto AssignOp = lit<"<<="> | lit<">>>="> | lit<">>="> |
                                    lit<"+="> | lit<"-="> | lit<"*="> |
                                    lit<"/="> | lit<"%="> | lit<"&="> |
                                    lit<"^="> | lit<"|="> | lit<"=">;
-  struct AssignStmt : rule<create<ast::AssignStmt>(
-                          ExpressionListFor<&ast::AssignStmt::targets> +
-                          assign<&ast::AssignStmt::op>(AssignOp) +
-                          ExpressionListFor<&ast::AssignStmt::values>)> {};
+  struct AssignStmt : rule<ExpressionListFor<&ast::AssignStmt::targets> +
+                           assign<&ast::AssignStmt::op>(AssignOp) +
+                           ExpressionListFor<&ast::AssignStmt::values>> {};
 
   struct SimpleStmt : rule<ref<AssignStmt> | ref<IncDecStmt> | ref<ExprStmt>> {
   };
@@ -649,33 +568,28 @@ struct V : cursiv::GrammarSpec {
             kw<"return"> + (ExpressionListFor<&ast::ReturnStmt::values> |
                             &(lit<"}"> | (ref<ID> + lit<":", !lit<"=">>))))> {};
   struct BreakStmt
-      : rule<create<ast::BreakStmt>(
-            kw<"break"> +
-            option(!gap::line + assign<&ast::BreakStmt::label>(ref<ID>)))> {};
+      : rule<kw<"break"> +
+             option(!gap::line + assign<&ast::BreakStmt::label>(ref<ID>))> {};
   struct ContinueStmt
-      : rule<create<ast::ContinueStmt>(
-            kw<"continue"> +
-            option(!gap::line + assign<&ast::ContinueStmt::label>(ref<ID>)))> {
+      : rule<kw<"continue"> +
+             option(!gap::line + assign<&ast::ContinueStmt::label>(ref<ID>))> {
   };
 
   struct DeferStmt
-      : rule<create<ast::DeferStmt>(
-            kw<"defer"> + assign<&ast::DeferStmt::body>(ref<Block>))> {};
+      : rule<kw<"defer"> + assign<&ast::DeferStmt::body>(ref<Block>)> {};
 
   // `unsafe {}` around statements; around one expression it is a value.
   struct UnsafeStmt
-      : rule<create<ast::UnsafeStmt>(
-            kw<"unsafe"> + assign<&ast::UnsafeStmt::body>(ref<Block>))> {};
+      : rule<kw<"unsafe"> + assign<&ast::UnsafeStmt::body>(ref<Block>)> {};
 
-  struct IfStmt : rule<create<ast::IfStmt>(
-                      kw<"if"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-                      assign<&ast::IfStmt::thenBranch>(ref<Block>) +
-                      option(kw<"else"> + assign<&ast::IfStmt::elseBranch>(
-                                              ref<IfStmt> | ref<Block>)))> {};
+  struct IfStmt : rule<kw<"if"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+                       assign<&ast::IfStmt::thenBranch>(ref<Block>) +
+                       option(kw<"else"> + assign<&ast::IfStmt::elseBranch>(
+                                               ref<IfStmt> | ref<Block>))> {};
 
   struct Iterable
       : rule<ref<Expression> +
-             option(nest<ast::RangeExpr, &ast::RangeExpr::low>(
+             option(nest<&ast::RangeExpr::low>(
                  lit<".."> + assign<&ast::RangeExpr::high>(ref<Expression>)))> {
   };
   // `for` names each variable with one token: `for x in xs`, `for i, x in xs`.
@@ -688,78 +602,68 @@ struct V : cursiv::GrammarSpec {
   // The classic three-part form's init also admits a `:=` declaration:
   // the idiomatic `for i := 0; i < n; i++` needs it.
   struct ForStmt
-      : rule<create<ast::ForStmt>(
-                 kw<"for"> +
-                 some(append<&ast::ForStmt::inTargets>(ref<ForVariable>),
-                      lit<",">) +
-                 kw<"in"> + assign<&ast::ForStmt::inIterable>(ref<Iterable>) +
-                 assign<&ast::ForStmt::body>(ref<Block>))  //
-             | create<ast::ForStmt>(
-                   kw<"for"> + !ForNames +
-                   option(assign<&ast::ForStmt::init>(ref<PlainVarDecl> |
-                                                      ref<SimpleStmt>)) +
-                   flag<&ast::ForStmt::isForClause>(lit<";">) +
-                   option(assign<&ast::ForStmt::cond>(ref<Expression>)) +
-                   lit<";"> +
-                   option(assign<&ast::ForStmt::post>(ref<SimpleStmt>)) +
-                   assign<&ast::ForStmt::body>(ref<Block>))  //
-             | create<ast::ForStmt>(
-                   kw<"for"> + !ForNames +
-                   option(assign<&ast::ForStmt::cond>(ref<Expression>)) +
-                   assign<&ast::ForStmt::body>(ref<Block>))> {};
+      : rule<(kw<"for"> +
+              some(append<&ast::ForStmt::inTargets>(ref<ForVariable>),
+                   lit<",">) +
+              kw<"in"> + assign<&ast::ForStmt::inIterable>(ref<Iterable>) +
+              assign<&ast::ForStmt::body>(ref<Block>))  //
+             |
+             (kw<"for"> + !ForNames +
+              option(assign<&ast::ForStmt::init>(ref<PlainVarDecl> |
+                                                 ref<SimpleStmt>)) +
+              flag<&ast::ForStmt::isForClause>(lit<";">) +
+              option(assign<&ast::ForStmt::cond>(ref<Expression>)) + lit<";"> +
+              option(assign<&ast::ForStmt::post>(ref<SimpleStmt>)) +
+              assign<&ast::ForStmt::body>(ref<Block>))  //
+             | (kw<"for"> + !ForNames +
+                option(assign<&ast::ForStmt::cond>(ref<Expression>)) +
+                assign<&ast::ForStmt::body>(ref<Block>))> {};
 
   // -- Declarations ----
 
-  struct ConstSpec : rule<create<ast::ConstSpec>(
-                         assign<&ast::ConstSpec::name>(ref<ID>) + lit<"="> +
-                         assign<&ast::ConstSpec::value>(ref<Expression>))> {};
+  struct ConstSpec : rule<assign<&ast::ConstSpec::name>(ref<ID>) + lit<"="> +
+                          assign<&ast::ConstSpec::value>(ref<Expression>)> {};
 
   struct ConstDecl
-      : rule<create<ast::ConstDecl>(
-            many(AttributesFor<&ast::ConstDecl::attributes>) +
-            option(flag<&ast::ConstDecl::isPub>(kw<"pub">)) + kw<"const"> +
-            ((lit<"("> +
-              many(append<&ast::ConstDecl::specs>(ref<ConstSpec>) +
-                   (Eos | &lit<")">)) +
-              lit<")">) |
-             append<&ast::ConstDecl::specs>(ref<ConstSpec>)))> {};
+      : rule<many(AttributesFor<&ast::ConstDecl::attributes>) +
+             option(flag<&ast::ConstDecl::isPub>(kw<"pub">)) + kw<"const"> +
+             ((lit<"("> +
+               many(append<&ast::ConstDecl::specs>(ref<ConstSpec>) +
+                    (Eos | &lit<")">)) +
+               lit<")">) |
+              append<&ast::ConstDecl::specs>(ref<ConstSpec>))> {};
   static constexpr auto VariableBody = IdentifierListFor<&ast::VarDecl::names> +
                                        lit<":="> +
                                        ExpressionListFor<&ast::VarDecl::values>;
   struct VarDecl
-      : rule<create<ast::VarDecl>(option(flag<&ast::VarDecl::mut>(kw<"mut">)) +
-                                  VariableBody)> {};
+      : rule<option(flag<&ast::VarDecl::mut>(kw<"mut">)) + VariableBody> {};
   struct PlainVarDecl : rule<create<ast::VarDecl>(VariableBody)> {};
 
   // A field (named, or anonymous -- an embedded type alone), or a `pub:` /
   // `mut:` / `pub mut:` visibility marker: `type == nullptr` tells the
   // marker forms apart from a real field.
   struct FieldDecl
-      : rule<create<ast::FieldDecl>(
-                 append<&ast::FieldDecl::names>(ref<ID>) + !gap::line +
-                 assign<&ast::FieldDecl::type>(ref<Type>) +
-                 option(lit<"="> + assign<&ast::FieldDecl::defaultValue>(
-                                       ref<Expression>)) +
-                 option(!gap::line +
-                        AttributesFor<&ast::FieldDecl::attributes>))  //
-             | create<ast::FieldDecl>(assign<&ast::FieldDecl::type>(
-                   ref<NamedType> | ref<QualifiedType>))  //
-             | create<ast::FieldDecl>(
-                   flag<&ast::FieldDecl::pub>(kw<"pub">) +
-                   option(flag<&ast::FieldDecl::mut>(kw<"mut">)) +
-                   flag<&ast::FieldDecl::isSection>(lit<":">))  //
-             | create<ast::FieldDecl>(
-                   flag<&ast::FieldDecl::mut>(kw<"mut">) +
-                   flag<&ast::FieldDecl::isSection>(lit<":">))> {};
+      : rule<(append<&ast::FieldDecl::names>(ref<ID>) + !gap::line +
+              assign<&ast::FieldDecl::type>(ref<Type>) +
+              option(lit<"="> +
+                     assign<&ast::FieldDecl::defaultValue>(ref<Expression>)) +
+              option(!gap::line +
+                     AttributesFor<&ast::FieldDecl::attributes>))  //
+             | assign<&ast::FieldDecl::type>(ref<NamedType> |
+                                             ref<QualifiedType>)  //
+             | (flag<&ast::FieldDecl::pub>(kw<"pub">) +
+                option(flag<&ast::FieldDecl::mut>(kw<"mut">)) +
+                flag<&ast::FieldDecl::isSection>(lit<":">))  //
+             | (flag<&ast::FieldDecl::mut>(kw<"mut">) +
+                flag<&ast::FieldDecl::isSection>(lit<":">))> {};
 
   struct StructDecl
-      : rule<create<ast::StructDecl>(
-            many(AttributesFor<&ast::StructDecl::attributes>) +
-            option(flag<&ast::StructDecl::isPub>(kw<"pub">)) + kw<"struct"> +
-            assign<&ast::StructDecl::name>(ref<ID>) +
-            option(TypeParamsFor<&ast::StructDecl::typeParams>) + lit<"{"> +
-            many(append<&ast::StructDecl::fields>(ref<FieldDecl>) + Eos) +
-            lit<"}">)> {};
+      : rule<many(AttributesFor<&ast::StructDecl::attributes>) +
+             option(flag<&ast::StructDecl::isPub>(kw<"pub">)) + kw<"struct"> +
+             assign<&ast::StructDecl::name>(ref<ID>) +
+             option(TypeParamsFor<&ast::StructDecl::typeParams>) + lit<"{"> +
+             many(append<&ast::StructDecl::fields>(ref<FieldDecl>) + Eos) +
+             lit<"}">> {};
 
   struct EnumMember
       : rule<assign<&ast::EnumMember::name>(ref<ID>) +
@@ -775,10 +679,9 @@ struct V : cursiv::GrammarSpec {
                   option(lit<",">)) +
              lit<"}">> {};
   struct InterfaceDecl
-      : rule<create<ast::InterfaceDecl>(
-            many(AttributesFor<&ast::InterfaceDecl::attributes>) +
-            option(flag<&ast::InterfaceDecl::isPub>(kw<"pub">)) +
-            assign<&ast::InterfaceDecl::type>(ref<InterfaceType>))> {};
+      : rule<many(AttributesFor<&ast::InterfaceDecl::attributes>) +
+             option(flag<&ast::InterfaceDecl::isPub>(kw<"pub">)) +
+             assign<&ast::InterfaceDecl::type>(ref<InterfaceType>)> {};
 
   static constexpr auto FunctionEnd =
       (assign<&ast::FunctionDecl::signature>(ref<NamedSignature>) +
@@ -786,23 +689,21 @@ struct V : cursiv::GrammarSpec {
       (assign<&ast::FunctionDecl::signature>(ref<UnnamedSignature>) +
        !lit<"{">);
   struct FunctionDecl
-      : rule<create<ast::FunctionDecl>(
-            many(AttributesFor<&ast::FunctionDecl::attributes>) +
-            option(flag<&ast::FunctionDecl::isPub>(kw<"pub">)) + kw<"fn"> +
-            option(lit<"("> +
-                   append<&ast::FunctionDecl::receiver>(ref<NamedParam>) +
-                   lit<")">) +
-            assign<&ast::FunctionDecl::name>(ref<ID>) +
-            option(TypeParamsFor<&ast::FunctionDecl::typeParams>) +
-            FunctionEnd)> {};
+      : rule<many(AttributesFor<&ast::FunctionDecl::attributes>) +
+             option(flag<&ast::FunctionDecl::isPub>(kw<"pub">)) + kw<"fn"> +
+             option(lit<"("> +
+                    append<&ast::FunctionDecl::receiver>(ref<NamedParam>) +
+                    lit<")">) +
+             assign<&ast::FunctionDecl::name>(ref<ID>) +
+             option(TypeParamsFor<&ast::FunctionDecl::typeParams>) +
+             FunctionEnd> {};
 
   struct TypeDecl
-      : rule<create<ast::TypeDecl>(
-            many(AttributesFor<&ast::TypeDecl::attributes>) +
-            option(flag<&ast::TypeDecl::isPub>(kw<"pub">)) + kw<"type"> +
-            assign<&ast::TypeDecl::name>(ref<ID>) +
-            option(TypeParamsFor<&ast::TypeDecl::typeParams>) + lit<"="> +
-            some(append<&ast::TypeDecl::variants>(ref<Type>), lit<"|">))> {};
+      : rule<many(AttributesFor<&ast::TypeDecl::attributes>) +
+             option(flag<&ast::TypeDecl::isPub>(kw<"pub">)) + kw<"type"> +
+             assign<&ast::TypeDecl::name>(ref<ID>) +
+             option(TypeParamsFor<&ast::TypeDecl::typeParams>) + lit<"="> +
+             some(append<&ast::TypeDecl::variants>(ref<Type>), lit<"|">)> {};
 
   struct TopLevelDecl
       : rule<ref<EnumDecl> | ref<ConstDecl> | ref<StructDecl> |
@@ -814,13 +715,11 @@ struct V : cursiv::GrammarSpec {
              ref<ContinueStmt> | ref<DeferStmt> | ref<Block> | ref<ForStmt> |
              ref<LabelStmt> | ref<UnsafeStmt>> {};
 
-  struct LabelStmt : rule<create<ast::LabelStmt>(
-                         assign<&ast::LabelStmt::name>(ref<ID>) + lit<":"> +
-                         assign<&ast::LabelStmt::body>(ref<ForStmt>))> {};
+  struct LabelStmt : rule<assign<&ast::LabelStmt::name>(ref<ID>) + lit<":"> +
+                          assign<&ast::LabelStmt::body>(ref<ForStmt>)> {};
   struct Block
-      : rule<create<ast::Block>(
-            lit<"{"> + many(append<&ast::Block::stmts>(ref<Statement>) + Eos) +
-            lit<"}">)> {};
+      : rule<lit<"{"> + many(append<&ast::Block::stmts>(ref<Statement>) + Eos) +
+             lit<"}">> {};
 
   // A statement of a script, after the declarations. The script starts with a
   // variable declaration.
@@ -830,29 +729,27 @@ struct V : cursiv::GrammarSpec {
   };
 
   struct ModuleClause
-      : rule<create<ast::ModuleClause>(
-            many(AttributesFor<&ast::ModuleClause::attributes>) + kw<"module"> +
-            assign<&ast::ModuleClause::name>(ref<ID>))> {};
+      : rule<many(AttributesFor<&ast::ModuleClause::attributes>) +
+             kw<"module"> + assign<&ast::ModuleClause::name>(ref<ID>)> {};
 
   struct ImportPath
       : rule<as<std::string_view>(some(ref<ID>, lit<".">) | ref<STRING_LIT>)> {
   };
   struct ImportSpec
-      : rule<create<ast::ImportSpec>(
-            kw<"import"> + assign<&ast::ImportSpec::path>(ref<ImportPath>) +
-            option(kw<"as"> + assign<&ast::ImportSpec::alias>(ref<ID>)) +
-            option(lit<"{"> +
-                   some(append<&ast::ImportSpec::symbols>(ref<ID>), lit<",">) +
-                   option(lit<",">) + lit<"}">))> {};
+      : rule<kw<"import"> + assign<&ast::ImportSpec::path>(ref<ImportPath>) +
+             option(kw<"as"> + assign<&ast::ImportSpec::alias>(ref<ID>)) +
+             option(lit<"{"> +
+                    some(append<&ast::ImportSpec::symbols>(ref<ID>), lit<",">,
+                         trailing) +
+                    lit<"}">)> {};
 
   struct SourceFile
-      : rule<create<ast::SourceFile>(
-            option(assign<&ast::SourceFile::module>(ref<ModuleClause>) + Eos) +
-            many(append<&ast::SourceFile::imports>(ref<ImportSpec>) + Eos) +
-            many(append<&ast::SourceFile::decls>(ref<TopLevelDecl>) + Eos) +
-            option(append<&ast::SourceFile::decls>(ref<VarDecl>) + Eos +
-                   many(append<&ast::SourceFile::decls>(ref<ScriptStatement>) +
-                        Eos)))> {};
+      : rule<option(assign<&ast::SourceFile::module>(ref<ModuleClause>) + Eos) +
+             many(append<&ast::SourceFile::imports>(ref<ImportSpec>) + Eos) +
+             many(append<&ast::SourceFile::decls>(ref<TopLevelDecl>) + Eos) +
+             option(append<&ast::SourceFile::decls>(ref<VarDecl>) + Eos +
+                    many(append<&ast::SourceFile::decls>(ref<ScriptStatement>) +
+                         Eos))> {};
 
   using entry = SourceFile;
   using ignored = WS;

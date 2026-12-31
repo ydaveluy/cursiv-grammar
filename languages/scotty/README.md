@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/scotty/ScottyGrammar.hpp` |
 | The AST | `src/core/scotty/ast.hpp` |
+| Which names a reference sees | `src/core/scotty/references/` |
 | Validation checks | `src/core/scotty/validation/` |
 | Services of your own | `src/core/scotty/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/scotty/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -50,8 +51,9 @@ result = (double (inc five))
 
 A program is zero or more function definitions and variable assignments,
 followed by one final expression — its result. `(f x)` calls a function on
-one argument; a bare name is a cross reference to a variable or to the
-enclosing function's parameter, resolved by the linker.
+one argument. A bare name in a function body is its parameter; elsewhere it is
+the last assignment of that variable above it. A file sees its own names only,
+and an unknown name is an error.
 
 ## The command line
 

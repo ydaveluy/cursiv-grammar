@@ -33,6 +33,9 @@ struct NamespaceDecl : cursiv::Extends<Header> {
 
 struct Definition : cursiv::Extends<cursiv::AstNode> {};
 
+// A definition that names a type: all but the constants and the services.
+struct TypeDefinition : cursiv::Extends<Definition> {};
+
 struct FieldType : cursiv::Extends<cursiv::AstNode> {};
 
 struct BaseType : cursiv::Extends<FieldType> {
@@ -41,7 +44,7 @@ struct BaseType : cursiv::Extends<FieldType> {
 };
 
 struct NamedType : cursiv::Extends<FieldType> {
-  string_view name;
+  reference<TypeDefinition> definition;
 };
 
 struct MapType : cursiv::Extends<FieldType> {
@@ -65,9 +68,11 @@ struct ListType : cursiv::Extends<FieldType> {
 
 struct VoidType : cursiv::Extends<FieldType> {};
 
+struct ConstDef;
 struct ConstRef;
 struct ConstList;
 struct ConstMap;
+struct EnumField;
 
 // A constant value: a scalar inline, or a node for the recursive shapes
 // and for a bare identifier reference (kept as a node, not text, so it
@@ -76,7 +81,7 @@ using ConstValue = std::variant<std::monostate, std::int64_t, double,
                                 std::string, ConstRef*, ConstList*, ConstMap*>;
 
 struct ConstRef : cursiv::Extends<cursiv::AstNode> {
-  string_view name;  // unresolved: may name a const, an enum value, or none
+  reference<ConstDef, EnumField> constant;
 };
 
 struct ConstList : cursiv::Extends<cursiv::AstNode> {
@@ -120,7 +125,7 @@ struct ConstDef : cursiv::Extends<Definition> {
   ConstValue value;
 };
 
-struct TypedefDef : cursiv::Extends<Definition> {
+struct TypedefDef : cursiv::Extends<TypeDefinition> {
   FieldType* type;
   string_view name;
   vector<TypeAnnotation*> annotations;
@@ -132,13 +137,13 @@ struct EnumField : cursiv::Extends<cursiv::AstNode> {
   vector<TypeAnnotation*> annotations;
 };
 
-struct EnumDef : cursiv::Extends<Definition> {
+struct EnumDef : cursiv::Extends<TypeDefinition> {
   string_view name;
   vector<EnumField*> fields;
   vector<TypeAnnotation*> annotations;
 };
 
-struct SenumDef : cursiv::Extends<Definition> {
+struct SenumDef : cursiv::Extends<TypeDefinition> {
   string_view name;
   vector<string> values;
   vector<TypeAnnotation*> annotations;
@@ -146,7 +151,7 @@ struct SenumDef : cursiv::Extends<Definition> {
 
 enum class StructKind : std::uint8_t { struct_, union_, exception };
 
-struct StructDef : cursiv::Extends<Definition> {
+struct StructDef : cursiv::Extends<TypeDefinition> {
   boolean xsdAll;
   StructKind kind;
   string_view name;
@@ -165,7 +170,7 @@ struct Function : cursiv::Extends<cursiv::AstNode> {
 
 struct ServiceDef : cursiv::Extends<Definition> {
   string_view name;
-  optional<string_view> extends_;
+  reference<ServiceDef> extends_;
   vector<Function*> functions;
   vector<TypeAnnotation*> annotations;
 };

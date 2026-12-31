@@ -2,7 +2,9 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_set>
+#include <utility>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -12,25 +14,37 @@ namespace html {
 
 void HtmlValidator::checkAttributes(const ast::Element& element,
                                     cursiv::ValidationAcceptor& accept) const {
+  if (element.attributes.empty()) return;
   std::unordered_set<std::string> names;
+  const auto* document = element.getDocument();
+  cursiv::TextOffset valueEnd = 0;
   for (const auto* attribute : element.attributes) {
     if (!attribute) continue;
-    std::string name(attribute->name);
-    for (char& c : name)
-      if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-    if (!names.insert(name).second)
+    if (valueEnd && accept.spanOf(*attribute).begin == valueEnd)
       accept
-          .error(*attribute, "Duplicate attribute name.",
-                 "html.duplicate-attribute")
+          .error(*attribute, "Separate attributes with ASCII whitespace.",
+                 "html.attribute-separator")
           .property<&ast::Attribute::name>();
-    if (name.find_first_of("\"'<") != name.npos)
+    if (element.attributes.size() > 1) {
+      std::string name(attribute->name);
+      for (char& c : name)
+        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+      if (!names.insert(std::move(name)).second)
+        accept
+            .error(*attribute, "Duplicate attribute name.",
+                   "html.duplicate-attribute")
+            .property<&ast::Attribute::name>();
+    }
+    if (attribute->name.find_first_of("\"'<") != std::string_view::npos)
       accept
           .error(*attribute, "Invalid character in attribute name.",
                  "html.attribute-name")
           .property<&ast::Attribute::name>();
-    const auto* document = attribute->getDocument();
+    valueEnd = 0;
+    if (!document || !attribute->value) continue;
     const auto span = accept.propertySpan(*attribute, "value", 0);
-    if (!document || !span) continue;
+    if (!span) continue;
+    valueEnd = span->end;
     const auto source = document->textDocument().getText();
     const auto raw = source.substr(span->begin, span->end - span->begin);
     if (!raw.empty() && raw.front() != '\'' && raw.front() != '"' &&

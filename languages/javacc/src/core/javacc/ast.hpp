@@ -493,8 +493,10 @@ struct StringLiteralRegex : cursiv::Extends<RegularExpression> {
   string_view text;
 };
 
+struct ComplexRegex;
+
 struct TokenRefRegex : cursiv::Extends<RegularExpression> {
-  string_view name;
+  reference<ComplexRegex> token;
 };
 
 struct EofRegex : cursiv::Extends<RegularExpression> {};
@@ -512,7 +514,7 @@ struct RegexStringUnit : cursiv::Extends<RegexUnit> {
 };
 
 struct RegexRefUnit : cursiv::Extends<RegexUnit> {
-  string_view name;
+  reference<ComplexRegex> token;
 };
 
 struct CharListUnit : cursiv::Extends<RegexUnit> {
@@ -535,7 +537,7 @@ struct RegexGroupUnit : cursiv::Extends<RegexUnit> {
 
 struct ComplexRegex : cursiv::Extends<RegularExpression> {
   boolean isPrivate;
-  string_view label;  // the optional `#label:`, empty when absent
+  string_view name;  // the optional `name:` label, or empty
   vector<ComplexRegexAlt*> choices;
 };
 
@@ -590,9 +592,11 @@ struct GroupUnit : cursiv::Extends<ExpansionUnit> {
   string_view repeat;  // "+", "*", "?", or empty
 };
 
+struct NonTerminal;
+
 struct ExpansionCallUnit : cursiv::Extends<ExpansionUnit> {
   Expr* assignTarget;
-  string_view name;
+  reference<NonTerminal> callee;
   vector<TypeArgument*> typeArgs;
   vector<Expr*> args;
 };
@@ -617,20 +621,23 @@ struct Expansion : cursiv::Extends<cursiv::AstNode> {
 
 struct Production : cursiv::Extends<cursiv::AstNode> {};
 
-struct JavaCodeProduction : cursiv::Extends<Production> {
+// A production that an expansion can call by its name.
+struct NonTerminal : cursiv::Extends<Production> {
+  string_view name;
+};
+
+struct JavaCodeProduction : cursiv::Extends<NonTerminal> {
   string_view accessModifier;
   ResultType* resultType;
-  string_view name;
   FormalParameters* params;
   vector<string_view> throwsList;
   NodeDescriptor* nodeDesc;
   Block* body;
 };
 
-struct CppCodeProduction : cursiv::Extends<Production> {
+struct CppCodeProduction : cursiv::Extends<NonTerminal> {
   string_view accessModifier;  // "public"/"protected"/"private", or empty
   ResultType* resultType;
-  string_view name;
   FormalParameters* params;
   vector<string_view> throwsList;
   Block* body;
@@ -648,10 +655,9 @@ struct TokenManagerDecls : cursiv::Extends<Production> {
   ClassBody* body;
 };
 
-struct BnfProduction : cursiv::Extends<Production> {
+struct BnfProduction : cursiv::Extends<NonTerminal> {
   string_view accessModifier;
   ResultType* resultType;
-  string_view name;
   FormalParameters* params;
   vector<string_view> throwsList;
   NodeDescriptor* nodeDesc;

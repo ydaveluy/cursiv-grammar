@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/pest/PestGrammar.hpp` |
 | The AST | `src/core/pest/ast.hpp` |
+| Which rules a name can link to | `src/core/pest/references/PestScopeProvider.cpp` |
+| The built-in rules | `src/core/pest/workspace/PestWorkspaceManager.cpp` |
 | Validation checks | `src/core/pest/validation/` |
 | Services of your own | `src/core/pest/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/pest/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -52,8 +54,11 @@ WHITESPACE = _{ " " | "\t" }
 `=` declares a rule; `_`/`@`/`$`/`!` before the `{` mark it silent, atomic,
 compound-atomic or non-atomic; `~` sequences, `|` chooses; `'a'..'z'` is a
 character range, and `PUSH(...)` / `PEEK[..]` read and match the rule's own
-stack. `example/` contains sample grammars, including `features.pest` for
-additional constructs.
+stack. `example/` contains sample grammars.
+
+A rule name links to the rule of that name in the same file, or else to one of
+pest's built-in rules, such as `ANY` or `ASCII_DIGIT`. The rules of other files
+are not visible.
 
 ## The command line
 

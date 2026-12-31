@@ -15,6 +15,7 @@ class YaraValidator final : public cursiv::DefaultCoreService {
                     cursiv::ValidationAcceptor&) const;
   void checkMeta(const ast::MetaEntry&, cursiv::ValidationAcceptor&) const;
   void checkLiteral(const ast::Literal&, cursiv::ValidationAcceptor&) const;
+  void checkStringRef(const ast::StringRef&, cursiv::ValidationAcceptor&) const;
   void checkOf(const ast::OfExpr&, cursiv::ValidationAcceptor&) const;
   void checkFor(const ast::ForExpr&, cursiv::ValidationAcceptor&) const;
   void checkRange(const ast::Range&, cursiv::ValidationAcceptor&) const;

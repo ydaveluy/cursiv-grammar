@@ -24,13 +24,10 @@ struct Oberon : cursiv::GrammarSpec {
   static constexpr auto word_boundary = cr<"a-zA-Z0-9">;
 
   static constexpr auto Reserved =
-      kw<"ARRAY"> | kw<"BEGIN"> | kw<"BY"> | kw<"CASE"> | kw<"CONST"> |
-      kw<"DIV"> | kw<"DO"> | kw<"ELSE"> | kw<"ELSIF"> | kw<"END"> |
-      kw<"FALSE"> | kw<"FOR"> | kw<"IF"> | kw<"IMPORT"> | kw<"IN"> | kw<"IS"> |
-      kw<"MOD"> | kw<"MODULE"> | kw<"NIL"> | kw<"OF"> | kw<"OR"> |
-      kw<"POINTER"> | kw<"PROCEDURE"> | kw<"RECORD"> | kw<"REPEAT"> |
-      kw<"RETURN"> | kw<"THEN"> | kw<"TO"> | kw<"TRUE"> | kw<"TYPE"> |
-      kw<"UNTIL"> | kw<"VAR"> | kw<"WHILE">;
+      kw<"ARRAY", "BEGIN", "BY", "CASE", "CONST", "DIV", "DO", "ELSE", "ELSIF",
+         "END", "FALSE", "FOR", "IF", "IMPORT", "IN", "IS", "MOD", "MODULE",
+         "NIL", "OF", "OR", "POINTER", "PROCEDURE", "RECORD", "REPEAT",
+         "RETURN", "THEN", "TO", "TRUE", "TYPE", "UNTIL", "VAR", "WHILE">;
   struct IDENT : terminal<!Reserved + cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9">)> {};
 
   static constexpr auto parseInt =
@@ -81,18 +78,14 @@ struct Oberon : cursiv::GrammarSpec {
   struct Qualident : rule<ref<IDENT> + option(commit(lit<".">, ref<IDENT>))> {};
 
   static constexpr auto MulOp =
-      lit<"*"> | lit<"/"> | kw<"DIV"> | kw<"MOD"> | lit<"&">;
+      lit<"*"> | lit<"/"> | kw<"DIV", "MOD"> | lit<"&">;
   static constexpr auto AddOp = lit<"+"> | lit<"-"> | kw<"OR">;
   static constexpr auto RelOp = lit<"<="> | lit<">="> | lit<"="> | lit<"#"> |
-                                lit<"<"> | lit<">"> | kw<"IN"> | kw<"IS">;
+                                lit<"<"> | lit<">"> | kw<"IN", "IS">;
 
   struct Expression;
-  struct Factor;
-  struct Designator;
-  struct DesignatorCall;
   struct Type;
   struct Statement;
-  struct FormalParameters;
 
   // -- designators and factors ----
 
@@ -101,16 +94,16 @@ struct Oberon : cursiv::GrammarSpec {
   // reads left to right into DerefExpr(FieldExpr(IndexExpr(...))).
   struct Designator
       : rule<assign<&ast::NameExpr::name>(ref<Qualident>) +
-             many(nest<ast::IndexExpr, &ast::IndexExpr::array>(
+             many(nest<&ast::IndexExpr::array>(
                       lit<"["> +
                       some(append<&ast::IndexExpr::indices>(ref<Expression>),
                            lit<",">) +
                       lit<"]">)  //
                   |
-                  nest<ast::FieldExpr, &ast::FieldExpr::object>(
+                  nest<&ast::FieldExpr::object>(
                       lit<"."> + assign<&ast::FieldExpr::field>(ref<IDENT>))  //
-                  | nest<ast::DerefExpr, &ast::DerefExpr::operand>(lit<"^">)  //
-                  | nest<ast::ApplyExpr, &ast::ApplyExpr::operand>(
+                  | nest<&ast::DerefExpr::operand>(lit<"^">)                  //
+                  | nest<&ast::ApplyExpr::operand>(
                         lit<"("> +
                         many(append<&ast::ApplyExpr::args>(ref<Expression>),
                              lit<",">) +
@@ -125,15 +118,13 @@ struct Oberon : cursiv::GrammarSpec {
       : rule<create<ast::BoolLit> +
              (flag<&ast::BoolLit::value>(kw<"TRUE">) | kw<"FALSE">)> {};
 
-  struct SetElement : rule<create<ast::SetElement>(
-                          assign<&ast::SetElement::low>(ref<Expression>) +
-                          option(lit<".."> + assign<&ast::SetElement::high>(
-                                                 ref<Expression>)))> {};
+  struct SetElement : rule<assign<&ast::SetElement::low>(ref<Expression>) +
+                           option(lit<".."> + assign<&ast::SetElement::high>(
+                                                  ref<Expression>))> {};
   struct SetLit
-      : rule<create<ast::SetLit>(
-            lit<"{"> +
-            many(append<&ast::SetLit::elements>(ref<SetElement>), lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many(append<&ast::SetLit::elements>(ref<SetElement>), lit<",">) +
+             lit<"}">> {};
 
   struct Factor : rule<ref<IntLit>            //
                        | ref<RealLit>         //
@@ -152,87 +143,78 @@ struct Oberon : cursiv::GrammarSpec {
       : rule<(create<ast::UnaryExpr>(
                   assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
                   assign<&ast::UnaryExpr::operand>(ref<Term>)) |
-              ref<Term>)+many(nest<ast::BinaryExpr,
-                                   &ast::BinaryExpr::left>(
-            assign<&ast::BinaryExpr::op>(AddOp) +
-            assign<&ast::BinaryExpr::right>(ref<Term>)))> {};
+              (ref<Term>)) +
+             many(nest<&ast::BinaryExpr::left>(
+                 assign<&ast::BinaryExpr::op>(AddOp) +
+                 assign<&ast::BinaryExpr::right>(ref<Term>)))> {};
   struct Expression
       : infix<SimpleExpression, ast::BinaryExpr, nonassoc(RelOp)> {};
 
   // -- statements ----
 
   struct AssignStmt
-      : rule<create<ast::AssignStmt>(
-            assign<&ast::AssignStmt::target>(ref<Designator>) + lit<":="> +
-            assign<&ast::AssignStmt::value>(ref<Expression>))> {};
+      : rule<assign<&ast::AssignStmt::target>(ref<Designator>) + lit<":="> +
+             assign<&ast::AssignStmt::value>(ref<Expression>)> {};
 
   struct ExprStmt : rule<assign<&ast::ExprStmt::value>(ref<DesignatorCall>)> {};
 
   struct IfElsif
-      : rule<create<ast::ElsifClause>(
-            kw<"ELSIF"> + assign<&ast::ElsifClause::cond>(ref<Expression>) +
-            kw<"THEN"> +
-            some(append<&ast::ElsifClause::body>(ref<Statement>), lit<";">))> {
+      : rule<kw<"ELSIF"> + assign<&ast::ElsifClause::cond>(ref<Expression>) +
+             kw<"THEN"> +
+             some(append<&ast::ElsifClause::body>(ref<Statement>), lit<";">)> {
   };
 
   struct IfStmt
-      : rule<create<ast::IfStmt>(
-            kw<"IF"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-            kw<"THEN"> +
-            some(append<&ast::IfStmt::thenBranch>(ref<Statement>), lit<";">) +
-            many(append<&ast::IfStmt::elsifs>(ref<IfElsif>)) +
-            option(kw<"ELSE"> +
-                   some(append<&ast::IfStmt::elseBranch>(ref<Statement>),
-                        lit<";">)) +
-            kw<"END">)> {};
+      : rule<kw<"IF"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+             kw<"THEN"> +
+             some(append<&ast::IfStmt::thenBranch>(ref<Statement>), lit<";">) +
+             many(append<&ast::IfStmt::elsifs>(ref<IfElsif>)) +
+             option(kw<"ELSE"> +
+                    some(append<&ast::IfStmt::elseBranch>(ref<Statement>),
+                         lit<";">)) +
+             kw<"END">> {};
 
   struct Label : rule<ref<IntLit> | ref<StringLit> |
                       assign<&ast::NameExpr::name>(ref<Qualident>)> {};
   struct LabelRange
-      : rule<create<ast::LabelRange>(
-            assign<&ast::LabelRange::low>(ref<Label>) +
-            option(lit<".."> + assign<&ast::LabelRange::high>(ref<Label>)))> {};
+      : rule<assign<&ast::LabelRange::low>(ref<Label>) +
+             option(lit<".."> + assign<&ast::LabelRange::high>(ref<Label>))> {};
   struct CaseArm
-      : rule<create<ast::CaseArm>(option(
+      : rule<option(
             some(append<&ast::CaseArm::labels>(ref<LabelRange>), lit<",">) +
             lit<":"> +
-            some(append<&ast::CaseArm::body>(ref<Statement>), lit<";">)))> {};
+            some(append<&ast::CaseArm::body>(ref<Statement>), lit<";">))> {};
   struct CaseStmt
-      : rule<create<ast::CaseStmt>(
-            kw<"CASE"> + assign<&ast::CaseStmt::value>(ref<Expression>) +
-            kw<"OF"> +
-            some(append<&ast::CaseStmt::arms>(ref<CaseArm>), lit<"|">) +
-            kw<"END">)> {};
+      : rule<kw<"CASE"> + assign<&ast::CaseStmt::value>(ref<Expression>) +
+             kw<"OF"> +
+             some(append<&ast::CaseStmt::arms>(ref<CaseArm>), lit<"|">) +
+             kw<"END">> {};
 
   struct WhileElsif
-      : rule<create<ast::ElsifClause>(
-            kw<"ELSIF"> + assign<&ast::ElsifClause::cond>(ref<Expression>) +
-            kw<"DO"> +
-            some(append<&ast::ElsifClause::body>(ref<Statement>), lit<";">))> {
+      : rule<kw<"ELSIF"> + assign<&ast::ElsifClause::cond>(ref<Expression>) +
+             kw<"DO"> +
+             some(append<&ast::ElsifClause::body>(ref<Statement>), lit<";">)> {
   };
   struct WhileStmt
-      : rule<create<ast::WhileStmt>(
-            kw<"WHILE"> + assign<&ast::WhileStmt::cond>(ref<Expression>) +
-            kw<"DO"> +
-            some(append<&ast::WhileStmt::body>(ref<Statement>), lit<";">) +
-            many(append<&ast::WhileStmt::elsifs>(ref<WhileElsif>)) +
-            kw<"END">)> {};
+      : rule<kw<"WHILE"> + assign<&ast::WhileStmt::cond>(ref<Expression>) +
+             kw<"DO"> +
+             some(append<&ast::WhileStmt::body>(ref<Statement>), lit<";">) +
+             many(append<&ast::WhileStmt::elsifs>(ref<WhileElsif>)) +
+             kw<"END">> {};
 
   struct RepeatStmt
-      : rule<create<ast::RepeatStmt>(
-            kw<"REPEAT"> +
-            some(append<&ast::RepeatStmt::body>(ref<Statement>), lit<";">) +
-            kw<"UNTIL"> + assign<&ast::RepeatStmt::cond>(ref<Expression>))> {};
+      : rule<kw<"REPEAT"> +
+             some(append<&ast::RepeatStmt::body>(ref<Statement>), lit<";">) +
+             kw<"UNTIL"> + assign<&ast::RepeatStmt::cond>(ref<Expression>)> {};
 
   struct ForStmt
-      : rule<create<ast::ForStmt>(
-            kw<"FOR"> + assign<&ast::ForStmt::variable>(ref<IDENT>) +
-            lit<":="> + assign<&ast::ForStmt::from>(ref<Expression>) +
-            kw<"TO"> + assign<&ast::ForStmt::to>(ref<Expression>) +
-            option(kw<"BY"> + assign<&ast::ForStmt::by>(ref<Expression>)) +
-            kw<"DO"> +
-            some(append<&ast::ForStmt::body>(ref<Statement>), lit<";">) +
-            kw<"END">)> {};
+      : rule<kw<"FOR"> + assign<&ast::ForStmt::variable>(ref<IDENT>) +
+             lit<":="> + assign<&ast::ForStmt::from>(ref<Expression>) +
+             kw<"TO"> + assign<&ast::ForStmt::to>(ref<Expression>) +
+             option(kw<"BY"> + assign<&ast::ForStmt::by>(ref<Expression>)) +
+             kw<"DO"> +
+             some(append<&ast::ForStmt::body>(ref<Statement>), lit<";">) +
+             kw<"END">> {};
 
   struct Statement : rule<ref<AssignStmt>    //
                           | ref<ExprStmt>    //
@@ -248,30 +230,25 @@ struct Oberon : cursiv::GrammarSpec {
   struct NamedType : rule<assign<&ast::NamedType::name>(ref<Qualident>)> {};
 
   struct ArrayType
-      : rule<create<ast::ArrayType>(
-            kw<"ARRAY"> +
-            some(append<&ast::ArrayType::lengths>(ref<Expression>), lit<",">) +
-            kw<"OF"> + assign<&ast::ArrayType::component>(ref<Type>))> {};
+      : rule<kw<"ARRAY"> +
+             some(append<&ast::ArrayType::lengths>(ref<Expression>), lit<",">) +
+             kw<"OF"> + assign<&ast::ArrayType::component>(ref<Type>)> {};
 
   struct RecordField
-      : rule<create<ast::RecordField>(
-            some(append<&ast::RecordField::names>(ref<IdentDef>), lit<",">) +
-            lit<":"> + assign<&ast::RecordField::type>(ref<Type>))> {};
+      : rule<some(append<&ast::RecordField::names>(ref<IdentDef>), lit<",">) +
+             lit<":"> + assign<&ast::RecordField::type>(ref<Type>)> {};
 
   // A `;` may follow the last field.
   struct RecordType
-      : rule<create<ast::RecordType>(
-            kw<"RECORD"> +
-            option(lit<"("> + assign<&ast::RecordType::base>(ref<Qualident>) +
-                   lit<")">) +
-            option(some(append<&ast::RecordType::fields>(ref<RecordField>),
-                        lit<";">) +
-                   option(lit<";">)) +
-            kw<"END">)> {};
+      : rule<kw<"RECORD"> +
+             option(lit<"("> + assign<&ast::RecordType::base>(ref<Qualident>) +
+                    lit<")">) +
+             many(append<&ast::RecordType::fields>(ref<RecordField>), lit<";">,
+                  trailing) +
+             kw<"END">> {};
 
-  struct PointerType : rule<create<ast::PointerType>(
-                           kw<"POINTER"> + kw<"TO"> +
-                           assign<&ast::PointerType::target>(ref<Type>))> {};
+  struct PointerType : rule<kw<"POINTER"> + kw<"TO"> +
+                            assign<&ast::PointerType::target>(ref<Type>)> {};
 
   // Keep separators between ARRAY/OF and the following type. Joining data
   // tokens without them would conflate ARRAY OF CHAR with the name ARRAYOFCHAR.
@@ -290,23 +267,21 @@ struct Oberon : cursiv::GrammarSpec {
   }>(many(kw<"ARRAY"> + kw<"OF">) + ref<Qualident>)> {};
 
   struct FPSection
-      : rule<create<ast::FormalParam>(
-            option(flag<&ast::FormalParam::byRef>(kw<"VAR">)) +
-            some(append<&ast::FormalParam::names>(ref<IDENT>), lit<",">) +
-            lit<":"> + assign<&ast::FormalParam::type>(ref<FormalType>))> {};
+      : rule<option(flag<&ast::FormalParam::byRef>(kw<"VAR">)) +
+             some(append<&ast::FormalParam::names>(ref<IDENT>), lit<",">) +
+             lit<":"> + assign<&ast::FormalParam::type>(ref<FormalType>)> {};
 
   struct FormalParameters
-      : rule<create<ast::FormalParams>(
-            lit<"("> +
-            many(append<&ast::FormalParams::params>(ref<FPSection>), lit<";">) +
-            lit<")"> +
-            option(lit<":"> +
-                   assign<&ast::FormalParams::resultType>(ref<Qualident>)))> {};
+      : rule<lit<"("> +
+             many(append<&ast::FormalParams::params>(ref<FPSection>),
+                  lit<";">) +
+             lit<")"> +
+             option(lit<":"> +
+                    assign<&ast::FormalParams::resultType>(ref<Qualident>))> {};
 
   struct ProcedureType
-      : rule<create<ast::ProcedureType>(
-            kw<"PROCEDURE"> + option(assign<&ast::ProcedureType::params>(
-                                  ref<FormalParameters>)))> {};
+      : rule<kw<"PROCEDURE"> + option(assign<&ast::ProcedureType::params>(
+                                   ref<FormalParameters>))> {};
 
   struct Type : rule<ref<NamedType> | ref<ArrayType> | ref<RecordType> |
                      ref<PointerType> | ref<ProcedureType>> {};
@@ -314,64 +289,59 @@ struct Oberon : cursiv::GrammarSpec {
   // -- declarations ----
 
   struct ConstDecl
-      : rule<create<ast::ConstDecl>(
-            assign<&ast::ConstDecl::name>(ref<IdentDef>) + lit<"="> +
-            assign<&ast::ConstDecl::value>(ref<Expression>))> {};
+      : rule<assign<&ast::ConstDecl::name>(ref<IdentDef>) + lit<"="> +
+             assign<&ast::ConstDecl::value>(ref<Expression>)> {};
 
-  struct TypeDecl : rule<create<ast::TypeDecl>(
-                        assign<&ast::TypeDecl::name>(ref<IdentDef>) + lit<"="> +
-                        assign<&ast::TypeDecl::type>(ref<Type>))> {};
+  struct TypeDecl : rule<assign<&ast::TypeDecl::name>(ref<IdentDef>) +
+                         lit<"="> + assign<&ast::TypeDecl::type>(ref<Type>)> {};
 
   struct VarDecl
-      : rule<create<ast::VarDecl>(
-            some(append<&ast::VarDecl::names>(ref<IdentDef>), lit<",">) +
-            lit<":"> + assign<&ast::VarDecl::type>(ref<Type>))> {};
+      : rule<some(append<&ast::VarDecl::names>(ref<IdentDef>), lit<",">) +
+             lit<":"> + assign<&ast::VarDecl::type>(ref<Type>)> {};
 
   struct ProcDecl
-      : rule<create<ast::ProcDecl>(
-            kw<"PROCEDURE"> + assign<&ast::ProcDecl::name>(ref<IdentDef>) +
-            option(assign<&ast::ProcDecl::params>(ref<FormalParameters>)) +
-            lit<";"> +
-            option(kw<"CONST"> +
-                   many(append<&ast::ProcDecl::decls>(ref<ConstDecl>) +
-                        lit<";">)) +
-            option(
-                kw<"TYPE"> +
-                many(append<&ast::ProcDecl::decls>(ref<TypeDecl>) + lit<";">)) +
-            option(
-                kw<"VAR"> +
-                many(append<&ast::ProcDecl::decls>(ref<VarDecl>) + lit<";">)) +
-            many(append<&ast::ProcDecl::decls>(ref<ProcDecl>) + lit<";">) +
-            option(
-                kw<"BEGIN"> +
-                some(append<&ast::ProcDecl::body>(ref<Statement>), lit<";">)) +
-            option(kw<"RETURN"> +
-                   assign<&ast::ProcDecl::returnExpr>(ref<Expression>)) +
-            kw<"END"> + assign<&ast::ProcDecl::endName>(ref<IDENT>))> {};
+      : rule<kw<"PROCEDURE"> + assign<&ast::ProcDecl::name>(ref<IdentDef>) +
+             option(assign<&ast::ProcDecl::params>(ref<FormalParameters>)) +
+             lit<";"> +
+             option(kw<"CONST"> +
+                    many(append<&ast::ProcDecl::decls>(ref<ConstDecl>) +
+                         lit<";">)) +
+             option(kw<"TYPE"> +
+                    many(append<&ast::ProcDecl::decls>(ref<TypeDecl>) +
+                         lit<";">)) +
+             option(
+                 kw<"VAR"> +
+                 many(append<&ast::ProcDecl::decls>(ref<VarDecl>) + lit<";">)) +
+             many(append<&ast::ProcDecl::decls>(ref<ProcDecl>) + lit<";">) +
+             option(
+                 kw<"BEGIN"> +
+                 some(append<&ast::ProcDecl::body>(ref<Statement>), lit<";">)) +
+             option(kw<"RETURN"> +
+                    assign<&ast::ProcDecl::returnExpr>(ref<Expression>)) +
+             kw<"END"> + assign<&ast::ProcDecl::endName>(ref<IDENT>)> {};
 
   struct Import
-      : rule<create<ast::Import>(
-            assign<&ast::Import::name>(ref<IDENT>) +
-            option(lit<":="> + assign<&ast::Import::actual>(ref<IDENT>)))> {};
+      : rule<assign<&ast::Import::name>(ref<IDENT>) +
+             option(lit<":="> + assign<&ast::Import::actual>(ref<IDENT>))> {};
 
   struct Module
-      : rule<create<ast::Module>(
-            kw<"MODULE"> + assign<&ast::Module::name>(ref<IDENT>) + lit<";"> +
-            option(kw<"IMPORT"> +
-                   some(append<&ast::Module::imports>(ref<Import>), lit<",">) +
-                   lit<";">) +
-            option(
-                kw<"CONST"> +
-                many(append<&ast::Module::decls>(ref<ConstDecl>) + lit<";">)) +
-            option(
-                kw<"TYPE"> +
-                many(append<&ast::Module::decls>(ref<TypeDecl>) + lit<";">)) +
-            option(kw<"VAR"> +
-                   many(append<&ast::Module::decls>(ref<VarDecl>) + lit<";">)) +
-            many(append<&ast::Module::decls>(ref<ProcDecl>) + lit<";">) +
-            option(kw<"BEGIN"> +
-                   some(append<&ast::Module::body>(ref<Statement>), lit<";">)) +
-            kw<"END"> + assign<&ast::Module::endName>(ref<IDENT>) + lit<".">)> {
+      : rule<kw<"MODULE"> + assign<&ast::Module::name>(ref<IDENT>) + lit<";"> +
+             option(kw<"IMPORT"> +
+                    some(append<&ast::Module::imports>(ref<Import>), lit<",">) +
+                    lit<";">) +
+             option(
+                 kw<"CONST"> +
+                 many(append<&ast::Module::decls>(ref<ConstDecl>) + lit<";">)) +
+             option(
+                 kw<"TYPE"> +
+                 many(append<&ast::Module::decls>(ref<TypeDecl>) + lit<";">)) +
+             option(kw<"VAR"> + many(append<&ast::Module::decls>(ref<VarDecl>) +
+                                     lit<";">)) +
+             many(append<&ast::Module::decls>(ref<ProcDecl>) + lit<";">) +
+             option(
+                 kw<"BEGIN"> +
+                 some(append<&ast::Module::body>(ref<Statement>), lit<";">)) +
+             kw<"END"> + assign<&ast::Module::endName>(ref<IDENT>) + lit<".">> {
   };
 
   using entry = Module;

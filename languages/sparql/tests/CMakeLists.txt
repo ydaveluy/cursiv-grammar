@@ -7,6 +7,15 @@ target_compile_definitions(sparql_grammar_test PRIVATE
     CURSIV_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME sparql_grammar_test COMMAND sparql_grammar_test)
 
+# How prefixes link, and what the editor makes of it.
+if(TARGET sparqlLsp)
+  add_executable(sparql_references_test references_test.cpp)
+  target_link_libraries(sparql_references_test PRIVATE sparqlLsp cursiv::test)
+  target_compile_definitions(sparql_references_test PRIVATE
+      CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/example")
+  add_test(NAME sparql_references_test COMMAND sparql_references_test)
+endif()
+
 # ...and the command line reads one document from the corpus.
 if(TARGET sparql_cli)
   add_test(NAME sparql_cli_test COMMAND sparql_cli

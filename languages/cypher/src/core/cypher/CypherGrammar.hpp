@@ -199,7 +199,7 @@ struct Cypher : cursiv::GrammarSpec {
       : terminal<as<unquote>(
             lit<"'"> + many((lit<"\\"> + any) | cr<R"(^'\\)">) + lit<"'">)> {};
 
-  static constexpr auto Digit = cr<"0-9">;
+  static constexpr auto Digit = d;
   static constexpr auto Digits = Digit + option(many(cr<"0-9_">) + Digit);
   static constexpr auto HexDigit = cr<"0-9a-fA-F">;
   static constexpr auto OctalDigit = cr<"0-7">;
@@ -270,9 +270,8 @@ struct Cypher : cursiv::GrammarSpec {
   struct CALL : terminal<ikw<"CALL">> {};
 
   static constexpr auto ReservedOnly =
-      ikw<"CONSTRAINT"> | ikw<"DO"> | ikw<"FOR"> | ikw<"REQUIRE"> |
-      ikw<"UNIQUE"> | ikw<"MANDATORY"> | ikw<"SCALAR"> | ikw<"OF"> |
-      ikw<"ADD"> | ikw<"DROP">;
+      ikw<"CONSTRAINT", "DO", "FOR", "REQUIRE", "UNIQUE", "MANDATORY", "SCALAR",
+          "OF", "ADD", "DROP">;
 
   static constexpr auto ReservedWord =
       ref<ALL> | ref<ASC> | ref<ASCENDING> | ref<BY> | ref<CREATE> |
@@ -288,10 +287,11 @@ struct Cypher : cursiv::GrammarSpec {
   // their identifier role here, spelled once. `filter`/`extract` carry no
   // keyword role anywhere in this grammar, so the plain ID token already
   // covers them; no separate terminal is needed.
-  struct Symbol : rule<as<std::string_view>(
-                      ref<ESC_LITERAL> | ref<ID> | ref<COUNT> | ref<ANY> |
-                      ref<NONE> | ref<SINGLE> | ref<END> | ikw<"shortestPath"> |
-                      ikw<"allShortestPaths">)> {};
+  struct Symbol
+      : rule<as<std::string_view>(
+            ref<ESC_LITERAL> | ref<ID> | ref<COUNT> | ref<ANY> | ref<NONE> |
+            ref<SINGLE> | ref<END> | ikw<"shortestPath", "allShortestPaths">)> {
+  };
 
   // A name is the text it spells, though some reserved words convert.
   struct Name : rule<as<std::string_view>(ref<Symbol> | ReservedWord)> {};
@@ -301,22 +301,14 @@ struct Cypher : cursiv::GrammarSpec {
       some(lit<":"> + append<Member>(ref<Name>));
 
   struct Expression;
-  struct ArithExpr;
-  struct Atom;
-  struct PropertyExpression;
-  struct AtomicExpression;
-  struct UnaryAddSubExpression;
-  struct RelationshipsChainPattern;
   struct RegularQuery;
   struct PatternWhere;
   struct ForeachClause;
 
-  struct InvocationName : rule<ref<Symbol> + many(lit<"."> + ref<Symbol>)> {};
+  struct InvocationName : rule<some(ref<Symbol>, lit<".">)> {};
 
-  struct Parameter
-      : rule<create<ast::ParamRef>(lit<"$"> + assign<&ast::ParamRef::name>(
-                                                  ref<Symbol> | ref<NUMBER>))> {
-  };
+  struct Parameter : rule<lit<"$"> + assign<&ast::ParamRef::name>(
+                                         ref<Symbol> | ref<NUMBER>)> {};
 
   struct NullLit : rule<create<ast::NullLit> + ref<NULL_KW>> {};
   struct BoolLit : rule<create<ast::BoolLit> +
@@ -329,14 +321,13 @@ struct Cypher : cursiv::GrammarSpec {
   struct MapPair : rule<assign<&ast::MapPair::key>(ref<Name>) + lit<":"> +
                         assign<&ast::MapPair::value>(ref<Expression>)> {};
   struct MapLit
-      : rule<create<ast::MapLit> + lit<"{"> +
-             option(some(append<&ast::MapLit::pairs>(ref<MapPair>), lit<",">)) +
+      : rule<lit<"{"> +
+             many(append<&ast::MapLit::pairs>(ref<MapPair>), lit<",">) +
              lit<"}">> {};
 
   struct ListLit
-      : rule<create<ast::ListLit> + lit<"["> +
-             option(some(append<&ast::ListLit::items>(ref<Expression>),
-                         lit<",">)) +
+      : rule<lit<"["> +
+             many(append<&ast::ListLit::items>(ref<Expression>), lit<",">) +
              lit<"]">> {};
 
   struct Literal : rule<ref<BoolLit>      //
@@ -349,15 +340,14 @@ struct Cypher : cursiv::GrammarSpec {
   struct Properties : rule<ref<MapLit> | ref<Parameter>> {};
 
   struct NodePattern
-      : rule<create<ast::NodePattern> + lit<"("> +
+      : rule<lit<"("> +
              option(assign<&ast::NodePattern::variable>(ref<Symbol>)) +
              option(NodeLabelsBody<&ast::NodePattern::labels>) +
              option(assign<&ast::NodePattern::properties>(ref<Properties>)) +
              lit<")">> {};
 
   struct RangeLit
-      : rule<create<ast::RangeLit> + lit<"*"> +
-             option(assign<&ast::RangeLit::min>(ref<NUMBER>)) +
+      : rule<lit<"*"> + option(assign<&ast::RangeLit::min>(ref<NUMBER>)) +
              option(flag<&ast::RangeLit::hasRange>(lit<"..">) +
                     option(assign<&ast::RangeLit::max>(ref<NUMBER>)))> {};
 
@@ -367,7 +357,7 @@ struct Cypher : cursiv::GrammarSpec {
            append<&ast::RelationshipDetail::types>(ref<Name>));
 
   struct RelationDetail
-      : rule<create<ast::RelationshipDetail> + lit<"["> +
+      : rule<lit<"["> +
              option(assign<&ast::RelationshipDetail::variable>(ref<Symbol>)) +
              option(RelationshipTypes) +
              option(assign<&ast::RelationshipDetail::range>(ref<RangeLit>)) +
@@ -385,13 +375,12 @@ struct Cypher : cursiv::GrammarSpec {
       lit<"-"> | cr<R"(\u00ad\u2010-\u2015\u2212\ufe58\ufe63\uff0d)">;
 
   struct RelationshipPattern
-      : rule<create<ast::RelationshipPattern>(
-            option(flag<&ast::RelationshipPattern::pointsLeft>(LeftArrow)) +
-            Dash +
-            option(assign<&ast::RelationshipPattern::detail>(
-                ref<RelationDetail>)) +
-            Dash +
-            option(flag<&ast::RelationshipPattern::pointsRight>(RightArrow)))> {
+      : rule<option(flag<&ast::RelationshipPattern::pointsLeft>(LeftArrow)) +
+             Dash +
+             option(assign<&ast::RelationshipPattern::detail>(
+                 ref<RelationDetail>)) +
+             Dash +
+             option(flag<&ast::RelationshipPattern::pointsRight>(RightArrow))> {
   };
 
   struct RelChainStep
@@ -399,8 +388,7 @@ struct Cypher : cursiv::GrammarSpec {
              assign<&ast::RelChainStep::node>(ref<NodePattern>)> {};
 
   struct Quantifier
-      : rule<create<ast::Quantifier> +
-             ((lit<"{"> +
+      : rule<((lit<"{"> +
                ((assign<&ast::Quantifier::min>(ref<NUMBER> | ref<ID>) +
                  option(flag<&ast::Quantifier::hasComma>(lit<",">) +
                         option(assign<&ast::Quantifier::max>(ref<NUMBER> |
@@ -421,18 +409,15 @@ struct Cypher : cursiv::GrammarSpec {
              assign<&ast::QppChainStep::node>(ref<NodePattern>)> {};
 
   struct PatternElem
-      : rule<create<ast::SimplePatternElem>(
-                 assign<&ast::SimplePatternElem::first>(ref<NodePattern>) +
-                 many(
-                     append<&ast::SimplePatternElem::chain>(ref<RelChainStep>) |
-                     append<&ast::SimplePatternElem::chain>(
-                         ref<QppChainStep>)))  //
-             | create<ast::GroupedPatternElem>(
-                   lit<"("> +
-                   assign<&ast::GroupedPatternElem::inner>(ref<PatternElem>) +
-                   lit<")"> +
-                   option(assign<&ast::GroupedPatternElem::quantifier>(
-                       ref<Quantifier>)))> {};
+      : rule<(assign<&ast::SimplePatternElem::first>(ref<NodePattern>) +
+              many(append<&ast::SimplePatternElem::chain>(ref<RelChainStep>) |
+                   append<&ast::SimplePatternElem::chain>(
+                       ref<QppChainStep>)))  //
+             | (lit<"("> +
+                assign<&ast::GroupedPatternElem::inner>(ref<PatternElem>) +
+                lit<")"> +
+                option(assign<&ast::GroupedPatternElem::quantifier>(
+                    ref<Quantifier>)))> {};
 
   template <auto All, auto Pattern>
   static constexpr auto shortest_path =
@@ -466,21 +451,20 @@ struct Cypher : cursiv::GrammarSpec {
                     assign<&ast::FilterExpr::where_>(ref<Expression>))> {};
 
   struct ListComprehension
-      : rule<create<ast::ListComprehensionExpr> + lit<"["> +
+      : rule<lit<"["> +
              assign<&ast::ListComprehensionExpr::filter>(ref<FilterExpr>) +
              option(lit<"|"> + assign<&ast::ListComprehensionExpr::projection>(
                                    ref<Expression>)) +
              lit<"]">> {};
 
   struct FilterWith
-      : rule<create<ast::FilterWithExpr> +
-             assign<&ast::FilterWithExpr::kind>(ref<ALL> | ref<ANY> |
+      : rule<assign<&ast::FilterWithExpr::kind>(ref<ALL> | ref<ANY> |
                                                 ref<NONE> | ref<SINGLE>) +
              lit<"("> + assign<&ast::FilterWithExpr::filter>(ref<FilterExpr>) +
              lit<")">> {};
 
   struct PatternComprehension
-      : rule<create<ast::PatternComprehensionExpr> + lit<"["> +
+      : rule<lit<"["> +
              option(
                  assign<&ast::PatternComprehensionExpr::variable>(ref<Symbol>) +
                  lit<"=">) +
@@ -501,7 +485,7 @@ struct Cypher : cursiv::GrammarSpec {
              ref<THEN> + assign<&ast::CaseWhen::then>(ref<Expression>)> {};
 
   struct CaseExpression
-      : rule<create<ast::CaseExpr> + ref<CASE> +
+      : rule<ref<CASE> +
              option(assign<&ast::CaseExpr::subject>(ref<Expression>)) +
              some(append<&ast::CaseExpr::whens>(ref<CaseWhen>)) +
              option(ref<ELSE> +
@@ -509,7 +493,7 @@ struct Cypher : cursiv::GrammarSpec {
              ref<END>> {};
 
   struct SubqueryExist
-      : rule<create<ast::ExistsExpr> + ref<EXISTS> + lit<"{"> +
+      : rule<ref<EXISTS> + lit<"{"> +
              (assign<&ast::ExistsExpr::query>(ref<RegularQuery>)  //
               | (assign<&ast::ExistsExpr::pattern>(ref<Pattern>) +
                  option(ref<WHERE> +
@@ -517,16 +501,12 @@ struct Cypher : cursiv::GrammarSpec {
              lit<"}">> {};
 
   struct FunctionInvocation
-      : rule<create<ast::FuncCallExpr>(
-            assign<&ast::FuncCallExpr::name>(ref<InvocationName>) + lit<"("> +
-            option(flag<&ast::FuncCallExpr::distinct>(ref<DISTINCT>)) +
-            option(some(append<&ast::FuncCallExpr::args>(ref<Expression>),
-                        lit<",">)) +
-            lit<")">)> {};
+      : rule<assign<&ast::FuncCallExpr::name>(ref<InvocationName>) + lit<"("> +
+             option(flag<&ast::FuncCallExpr::distinct>(ref<DISTINCT>)) +
+             many(append<&ast::FuncCallExpr::args>(ref<Expression>), lit<",">) +
+             lit<")">> {};
 
-  struct NameRef
-      : rule<create<ast::NameRef> + assign<&ast::NameRef::name>(ref<Symbol>)> {
-  };
+  struct NameRef : rule<assign<&ast::NameRef::name>(ref<Symbol>)> {};
 
   struct Atom
       : rule<ref<ListComprehension>            //
@@ -538,38 +518,35 @@ struct Cypher : cursiv::GrammarSpec {
              | ref<FilterWith>                 //
              | ref<ShortestPathExpr>           //
              | ref<RelationshipsChainPattern>  //
-             | create<ast::GroupExpr>(
-                   lit<"("> + assign<&ast::GroupExpr::value>(ref<Expression>) +
-                   lit<")">)            //
+             | (lit<"("> + assign<&ast::GroupExpr::value>(ref<Expression>) +
+                lit<")">)               //
              | ref<FunctionInvocation>  //
              | ref<NameRef>             //
              | ref<SubqueryExist>> {};
 
-  static constexpr auto PropertyStep =
-      nest<ast::PropertyExpr, &ast::PropertyExpr::object>(
-          lit<"."> + assign<&ast::PropertyExpr::property>(ref<Name>));
+  static constexpr auto PropertyStep = nest<&ast::PropertyExpr::object>(
+      lit<"."> + assign<&ast::PropertyExpr::property>(ref<Name>));
   struct PropertyExpression : rule<ref<Atom> + some(PropertyStep)> {};
 
   struct AtomicExpression
       : rule<ref<Atom> +
              many(PropertyStep |
-                  nest<ast::SliceExpr, &ast::SliceExpr::object>(
+                  nest<&ast::SliceExpr::object>(
                       lit<"["> +
                       option(assign<&ast::SliceExpr::from_>(ref<Expression>)) +
                       lit<".."> +
                       option(assign<&ast::SliceExpr::to_>(ref<Expression>)) +
                       lit<"]">)  //
-                  | nest<ast::IndexExpr, &ast::IndexExpr::object>(
+                  | nest<&ast::IndexExpr::object>(
                         lit<"["> +
                         assign<&ast::IndexExpr::index>(ref<Expression>) +
                         lit<"]">)) +
-             option(nest<ast::HasLabelsExpr, &ast::HasLabelsExpr::operand>(
+             option(nest<&ast::HasLabelsExpr::operand>(
                  NodeLabelsBody<&ast::HasLabelsExpr::labels>))> {};
 
   struct UnaryAddSubExpression
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
-                 assign<&ast::UnaryExpr::operand>(ref<AtomicExpression>))  //
+      : rule<(assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
+              assign<&ast::UnaryExpr::operand>(ref<AtomicExpression>))  //
              | ref<AtomicExpression>> {};
 
   static constexpr auto CaretOp = as<ast::Operator::power>(lit<"^">);
@@ -590,13 +567,13 @@ struct Cypher : cursiv::GrammarSpec {
 
   struct StringListNullExpression
       : rule<ref<ArithExpr> +
-             many(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+             many(nest<&ast::BinaryExpr::left>(
                       assign<&ast::BinaryExpr::op>(StringPrefixOp) +
                       assign<&ast::BinaryExpr::right>(ref<ArithExpr>))  //
-                  | nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+                  | nest<&ast::BinaryExpr::left>(
                         assign<&ast::BinaryExpr::op>(ref<IN>) +
                         assign<&ast::BinaryExpr::right>(ref<ArithExpr>))  //
-                  | nest<ast::IsNullExpr, &ast::IsNullExpr::operand>(
+                  | nest<&ast::IsNullExpr::operand>(
                         ref<IS> +
                         option(flag<&ast::IsNullExpr::negated>(ref<NOT>)) +
                         ref<NULL_KW>))> {};
@@ -611,12 +588,11 @@ struct Cypher : cursiv::GrammarSpec {
   // Preserve the chain as written: a < b < c compares adjacent operands.
   // GroupExpr distinguishes it from (a < b) < c.
   struct ComparisonExpression
-      : rule<create<ast::ComparisonChain>(
-                 append<&ast::ComparisonChain::operands>(
-                     ref<StringListNullExpression>) +
-                 some(append<&ast::ComparisonChain::operators>(ComparisonOp) +
-                      append<&ast::ComparisonChain::operands>(
-                          ref<StringListNullExpression>))) |
+      : rule<(append<&ast::ComparisonChain::operands>(
+                  ref<StringListNullExpression>) +
+              some(append<&ast::ComparisonChain::operators>(ComparisonOp) +
+                   append<&ast::ComparisonChain::operands>(
+                       ref<StringListNullExpression>))) |
              ref<StringListNullExpression>> {};
 
   // NOT, AND, XOR, OR from the tightest to the loosest.
@@ -671,8 +647,7 @@ struct Cypher : cursiv::GrammarSpec {
       ref<CALL> + assign<&ast::ProcedureCall::name>(ref<InvocationName>);
   static constexpr auto CallArguments =
       lit<"("> +
-      option(
-          some(append<&ast::ProcedureCall::args>(ref<Expression>), lit<",">)) +
+      many(append<&ast::ProcedureCall::args>(ref<Expression>), lit<",">) +
       lit<")">;
   static constexpr auto YieldItems =
       some(append<&ast::ProcedureCall::yieldItems>(ref<YieldItem>), lit<",">) +
@@ -695,7 +670,7 @@ struct Cypher : cursiv::GrammarSpec {
   struct SetLabels : rule<assign<&ast::SetLabels::symbol>(ref<Symbol>) +
                           NodeLabelsBody<&ast::SetLabels::labels>> {};
   struct SetClause
-      : rule<create<ast::SetClause> + ref<SET> +
+      : rule<ref<SET> +
              some(append<&ast::SetClause::items>(ref<SetProperty>)        //
                       | append<&ast::SetClause::items>(ref<SetVariable>)  //
                       | append<&ast::SetClause::items>(ref<SetLabels>),
@@ -719,7 +694,7 @@ struct Cypher : cursiv::GrammarSpec {
   struct RemoveLabels : rule<assign<&ast::RemoveLabels::symbol>(ref<Symbol>) +
                              NodeLabelsBody<&ast::RemoveLabels::labels>> {};
   struct RemoveClause
-      : rule<create<ast::RemoveClause> + ref<REMOVE> +
+      : rule<ref<REMOVE> +
              some(append<&ast::RemoveClause::items>(ref<RemoveLabels>)  //
                       | append<&ast::RemoveClause::items>(
                             ref<PropertyExpression>),
@@ -744,7 +719,7 @@ struct Cypher : cursiv::GrammarSpec {
                                  ref<ASCENDING> | ref<ASC>)> {};
 
   struct OrderClause
-      : rule<create<ast::OrderClause> + ref<ORDER> + ref<BY> +
+      : rule<ref<ORDER> + ref<BY> +
              some(append<&ast::OrderClause::items>(ref<OrderItem>), lit<",">)> {
   };
 
@@ -754,8 +729,7 @@ struct Cypher : cursiv::GrammarSpec {
                     assign<&ast::ProjectionItem::alias>(ref<Symbol>))> {};
 
   struct ProjectionBody
-      : rule<create<ast::ProjectionBody> +
-             option(flag<&ast::ProjectionBody::distinct>(ref<DISTINCT>)) +
+      : rule<option(flag<&ast::ProjectionBody::distinct>(ref<DISTINCT>)) +
              (flag<&ast::ProjectionBody::star>(lit<"*">)  //
               | append<&ast::ProjectionBody::items>(ref<ProjectionItem>)) +
              many(lit<","> +
@@ -782,37 +756,32 @@ struct Cypher : cursiv::GrammarSpec {
 
   static constexpr auto Updates = some(updating<&ast::QueryPart::statements>);
 
-  struct WithPart
-      : rule<create<ast::QueryPart> + many(Reading) + option(Updates) +
-             assign<&ast::QueryPart::with>(ref<WithClause>)> {};
+  struct WithPart : rule<many(Reading) + option(Updates) +
+                         assign<&ast::QueryPart::with>(ref<WithClause>)> {};
 
-  struct FinalPart : rule<create<ast::QueryPart> + many(Reading) +
-                          ((option(Updates) +
-                            assign<&ast::QueryPart::ret>(ref<ReturnClause>)) |
-                           Updates)> {};
+  struct FinalPart
+      : rule<many(Reading) + ((option(Updates) + assign<&ast::QueryPart::ret>(
+                                                     ref<ReturnClause>)) |
+                              Updates)> {};
 
   struct SingleQuery
-      : rule<create<ast::SingleQuery> +
-             ((some(append<&ast::SingleQuery::parts>(ref<WithPart>)) +
+      : rule<((some(append<&ast::SingleQuery::parts>(ref<WithPart>)) +
                append<&ast::SingleQuery::parts>(ref<FinalPart>))  //
               | append<&ast::SingleQuery::parts>(ref<FinalPart>))> {};
 
   struct UnionClause
-      : rule<create<ast::UnionClause> + ref<UNION> +
-             option(flag<&ast::UnionClause::all>(ref<ALL>)) +
+      : rule<ref<UNION> + option(flag<&ast::UnionClause::all>(ref<ALL>)) +
              assign<&ast::UnionClause::query>(ref<SingleQuery>)> {};
 
   struct RegularQuery
-      : rule<create<ast::RegularQuery> +
-             assign<&ast::RegularQuery::first>(ref<SingleQuery>) +
+      : rule<assign<&ast::RegularQuery::first>(ref<SingleQuery>) +
              many(append<&ast::RegularQuery::unions>(ref<UnionClause>))> {};
 
   struct StandaloneCall
-      : rule<create<ast::StandaloneCall>(
-            CallName + option(CallArguments) +
-            option(ref<YIELD> +
-                   (flag<&ast::StandaloneCall::yieldAll>(lit<"*">) |
-                    YieldItems)))> {};
+      : rule<CallName + option(CallArguments) +
+             option(ref<YIELD> +
+                    (flag<&ast::StandaloneCall::yieldAll>(lit<"*">) |
+                     YieldItems))> {};
 
   struct BulkImportQuery
       : rule<ikw<"USING"> + ikw<"PERIODIC"> + ikw<"COMMIT"> +

@@ -10,6 +10,7 @@ class LlvmIrValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
   void checkType(const ast::Type&, cursiv::ValidationAcceptor&) const;
+  void checkParams(const ast::Params&, cursiv::ValidationAcceptor&) const;
   void checkAttribute(const ast::Attr&, cursiv::ValidationAcceptor&) const;
   void checkInstruction(const ast::Instruction&,
                         cursiv::ValidationAcceptor&) const;

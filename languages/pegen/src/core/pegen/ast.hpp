@@ -15,8 +15,10 @@ enum class LookKind : std::uint8_t { positive, negative, cut };
 // An atom: a parenthesized group, a rule/token name, or a string literal.
 struct Part : cursiv::Extends<cursiv::AstNode> {};
 
+struct Rule;
+
 struct NameRef : cursiv::Extends<Part> {
-  string_view name;
+  reference<Rule> rule;  // Or the name of a token, which no rule declares.
 };
 
 struct StringLit : cursiv::Extends<Part> {

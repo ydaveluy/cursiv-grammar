@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cursiv/ValidationHelper.hpp"
@@ -71,6 +72,14 @@ static void audit_regression() {
   for (const auto source : {"{}",
                             "{job=\"\"}",
                             "{job=~\".*\"}",
+                            "{job=~\"(api)?\"}",
+                            "{job=~\"x|\"}",
+                            "{job=~\"^[a-z]*$\"}",
+                            "{job!~\"api|db\"}",
+                            "{job!~\".+\",zone=\"\"}",
+                            "up{job=~\"[\"}",
+                            "up{job!~\"(foo\"}",
+                            "up{job=~\"foo)\"}",
                             "up{a:b=\"x\"}",
                             "up{\"name\"}",
                             "up + bool up",
@@ -82,6 +91,15 @@ static void audit_regression() {
                             "up[1m1h]",
                             "up[1m1m]",
                             "up[500y]",
+                            "up[1e20]",
+                            "up[5m:1e11]",
+                            "up[step():15s]",
+                            "up[min_of(step(),range()):]",
+                            "up offset -1e11",
+                            "up offset Inf",
+                            "up[5m] @ 1 offset 1e11",
+                            "up @ 1e20",
+                            "up @ -1e20",
                             "up[5m:0s]",
                             "1[5m:]",
                             "up @ NaN",
@@ -91,6 +109,7 @@ static void audit_regression() {
                             "RATE(up[5m])",
                             "sum(1)",
                             "rate(up)",
+                            "max_over_time(up{job=\"api\"})",
                             "rate()",
                             "1+up[5m]",
                             "\"a\"+\"b\"",
@@ -99,20 +118,50 @@ static void audit_regression() {
     CHECK(!cursiv::test::validationHelper(language.language, source)
                .diagnostics.empty());
   }
-  for (const auto source : {"up{job=\"x\",}",  "up{\"a:b\"=\"x\"}",
-                            "{job!=\"\"}",     "{\"metric name\"}",
-                            "1==bool 1",       "rate(up[5m])",
-                            "up[5.5]",         "up[+5m]",
-                            "up[STEP()]",      "up[RANGE()]",
-                            "up offset 0s",    "up offset -1m",
-                            "up[5m-5m]",       "0s",
-                            "1 </ 2",          "1e-999",
-                            "0x_FF",           "by",
-                            "offset",          "fill",
-                            "range",           "up + fill",
-                            "sum by(on)(up)",  "up{on=\"x\"}",
-                            "sum by()(up)",    "up+on()up",
-                            "sum by(a:b)(up)", "`raw\ntext`"}) {
+  for (const auto source : {"up{job=\"x\",}",
+                            "up{\"a:b\"=\"x\"}",
+                            "{job=~\"[a-z]+\"}",
+                            "{job!~\"(api)?\"}",
+                            "{job=~\"x|\",zone=\"eu\"}",
+                            "{job!~\".*\"}",
+                            "{job=~\"(a|b)c?\"}",
+                            "{job=~`\\[x\\]`}",
+                            "up{job=~\"(api)?\"}",
+                            "up @ 1e11",
+                            "up[1e9]",
+                            "up offset -1e9",
+                            "up[(0s)]",
+                            "up[1h:(0s)]",
+                            "up[step()*3:step()]",
+                            "up[range()]",
+                            "up offset NaN",
+                            "max_over_time(up{job=\"api\"}[5m])",
+                            "{job!=\"\"}",
+                            "{\"metric name\"}",
+                            "1==bool 1",
+                            "rate(up[5m])",
+                            "up[5.5]",
+                            "up[+5m]",
+                            "up[STEP()]",
+                            "up[RANGE()]",
+                            "up offset 0s",
+                            "up offset -1m",
+                            "up[5m-5m]",
+                            "0s",
+                            "1 </ 2",
+                            "1e-999",
+                            "0x_FF",
+                            "by",
+                            "offset",
+                            "fill",
+                            "range",
+                            "up + fill",
+                            "sum by(on)(up)",
+                            "up{on=\"x\"}",
+                            "sum by()(up)",
+                            "up+on()up",
+                            "sum by(a:b)(up)",
+                            "`raw\ntext`"}) {
     CHECK(cursiv::test::validationHelper(language.language, source)
               .diagnostics.empty());
   }
@@ -183,6 +232,14 @@ static void audit_regression() {
         language.language.documentValidator->validateDocument(
             *doc, cursiv::kNoCancel);
     CHECK(!diagnostics.empty());
+  }
+  for (const auto& [text, message] :
+       {std::pair{"up[1e20:5m]", "A range must be a duration expression."},
+        std::pair{"up[step():5m]",
+                  "A subquery range must contain a duration literal."}}) {
+    const auto result = cursiv::test::validationHelper(language.language, text);
+    REQUIRE(result.diagnostics.size() == 1);
+    CHECK(result.diagnostics.front().message == message);
   }
   for (const char* text : {"foo[up]", "foo offset up"}) {
     auto doc = language.shared->documentFactory->fromString(

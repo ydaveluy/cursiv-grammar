@@ -92,19 +92,17 @@ struct Turing : cursiv::GrammarSpec {
   // One repeated append covers a field access, an index/call, or a
   // substring range.
   struct FieldSelector
-      : rule<create<ast::FieldSelector>(
-            lit<"."> + assign<&ast::FieldSelector::field>(ref<ID>))> {};
+      : rule<lit<"."> + assign<&ast::FieldSelector::field>(ref<ID>)> {};
 
   struct IndexSelector
-      : rule<create<ast::IndexSelector>(
-            lit<"("> +
-            some(append<&ast::IndexSelector::args>(ref<Expression>), lit<",">) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             some(append<&ast::IndexSelector::args>(ref<Expression>),
+                  lit<",">) +
+             lit<")">> {};
 
-  struct StarPosition : rule<create<ast::Position>(
-                            flag<&ast::Position::fromEnd>(lit<"*">) +
-                            option(lit<"-"> + assign<&ast::Position::offset>(
-                                                  ref<Expression>)))> {};
+  struct StarPosition : rule<flag<&ast::Position::fromEnd>(lit<"*">) +
+                             option(lit<"-"> + assign<&ast::Position::offset>(
+                                                   ref<Expression>))> {};
   struct PlainPosition : rule<assign<&ast::Position::value>(ref<Expression>)> {
   };
   static constexpr auto Position = ref<StarPosition> | ref<PlainPosition>;
@@ -114,21 +112,18 @@ struct Turing : cursiv::GrammarSpec {
   // the two, and this keeps that case an index.
   struct RangeSelector
       : rule<lit<"("> +
-             create<ast::RangeSelector>(
-                 (assign<&ast::RangeSelector::from>(ref<StarPosition>) +
-                  option(lit<".."> +
-                         assign<&ast::RangeSelector::to>(Position))) |
-                 (assign<&ast::RangeSelector::from>(ref<PlainPosition>) +
-                  lit<".."> + assign<&ast::RangeSelector::to>(Position))) +
+             ((assign<&ast::RangeSelector::from>(ref<StarPosition>) +
+               option(lit<".."> + assign<&ast::RangeSelector::to>(Position))) |
+              (assign<&ast::RangeSelector::from>(ref<PlainPosition>) +
+               lit<".."> + assign<&ast::RangeSelector::to>(Position))) +
              lit<")">> {};
 
   struct Selector
       : rule<ref<FieldSelector> | ref<IndexSelector> | ref<RangeSelector>> {};
 
   struct Reference
-      : rule<create<ast::Reference>(
-            assign<&ast::Reference::name>(ref<ID>) +
-            many(append<&ast::Reference::selectors>(ref<Selector>)))> {};
+      : rule<assign<&ast::Reference::name>(ref<ID>) +
+             many(append<&ast::Reference::selectors>(ref<Selector>))> {};
 
   struct IntLit : rule<assign<&ast::IntLit::value>(ref<INT>)> {};
   struct RealLit : rule<assign<&ast::RealLit::value>(ref<REAL>)> {};
@@ -138,9 +133,8 @@ struct Turing : cursiv::GrammarSpec {
   };
 
   struct Primary
-      : rule<create<ast::ParenExpr>(
-                 lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-                 lit<")">) |
+      : rule<(lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
+              lit<")">) |
              ref<RealLit> | ref<IntLit> | ref<StringLit> | ref<BoolLit> |
              ref<Reference>> {};
 
@@ -194,30 +188,27 @@ struct Turing : cursiv::GrammarSpec {
 
   // An initializer is a plain value, or `init(...)` nesting more of the same
   // for an array or record.
-  struct InitList
-      : rule<create<ast::InitList>(
-            kw<"init"> + lit<"("> +
-            some(append<&ast::InitList::items>(ref<Expression> | ref<InitList>),
-                 lit<",">) +
-            lit<")">)> {};
+  struct InitList : rule<kw<"init"> + lit<"("> +
+                         some(append<&ast::InitList::items>(ref<Expression> |
+                                                            ref<InitList>),
+                              lit<",">) +
+                         lit<")">> {};
   static constexpr auto InitValue = ref<Expression> | ref<InitList>;
 
   struct StandardType
-      : rule<create<ast::StandardType>(
-            assign<&ast::StandardType::kind>(
-                as<ast::StandardType::Kind::int_>(kw<"int">) |
-                as<ast::StandardType::Kind::real>(kw<"real">) |
-                as<ast::StandardType::Kind::boolean>(kw<"boolean">)) |
-            (assign<&ast::StandardType::kind>(
-                 as<ast::StandardType::Kind::string>(kw<"string">)) +
-             option(lit<"("> +
-                    assign<&ast::StandardType::length>(ref<Expression>) +
-                    lit<")">)))> {};
+      : rule<assign<&ast::StandardType::kind>(
+                 as<ast::StandardType::Kind::int_>(kw<"int">) |
+                 as<ast::StandardType::Kind::real>(kw<"real">) |
+                 as<ast::StandardType::Kind::boolean>(kw<"boolean">)) |
+             (assign<&ast::StandardType::kind>(
+                  as<ast::StandardType::Kind::string>(kw<"string">)) +
+              option(lit<"("> +
+                     assign<&ast::StandardType::length>(ref<Expression>) +
+                     lit<")">))> {};
 
   struct SubrangeType
-      : rule<create<ast::SubrangeType>(
-            assign<&ast::SubrangeType::low>(ref<Expression>) + lit<".."> +
-            assign<&ast::SubrangeType::high>(ref<Expression>))> {};
+      : rule<assign<&ast::SubrangeType::low>(ref<Expression>) + lit<".."> +
+             assign<&ast::SubrangeType::high>(ref<Expression>)> {};
 
   struct EnumType
       : rule<kw<"enum"> + lit<"("> +
@@ -236,21 +227,18 @@ struct Turing : cursiv::GrammarSpec {
                             assign<&ast::PointerType::collection>(ref<ID>)> {};
 
   struct ArrayType
-      : rule<create<ast::ArrayType>(
-            kw<"array"> +
-            some(append<&ast::ArrayType::indices>(IndexType), lit<",">) +
-            kw<"of"> + assign<&ast::ArrayType::element>(ref<TypeSpec>))> {};
+      : rule<kw<"array"> +
+             some(append<&ast::ArrayType::indices>(IndexType), lit<",">) +
+             kw<"of"> + assign<&ast::ArrayType::element>(ref<TypeSpec>)> {};
 
   struct RecordField
-      : rule<create<ast::RecordField>(
-            some(append<&ast::RecordField::names>(ref<ID>), lit<",">) +
-            lit<":"> + assign<&ast::RecordField::type>(ref<TypeSpec>))> {};
+      : rule<some(append<&ast::RecordField::names>(ref<ID>), lit<",">) +
+             lit<":"> + assign<&ast::RecordField::type>(ref<TypeSpec>)> {};
 
   struct RecordType
-      : rule<create<ast::RecordType>(
-            kw<"record"> +
-            some(append<&ast::RecordType::fields>(ref<RecordField>)) +
-            kw<"end"> + kw<"record">)> {};
+      : rule<kw<"record"> +
+             some(append<&ast::RecordType::fields>(ref<RecordField>)) +
+             kw<"end"> + kw<"record">> {};
 
   struct TypeSpec : rule<ref<StandardType> | ref<SubrangeType> | ref<EnumType> |
                          ref<ArrayType> | ref<SetType> | ref<RecordType> |
@@ -259,88 +247,78 @@ struct Turing : cursiv::GrammarSpec {
   struct StringStarType : rule<create<ast::StringStarType> + kw<"string"> +
                                lit<"("> + lit<"*"> + lit<")">> {};
 
-  struct SimpleParamType
-      : rule<create<ast::SimpleParamType>(assign<&ast::SimpleParamType::type>(
-            ref<TypeSpec> | ref<StringStarType>))> {};
+  struct SimpleParamType : rule<assign<&ast::SimpleParamType::type>(
+                               ref<TypeSpec> | ref<StringStarType>)> {};
 
   struct OpenArrayParamType
-      : rule<create<ast::OpenArrayParamType>(
-            kw<"array"> +
-            some(append<&ast::OpenArrayParamType::bounds>(ref<Expression>) +
-                     lit<".."> + lit<"*">,
-                 lit<",">) +
-            kw<"of"> +
-            assign<&ast::OpenArrayParamType::element>(ref<TypeSpec> |
-                                                      ref<StringStarType>))> {};
+      : rule<kw<"array"> +
+             some(append<&ast::OpenArrayParamType::bounds>(ref<Expression>) +
+                      lit<".."> + lit<"*">,
+                  lit<",">) +
+             kw<"of"> +
+             assign<&ast::OpenArrayParamType::element>(ref<TypeSpec> |
+                                                       ref<StringStarType>)> {};
 
   struct ParamType : rule<ref<SimpleParamType> | ref<OpenArrayParamType>> {};
 
-  struct Param : rule<create<ast::Param>(
-                     option(flag<&ast::Param::isVar>(kw<"var">)) +
-                     some(append<&ast::Param::names>(ref<ID>), lit<",">) +
-                     lit<":"> + assign<&ast::Param::type>(ref<ParamType>))> {};
+  struct Param : rule<option(flag<&ast::Param::isVar>(kw<"var">)) +
+                      some(append<&ast::Param::names>(ref<ID>), lit<",">) +
+                      lit<":"> + assign<&ast::Param::type>(ref<ParamType>)> {};
 
   // The two forms real Turing declares: a procedure has no return type, a
   // function's header ends in `: typeSpec`.
   struct SubprogramDecl
-      : rule<create<ast::SubprogramDecl>(
-                 (kw<"procedure"> |
-                  kw<"proc">)+assign<&ast::SubprogramDecl::name>(ref<ID>) +
-                 option(lit<"("> +
-                        some(append<&ast::SubprogramDecl::params>(ref<Param>),
-                             lit<",">) +
-                        lit<")">) +
-                 many(append<&ast::SubprogramDecl::body>(ref<Item>)) +
-                 kw<"end"> + assign<&ast::SubprogramDecl::endName>(ref<ID>)) |
-             create<ast::SubprogramDecl>(
-                 flag<&ast::SubprogramDecl::isFunction>(kw<"function"> |
-                                                        kw<"fcn">) +
-                 assign<&ast::SubprogramDecl::name>(ref<ID>) +
-                 option(lit<"("> +
-                        some(append<&ast::SubprogramDecl::params>(ref<Param>),
-                             lit<",">) +
-                        lit<")">) +
-                 lit<":"> +
-                 assign<&ast::SubprogramDecl::returnType>(ref<TypeSpec>) +
-                 many(append<&ast::SubprogramDecl::body>(ref<Item>)) +
-                 kw<"end"> + assign<&ast::SubprogramDecl::endName>(ref<ID>))> {
-  };
+      : rule<(kw<"procedure", "proc"> +
+              assign<&ast::SubprogramDecl::name>(ref<ID>) +
+              option(lit<"("> +
+                     some(append<&ast::SubprogramDecl::params>(ref<Param>),
+                          lit<",">) +
+                     lit<")">) +
+              many(append<&ast::SubprogramDecl::body>(ref<Item>)) + kw<"end"> +
+              assign<&ast::SubprogramDecl::endName>(ref<ID>)) |
+             (flag<&ast::SubprogramDecl::isFunction>(kw<"function", "fcn">) +
+              assign<&ast::SubprogramDecl::name>(ref<ID>) +
+              option(lit<"("> +
+                     some(append<&ast::SubprogramDecl::params>(ref<Param>),
+                          lit<",">) +
+                     lit<")">) +
+              lit<":"> +
+              assign<&ast::SubprogramDecl::returnType>(ref<TypeSpec>) +
+              many(append<&ast::SubprogramDecl::body>(ref<Item>)) + kw<"end"> +
+              assign<&ast::SubprogramDecl::endName>(ref<ID>))> {};
 
   // `array low .. * of T`: the init list that must follow sets the upper
   // bound. Only one dimension may be declared this way.
-  struct OpenRangeType : rule<create<ast::OpenRangeType>(
-                             assign<&ast::OpenRangeType::low>(ref<Expression>) +
-                             lit<".."> + lit<"*">)> {};
+  struct OpenRangeType
+      : rule<assign<&ast::OpenRangeType::low>(ref<Expression>) + lit<".."> +
+             lit<"*">> {};
   struct CountedArrayType
-      : rule<create<ast::ArrayType>(
-            kw<"array"> + append<&ast::ArrayType::indices>(ref<OpenRangeType>) +
-            kw<"of"> + assign<&ast::ArrayType::element>(ref<TypeSpec>))> {};
+      : rule<kw<"array"> +
+             append<&ast::ArrayType::indices>(ref<OpenRangeType>) + kw<"of"> +
+             assign<&ast::ArrayType::element>(ref<TypeSpec>)> {};
 
   struct ConstDecl
-      : rule<create<ast::ConstDecl>(
-            kw<"const"> + assign<&ast::ConstDecl::name>(ref<ID>) +
-            ((option(lit<":"> +
-                     assign<&ast::ConstDecl::typeSpec>(ref<TypeSpec>)) +
-              lit<":="> + assign<&ast::ConstDecl::value>(InitValue)) |
-             (lit<":"> +
-              assign<&ast::ConstDecl::typeSpec>(ref<CountedArrayType>) +
-              lit<":="> + assign<&ast::ConstDecl::value>(ref<InitList>))))> {};
+      : rule<kw<"const"> + assign<&ast::ConstDecl::name>(ref<ID>) +
+             ((option(lit<":"> +
+                      assign<&ast::ConstDecl::typeSpec>(ref<TypeSpec>)) +
+               lit<":="> + assign<&ast::ConstDecl::value>(InitValue)) |
+              (lit<":"> +
+               assign<&ast::ConstDecl::typeSpec>(ref<CountedArrayType>) +
+               lit<":="> + assign<&ast::ConstDecl::value>(ref<InitList>)))> {};
 
   struct VarDecl
-      : rule<create<ast::VarDecl>(
-            kw<"var"> + some(append<&ast::VarDecl::names>(ref<ID>), lit<",">) +
-            ((lit<":="> + assign<&ast::VarDecl::value>(InitValue)) |
-             (lit<":"> +
-              ((assign<&ast::VarDecl::typeSpec>(ref<TypeSpec>) +
-                option(lit<":="> + assign<&ast::VarDecl::value>(InitValue))) |
-               (assign<&ast::VarDecl::typeSpec>(ref<CountedArrayType>) +
-                lit<":="> + assign<&ast::VarDecl::value>(ref<InitList>))))))> {
+      : rule<kw<"var"> + some(append<&ast::VarDecl::names>(ref<ID>), lit<",">) +
+             ((lit<":="> + assign<&ast::VarDecl::value>(InitValue)) |
+              (lit<":"> +
+               ((assign<&ast::VarDecl::typeSpec>(ref<TypeSpec>) +
+                 option(lit<":="> + assign<&ast::VarDecl::value>(InitValue))) |
+                (assign<&ast::VarDecl::typeSpec>(ref<CountedArrayType>) +
+                 lit<":="> + assign<&ast::VarDecl::value>(ref<InitList>)))))> {
   };
 
   struct TypeDecl
-      : rule<create<ast::TypeDecl>(
-            kw<"type"> + assign<&ast::TypeDecl::name>(ref<ID>) + lit<":"> +
-            assign<&ast::TypeDecl::typeSpec>(ref<TypeSpec>))> {};
+      : rule<kw<"type"> + assign<&ast::TypeDecl::name>(ref<ID>) + lit<":"> +
+             assign<&ast::TypeDecl::typeSpec>(ref<TypeSpec>)> {};
 
   struct Decl : rule<ref<ConstDecl> | ref<VarDecl> | ref<TypeDecl>> {};
 
@@ -353,126 +331,108 @@ struct Turing : cursiv::GrammarSpec {
       as<ast::BinOp::logicalAnd>(kw<"and">) |
       as<ast::BinOp::logicalOr>(kw<"or">) | as<ast::BinOp::implies>(lit<"->">);
   struct AssignStmt
-      : rule<create<ast::AssignStmt>(
-            assign<&ast::AssignStmt::target>(ref<Reference>) +
-            (lit<":="> | (assign<&ast::AssignStmt::op>(compoundOp) +
-                          flag<&ast::AssignStmt::compound>(lit<"=">))) +
-            assign<&ast::AssignStmt::value>(ref<Expression>))> {};
+      : rule<assign<&ast::AssignStmt::target>(ref<Reference>) +
+             (lit<":="> | (assign<&ast::AssignStmt::op>(compoundOp) +
+                           flag<&ast::AssignStmt::compound>(lit<"=">))) +
+             assign<&ast::AssignStmt::value>(ref<Expression>)> {};
   struct CallStmt : rule<assign<&ast::CallStmt::call>(ref<Reference>)> {};
   struct AssertStmt
-      : rule<create<ast::AssertStmt>(
-            kw<"assert"> + assign<&ast::AssertStmt::cond>(ref<Expression>))> {};
+      : rule<kw<"assert"> + assign<&ast::AssertStmt::cond>(ref<Expression>)> {};
   struct ResultStmt
-      : rule<create<ast::ResultStmt>(
-            kw<"result"> + assign<&ast::ResultStmt::value>(ref<Expression>))> {
+      : rule<kw<"result"> + assign<&ast::ResultStmt::value>(ref<Expression>)> {
   };
 
   struct ElsifClause
-      : rule<create<ast::ElsifClause>(
-            kw<"elsif"> + assign<&ast::ElsifClause::cond>(ref<Expression>) +
-            kw<"then"> + many(append<&ast::ElsifClause::body>(ref<Item>)))> {};
+      : rule<kw<"elsif"> + assign<&ast::ElsifClause::cond>(ref<Expression>) +
+             kw<"then"> + many(append<&ast::ElsifClause::body>(ref<Item>))> {};
 
   struct IfStmt
-      : rule<create<ast::IfStmt>(
-            kw<"if"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-            kw<"then"> + many(append<&ast::IfStmt::thenBody>(ref<Item>)) +
-            many(append<&ast::IfStmt::elsifs>(ref<ElsifClause>)) +
-            option(kw<"else"> +
-                   many(append<&ast::IfStmt::elseBody>(ref<Item>))) +
-            kw<"end"> + kw<"if">)> {};
+      : rule<kw<"if"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+             kw<"then"> + many(append<&ast::IfStmt::thenBody>(ref<Item>)) +
+             many(append<&ast::IfStmt::elsifs>(ref<ElsifClause>)) +
+             option(kw<"else"> +
+                    many(append<&ast::IfStmt::elseBody>(ref<Item>))) +
+             kw<"end"> + kw<"if">> {};
 
   struct LoopStmt
-      : rule<create<ast::LoopStmt>(
-            kw<"loop"> + many(append<&ast::LoopStmt::body>(ref<Item>)) +
-            kw<"end"> + kw<"loop">)> {};
+      : rule<kw<"loop"> + many(append<&ast::LoopStmt::body>(ref<Item>)) +
+             kw<"end"> + kw<"loop">> {};
 
   struct ExitStmt
-      : rule<create<ast::ExitStmt>(
-            kw<"exit"> + option(kw<"when"> + assign<&ast::ExitStmt::cond>(
-                                                 ref<Expression>)))> {};
+      : rule<kw<"exit"> + option(kw<"when"> + assign<&ast::ExitStmt::cond>(
+                                                  ref<Expression>))> {};
 
   // The validator checks that the optional default label is last.
   struct CaseLabel
-      : rule<create<ast::CaseLabel>(
-            kw<"label"> +
-            ((some(append<&ast::CaseLabel::values>(ref<Expression>), lit<",">) +
-              lit<":">) |
-             lit<":">)+many(append<&ast::CaseLabel::body>(ref<Item>)))> {};
+      : rule<kw<"label"> +
+             ((some(append<&ast::CaseLabel::values>(ref<Expression>),
+                    lit<",">) +
+               lit<":">) |
+              lit<":">)+many(append<&ast::CaseLabel::body>(ref<Item>))> {};
 
   struct CaseStmt
-      : rule<create<ast::CaseStmt>(
-            kw<"case"> + assign<&ast::CaseStmt::value>(ref<Expression>) +
-            kw<"of"> + some(append<&ast::CaseStmt::labels>(ref<CaseLabel>)) +
-            kw<"end"> + kw<"case">)> {};
+      : rule<kw<"case"> + assign<&ast::CaseStmt::value>(ref<Expression>) +
+             kw<"of"> + some(append<&ast::CaseStmt::labels>(ref<CaseLabel>)) +
+             kw<"end"> + kw<"case">> {};
 
   struct ForStmt
-      : rule<create<ast::ForStmt>(
-            kw<"for"> +
-            option(flag<&ast::ForStmt::decreasing>(kw<"decreasing">)) +
-            assign<&ast::ForStmt::varName>(ref<ID>) + lit<":"> +
-            assign<&ast::ForStmt::from>(ref<Expression>) + lit<".."> +
-            assign<&ast::ForStmt::to>(ref<Expression>) +
-            option(kw<"by"> + assign<&ast::ForStmt::step>(ref<Expression>)) +
-            many(append<&ast::ForStmt::body>(ref<Item>)) + kw<"end"> +
-            kw<"for">)> {};
+      : rule<kw<"for"> +
+             option(flag<&ast::ForStmt::decreasing>(kw<"decreasing">)) +
+             assign<&ast::ForStmt::varName>(ref<ID>) + lit<":"> +
+             assign<&ast::ForStmt::from>(ref<Expression>) + lit<".."> +
+             assign<&ast::ForStmt::to>(ref<Expression>) +
+             option(kw<"by"> + assign<&ast::ForStmt::step>(ref<Expression>)) +
+             many(append<&ast::ForStmt::body>(ref<Item>)) + kw<"end"> +
+             kw<"for">> {};
 
   struct PutItem
       : rule<create<ast::PutItem>(kw<"skip">) |
-             create<ast::PutItem>(
-                 assign<&ast::PutItem::value>(ref<Expression>) +
-                 option(
-                     lit<":"> + assign<&ast::PutItem::width>(ref<Expression>) +
+             (assign<&ast::PutItem::value>(ref<Expression>) +
+              option(lit<":"> + assign<&ast::PutItem::width>(ref<Expression>) +
                      option(lit<":"> +
                             assign<&ast::PutItem::fraction>(ref<Expression>) +
                             option(lit<":"> + assign<&ast::PutItem::exponent>(
                                                   ref<Expression>)))))> {};
 
   struct PutStmt
-      : rule<create<ast::PutStmt>(
-            kw<"put"> +
-            option(lit<":"> + assign<&ast::PutStmt::stream>(ref<Expression>) +
-                   lit<",">) +
-            some(append<&ast::PutStmt::items>(ref<PutItem>), lit<",">) +
-            option(flag<&ast::PutStmt::noNewline>(lit<"..">)))> {};
+      : rule<kw<"put"> +
+             option(lit<":"> + assign<&ast::PutStmt::stream>(ref<Expression>) +
+                    lit<",">) +
+             some(append<&ast::PutStmt::items>(ref<PutItem>), lit<",">) +
+             option(flag<&ast::PutStmt::noNewline>(lit<"..">))> {};
 
   struct GetItem
-      : rule<create<ast::GetItem>(
-                 flag<&ast::GetItem::skipToEnd>(kw<"skip">) +
-                 assign<&ast::GetItem::target>(ref<Reference>) + lit<":"> +
-                 lit<"*">) |
-             create<ast::GetItem>(
-                 assign<&ast::GetItem::target>(ref<Reference>) +
-                 option(lit<":"> +
-                        (flag<&ast::GetItem::wholeLine>(lit<"*">) |
-                         assign<&ast::GetItem::width>(ref<Expression>))))> {};
+      : rule<(flag<&ast::GetItem::skipToEnd>(kw<"skip">) +
+              assign<&ast::GetItem::target>(ref<Reference>) + lit<":"> +
+              lit<"*">) |
+             (assign<&ast::GetItem::target>(ref<Reference>) +
+              option(lit<":"> +
+                     (flag<&ast::GetItem::wholeLine>(lit<"*">) |
+                      assign<&ast::GetItem::width>(ref<Expression>))))> {};
 
   struct GetStmt
-      : rule<create<ast::GetStmt>(
-            kw<"get"> +
-            option(lit<":"> + assign<&ast::GetStmt::stream>(ref<Expression>) +
-                   lit<",">) +
-            some(append<&ast::GetStmt::items>(ref<GetItem>), lit<",">))> {};
+      : rule<kw<"get"> +
+             option(lit<":"> + assign<&ast::GetStmt::stream>(ref<Expression>) +
+                    lit<",">) +
+             some(append<&ast::GetStmt::items>(ref<GetItem>), lit<",">)> {};
 
   struct OpenStmt
-      : rule<create<ast::OpenStmt>(
-            kw<"open"> + lit<":"> +
-            assign<&ast::OpenStmt::fileNumber>(ref<Expression>) + lit<","> +
-            assign<&ast::OpenStmt::path>(ref<STRING>) + lit<","> +
-            some(append<&ast::OpenStmt::capabilities>(
-                     as<ast::Capability::get_>(kw<"get">) |
-                     as<ast::Capability::put_>(kw<"put">)),
-                 lit<",">))> {};
+      : rule<kw<"open"> + lit<":"> +
+             assign<&ast::OpenStmt::fileNumber>(ref<Expression>) + lit<","> +
+             assign<&ast::OpenStmt::path>(ref<STRING>) + lit<","> +
+             some(append<&ast::OpenStmt::capabilities>(
+                      as<ast::Capability::get_>(kw<"get">) |
+                      as<ast::Capability::put_>(kw<"put">)),
+                  lit<",">)> {};
 
   struct CloseStmt
-      : rule<create<ast::CloseStmt>(
-            kw<"close"> + lit<":"> +
-            assign<&ast::CloseStmt::fileNumber>(ref<Expression>))> {};
+      : rule<kw<"close"> + lit<":"> +
+             assign<&ast::CloseStmt::fileNumber>(ref<Expression>)> {};
 
   struct ReturnStmt : rule<create<ast::ReturnStmt> + kw<"return">> {};
-  struct BeginStmt : rule<kw<"begin"> +
-                          create<ast::BeginStmt>(
-                              many(append<&ast::BeginStmt::body>(ref<Item>))) +
-                          kw<"end">> {};
+  struct BeginStmt
+      : rule<kw<"begin"> + many(append<&ast::BeginStmt::body>(ref<Item>)) +
+             kw<"end">> {};
 
   struct Stmt
       : rule<ref<AssignStmt> | ref<CallStmt> | ref<AssertStmt> |
@@ -485,8 +445,7 @@ struct Turing : cursiv::GrammarSpec {
   struct ProgramItem
       : rule<(ref<Decl> | ref<Stmt> | ref<SubprogramDecl>)+option(lit<";">)> {};
 
-  struct Program : rule<create<ast::Program>(
-                       many(append<&ast::Program::items>(ref<ProgramItem>)))> {
+  struct Program : rule<many(append<&ast::Program::items>(ref<ProgramItem>))> {
   };
 
   using entry = Program;

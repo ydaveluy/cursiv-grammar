@@ -27,10 +27,11 @@ CMake generates the parser automatically, including when the grammar changes.
 | The grammar | `src/core/objc/ObjcGrammar.hpp` |
 | The AST | `src/core/objc/ast.hpp` |
 | Validation checks | `src/core/objc/validation/` |
+| How names link | `src/core/objc/references/` |
 | Services of your own | `src/core/objc/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/objc/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -71,6 +72,9 @@ A class, its properties, a designated initializer, a message send — the
 grammar covers declarations and statements the way C does, plus the
 language's own: interfaces, categories, protocols, properties, blocks and
 the `@`-literals.
+
+A `goto` or `&&label` links to a label of its function, method or block
+literal, or of the block that declares it with `__label__`.
 
 ## The command line
 

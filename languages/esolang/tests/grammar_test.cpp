@@ -120,7 +120,7 @@ void full_example_values() {
 
   const ast::Assignment* a0 = as<ast::Assignment>(st[12]);
   const ast::BinOp* a0v = a0 != nullptr ? as<ast::BinOp>(a0->value) : nullptr;
-  CHECK(a0 != nullptr && a0->name == "x" && a0v != nullptr &&
+  CHECK(a0 != nullptr && a0->variable.refText == "x" && a0v != nullptr &&
         a0v->op == ast::Op::add);
   if (a0v != nullptr) {
     const ast::NumLit* l = as<ast::NumLit>(a0v->left);
@@ -132,33 +132,36 @@ void full_example_values() {
   const ast::Assignment* a1 = as<ast::Assignment>(st[26]);
   const ast::CastExpr* a1v =
       a1 != nullptr ? as<ast::CastExpr>(a1->value) : nullptr;
-  CHECK(a1 != nullptr && a1->name == "greeting" && a1v != nullptr &&
+  CHECK(a1 != nullptr && a1->variable.refText == "greeting" && a1v != nullptr &&
         a1v->targetType == "YARN");
 
   const ast::FuncDecl* f0 = as<ast::FuncDecl>(st[27]);
   CHECK(f0 != nullptr && f0->name == "add" && f0->params.size() == 2 &&
-        f0->params[0] == "aa" && f0->params[1] == "bb" && f0->body.size() == 1);
+        f0->params[0]->name == "aa" && f0->params[1]->name == "bb" &&
+        f0->body.size() == 1);
 
   const ast::FuncCall* call = as<ast::FuncCall>(st[29]);
-  CHECK(call != nullptr && call->callee == "add" && call->args.size() == 2);
+  CHECK(call != nullptr && call->callee.refText == "add" &&
+        call->args.size() == 2);
 
   const ast::LoopStmt* loop = as<ast::LoopStmt>(st[30]);
   CHECK(loop != nullptr && loop->label == "loopvar" &&
         loop->endLabel == "loopvar" && loop->body.size() == 1);
 
   const ast::IfBlock* if0 = as<ast::IfBlock>(st[31]);
-  CHECK(if0 != nullptr && if0->body.size() == 1 && if0->elseChain == nullptr);
+  CHECK(if0 != nullptr && if0->body->body.size() == 1 &&
+        if0->elseChain == nullptr);
 
   const ast::IfBlock* if1 = as<ast::IfBlock>(st[32]);
   const ast::MebbeClause* mebbe =
       if1 != nullptr ? as<ast::MebbeClause>(if1->elseChain) : nullptr;
-  CHECK(if1 != nullptr && mebbe != nullptr && mebbe->body.size() == 1);
+  CHECK(if1 != nullptr && mebbe != nullptr && mebbe->body->body.size() == 1);
   const ast::NoWaiClause* nowai =
       mebbe != nullptr ? as<ast::NoWaiClause>(mebbe->next) : nullptr;
   CHECK(nowai != nullptr && nowai->body.size() == 1);
 
   const ast::VarRef* v0 = as<ast::VarRef>(st[33]);
-  CHECK(v0 != nullptr && v0->name == "x");
+  CHECK(v0 != nullptr && v0->variable.refText == "x");
 }
 
 // A run of bare names ending in MKAY? has two grammatically complete
@@ -174,7 +177,7 @@ void call_absorbs_every_trailing_name() {
   if (p1 != nullptr) {
     CHECK(p1->statements.size() == 1);
     const auto* fc = cursiv::ast_cast<ast::FuncCall>(p1->statements[0]);
-    CHECK(fc != nullptr && fc->callee == "X" && fc->args.size() == 2);
+    CHECK(fc != nullptr && fc->callee.refText == "X" && fc->args.size() == 2);
   }
 
   const std::string text2 = "HAI\nX Y Z W MKAY?\nKTHXBYE\n";
@@ -182,7 +185,7 @@ void call_absorbs_every_trailing_name() {
   if (p2 != nullptr) {
     CHECK(p2->statements.size() == 1);
     const auto* fc = cursiv::ast_cast<ast::FuncCall>(p2->statements[0]);
-    CHECK(fc != nullptr && fc->callee == "X" && fc->args.size() == 3);
+    CHECK(fc != nullptr && fc->callee.refText == "X" && fc->args.size() == 3);
   }
 
   const std::string text3 = "HAI\nX BOTH SAEM Y AN Z MKAY?\nKTHXBYE\n";
@@ -190,7 +193,7 @@ void call_absorbs_every_trailing_name() {
   if (p3 != nullptr) {
     CHECK(p3->statements.size() == 1);
     const auto* fc = cursiv::ast_cast<ast::FuncCall>(p3->statements[0]);
-    CHECK(fc != nullptr && fc->callee == "X" && fc->args.size() == 1);
+    CHECK(fc != nullptr && fc->callee.refText == "X" && fc->args.size() == 1);
   }
 }
 
@@ -217,7 +220,8 @@ void native_spec_regressions() {
     const auto* name = p && p->statements.size() == 2
                            ? cursiv::ast_cast<ast::VarRef>(p->statements[1])
                            : nullptr;
-    CHECK(print && print->items.size() == 1 && name && name->name == "x");
+    CHECK(print && print->items.size() == 1 && name &&
+          name->variable.refText == "x");
   }
   {
     const std::string source = "HAI\nVISIBLE \"a\" ...\n \"b\"\nx\nKTHXBYE\n";
@@ -249,8 +253,8 @@ KTHXBYE
                              : nullptr;
     CHECK(print && print->suppressNewline && string &&
           string->text == "a:\"b" && loop && loop->operation == "UPPIN" &&
-          loop->iterator == "i" && loop->until && loop->condition &&
-          loop->body.size() == 1 &&
+          loop->iterator && loop->iterator->name == "i" && loop->until &&
+          loop->condition && loop->body.size() == 1 &&
           cursiv::ast_cast<ast::BreakStmt>(loop->body[0]));
   }
   for (const std::string source :
@@ -345,7 +349,7 @@ void the_examples_parse() {
     bool found = false;
     for (const auto* node : audit_result.nodes())
       if (const auto* call = cursiv::ast_cast<lolcode::ast::FuncCall>(node))
-        found = call->callee == "f" && call->args.size() == 1;
+        found = call->callee.refText == "f" && call->args.size() == 1;
     CHECK(found);
   }
 

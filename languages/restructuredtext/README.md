@@ -27,10 +27,12 @@ CMake generates the parser automatically, including when the grammar changes.
 | The grammar | `src/core/restructuredtext/RestructuredtextGrammar.hpp` |
 | The AST | `src/core/restructuredtext/ast.hpp` |
 | Validation checks | `src/core/restructuredtext/validation/` |
+| Which names a use can link to | `src/core/restructuredtext/references/` |
+| Completion of a reference | `src/lsp/restructuredtext/RestructuredtextCompletionProvider.hpp` |
 | Services of your own | `src/core/restructuredtext/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/restructuredtext/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -53,6 +55,11 @@ See target_ for the definition, and _`target` marks it inline.
 ```
 
 A structural reStructuredText parser using Docutils 0.23 as its reference.
+
+`name_`, `` `a name`_ `` and `` `text <name_>`_ `` link to the explicit or inline
+target of that name in the same file, ignoring case and extra blanks. An unknown
+name is not reported, as titles, footnotes and directives also declare names.
+Uses in directive and footnote bodies are not links, so there is no rename.
 
 ## The command line
 

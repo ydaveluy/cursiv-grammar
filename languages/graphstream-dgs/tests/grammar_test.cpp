@@ -20,6 +20,12 @@ void the_examples_parse() {
                              graphstreamdgs::GraphstreamDgsSharedCoreServices,
                              graphstreamdgs::install_core_module>();
 
+  cursiv::test::expectCleanParse(*language.language.parser,
+                                 "DGS004\ng 0 0\nan A att:[foo:1,]\n");
+  const auto invalidMap = language.language.parser->parse(
+      "DGS004\ng 0 0\nan A att:[,]\n", cursiv::kNoCancel);
+  CHECK(!invalidMap.accepted || invalidMap.cst().recovered() ||
+        !invalidMap.diagnostics.empty());
   dgs_regressions();
 
   int count = 0;

@@ -75,11 +75,6 @@ inline constexpr auto string_text = [](std::string_view text) {
   return decode(text.substr(quotes, text.size() - 2 * quotes), true);
 };
 
-// PNAME_NS text ends in ':'; the prefix is everything before it.
-inline constexpr auto strip_colon = [](std::string_view t) {
-  return t.substr(0, t.size() - 1);
-};
-
 // LANGTAG text opens on '@'.
 inline constexpr auto strip_at = [](std::string_view t) { return t.substr(1); };
 
@@ -115,16 +110,21 @@ struct TurtleDoc : cursiv::GrammarSpec {
   static constexpr auto pn_local_esc = lit<"\\"> + cr<"_~.!$&'()*+,;=/?#@%-">;
   static constexpr auto plx = percent | pn_local_esc;
   static constexpr auto pn_local =
-      (pn_chars_u | lit<":"> | cr<"0-9"> | plx) +
+      (pn_chars_u | lit<":"> | d | plx) +
       option(many(pn_chars | lit<"."> | lit<":"> | plx) +
              (pn_chars | lit<":"> | plx));
 
-  struct PNAME_NS : terminal<pname_ns_body> {};
-  struct PrefixedName : terminal<pname_ns_body + pn_local> {};
+  static constexpr auto pn_local_start = pn_chars_u | lit<":"> | d | plx;
+
+  // The name of a prefix is `ex:`, colon included. In a term it is one token
+  // before a local part and another when it stands alone.
+  struct PrefixedName : terminal<pname_ns_body + &pn_local_start> {};
+  struct Prefix : terminal<pname_ns_body + !pn_local_start> {};
+  struct PN_LOCAL : terminal<pn_local> {};
 
   static constexpr auto blank_node_label =
-      lit<"_:"> +
-      (pn_chars_u | cr<"0-9">)+option(many(pn_chars | lit<".">) + pn_chars);
+      lit<"_:"> + (pn_chars_u | d) +
+      option(many(pn_chars | lit<".">) + pn_chars);
   struct BLANK_NODE : terminal<as<blank_label>(blank_node_label)> {};
 
   struct LANGTAG
@@ -193,10 +193,11 @@ struct TurtleDoc : cursiv::GrammarSpec {
       IriTerm | ref<BlankNode> | ref<Collection> | ref<BlankNodePropertyList> |
       ref<RdfLiteral> | ref<NumberLit> | ref<BoolLit>;
 
-  struct PrefixName : rule<as<strip_colon>(ref<PNAME_NS>)> {};
   struct IriRef : rule<assign<&ast::IriRef::value>(ref<IRIREF>)> {};
-  struct PrefixedTerm : rule<assign<&ast::PrefixedTerm::value>(
-                            ref<PrefixedName> | ref<PNAME_NS>)> {};
+  struct PrefixedTerm
+      : rule<(assign<&ast::PrefixedTerm::prefix>(ref<PrefixedName>) +
+              assign<&ast::PrefixedTerm::local>(ref<PN_LOCAL>)) |
+             assign<&ast::PrefixedTerm::prefix>(ref<Prefix>)> {};
   struct BlankNode : rule<assign<&ast::BlankNode::label>(ref<BLANK_NODE>) |
                           (create<ast::BlankNode> + lit<"["> + lit<"]">)> {};
   struct IsA : rule<create<ast::RdfType> + kw<"a">> {};
@@ -240,14 +241,12 @@ struct TurtleDoc : cursiv::GrammarSpec {
                             ref<PredicateObjectList>))> {};
 
   struct PrefixID
-      : rule<ikw<"@prefix"> +
-             assign<&ast::PrefixDecl::prefix>(ref<PrefixName>) +
+      : rule<ikw<"@prefix"> + assign<&ast::PrefixDecl::name>(ref<Prefix>) +
              assign<&ast::PrefixDecl::iri>(ref<IRIREF>) + lit<".">> {};
   struct Base : rule<ikw<"@base"> + assign<&ast::BaseDecl::iri>(ref<IRIREF>) +
                      lit<".">> {};
   struct SparqlPrefix
-      : rule<ikw<"PREFIX"> +
-             assign<&ast::SparqlPrefixDecl::prefix>(ref<PrefixName>) +
+      : rule<ikw<"PREFIX"> + assign<&ast::SparqlPrefixDecl::name>(ref<Prefix>) +
              assign<&ast::SparqlPrefixDecl::iri>(ref<IRIREF>)> {};
   struct SparqlBase
       : rule<ikw<"BASE"> + assign<&ast::SparqlBaseDecl::iri>(ref<IRIREF>)> {};
@@ -259,8 +258,7 @@ struct TurtleDoc : cursiv::GrammarSpec {
   struct Statement : rule<ref<Directive> | (ref<Triples> + lit<".">)> {};
 
   struct Document
-      : rule<create<ast::Document> +
-             many(append<&ast::Document::statements>(ref<Statement>))> {};
+      : rule<many(append<&ast::Document::statements>(ref<Statement>))> {};
 
   using entry = Document;
   using ignored = WS;

@@ -8,6 +8,12 @@
 #include "muddb/CoreServices.hpp"
 namespace muddb {
 namespace {
+std::string_view text_of(const cursiv::reference<ast::Room>& field) {
+  return field.refText;
+}
+std::string_view text_of(const std::optional<std::string_view>& field) {
+  return field.value_or("");
+}
 std::string_view trimmed(std::string_view text) {
   const auto first = text.find_first_not_of(" \t\r\v\f");
   if (first == text.npos) return {};
@@ -17,9 +23,8 @@ std::string_view trimmed(std::string_view text) {
 void MuddbValidator::checkRoom(const ast::Room& node,
                                cursiv::ValidationAcceptor& accept) const {
   const auto check = [&]<auto Field>(std::string_view name) {
-    const auto& text = node.*Field;
-    if (text && !trimmed(*text).empty() &&
-        !cursiv::default_convert<std::int32_t>(trimmed(*text)))
+    const auto text = trimmed(text_of(node.*Field));
+    if (!text.empty() && !cursiv::default_convert<std::int32_t>(text))
       accept
           .error(
               node,
@@ -40,18 +45,17 @@ void MuddbValidator::checkDb(const ast::Db& node,
   for (std::size_t i = 0; i < node.rooms.size(); ++i) {
     const auto* room = node.rooms[i];
     if (!room) continue;
-    const auto id =
-        cursiv::default_convert<std::uint64_t>(room->roomno.substr(1));
+    const auto id = cursiv::default_convert<std::uint64_t>(room->name);
     if (!id || *id.value != i)
       accept
           .error(*room, "Object numbers must start at 0 and increase by one.",
                  "muddb.object-number")
-          .property<&ast::Room::roomno>();
+          .property<&ast::Room::name>();
   }
 }
 void MuddbValidator::checkKey(const ast::KeyReference& node,
                               cursiv::ValidationAcceptor& accept) const {
-  if (!cursiv::default_convert<std::int32_t>(node.value))
+  if (!cursiv::default_convert<std::int32_t>(node.value.refText))
     accept
         .error(node, "Lock reference is outside the object-number range.",
                "muddb.key-reference")

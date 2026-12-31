@@ -116,7 +116,9 @@ inline void run() {
         "search x | lookup t x OUTPUT", "| lookup t x, OUTPUT y",
         "search x | lookup t x OUTPUT y,,z", "| tstats NOT now()",
         "| tstats sum()", "| tstats sum(foo*)", "| gentimes end=-2",
-        "| rest /a /b", "| inputintelligence feed extra", "| fields a,,b"}) {
+        "| rest /a /b", "| inputintelligence feed extra", "| fields a,,b",
+        "search x | eval", "search x | where | stats count",
+        "search x | fieldformat", "search x IN ()", "x | where x IN ()"}) {
     const auto result = parser->parse(source, cursiv::kNoCancel);
     CHECK(!result.accepted || result.cst().recovered() ||
           !result.diagnostics.empty());
@@ -271,6 +273,17 @@ inline void run() {
     CHECK(found == dots);
   }
   cursiv::test::expectCleanParse(*parser, "index=a | rename a.* AS b.*");
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *parser, "search x | where x IN (lookup, spath, replace)");
+    const auto* q = result.valueAs<ast::Query>();
+    REQUIRE(q && q->pipeline.size() == 1 &&
+            q->pipeline[0]->operations.size() == 1);
+    const auto* in = as<ast::InTest>(q->pipeline[0]->operations[0]);
+    REQUIRE(in && in->options.size() == 3);
+    const auto* name = as<ast::NameExpr>(in->options[1]);
+    CHECK(name && name->name == "spath");
+  }
   // Any value may stand on the left of a comparison.
   for (const auto source : {"a*b>c", "a/b>c", "len(a)*b>5", "NOT a*b>c"}) {
     const auto result = cursiv::test::expectCleanParse(

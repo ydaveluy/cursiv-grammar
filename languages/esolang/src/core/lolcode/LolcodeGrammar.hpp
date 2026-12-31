@@ -27,14 +27,14 @@ struct Lolcode : cursiv::GrammarSpec {
 
   // An identifier must start with a letter or underscore, so a pure-digit
   // spelling stays disjoint from numeric literals.
-  struct LABEL : terminal<cr<"a-zA-Z_"> + many(cr<"a-zA-Z0-9_">)> {};
+  struct LABEL : terminal<cr<"a-zA-Z_"> + many(w)> {};
 
   static constexpr auto numbr_body = option(lit<"-">) + some(d);
   static constexpr auto numbar_body =
       option(lit<"-">) +
       ((some(d) + lit<"."> + many(d)) | (lit<"."> + some(d)));
   static constexpr auto number_body = numbar_body | numbr_body;
-  static constexpr auto bool_body = kw<"WIN"> | kw<"FAIL">;
+  static constexpr auto bool_body = kw<"WIN", "FAIL">;
 
   struct NUMBR : terminal<numbr_body> {};
   struct NUMBAR : terminal<numbar_body> {};
@@ -107,45 +107,37 @@ struct Lolcode : cursiv::GrammarSpec {
   };
 
   struct AllOf
-      : rule<
-            (kw<"ALL"> + kw<"OF">)+append<&ast::AllOf::operands>(expression) +
-            many(option(kw<"AN">) + append<&ast::AllOf::operands>(expression)) +
-            (kw<"MKAY"> | kw<"MKAY?"> | &ref<SEPARATOR> | &ref<LINE_COMMENT>)> {
-  };
+      : rule<(kw<"ALL"> + kw<"OF">)+some(
+                 append<&ast::AllOf::operands>(expression), option(kw<"AN">)) +
+             (kw<"MKAY", "MKAY?"> | &ref<SEPARATOR> | &ref<LINE_COMMENT>)> {};
 
   struct AnyOf
-      : rule<
-            (kw<"ANY"> + kw<"OF">)+append<&ast::AnyOf::operands>(expression) +
-            many(option(kw<"AN">) + append<&ast::AnyOf::operands>(expression)) +
-            (kw<"MKAY"> | kw<"MKAY?"> | &ref<SEPARATOR> | &ref<LINE_COMMENT>)> {
-  };
+      : rule<(kw<"ANY"> + kw<"OF">)+some(
+                 append<&ast::AnyOf::operands>(expression), option(kw<"AN">)) +
+             (kw<"MKAY", "MKAY?"> | &ref<SEPARATOR> | &ref<LINE_COMMENT>)> {};
 
-  struct Concat
-      : rule<kw<"SMOOSH"> + append<&ast::ConcatExpr::operands>(expression) +
-             many(option(kw<"AN">) +
-                  append<&ast::ConcatExpr::operands>(expression)) +
-             (kw<"MKAY"> | &ref<SEPARATOR> | &ref<LINE_COMMENT>)> {};
+  struct Concat : rule<kw<"SMOOSH"> +
+                       some(append<&ast::ConcatExpr::operands>(expression),
+                            option(kw<"AN">)) +
+                       (kw<"MKAY"> | &ref<SEPARATOR> | &ref<LINE_COMMENT>)> {};
 
   struct Not : rule<kw<"NOT"> + assign<&ast::NotExpr::operand>(expression)> {};
 
   struct ExplicitCall
-      : rule<create<ast::FuncCall>(
-            (kw<"I"> + kw<"IZ">)+assign<&ast::FuncCall::callee>(ref<LABEL>) +
-            option(kw<"YR"> + append<&ast::FuncCall::args>(expression) +
-                   many((kw<"AN"> +
-                         kw<"YR">)+append<&ast::FuncCall::args>(expression))) +
-            (kw<"MKAY"> | kw<"MKAY?">))> {};
+      : rule<(kw<"I"> + kw<"IZ">)+assign<&ast::FuncCall::callee>(ref<LABEL>) +
+             option(kw<"YR"> + some(append<&ast::FuncCall::args>(expression),
+                                    (kw<"AN"> + kw<"YR">))) +
+             kw<"MKAY", "MKAY?">> {};
 
   struct FuncCall
       : rule<assign<&ast::FuncCall::callee>(ref<LABEL>) +
              some(append<&ast::FuncCall::args>(expression)) + kw<"MKAY?">> {};
 
-  struct VarRef : rule<assign<&ast::VarRef::name>(ref<LABEL>)> {};
+  struct VarRef : rule<assign<&ast::VarRef::variable>(ref<LABEL>)> {};
 
   struct Comment : rule<assign<&ast::Comment::text>(ref<LINE_COMMENT> |
                                                     ref<BLOCK_COMMENT>)> {};
 
-  struct Statement;
   struct StatementLine;
   static constexpr auto statement = ref<StatementLine>;
   static constexpr auto separator =
@@ -156,9 +148,11 @@ struct Lolcode : cursiv::GrammarSpec {
   struct CaseLiteral : terminal<bool_body | number_body | string_body> {};
 
   template <auto Body>
-  static constexpr auto case_body =
-      many(append<Body>(!(kw<"OMG"> | kw<"OMGWTF"> | kw<"OIC">)+statement) |
-           ref<SEPARATOR>);
+  static constexpr auto case_body = many(
+      append<Body>(!kw<"OMG", "OMGWTF", "OIC"> + statement) | ref<SEPARATOR>);
+
+  struct DefaultBranch
+      : rule<create<ast::Branch> + case_body<&ast::Branch::body>> {};
 
   struct CaseClause
       : rule<kw<"OMG"> + assign<&ast::CaseClause::literal>(ref<CaseLiteral>) +
@@ -167,23 +161,25 @@ struct Lolcode : cursiv::GrammarSpec {
   struct Switch
       : rule<kw<"WTF?"> + separator +
              some(append<&ast::SwitchStmt::cases>(ref<CaseClause>)) +
-             option(flag<&ast::SwitchStmt::hasDefault>(kw<"OMGWTF">) +
-                    separator + case_body<&ast::SwitchStmt::defaultBody>) +
+             option(kw<"OMGWTF"> + separator +
+                    assign<&ast::SwitchStmt::defaultBody>(ref<DefaultBranch>)) +
              kw<"OIC">> {};
 
+  struct Variable : rule<assign<&ast::Variable::name>(ref<LABEL>)> {};
+
   struct Loop
-      : rule<(kw<"IM"> + kw<"IN"> +
-              kw<"YR">)+assign<&ast::LoopStmt::label>(ref<LABEL>) +
-             option(assign<&ast::LoopStmt::operation>(
-                        kw<"UPPIN"> | kw<"NERFIN"> | ref<LABEL>) +
-                    kw<"YR"> + assign<&ast::LoopStmt::iterator>(ref<LABEL>)) +
-             option(
-                 (flag<&ast::LoopStmt::until>(kw<"TIL">) |
-                  kw<"WILE">)+assign<&ast::LoopStmt::condition>(expression)) +
-             separator +
-             many(append<&ast::LoopStmt::body>(statement) | ref<SEPARATOR>) +
-             (kw<"IM"> + kw<"OUTTA"> +
-              kw<"YR">)+assign<&ast::LoopStmt::endLabel>(ref<LABEL>)> {};
+      : rule<
+            (kw<"IM"> + kw<"IN"> +
+             kw<"YR">)+assign<&ast::LoopStmt::label>(ref<LABEL>) +
+            option((assign<&ast::LoopStmt::operation>(kw<"UPPIN", "NERFIN">) |
+                    assign<&ast::LoopStmt::function>(ref<LABEL>)) +
+                   kw<"YR"> + assign<&ast::LoopStmt::iterator>(ref<Variable>)) +
+            option((flag<&ast::LoopStmt::until>(kw<"TIL">) |
+                    kw<"WILE">)+assign<&ast::LoopStmt::condition>(expression)) +
+            separator +
+            many(append<&ast::LoopStmt::body>(statement) | ref<SEPARATOR>) +
+            (kw<"IM"> + kw<"OUTTA"> +
+             kw<"YR">)+assign<&ast::LoopStmt::endLabel>(ref<LABEL>)> {};
 
   struct Decl
       : rule<(kw<"I"> + kw<"HAS"> +
@@ -192,9 +188,13 @@ struct Lolcode : cursiv::GrammarSpec {
   };
 
   struct PrintBlock
-      : rule<kw<"VISIBLE"> + many(append<&ast::PrintBlock::items>(expression)) +
+      : rule<kw<"VISIBLE"> +
+             many(append<&ast::PrintBlock::items>(expression) | kw<"AN">) +
              option(flag<&ast::PrintBlock::suppressNewline>(lit<"!">)) +
              option(kw<"MKAY?">)> {};
+
+  struct Branch
+      : rule<many(append<&ast::Branch::body>(statement) | ref<SEPARATOR>)> {};
 
   struct MebbeClause;
   struct NoWaiClause;
@@ -202,8 +202,7 @@ struct Lolcode : cursiv::GrammarSpec {
 
   struct MebbeClause
       : rule<kw<"MEBBE"> + assign<&ast::MebbeClause::cond>(expression) +
-             separator +
-             many(append<&ast::MebbeClause::body>(statement) | ref<SEPARATOR>) +
+             separator + assign<&ast::MebbeClause::body>(ref<Branch>) +
              option(assign<&ast::MebbeClause::next>(elseClause))> {};
 
   struct NoWaiClause : rule<(kw<"NO"> + kw<"WAI">)+separator +
@@ -213,29 +212,30 @@ struct Lolcode : cursiv::GrammarSpec {
   struct IfBlock
       : rule<(kw<"O"> + kw<"RLY?">)+separator +
              (kw<"YA"> + kw<"RLY">)+separator +
-             many(append<&ast::IfBlock::body>(statement) | ref<SEPARATOR>) +
+             assign<&ast::IfBlock::body>(ref<Branch>) +
              option(assign<&ast::IfBlock::elseChain>(elseClause)) + kw<"OIC">> {
   };
 
   struct InputBlock
-      : rule<kw<"GIMMEH"> + assign<&ast::InputBlock::name>(ref<LABEL>)> {};
+      : rule<kw<"GIMMEH"> + assign<&ast::InputBlock::variable>(ref<LABEL>)> {};
 
   struct FuncDecl
       : rule<((kw<"HOW"> + kw<"IZ"> + kw<"I">) |
               (kw<"HOW"> + kw<"DUZ"> + kw<"I">)) +
              assign<&ast::FuncDecl::name>(ref<LABEL>) +
-             option(kw<"YR"> + append<&ast::FuncDecl::params>(ref<LABEL>) +
-                    many((kw<"AN"> + kw<"YR">)+append<&ast::FuncDecl::params>(
-                        ref<LABEL>))) +
+             option(kw<"YR"> +
+                    some(append<&ast::FuncDecl::params>(ref<Variable>),
+                         (kw<"AN"> + kw<"YR">))) +
              separator +
              many(append<&ast::FuncDecl::body>(statement) | ref<SEPARATOR>) +
              (kw<"IF"> + kw<"U"> + kw<"SAY"> + kw<"SO">)> {};
 
-  struct Assign : rule<assign<&ast::Assignment::name>(ref<LABEL>) + kw<"R"> +
-                       assign<&ast::Assignment::value>(expression)> {};
+  struct Assign : rule<assign<&ast::Assignment::variable>(ref<LABEL>) +
+                       kw<"R"> + assign<&ast::Assignment::value>(expression)> {
+  };
 
   struct Retype
-      : rule<assign<&ast::RetypeStmt::name>(ref<LABEL>) +
+      : rule<assign<&ast::RetypeStmt::variable>(ref<LABEL>) +
              (kw<"IS"> + kw<"NOW"> +
               kw<"A">)+assign<&ast::RetypeStmt::targetType>(ref<LABEL>)> {};
 
@@ -253,7 +253,7 @@ struct Lolcode : cursiv::GrammarSpec {
   struct StatementLine : rule<ref<Statement> + (separator | eof)> {};
 
   struct Program
-      : rule<create<ast::Program> + many(ref<SEPARATOR>) + kw<"HAI"> +
+      : rule<many(ref<SEPARATOR>) + kw<"HAI"> +
              option(assign<&ast::Program::version>(ref<NumLit>)) + separator +
              many(append<&ast::Program::statements>(statement) |
                   ref<SEPARATOR>) +

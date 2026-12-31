@@ -150,89 +150,60 @@ struct Gql : cursiv::GrammarSpec {
 
   // ISO/IEC 39075:2024 reserved and pre-reserved words. Contextual
   // lexing alone cannot reject them where only a regular name is expected.
-  static constexpr auto ReservedWords =
-      ikw<"ABS"> | ikw<"ACOS"> | ikw<"ALL"> | ikw<"ALL_DIFFERENT"> |
-      ikw<"AND"> | ikw<"ANY"> | ikw<"ARRAY"> | ikw<"AS"> | ikw<"ASC"> |
-      ikw<"ASCENDING"> | ikw<"ASIN"> | ikw<"AT"> | ikw<"ATAN"> | ikw<"AVG"> |
-      ikw<"BIG"> | ikw<"BIGINT"> | ikw<"BINARY"> | ikw<"BOOL"> |
-      ikw<"BOOLEAN"> | ikw<"BOTH"> | ikw<"BTRIM"> | ikw<"BY"> |
-      ikw<"BYTE_LENGTH"> | ikw<"BYTES"> | ikw<"CALL"> | ikw<"CARDINALITY"> |
-      ikw<"CASE"> | ikw<"CAST"> | ikw<"CEIL"> | ikw<"CEILING"> | ikw<"CHAR"> |
-      ikw<"CHAR_LENGTH"> | ikw<"CHARACTER_LENGTH"> | ikw<"CHARACTERISTICS"> |
-      ikw<"CLOSE"> | ikw<"COALESCE"> | ikw<"COLLECT_LIST"> | ikw<"COMMIT"> |
-      ikw<"COPY"> | ikw<"COS"> | ikw<"COSH"> | ikw<"COT"> | ikw<"COUNT"> |
-      ikw<"CREATE"> | ikw<"CURRENT_DATE"> | ikw<"CURRENT_GRAPH"> |
-      ikw<"CURRENT_PROPERTY_GRAPH"> | ikw<"CURRENT_SCHEMA"> |
-      ikw<"CURRENT_TIME"> | ikw<"CURRENT_TIMESTAMP"> | ikw<"DATE"> |
-      ikw<"DATETIME"> | ikw<"DAY"> | ikw<"DEC"> | ikw<"DECIMAL"> |
-      ikw<"DEGREES"> | ikw<"DELETE"> | ikw<"DESC"> | ikw<"DESCENDING"> |
-      ikw<"DETACH"> | ikw<"DISTINCT"> | ikw<"DOUBLE"> | ikw<"DROP"> |
-      ikw<"DURATION"> | ikw<"DURATION_BETWEEN"> | ikw<"ELEMENT_ID"> |
-      ikw<"ELSE"> | ikw<"END"> | ikw<"EXCEPT"> | ikw<"EXISTS"> | ikw<"EXP"> |
-      ikw<"FALSE"> | ikw<"FILTER"> | ikw<"FINISH"> | ikw<"FLOAT"> |
-      ikw<"FLOAT16"> | ikw<"FLOAT32"> | ikw<"FLOAT64"> | ikw<"FLOAT128"> |
-      ikw<"FLOAT256"> | ikw<"FLOOR"> | ikw<"FOR"> | ikw<"FROM"> | ikw<"GROUP"> |
-      ikw<"HAVING"> | ikw<"HOME_GRAPH"> | ikw<"HOME_PROPERTY_GRAPH"> |
-      ikw<"HOME_SCHEMA"> | ikw<"HOUR"> | ikw<"IF"> | ikw<"IMPLIES"> |
-      ikw<"IN"> | ikw<"INSERT"> | ikw<"INT"> | ikw<"INTEGER"> | ikw<"INT8"> |
-      ikw<"INTEGER8"> | ikw<"INT16"> | ikw<"INTEGER16"> | ikw<"INT32"> |
-      ikw<"INTEGER32"> | ikw<"INT64"> | ikw<"INTEGER64"> | ikw<"INT128"> |
-      ikw<"INTEGER128"> | ikw<"INT256"> | ikw<"INTEGER256"> | ikw<"INTERSECT"> |
-      ikw<"INTERVAL"> | ikw<"IS"> | ikw<"LEADING"> | ikw<"LEFT"> | ikw<"LET"> |
-      ikw<"LIKE"> | ikw<"LIMIT"> | ikw<"LIST"> | ikw<"LN"> | ikw<"LOCAL"> |
-      ikw<"LOCAL_DATETIME"> | ikw<"LOCAL_TIME"> | ikw<"LOCAL_TIMESTAMP"> |
-      ikw<"LOG"> | ikw<"LOG10"> | ikw<"LOWER"> | ikw<"LTRIM"> | ikw<"MATCH"> |
-      ikw<"MAX"> | ikw<"MIN"> | ikw<"MINUTE"> | ikw<"MOD"> | ikw<"MONTH"> |
-      ikw<"NEXT"> | ikw<"NODETACH"> | ikw<"NORMALIZE"> | ikw<"NOT"> |
-      ikw<"NOTHING"> | ikw<"NULL"> | ikw<"NULLS"> | ikw<"NULLIF"> |
-      ikw<"OCTET_LENGTH"> | ikw<"OF"> | ikw<"OFFSET"> | ikw<"OPTIONAL"> |
-      ikw<"OR"> | ikw<"ORDER"> | ikw<"OTHERWISE"> | ikw<"PARAMETER"> |
-      ikw<"PARAMETERS"> | ikw<"PATH"> | ikw<"PATH_LENGTH"> | ikw<"PATHS"> |
-      ikw<"PERCENTILE_CONT"> | ikw<"PERCENTILE_DISC"> | ikw<"POWER"> |
-      ikw<"PRECISION"> | ikw<"PROPERTY_EXISTS"> | ikw<"RADIANS"> | ikw<"REAL"> |
-      ikw<"RECORD"> | ikw<"REMOVE"> | ikw<"REPLACE"> | ikw<"RESET"> |
-      ikw<"RETURN"> | ikw<"RIGHT"> | ikw<"ROLLBACK"> | ikw<"RTRIM"> |
-      ikw<"SAME"> | ikw<"SCHEMA"> | ikw<"SECOND"> | ikw<"SELECT"> |
-      ikw<"SESSION"> | ikw<"SESSION_USER"> | ikw<"SET"> | ikw<"SIGNED"> |
-      ikw<"SIN"> | ikw<"SINH"> | ikw<"SIZE"> | ikw<"SKIP"> | ikw<"SMALL"> |
-      ikw<"SMALLINT"> | ikw<"SQRT"> | ikw<"START"> | ikw<"STDDEV_POP"> |
-      ikw<"STDDEV_SAMP"> | ikw<"STRING"> | ikw<"SUM"> | ikw<"TAN"> |
-      ikw<"TANH"> | ikw<"THEN"> | ikw<"TIME"> | ikw<"TIMESTAMP"> |
-      ikw<"TRAILING"> | ikw<"TRIM"> | ikw<"TRUE"> | ikw<"TYPED"> |
-      ikw<"UBIGINT"> | ikw<"UINT"> | ikw<"UINT8"> | ikw<"UINT16"> |
-      ikw<"UINT32"> | ikw<"UINT64"> | ikw<"UINT128"> | ikw<"UINT256"> |
-      ikw<"UNION"> | ikw<"UNKNOWN"> | ikw<"UNSIGNED"> | ikw<"UPPER"> |
-      ikw<"USE"> | ikw<"USMALLINT"> | ikw<"VALUE"> | ikw<"VARBINARY"> |
-      ikw<"VARCHAR"> | ikw<"VARIABLE"> | ikw<"WHEN"> | ikw<"WHERE"> |
-      ikw<"WITH"> | ikw<"XOR"> | ikw<"YEAR"> | ikw<"YIELD"> | ikw<"ZONED"> |
-      ikw<"ZONED_DATETIME"> | ikw<"ZONED_TIME"> | ikw<"ABSTRACT"> |
-      ikw<"AGGREGATE"> | ikw<"AGGREGATES"> | ikw<"ALTER"> | ikw<"CATALOG"> |
-      ikw<"CLEAR"> | ikw<"CLONE"> | ikw<"CONSTRAINT"> | ikw<"CURRENT_ROLE"> |
-      ikw<"CURRENT_USER"> | ikw<"DATA"> | ikw<"DIRECTORY"> | ikw<"DRYRUN"> |
-      ikw<"EXACT"> | ikw<"EXISTING"> | ikw<"FUNCTION"> | ikw<"GQLSTATUS"> |
-      ikw<"GRANT"> | ikw<"INSTANT"> | ikw<"INFINITY"> | ikw<"NUMBER"> |
-      ikw<"NUMERIC"> | ikw<"ON"> | ikw<"OPEN"> | ikw<"PARTITION"> |
-      ikw<"PROCEDURE"> | ikw<"PRODUCT"> | ikw<"PROJECT"> | ikw<"QUERY"> |
-      ikw<"RECORDS"> | ikw<"REFERENCE"> | ikw<"RENAME"> | ikw<"REVOKE"> |
-      ikw<"SUBSTRING"> | ikw<"SYSTEM_USER"> | ikw<"TEMPORAL"> | ikw<"UNIQUE"> |
-      ikw<"UNIT"> | ikw<"VALUES"> | ikw<"WHITESPACE">;
+  static constexpr auto ReservedWords = ikw<
+      "ABS", "ACOS", "ALL", "ALL_DIFFERENT", "AND", "ANY", "ARRAY", "AS", "ASC",
+      "ASCENDING", "ASIN", "AT", "ATAN", "AVG", "BIG", "BIGINT", "BINARY",
+      "BOOL", "BOOLEAN", "BOTH", "BTRIM", "BY", "BYTE_LENGTH", "BYTES", "CALL",
+      "CARDINALITY", "CASE", "CAST", "CEIL", "CEILING", "CHAR", "CHAR_LENGTH",
+      "CHARACTER_LENGTH", "CHARACTERISTICS", "CLOSE", "COALESCE",
+      "COLLECT_LIST", "COMMIT", "COPY", "COS", "COSH", "COT", "COUNT", "CREATE",
+      "CURRENT_DATE", "CURRENT_GRAPH", "CURRENT_PROPERTY_GRAPH",
+      "CURRENT_SCHEMA", "CURRENT_TIME", "CURRENT_TIMESTAMP", "DATE", "DATETIME",
+      "DAY", "DEC", "DECIMAL", "DEGREES", "DELETE", "DESC", "DESCENDING",
+      "DETACH", "DISTINCT", "DOUBLE", "DROP", "DURATION", "DURATION_BETWEEN",
+      "ELEMENT_ID", "ELSE", "END", "EXCEPT", "EXISTS", "EXP", "FALSE", "FILTER",
+      "FINISH", "FLOAT", "FLOAT16", "FLOAT32", "FLOAT64", "FLOAT128",
+      "FLOAT256", "FLOOR", "FOR", "FROM", "GROUP", "HAVING", "HOME_GRAPH",
+      "HOME_PROPERTY_GRAPH", "HOME_SCHEMA", "HOUR", "IF", "IMPLIES", "IN",
+      "INSERT", "INT", "INTEGER", "INT8", "INTEGER8", "INT16", "INTEGER16",
+      "INT32", "INTEGER32", "INT64", "INTEGER64", "INT128", "INTEGER128",
+      "INT256", "INTEGER256", "INTERSECT", "INTERVAL", "IS", "LEADING", "LEFT",
+      "LET", "LIKE", "LIMIT", "LIST", "LN", "LOCAL", "LOCAL_DATETIME",
+      "LOCAL_TIME", "LOCAL_TIMESTAMP", "LOG", "LOG10", "LOWER", "LTRIM",
+      "MATCH", "MAX", "MIN", "MINUTE", "MOD", "MONTH", "NEXT", "NODETACH",
+      "NORMALIZE", "NOT", "NOTHING", "NULL", "NULLS", "NULLIF", "OCTET_LENGTH",
+      "OF", "OFFSET", "OPTIONAL", "OR", "ORDER", "OTHERWISE", "PARAMETER",
+      "PARAMETERS", "PATH", "PATH_LENGTH", "PATHS", "PERCENTILE_CONT",
+      "PERCENTILE_DISC", "POWER", "PRECISION", "PROPERTY_EXISTS", "RADIANS",
+      "REAL", "RECORD", "REMOVE", "REPLACE", "RESET", "RETURN", "RIGHT",
+      "ROLLBACK", "RTRIM", "SAME", "SCHEMA", "SECOND", "SELECT", "SESSION",
+      "SESSION_USER", "SET", "SIGNED", "SIN", "SINH", "SIZE", "SKIP", "SMALL",
+      "SMALLINT", "SQRT", "START", "STDDEV_POP", "STDDEV_SAMP", "STRING", "SUM",
+      "TAN", "TANH", "THEN", "TIME", "TIMESTAMP", "TRAILING", "TRIM", "TRUE",
+      "TYPED", "UBIGINT", "UINT", "UINT8", "UINT16", "UINT32", "UINT64",
+      "UINT128", "UINT256", "UNION", "UNKNOWN", "UNSIGNED", "UPPER", "USE",
+      "USMALLINT", "VALUE", "VARBINARY", "VARCHAR", "VARIABLE", "WHEN", "WHERE",
+      "WITH", "XOR", "YEAR", "YIELD", "ZONED", "ZONED_DATETIME", "ZONED_TIME",
+      "ABSTRACT", "AGGREGATE", "AGGREGATES", "ALTER", "CATALOG", "CLEAR",
+      "CLONE", "CONSTRAINT", "CURRENT_ROLE", "CURRENT_USER", "DATA",
+      "DIRECTORY", "DRYRUN", "EXACT", "EXISTING", "FUNCTION", "GQLSTATUS",
+      "GRANT", "INSTANT", "INFINITY", "NUMBER", "NUMERIC", "ON", "OPEN",
+      "PARTITION", "PROCEDURE", "PRODUCT", "PROJECT", "QUERY", "RECORDS",
+      "REFERENCE", "RENAME", "REVOKE", "SUBSTRING", "SYSTEM_USER", "TEMPORAL",
+      "UNIQUE", "UNIT", "VALUES", "WHITESPACE">;
 
   struct IDENT : terminal<!ReservedWords + (uc::XID_Start | uc::Pc) +
                           many(uc::XID_Continue)> {};
 
   static constexpr auto NonReservedWordsAlt =
-      ikw<"ACYCLIC"> | ikw<"BINDING"> | ikw<"BINDINGS"> | ikw<"CONNECTING"> |
-      ikw<"DESTINATION"> | ikw<"DIFFERENT"> | ikw<"DIRECTED"> | ikw<"EDGE"> |
-      ikw<"EDGES"> | ikw<"ELEMENT"> | ikw<"ELEMENTS"> | ikw<"FIRST"> |
-      ikw<"GRAPH"> | ikw<"GROUPS"> | ikw<"KEEP"> | ikw<"LABEL"> |
-      ikw<"LABELED"> | ikw<"LABELS"> | ikw<"LAST"> | ikw<"NFC"> | ikw<"NFD"> |
-      ikw<"NFKC"> | ikw<"NFKD"> | ikw<"NO"> | ikw<"NODE"> | ikw<"NORMALIZED"> |
-      ikw<"ONLY"> | ikw<"ORDINALITY"> | ikw<"PROPERTY"> | ikw<"READ"> |
-      ikw<"RELATIONSHIP"> | ikw<"RELATIONSHIPS"> | ikw<"REPEATABLE"> |
-      ikw<"SHORTEST"> | ikw<"SIMPLE"> | ikw<"SOURCE"> | ikw<"TABLE"> |
-      ikw<"TEMP"> | ikw<"TO"> | ikw<"TRAIL"> | ikw<"TRANSACTION"> |
-      ikw<"TYPE"> | ikw<"UNDIRECTED"> | ikw<"VERTEX"> | ikw<"WALK"> |
-      ikw<"WITHOUT"> | ikw<"WRITE"> | ikw<"ZONE">;
+      ikw<"ACYCLIC", "BINDING", "BINDINGS", "CONNECTING", "DESTINATION",
+          "DIFFERENT", "DIRECTED", "EDGE", "EDGES", "ELEMENT", "ELEMENTS",
+          "FIRST", "GRAPH", "GROUPS", "KEEP", "LABEL", "LABELED", "LABELS",
+          "LAST", "NFC", "NFD", "NFKC", "NFKD", "NO", "NODE", "NORMALIZED",
+          "ONLY", "ORDINALITY", "PROPERTY", "READ", "RELATIONSHIP",
+          "RELATIONSHIPS", "REPEATABLE", "SHORTEST", "SIMPLE", "SOURCE",
+          "TABLE", "TEMP", "TO", "TRAIL", "TRANSACTION", "TYPE", "UNDIRECTED",
+          "VERTEX", "WALK", "WITHOUT", "WRITE", "ZONE">;
 
   // A name may spell a non-reserved word: spelled once here, reused by every
   // construct that reads one of these words as a keyword.
@@ -279,7 +250,7 @@ struct Gql : cursiv::GrammarSpec {
 
   // ---- literals -----------------------------------------------------------
 
-  struct BOOL_LIT : terminal<ikw<"TRUE"> | ikw<"FALSE"> | ikw<"UNKNOWN">> {};
+  struct BOOL_LIT : terminal<ikw<"TRUE", "FALSE", "UNKNOWN">> {};
 
   static constexpr auto DecDigits = d + many(option(lit<"_">) + d);
   struct UNSIGNED_INT : terminal<DecDigits> {};
@@ -326,8 +297,7 @@ struct Gql : cursiv::GrammarSpec {
   struct ByteStringLit
       : rule<assign<&ast::ByteStringLit::text>(ref<BYTE_STRING>)> {};
   struct TemporalLit : rule<assign<&ast::TemporalLit::kind>(
-                                ikw<"DATETIME"> | ikw<"TIMESTAMP"> |
-                                ikw<"DATE"> | ikw<"TIME">) +
+                                ikw<"DATETIME", "TIMESTAMP", "DATE", "TIME">) +
                             assign<&ast::TemporalLit::value>(StringLiteral)> {};
   struct DurationLit : rule<ikw<"DURATION"> +
                             assign<&ast::DurationLit::value>(StringLiteral)> {};
@@ -346,8 +316,7 @@ struct Gql : cursiv::GrammarSpec {
              assign<&ast::PropertyTypeField::type>(ref<TypeRef>)> {};
   static constexpr auto PropertyTypeFields =
       lit<"{"> +
-      option(some(append<&ast::TypeRef::fields>(ref<PropertyTypeField>),
-                  lit<",">)) +
+      many(append<&ast::TypeRef::fields>(ref<PropertyTypeField>), lit<",">) +
       lit<"}">;
 
   struct ElementTypeSpec;
@@ -362,8 +331,8 @@ struct Gql : cursiv::GrammarSpec {
   struct TypeBase
       : rule<
             // list / array, prefix form
-            (assign<&ast::TypeRef::name>(ikw<"LIST"> | ikw<"ARRAY">) +
-             lit<"<"> + append<&ast::TypeRef::params>(ref<TypeRef>) + lit<">"> +
+            (assign<&ast::TypeRef::name>(ikw<"LIST", "ARRAY">) + lit<"<"> +
+             append<&ast::TypeRef::params>(ref<TypeRef>) + lit<">"> +
              option(lit<"["> +
                     append<&ast::TypeRef::args>(ref<UnsignedIntLit>) +
                     lit<"]">) +
@@ -397,17 +366,17 @@ struct Gql : cursiv::GrammarSpec {
             (assign<&ast::TypeRef::element>(ref<ElementTypeSpec>) +
              option(NotNull)) |
             (option(ikw<"ANY">) +
-             assign<&ast::TypeRef::name>(ikw<"NODE"> | ikw<"VERTEX">) +
+             assign<&ast::TypeRef::name>(ikw<"NODE", "VERTEX">) +
              option(NotNull)) |
             (option(ikw<"ANY">) +
-             assign<&ast::TypeRef::name>(ikw<"EDGE"> | ikw<"RELATIONSHIP">) +
+             assign<&ast::TypeRef::name>(ikw<"EDGE", "RELATIONSHIP">) +
              option(NotNull)) |
             (assign<&ast::TypeRef::name>(ikw<"PATH">) + option(NotNull)) |
             // immaterial
             (assign<&ast::TypeRef::name>(ikw<"NULL">) + option(NotNull)) |
             (assign<&ast::TypeRef::name>(ikw<"NOTHING">)) |
             // boolean
-            (assign<&ast::TypeRef::name>(ikw<"BOOL"> | ikw<"BOOLEAN">) +
+            (assign<&ast::TypeRef::name>(ikw<"BOOL", "BOOLEAN">) +
              option(NotNull)) |
             // character/byte strings with length
             (assign<&ast::TypeRef::name>(ikw<"STRING">) +
@@ -445,12 +414,11 @@ struct Gql : cursiv::GrammarSpec {
                     lit<")">) +
              option(NotNull)) |
             // A sign modifier applies to the verbose INTEGER family.
-            (assign<&ast::TypeRef::signedness>(ikw<"SIGNED"> |
-                                               ikw<"UNSIGNED">) +
+            (assign<&ast::TypeRef::signedness>(ikw<"SIGNED", "UNSIGNED">) +
              ((assign<&ast::TypeRef::name>(
-                  ikw<"INTEGER8"> | ikw<"INTEGER16"> | ikw<"INTEGER32"> |
-                  ikw<"INTEGER64"> | ikw<"INTEGER128"> | ikw<"INTEGER256">)) |
-              (assign<&ast::TypeRef::name>(ikw<"SMALL"> | ikw<"BIG">) +
+                  ikw<"INTEGER8", "INTEGER16", "INTEGER32", "INTEGER64",
+                      "INTEGER128", "INTEGER256">)) |
+              (assign<&ast::TypeRef::name>(ikw<"SMALL", "BIG">) +
                ikw<"INTEGER">) |
               (assign<&ast::TypeRef::name>(ikw<"INTEGER">) +
                option(lit<"("> +
@@ -459,13 +427,11 @@ struct Gql : cursiv::GrammarSpec {
              option(NotNull)) |
             // exact numeric
             (assign<&ast::TypeRef::name>(
-                 ikw<"INT8"> | ikw<"INT16"> | ikw<"INT32"> | ikw<"INT64"> |
-                 ikw<"INT128"> | ikw<"INT256"> | ikw<"SMALLINT"> |
-                 ikw<"BIGINT"> | ikw<"UINT8"> | ikw<"UINT16"> | ikw<"UINT32"> |
-                 ikw<"UINT64"> | ikw<"UINT128"> | ikw<"UINT256"> |
-                 ikw<"USMALLINT"> | ikw<"UBIGINT"> | ikw<"INTEGER8"> |
-                 ikw<"INTEGER16"> | ikw<"INTEGER32"> | ikw<"INTEGER64"> |
-                 ikw<"INTEGER128"> | ikw<"INTEGER256">) +
+                 ikw<"INT8", "INT16", "INT32", "INT64", "INT128", "INT256",
+                     "SMALLINT", "BIGINT", "UINT8", "UINT16", "UINT32",
+                     "UINT64", "UINT128", "UINT256", "USMALLINT", "UBIGINT",
+                     "INTEGER8", "INTEGER16", "INTEGER32", "INTEGER64",
+                     "INTEGER128", "INTEGER256">) +
              option(NotNull)) |
             (assign<&ast::TypeRef::name>(ikw<"INT">) +
              option(lit<"("> +
@@ -486,7 +452,7 @@ struct Gql : cursiv::GrammarSpec {
              option(NotNull)) |
             (assign<&ast::TypeRef::name>(ikw<"BIG">) + ikw<"INTEGER"> +
              option(NotNull)) |
-            (assign<&ast::TypeRef::name>(ikw<"DECIMAL"> | ikw<"DEC">) +
+            (assign<&ast::TypeRef::name>(ikw<"DECIMAL", "DEC">) +
              option(lit<"("> +
                     append<&ast::TypeRef::args>(ref<UnsignedDecLit>) +
                     option(lit<","> +
@@ -494,9 +460,8 @@ struct Gql : cursiv::GrammarSpec {
                     lit<")">) +
              option(NotNull)) |
             // approximate numeric
-            (assign<&ast::TypeRef::name>(ikw<"FLOAT16"> | ikw<"FLOAT32"> |
-                                         ikw<"FLOAT64"> | ikw<"FLOAT128"> |
-                                         ikw<"FLOAT256"> | ikw<"REAL">) +
+            (assign<&ast::TypeRef::name>(ikw<"FLOAT16", "FLOAT32", "FLOAT64",
+                                             "FLOAT128", "FLOAT256", "REAL">) +
              option(NotNull)) |
             (assign<&ast::TypeRef::name>(ikw<"FLOAT">) +
              option(lit<"("> +
@@ -543,7 +508,7 @@ struct Gql : cursiv::GrammarSpec {
   struct TypeRef
       : rule<ref<TypeBase> +
              many(nest<ast::TypeRef, &ast::TypeRef::params>(
-                 flag<&ast::TypeRef::postfixList>(ikw<"LIST"> | ikw<"ARRAY">) +
+                 flag<&ast::TypeRef::postfixList>(ikw<"LIST", "ARRAY">) +
                  option(lit<"["> +
                         append<&ast::TypeRef::args>(ref<UnsignedIntLit>) +
                         lit<"]">) +
@@ -551,12 +516,11 @@ struct Gql : cursiv::GrammarSpec {
 
   // ---- element type specifications (graph type DDL) -----------------------
 
-  static constexpr auto NodeSynonym = ikw<"NODE"> | ikw<"VERTEX">;
-  static constexpr auto EdgeSynonym = ikw<"EDGE"> | ikw<"RELATIONSHIP">;
+  static constexpr auto NodeSynonym = ikw<"NODE", "VERTEX">;
+  static constexpr auto EdgeSynonym = ikw<"EDGE", "RELATIONSHIP">;
 
   static constexpr auto ElementLabelList =
-      append<&ast::ElementTypeSpec::labels>(Name) +
-      many(lit<"&"> + append<&ast::ElementTypeSpec::labels>(Name));
+      some(append<&ast::ElementTypeSpec::labels>(Name), lit<"&">);
   static constexpr auto ElementLabelSetPhrase =
       (ikw<"LABEL"> + append<&ast::ElementTypeSpec::labels>(Name)) |
       (ikw<"LABELS"> + ElementLabelList) |
@@ -566,9 +530,8 @@ struct Gql : cursiv::GrammarSpec {
       flag<&ast::ElementTypeSpec::keyLabelSet>(IMPLIES_TOK);
   static constexpr auto ElementPropertyFields =
       lit<"{"> +
-      option(some(
-          append<&ast::ElementTypeSpec::properties>(ref<PropertyTypeField>),
-          lit<",">)) +
+      many(append<&ast::ElementTypeSpec::properties>(ref<PropertyTypeField>),
+           lit<",">) +
       lit<"}">;
   static constexpr auto ElementImpliedContent =
       (ElementLabelSetPhrase + option(ElementPropertyFields)) |
@@ -656,25 +619,21 @@ struct Gql : cursiv::GrammarSpec {
   struct Primary;
   struct ValuePrimary;
   struct GraphPattern;
-  struct SimpleStatement;
   struct MatchStmt;
   struct SimplifiedPathExpr;
   struct PathPatternExpr;
 
   struct ListLit
-      : rule<option(
-                 assign<&ast::ListLit::typeName>(ikw<"LIST"> | ikw<"ARRAY">)) +
+      : rule<option(assign<&ast::ListLit::typeName>(ikw<"LIST", "ARRAY">)) +
              lit<"["> +
-             option(some(append<&ast::ListLit::items>(ref<Expression>),
-                         lit<",">)) +
+             many(append<&ast::ListLit::items>(ref<Expression>), lit<",">) +
              lit<"]">> {};
   struct RecordField : rule<assign<&ast::RecordField::name>(Name) + lit<":"> +
                             assign<&ast::RecordField::value>(ref<Expression>)> {
   };
   struct RecordLit
       : rule<option(ikw<"RECORD">) + lit<"{"> +
-             option(some(append<&ast::RecordLit::fields>(ref<RecordField>),
-                         lit<",">)) +
+             many(append<&ast::RecordLit::fields>(ref<RecordField>), lit<",">) +
              lit<"}">> {};
   struct PathStep
       : rule<lit<","> + assign<&ast::PathStep::edge>(ref<Primary>) + lit<","> +
@@ -705,8 +664,7 @@ struct Gql : cursiv::GrammarSpec {
       lit<"("> + some(append<&ast::CallExpr::args>(ref<Expression>), lit<",">) +
       lit<")">;
   static constexpr auto ArgsOpt =
-      lit<"("> +
-      option(some(append<&ast::CallExpr::args>(ref<Expression>), lit<",">)) +
+      lit<"("> + many(append<&ast::CallExpr::args>(ref<Expression>), lit<",">) +
       lit<")">;
 
   static constexpr auto SetQuantifier =
@@ -721,62 +679,55 @@ struct Gql : cursiv::GrammarSpec {
       : rule<(assign<&ast::CallExpr::name>(ikw<"COUNT">) + lit<"("> +
               flag<&ast::CallExpr::star>(lit<"*">) + lit<")">) |
              (assign<&ast::CallExpr::name>(
-                  ikw<"AVG"> | ikw<"COUNT"> | ikw<"MAX"> | ikw<"MIN"> |
-                  ikw<"SUM"> | ikw<"COLLECT_LIST"> | ikw<"STDDEV_SAMP"> |
-                  ikw<"STDDEV_POP">) +
+                  ikw<"AVG", "COUNT", "MAX", "MIN", "SUM", "COLLECT_LIST",
+                      "STDDEV_SAMP", "STDDEV_POP">) +
               lit<"("> + option(SetQuantifier) +
               append<&ast::CallExpr::args>(ref<Expression>) + lit<")">) |
-             (assign<&ast::CallExpr::name>(ikw<"PERCENTILE_CONT"> |
-                                           ikw<"PERCENTILE_DISC">) +
+             (assign<&ast::CallExpr::name>(
+                  ikw<"PERCENTILE_CONT", "PERCENTILE_DISC">) +
               lit<"("> + option(SetQuantifier) +
               append<&ast::CallExpr::args>(ref<Expression>) + lit<","> +
               append<&ast::CallExpr::args>(ref<Expression>) + lit<")">) |
              (assign<&ast::CallExpr::name>(
-                  ikw<"CHAR_LENGTH"> | ikw<"CHARACTER_LENGTH"> |
-                  ikw<"BYTE_LENGTH"> | ikw<"OCTET_LENGTH"> |
-                  ikw<"PATH_LENGTH"> | ikw<"CARDINALITY"> | ikw<"ABS"> |
-                  ikw<"SIN"> | ikw<"COS"> | ikw<"TAN"> | ikw<"COT"> |
-                  ikw<"SINH"> | ikw<"COSH"> | ikw<"TANH"> | ikw<"ASIN"> |
-                  ikw<"ACOS"> | ikw<"ATAN"> | ikw<"DEGREES"> | ikw<"RADIANS"> |
-                  ikw<"LOG10"> | ikw<"LN"> | ikw<"EXP"> | ikw<"SQRT"> |
-                  ikw<"FLOOR"> | ikw<"CEIL"> | ikw<"CEILING"> | ikw<"UPPER"> |
-                  ikw<"LOWER"> | ikw<"ELEMENT_ID"> | ikw<"ELEMENTS">) +
+                  ikw<"CHAR_LENGTH", "CHARACTER_LENGTH", "BYTE_LENGTH",
+                      "OCTET_LENGTH", "PATH_LENGTH", "CARDINALITY", "ABS",
+                      "SIN", "COS", "TAN", "COT", "SINH", "COSH", "TANH",
+                      "ASIN", "ACOS", "ATAN", "DEGREES", "RADIANS", "LOG10",
+                      "LN", "EXP", "SQRT", "FLOOR", "CEIL", "CEILING", "UPPER",
+                      "LOWER", "ELEMENT_ID", "ELEMENTS">) +
               Args1) |
              (assign<&ast::CallExpr::name>(ikw<"SIZE">) + Args1) |
-             (assign<&ast::CallExpr::name>(ikw<"MOD"> | ikw<"POWER">) + Args2) |
+             (assign<&ast::CallExpr::name>(ikw<"MOD", "POWER">) + Args2) |
              (assign<&ast::CallExpr::name>(ikw<"LOG">) + Args2) |
              (assign<&ast::CallExpr::name>(ikw<"DURATION_BETWEEN">) + Args2 +
               option((assign<&ast::CallExpr::extra>(ikw<"YEAR">) + ikw<"TO"> +
                       ikw<"MONTH">) |
                      (assign<&ast::CallExpr::extra>(ikw<"DAY">) + ikw<"TO"> +
                       ikw<"SECOND">))) |
-             (assign<&ast::CallExpr::name>((ikw<"LEFT"> | ikw<"RIGHT">)) +
-              Args2) |
-             (assign<&ast::CallExpr::name>(ikw<"BTRIM"> | ikw<"LTRIM"> |
-                                           ikw<"RTRIM">) +
+             (assign<&ast::CallExpr::name>(ikw<"LEFT", "RIGHT">) + Args2) |
+             (assign<&ast::CallExpr::name>(ikw<"BTRIM", "LTRIM", "RTRIM">) +
               lit<"("> + append<&ast::CallExpr::args>(ref<Expression>) +
               option(lit<","> + append<&ast::CallExpr::args>(ref<Expression>)) +
               lit<")">) |
              (assign<&ast::CallExpr::name>(ikw<"TRIM">) + lit<"("> +
               option(option(assign<&ast::CallExpr::extra>(
-                         ikw<"LEADING"> | ikw<"TRAILING"> | ikw<"BOTH">)) +
+                         ikw<"LEADING", "TRAILING", "BOTH">)) +
                      option(append<&ast::CallExpr::args>(ref<Expression>)) +
                      ikw<"FROM">) +
               append<&ast::CallExpr::args>(ref<Expression>) + lit<")">) |
              (assign<&ast::CallExpr::name>(ikw<"NORMALIZE">) + lit<"("> +
               append<&ast::CallExpr::args>(ref<Expression>) +
-              option(lit<","> +
-                     assign<&ast::CallExpr::extra>(ikw<"NFC"> | ikw<"NFD"> |
-                                                   ikw<"NFKC"> | ikw<"NFKD">)) +
+              option(lit<","> + assign<&ast::CallExpr::extra>(
+                                    ikw<"NFC", "NFD", "NFKC", "NFKD">)) +
               lit<")">) |
              (assign<&ast::CallExpr::name>(ikw<"COALESCE">) + ArgsAtLeast1) |
              (assign<&ast::CallExpr::name>(ikw<"NULLIF">) + Args2) |
              (assign<&ast::CallExpr::name>(
-                 ikw<"CURRENT_DATE"> | ikw<"CURRENT_TIME"> |
-                 ikw<"CURRENT_TIMESTAMP"> | ikw<"LOCAL_TIMESTAMP">)) |
-             (assign<&ast::CallExpr::name>(ikw<"DATE"> | ikw<"ZONED_TIME"> |
-                                           ikw<"ZONED_DATETIME"> |
-                                           ikw<"LOCAL_DATETIME">) +
+                 ikw<"CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP",
+                     "LOCAL_TIMESTAMP">)) |
+             (assign<&ast::CallExpr::name>(
+                  ikw<"DATE", "ZONED_TIME", "ZONED_DATETIME",
+                      "LOCAL_DATETIME">) +
               ArgsOpt) |
              (assign<&ast::CallExpr::name>(ikw<"DURATION">) + Args1) |
              (assign<&ast::CallExpr::name>(ikw<"LOCAL_TIME">) +
@@ -784,8 +735,7 @@ struct Gql : cursiv::GrammarSpec {
 
   // ---- expressions: case / cast / let / value-query ------------------------
 
-  static constexpr auto NormalForm =
-      ikw<"NFC"> | ikw<"NFD"> | ikw<"NFKC"> | ikw<"NFKD">;
+  static constexpr auto NormalForm = ikw<"NFC", "NFD", "NFKC", "NFKD">;
 
   static constexpr auto IsWhen =
       assign<&ast::WhenOperand::partialOp>(ikw<"IS">) +
@@ -794,8 +744,7 @@ struct Gql : cursiv::GrammarSpec {
       (assign<&ast::WhenOperand::partialOp>(lit<"="> | lit<"<>"> | lit<"<="> |
                                             lit<">="> | lit<"<"> | lit<">">) +
        assign<&ast::WhenOperand::value>(ref<Expression>)) |
-      (IsWhen +
-       assign<&ast::WhenOperand::predicate>(ikw<"NULL"> | ikw<"DIRECTED">)) |
+      (IsWhen + assign<&ast::WhenOperand::predicate>(ikw<"NULL", "DIRECTED">)) |
       (IsWhen + assign<&ast::WhenOperand::predicate>(Typed) +
        assign<&ast::WhenOperand::typeTarget>(ref<TypeRef>)) |
       (IsWhen + option(assign<&ast::WhenOperand::normalForm>(NormalForm)) +
@@ -804,8 +753,7 @@ struct Gql : cursiv::GrammarSpec {
         assign<&ast::WhenOperand::partialOp>(lit<":">)) +
        assign<&ast::WhenOperand::labelTarget>(ref<LabelExpr>)) |
       (IsWhen +
-       assign<&ast::WhenOperand::predicate>(ikw<"SOURCE"> |
-                                            ikw<"DESTINATION">) +
+       assign<&ast::WhenOperand::predicate>(ikw<"SOURCE", "DESTINATION">) +
        ikw<"OF"> + assign<&ast::WhenOperand::value>(ref<Expression>)) |
       assign<&ast::WhenOperand::value>(ref<Expression>);
   struct WhenOperand : rule<PartialWhenOperand> {};
@@ -865,8 +813,7 @@ struct Gql : cursiv::GrammarSpec {
                           (lit<"("> + ref<LabelExpr> + lit<")">)> {};
 
   struct LabelNotExpr
-      : rule<(create<ast::LabelNot>(
-                 lit<"!"> + assign<&ast::LabelNot::operand>(ref<LabelAtom>))) |
+      : rule<(lit<"!"> + assign<&ast::LabelNot::operand>(ref<LabelAtom>)) |
              ref<LabelAtom>> {};
 
   struct LabelExpr : infix<LabelNotExpr, ast::LabelBin,
@@ -957,9 +904,8 @@ struct Gql : cursiv::GrammarSpec {
 
   // `n.a.b` -- left recursion over the property-reference production.
   struct ValuePrimary
-      : rule<(create<ast::PropertyRef>(
-                 assign<&ast::PropertyRef::base>(ref<ValuePrimary>) + lit<"."> +
-                 assign<&ast::PropertyRef::property>(Name))) |
+      : rule<(assign<&ast::PropertyRef::base>(ref<ValuePrimary>) + lit<"."> +
+              assign<&ast::PropertyRef::property>(Name)) |
              ref<Primary>> {};
 
   // ---- expressions: operator ladders ---------------------------------------
@@ -1009,8 +955,7 @@ struct Gql : cursiv::GrammarSpec {
 
   // A boolean factor is [NOT] boolean-test: the truth test binds first.
   struct NotWrap
-      : rule<(create<ast::NotExpr>(
-                 ikw<"NOT"> + assign<&ast::NotExpr::operand>(ref<TruthWrap>))) |
+      : rule<(ikw<"NOT"> + assign<&ast::NotExpr::operand>(ref<TruthWrap>)) |
              ref<TruthWrap>> {};
 
   struct Expression : infix<NotWrap, ast::BinaryExpr,
@@ -1032,18 +977,17 @@ struct Gql : cursiv::GrammarSpec {
              (flag<&ast::CatalogRef::absolute>(lit<"/">) + DirSegments +
               append<&ast::CatalogRef::segments>(Name)) |
              (flag<&ast::CatalogRef::home>(assign<&ast::CatalogRef::predefined>(
-                 ikw<"HOME_SCHEMA"> | ikw<"CURRENT_SCHEMA"> | lit<".">))) |
+                 ikw<"HOME_SCHEMA", "CURRENT_SCHEMA"> | lit<".">))) |
              (flag<&ast::CatalogRef::relative>(
-                  append<&ast::CatalogRef::parentSteps>(lit<"..">) +
-                  many(lit<"/"> +
-                       append<&ast::CatalogRef::parentSteps>(lit<"..">)) +
+                  some(append<&ast::CatalogRef::parentSteps>(lit<"..">),
+                       lit<"/">) +
                   lit<"/">) +
               DirSegments + append<&ast::CatalogRef::segments>(Name)) |
              (assign<&ast::CatalogRef::paramName>(ref<SUBSTITUTED_PARAM>))> {};
   struct CatalogObjRef
       : rule<(assign<&ast::CatalogRef::paramName>(ref<SUBSTITUTED_PARAM>)) |
-             (flag<&ast::CatalogRef::home>(ikw<"HOME_GRAPH"> |
-                                           ikw<"HOME_PROPERTY_GRAPH">)) |
+             (flag<&ast::CatalogRef::home>(
+                 ikw<"HOME_GRAPH", "HOME_PROPERTY_GRAPH">)) |
              (assign<&ast::CatalogRef::delimitedName>(ref<DOUBLE_QUOTED> |
                                                       ref<ACCENT_QUOTED>)) |
              (assign<&ast::CatalogRef::schema>(ref<SchemaRef>) +
@@ -1052,8 +996,8 @@ struct Gql : cursiv::GrammarSpec {
              (CatalogSegments + append<&ast::CatalogRef::segments>(Name))> {};
 
   struct GraphExpr
-      : rule<(flag<&ast::GraphExpr::current>(ikw<"CURRENT_PROPERTY_GRAPH"> |
-                                             ikw<"CURRENT_GRAPH">)) |
+      : rule<(flag<&ast::GraphExpr::current>(
+                 ikw<"CURRENT_PROPERTY_GRAPH", "CURRENT_GRAPH">)) |
              (assign<&ast::GraphExpr::ref>(ref<CatalogObjRef>)) |
              (ikw<"VARIABLE"> + assign<&ast::GraphExpr::value>(ref<Primary>)) |
              (assign<&ast::GraphExpr::value>(ref<Primary>))> {};
@@ -1078,8 +1022,7 @@ struct Gql : cursiv::GrammarSpec {
       some(append<&ast::ElementFiller::properties>(ref<PropertyKV>), lit<",">) +
       lit<"}">;
   struct ElementFiller
-      : rule<create<ast::ElementFiller> +
-             option(option(flag<&ast::ElementFiller::temporary>(ikw<"TEMP">)) +
+      : rule<option(option(flag<&ast::ElementFiller::temporary>(ikw<"TEMP">)) +
                     assign<&ast::ElementFiller::variable>(RegularIdentifier)) +
              option(IsOrColon +
                     assign<&ast::ElementFiller::labels>(ref<LabelExpr>)) +
@@ -1120,26 +1063,23 @@ struct Gql : cursiv::GrammarSpec {
                      lit<"~>"> | lit<"~"> | lit<"-">))> {};
 
   struct ElementPattern
-      : rule<(create<ast::NodePattern>(
-                 lit<"("> +
-                 assign<&ast::NodePattern::filler>(ref<ElementFiller>) +
-                 lit<")">)) |
+      : rule<(lit<"("> + assign<&ast::NodePattern::filler>(ref<ElementFiller>) +
+              lit<")">) |
              ref<EdgePattern>> {};
 
   struct Quantifier
-      : rule<(create<ast::Quantifier> + assign<&ast::Quantifier::symbol>(
-                                            lit<"*"> | lit<"+"> | lit<"?">)) |
-             (create<ast::Quantifier> + lit<"{"> +
-              assign<&ast::Quantifier::min>(ref<UnsignedIntLit>) + lit<"}">) |
-             (create<ast::Quantifier> + lit<"{"> +
+      : rule<(assign<&ast::Quantifier::symbol>(lit<"*"> | lit<"+"> |
+                                               lit<"?">)) |
+             (lit<"{"> + assign<&ast::Quantifier::min>(ref<UnsignedIntLit>) +
+              lit<"}">) |
+             (lit<"{"> +
               option(assign<&ast::Quantifier::min>(ref<UnsignedIntLit>)) +
               lit<","> +
               option(assign<&ast::Quantifier::max>(ref<UnsignedIntLit>)) +
               lit<"}">)> {};
 
-  static constexpr auto PathMode =
-      ikw<"WALK"> | ikw<"TRAIL"> | ikw<"SIMPLE"> | ikw<"ACYCLIC">;
-  static constexpr auto PathOrPaths = ikw<"PATH"> | ikw<"PATHS">;
+  static constexpr auto PathMode = ikw<"WALK", "TRAIL", "SIMPLE", "ACYCLIC">;
+  static constexpr auto PathOrPaths = ikw<"PATH", "PATHS">;
   struct PathPrefix
       : rule<(assign<&ast::PathPrefix::mode>(PathMode) +
               option(assign<&ast::PathPrefix::pathOrPaths>(PathOrPaths))) |
@@ -1163,7 +1103,7 @@ struct Gql : cursiv::GrammarSpec {
                                                      ref<ParamRef>)) +
               option(assign<&ast::PathPrefix::mode>(PathMode)) +
               option(assign<&ast::PathPrefix::pathOrPaths>(PathOrPaths)) +
-              flag<&ast::PathPrefix::group>(ikw<"GROUP"> | ikw<"GROUPS">)) |
+              flag<&ast::PathPrefix::group>(ikw<"GROUP", "GROUPS">)) |
              (assign<&ast::PathPrefix::search>(ikw<"ANY">) +
               option(assign<&ast::PathPrefix::count>(ref<UnsignedIntLit> |
                                                      ref<ParamRef>)) +
@@ -1175,21 +1115,18 @@ struct Gql : cursiv::GrammarSpec {
 
   struct PathPrimary
       : rule<ref<ElementPattern> |
-             (create<ast::ParenPathExpr>(
-                 lit<"("> +
-                 option(
-                     assign<&ast::ParenPathExpr::variable>(RegularIdentifier) +
+             (lit<"("> +
+              option(assign<&ast::ParenPathExpr::variable>(RegularIdentifier) +
                      lit<"=">) +
-                 option(assign<&ast::ParenPathExpr::prefix>(ref<PathPrefix>)) +
-                 assign<&ast::ParenPathExpr::expr>(ref<PathPatternExpr>) +
-                 option(ikw<"WHERE"> +
-                        assign<&ast::ParenPathExpr::where>(ref<Expression>)) +
-                 lit<")">)) |
+              option(assign<&ast::ParenPathExpr::prefix>(ref<PathPrefix>)) +
+              assign<&ast::ParenPathExpr::expr>(ref<PathPatternExpr>) +
+              option(ikw<"WHERE"> +
+                     assign<&ast::ParenPathExpr::where>(ref<Expression>)) +
+              lit<")">) |
              ref<SimplifiedPathExpr>> {};
 
   struct PathFactor
-      : rule<create<ast::PathFactor> +
-             assign<&ast::PathFactor::primary>(ref<PathPrimary>) +
+      : rule<assign<&ast::PathFactor::primary>(ref<PathPrimary>) +
              option(assign<&ast::PathFactor::quantifier>(ref<Quantifier>))> {};
 
   struct PathTerm
@@ -1210,43 +1147,34 @@ struct Gql : cursiv::GrammarSpec {
   struct SimplifiedPrimary
       : rule<assign<&ast::LabelName::name>(Name) |
              (lit<"("> + ref<SimplifiedAlternative> + lit<")">)> {};
-  struct SimplifiedSecondary
-      : rule<create<ast::LabelNot>(lit<"!"> + assign<&ast::LabelNot::operand>(
-                                                  ref<SimplifiedPrimary>)) |
-             ref<SimplifiedPrimary>> {};
+  struct SimplifiedSecondary : rule<(lit<"!"> + assign<&ast::LabelNot::operand>(
+                                                    ref<SimplifiedPrimary>)) |
+                                    ref<SimplifiedPrimary>> {};
   struct SimplifiedDirection
-      : rule<create<ast::SimplifiedDirection>(
-                 assign<&ast::SimplifiedDirection::openMark>(lit<"<"> |
-                                                             lit<"~">) +
-                 assign<&ast::SimplifiedDirection::operand>(
-                     ref<SimplifiedSecondary>) +
-                 option(
-                     assign<&ast::SimplifiedDirection::closeMark>(lit<">">))) |
-             create<ast::SimplifiedDirection>(
-                 assign<&ast::SimplifiedDirection::openMark>(lit<"<~"> |
-                                                             lit<"-">) +
-                 assign<&ast::SimplifiedDirection::operand>(
-                     ref<SimplifiedSecondary>)) |
-             create<ast::SimplifiedDirection>(
-                 assign<&ast::SimplifiedDirection::operand>(
-                     ref<SimplifiedSecondary>) +
-                 assign<&ast::SimplifiedDirection::closeMark>(lit<">">)) |
+      : rule<(assign<&ast::SimplifiedDirection::openMark>(lit<"<"> | lit<"~">) +
+              assign<&ast::SimplifiedDirection::operand>(
+                  ref<SimplifiedSecondary>) +
+              option(assign<&ast::SimplifiedDirection::closeMark>(lit<">">))) |
+             (assign<&ast::SimplifiedDirection::openMark>(lit<"<~"> |
+                                                          lit<"-">) +
+              assign<&ast::SimplifiedDirection::operand>(
+                  ref<SimplifiedSecondary>)) |
+             (assign<&ast::SimplifiedDirection::operand>(
+                  ref<SimplifiedSecondary>) +
+              assign<&ast::SimplifiedDirection::closeMark>(lit<">">)) |
              ref<SimplifiedSecondary>> {};
   struct SimplifiedFactor
       : rule<ref<SimplifiedDirection> +
-             option(nest<ast::SimplifiedQuantified,
-                         &ast::SimplifiedQuantified::operand>(
+             option(nest<&ast::SimplifiedQuantified::operand>(
                  assign<&ast::SimplifiedQuantified::quantifier>(
                      ref<Quantifier>)))> {};
   struct SimplifiedConjunction : infix<SimplifiedFactor, ast::LabelBin,
                                        left(as<ast::LabelOp::and_>(lit<"&">))> {
   };
-  struct SimplifiedTerm
-      : rule<ref<SimplifiedConjunction> +
-             option(
-                 nest<ast::SimplifiedConcat, &ast::SimplifiedConcat::factors>(
-                     some(append<&ast::SimplifiedConcat::factors>(
-                         ref<SimplifiedConjunction>))))> {};
+  struct SimplifiedTerm : rule<ref<SimplifiedConjunction> +
+                               option(nest<&ast::SimplifiedConcat::factors>(
+                                   some(append<&ast::SimplifiedConcat::factors>(
+                                       ref<SimplifiedConjunction>))))> {};
 
   template <class Owner>
   static constexpr auto SimplifiedContentsFor =
@@ -1287,8 +1215,8 @@ struct Gql : cursiv::GrammarSpec {
   static constexpr auto ElementBindingsOrElements =
       (ikw<"ELEMENT"> + option(ikw<"BINDINGS">)) | ikw<"ELEMENTS">;
   static constexpr auto EdgeBindingsOrEdges =
-      ((ikw<"EDGE"> | ikw<"RELATIONSHIP">)+option(ikw<"BINDINGS">)) |
-      ikw<"EDGES"> | ikw<"RELATIONSHIPS">;
+      (ikw<"EDGE", "RELATIONSHIP"> + option(ikw<"BINDINGS">)) |
+      ikw<"EDGES", "RELATIONSHIPS">;
   static constexpr auto MatchModeExpr =
       (assign<&ast::GraphPattern::matchMode>(ikw<"REPEATABLE">) +
        ElementBindingsOrElements) |
@@ -1310,8 +1238,7 @@ struct Gql : cursiv::GrammarSpec {
   struct InsertLabels : infix<InsertLabel, ast::LabelBin,
                               left(as<ast::LabelOp::and_>(lit<"&">))> {};
   struct InsertElementFiller
-      : rule<create<ast::ElementFiller> +
-             option(option(flag<&ast::ElementFiller::temporary>(ikw<"TEMP">)) +
+      : rule<option(option(flag<&ast::ElementFiller::temporary>(ikw<"TEMP">)) +
                     assign<&ast::ElementFiller::variable>(RegularIdentifier)) +
              option(IsOrColon +
                     assign<&ast::ElementFiller::labels>(ref<InsertLabels>)) +
@@ -1356,19 +1283,17 @@ struct Gql : cursiv::GrammarSpec {
                        assign<&ast::YieldItem::name>(RegularIdentifier))),
                    lit<",">))> {};
 
-  struct SortSpec
-      : rule<assign<&ast::SortSpec::key>(ref<Expression>) +
-             option(assign<&ast::SortSpec::direction>(
-                 ikw<"ASC"> | ikw<"ASCENDING"> | ikw<"DESC"> |
-                 ikw<"DESCENDING">)) +
-             option(ikw<"NULLS"> + assign<&ast::SortSpec::nulls>(
-                                       ikw<"FIRST"> | ikw<"LAST">))> {};
+  struct SortSpec : rule<assign<&ast::SortSpec::key>(ref<Expression>) +
+                         option(assign<&ast::SortSpec::direction>(
+                             ikw<"ASC", "ASCENDING", "DESC", "DESCENDING">)) +
+                         option(ikw<"NULLS"> + assign<&ast::SortSpec::nulls>(
+                                                   ikw<"FIRST", "LAST">))> {};
   static constexpr auto OrderByClauseExpr =
       ikw<"ORDER"> + ikw<"BY"> +
       some(append<&ast::OrderByPage::orderBy>(ref<SortSpec>), lit<",">);
   static constexpr auto OffsetClauseExpr =
-      (ikw<"OFFSET"> |
-       ikw<"SKIP">)+assign<&ast::OrderByPage::offset>(ref<Expression>);
+      ikw<"OFFSET", "SKIP"> +
+      assign<&ast::OrderByPage::offset>(ref<Expression>);
   static constexpr auto LimitClauseExpr =
       ikw<"LIMIT"> + assign<&ast::OrderByPage::limit>(ref<Expression>);
   struct OrderByPage
@@ -1384,8 +1309,7 @@ struct Gql : cursiv::GrammarSpec {
       ((some(append<&ast::ResultStmt::groupBy>(ref<Expression>), lit<",">)) |
        (lit<"("> + lit<")">));
   struct ResultStmt
-      : rule<(create<ast::ResultStmt>(
-                 flag<&ast::ResultStmt::finish>(ikw<"FINISH">))) |
+      : rule<(flag<&ast::ResultStmt::finish>(ikw<"FINISH">)) |
              (ikw<"RETURN"> +
               option(flag<&ast::ResultStmt::distinct>(ikw<"DISTINCT">) |
                      ikw<"ALL">) +
@@ -1420,7 +1344,7 @@ struct Gql : cursiv::GrammarSpec {
              ikw<"IN"> + assign<&ast::ForStmt::source>(ref<Expression>) +
              option(ikw<"WITH"> +
                     assign<&ast::ForStmt::ordinalityOrOffset>(
-                        ikw<"ORDINALITY"> | ikw<"OFFSET">) +
+                        ikw<"ORDINALITY", "OFFSET">) +
                     assign<&ast::ForStmt::ordVariable>(RegularIdentifier))> {};
 
   struct FilterStmt
@@ -1430,17 +1354,16 @@ struct Gql : cursiv::GrammarSpec {
 
   static constexpr auto ProcedureArgs =
       lit<"("> +
-      option(some(append<&ast::CallProcedureStmt::args>(ref<Expression>),
-                  lit<",">)) +
+      many(append<&ast::CallProcedureStmt::args>(ref<Expression>), lit<",">) +
       lit<")">;
   struct CallProcedureStmt
       : rule<option(
                  flag<&ast::CallProcedureStmt::optionalCall>(ikw<"OPTIONAL">)) +
              ikw<"CALL"> +
              ((option(lit<"("> +
-                      option(some(append<&ast::CallProcedureStmt::scopeVars>(
-                                      RegularIdentifier),
-                                  lit<",">)) +
+                      many(append<&ast::CallProcedureStmt::scopeVars>(
+                               RegularIdentifier),
+                           lit<",">) +
                       lit<")">) +
                flag<&ast::CallProcedureStmt::isInline>(lit<"{">) +
                assign<&ast::CallProcedureStmt::inlineBody>(ref<Procedure>) +
@@ -1461,9 +1384,9 @@ struct Gql : cursiv::GrammarSpec {
   struct SetAllPropertiesItem
       : rule<assign<&ast::SetAllPropertiesItem::variable>(RegularIdentifier) +
              lit<"="> + lit<"{"> +
-             option(some(append<&ast::SetAllPropertiesItem::properties>(
-                             ref<PropertyKV>),
-                         lit<",">)) +
+             many(append<&ast::SetAllPropertiesItem::properties>(
+                      ref<PropertyKV>),
+                  lit<",">) +
              lit<"}">> {};
   struct SetLabelItem
       : rule<assign<&ast::SetLabelItem::variable>(RegularIdentifier) +
@@ -1576,9 +1499,9 @@ struct Gql : cursiv::GrammarSpec {
   // ---- linear statements, composite query, select ---------------------------
 
   struct LinearSegment
-      : rule<create<ast::LinearSegment>(
-            ikw<"USE"> + assign<&ast::LinearSegment::useGraph>(ref<GraphExpr>) +
-            some(append<&ast::LinearSegment::simples>(ref<SimpleStatement>)))> {
+      : rule<ikw<"USE"> +
+             assign<&ast::LinearSegment::useGraph>(ref<GraphExpr>) +
+             some(append<&ast::LinearSegment::simples>(ref<SimpleStatement>))> {
   };
 
   static constexpr auto LinearStatementBody =
@@ -1630,10 +1553,10 @@ struct Gql : cursiv::GrammarSpec {
 
   static constexpr auto QueryOperand = ref<LinearStatement> | ref<SelectStmt>;
   struct QueryOperation
-      : rule<((assign<&ast::QueryOperation::op>(ikw<"UNION"> | ikw<"EXCEPT"> |
-                                                ikw<"INTERSECT">) +
+      : rule<((assign<&ast::QueryOperation::op>(
+                   ikw<"UNION", "EXCEPT", "INTERSECT">) +
                option(assign<&ast::QueryOperation::quantifier>(
-                   ikw<"ALL"> | ikw<"DISTINCT">))) |
+                   ikw<"ALL", "DISTINCT">))) |
               assign<&ast::QueryOperation::op>(ikw<"OTHERWISE">)) +
              assign<&ast::QueryOperation::right>(QueryOperand)> {};
   static constexpr auto CompositeQueryBody =
@@ -1728,7 +1651,7 @@ struct Gql : cursiv::GrammarSpec {
       : rule<ikw<"SESSION"> + ikw<"RESET"> +
              option((option(ikw<"ALL">) +
                      assign<&ast::SessionResetCommand::scope>(
-                         ikw<"PARAMETERS"> | ikw<"CHARACTERISTICS">)) |
+                         ikw<"PARAMETERS", "CHARACTERISTICS">)) |
                     (assign<&ast::SessionResetCommand::scope>(ikw<"SCHEMA">)) |
                     (option(ikw<"PROPERTY">) +
                      assign<&ast::SessionResetCommand::scope>(ikw<"GRAPH">)) |
@@ -1746,8 +1669,7 @@ struct Gql : cursiv::GrammarSpec {
               ikw<"ONLY">)> {};
 
   struct EndTransaction
-      : rule<(create<ast::EndTransaction>(
-                 flag<&ast::EndTransaction::commit>(ikw<"COMMIT">))) |
+      : rule<(flag<&ast::EndTransaction::commit>(ikw<"COMMIT">)) |
              (create<ast::EndTransaction> + ikw<"ROLLBACK">)> {};
 
   static constexpr auto SessionActivityExpr =
@@ -1773,10 +1695,9 @@ struct Gql : cursiv::GrammarSpec {
   static constexpr auto SessionCloseExpr =
       flag<&ast::Program::sessionClose>(ikw<"SESSION"> + ikw<"CLOSE">);
 
-  struct Root : rule<create<ast::Program>(
-                    ((SessionActivityExpr | TransactionActivityExpr) +
-                     option(SessionCloseExpr)) |
-                    SessionCloseExpr)> {};
+  struct Root : rule<((SessionActivityExpr | TransactionActivityExpr) +
+                      option(SessionCloseExpr)) |
+                     SessionCloseExpr> {};
 
   using entry = Root;
   using ignored = WS;

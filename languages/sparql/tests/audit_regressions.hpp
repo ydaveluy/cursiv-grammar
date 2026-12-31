@@ -5,6 +5,7 @@
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -66,11 +67,11 @@ inline void run() {
       const auto* name = second && second->objects.size() == 1
                              ? as<ast::PrefixedTerm>(second->objects[0])
                              : nullptr;
-      CHECK(name && name->value == "ex:");
+      CHECK(name && name->prefix.refText == "ex:" && name->local.empty());
     }
     const auto* query = result.valueAs<ast::Query>();
     CHECK(query && query->prologue && query->prologue->prefixes.size() == 1 &&
-          query->prologue->prefixes[0]->prefix == "ex");
+          query->prologue->prefixes[0]->name == "ex:");
   }
   {
     const std::string source =
@@ -183,18 +184,9 @@ inline void run() {
       if (call) language.language.validator->checkBuiltInCall(*call, accept);
       CHECK(errors == 1);
     }
-    const std::string source = "SELECT * WHERE { :s :p :o }";
-    cursiv::Document document(
-        cursiv::TextDocument::create("memory:prefix", "sparql", 0, source));
-    document.parseResult = parser->parse(source, cursiv::kNoCancel);
-    CHECK(document.parseResult.accepted &&
-          !document.parseResult.cst().recovered());
-    int errors = 0;
-    auto sink = [&](cursiv::Diagnostic&&) { ++errors; };
-    cursiv::ValidationAcceptor accept(sink, document, source);
-    if (const auto* query = document.parseResult.valueAs<ast::Query>())
-      language.language.validator->checkPrefixesDeclared(*query, accept);
-    CHECK(errors == 3);
+    const auto result = cursiv::test::validationHelper(
+        language.language, "SELECT * WHERE { :s :p :o }");
+    CHECK(result.diagnostics.size() == 3);
   }
   for (const auto source : {"ASK { <urn:bad iri> <urn:p> <urn:o> }",
                             "ASK { <urn:s> <urn:p> \"a\"@é }"}) {
@@ -224,8 +216,33 @@ inline void run() {
     };
     cursiv::ValidationAcceptor accept(sink, document, source);
     if (const auto* query = document.parseResult.valueAs<ast::Query>())
-      language.language.validator->checkPrefixesDeclared(*query, accept);
+      language.language.validator->checkPrefixesUnique(*query->prologue,
+                                                       accept);
     CHECK(duplicates == 1);
   }
+  for (const char* source :
+       {"ASK { FILTER BOUND(?x) }", "ASK { FILTER BOUND( # var\n $x ) }",
+        R"(ASK { FILTER BOUND(\u003Fx) })",
+        "ASK { _:x ?p ?o . FILTER(?o) _:x ?q ?k }",
+        "ASK { [] ?p ?o OPTIONAL { [] ?q ?k } }",
+        "ASK { _:x ?p ?o OPTIONAL { _:y ?q ?k } }",
+        "CONSTRUCT { _:x ?p ?o } WHERE { _:x ?p ?o }"})
+    CHECK(cursiv::test::validationHelper(services.language, source)
+              .diagnostics.empty());
+  const auto invalid = [&](const char* source, std::string_view expected) {
+    const auto result =
+        cursiv::test::validationHelper(services.language, source);
+    REQUIRE(result.diagnostics.size() == 1);
+    const auto& code = result.diagnostics.front().code;
+    CHECK(code && code->isString() && code->string() == expected);
+  };
+  invalid("ASK { FILTER BOUND((?x)) }", "sparql.bound.variable");
+  for (const char* source :
+       {"ASK { _:x ?p ?o OPTIONAL { _:x ?q ?k } }",
+        R"(ASK { \u005F:x ?s ?p OPTIONAL { \u005F:x ?q ?k } })",
+        "ASK { _:x ?p ?o GRAPH ?g { ?a ?b ?c } _:x ?q ?k }",
+        "ASK { { _:x ?p ?o } UNION { _:x ?q ?k } }",
+        "ASK { ?s ?p [ ?q (_:x) ] . { _:x ?q ?k } }"})
+    invalid(source, "sparql.blank-node.scope");
 }
 }  // namespace audit_regressions

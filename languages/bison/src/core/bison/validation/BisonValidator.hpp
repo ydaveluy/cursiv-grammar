@@ -9,8 +9,6 @@ class BisonValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
   void checkAction(const ast::Action&, cursiv::ValidationAcceptor&) const;
-  void checkCodeProps(const ast::CodePropsDecl&,
-                      cursiv::ValidationAcceptor&) const;
   void checkProduction(const ast::Production&,
                        cursiv::ValidationAcceptor&) const;
   void checkSymbol(const ast::SymbolRef&, cursiv::ValidationAcceptor&) const;

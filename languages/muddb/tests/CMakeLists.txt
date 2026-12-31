@@ -11,3 +11,12 @@ if(TARGET muddb_cli)
   add_test(NAME muddb_cli_test COMMAND muddb_cli
            ${PROJECT_SOURCE_DIR}/example/minimal.muddb)
 endif()
+
+# How object numbers link, and what the editor makes of it.
+if(TARGET muddbLsp)
+  add_executable(muddb_references_test references_test.cpp)
+  target_link_libraries(muddb_references_test PRIVATE muddbLsp cursiv::test)
+  target_compile_definitions(muddb_references_test PRIVATE
+      CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}")
+  add_test(NAME muddb_references_test COMMAND muddb_references_test)
+endif()

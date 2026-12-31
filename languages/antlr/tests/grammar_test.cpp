@@ -57,9 +57,9 @@ B : 'b';
   }
 
   // A line comment reads any bytes, UTF-8 or not, up to a line end. In an
-  // action it covers the braces.
-  for (const std::string comment :
-       {"//", "// r:b; } \u8868\u793a \u2028", "//\xE2\x80 \xFF\xC3"})
+  // action it hides the braces and the quotes.
+  for (const std::string comment : {"//", "// r:b; } \u8868\u793a \u2028",
+                                    "//\xE2\x80 \xFF\xC3", "// it's } \""})
     for (const std::string end : {"\n", "\r", "\r\n"}) {
       const std::string text = "grammar T;" + comment + end + "r:{" + comment +
                                end + "x};" + comment;
@@ -118,7 +118,7 @@ B : 'b';
   REQUIRE(!parserGrammar.lexerOnly);
   REQUIRE(parserGrammar.options.size() == 1);
   CHECK(parserGrammar.options[0]->name == "tokenVocab");
-  CHECK(parserGrammar.options[0]->value == "ANTLRv4Lexer");
+  CHECK(parserGrammar.options[0]->vocab.refText == "ANTLRv4Lexer");
 
   bool foundGrammarSpec = false;
   for (const antlr::ast::RuleDecl* const rule : parserGrammar.rules) {

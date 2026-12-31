@@ -17,13 +17,13 @@ namespace oncrpc {
 
 namespace {
 
-enum class NumberStatus { reference, valid, malformed, outOfRange };
+enum class NumberStatus { notANumber, valid, malformed, outOfRange };
 
 NumberStatus numberStatus(std::string_view text, std::uint64_t positive,
                           std::uint64_t negative) {
   if (text.empty() || (text.front() != '+' && text.front() != '-' &&
                        (text.front() < '0' || text.front() > '9')))
-    return NumberStatus::reference;
+    return NumberStatus::notANumber;
   const bool minus = text.front() == '-';
   if (text.front() == '+' || minus) text.remove_prefix(1);
   unsigned base = 10;

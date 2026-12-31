@@ -49,7 +49,7 @@ struct DesktopEntry : cursiv::GrammarSpec {
       : rule<assign<&ast::Group::name>(ref<GROUP_HEADER>) + line_end +
              many(append<&ast::Group::entries>(ref<Entry>) | blank_line)> {};
 
-  struct Document : rule<create<ast::Document> + many(blank_line) +
+  struct Document : rule<many(blank_line) +
                          many(append<&ast::Document::groups>(ref<Group>))> {};
 
   using entry = Document;

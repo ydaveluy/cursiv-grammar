@@ -42,8 +42,8 @@ inline constexpr auto filename_value = [](std::string_view t) -> std::string {
 
 struct Wavefront : cursiv::GrammarSpec {
   struct CurveKind
-      : rule<as<to_curve_kind>(kw<"bmatrix"> | kw<"bezier"> | kw<"bspline"> |
-                               kw<"cardinal"> | kw<"taylor">)> {};
+      : rule<as<to_curve_kind>(
+            kw<"bmatrix", "bezier", "bspline", "cardinal", "taylor">)> {};
 
   static constexpr auto axis_uv =
       as<ast::Axis::u>(kw<"u">) | as<ast::Axis::v>(kw<"v">);
@@ -63,14 +63,13 @@ struct Wavefront : cursiv::GrammarSpec {
             option(cr<"+-">) +
             ((((some(d) + option(lit<"."> + many(d))) | (lit<"."> + some(d))) +
               option(cr<"eE"> + option(cr<"+-">) + some(d))) |
-             ikw<"nan"> | ikw<"inf"> | ikw<"infinity">))> {};
+             ikw<"nan", "inf", "infinity">))> {};
   struct INDEX : terminal<int_digits> {};
   struct SlashIndex
       : terminal<as<[](std::string_view t) { return t.substr(1); }>(
             lit<"/"> + option(int_digits))> {};
   struct Element
-      : rule<create<ast::ElementRef> +
-             assign<&ast::ElementRef::vertex>(ref<INDEX>) +
+      : rule<assign<&ast::ElementRef::vertex>(ref<INDEX>) +
              option(
                  assign<&ast::ElementRef::texture>(ref<SlashIndex>) +
                  option(assign<&ast::ElementRef::normal>(ref<SlashIndex>)))> {};
@@ -290,18 +289,14 @@ struct Wavefront : cursiv::GrammarSpec {
              ref<StechCspace> | ref<StechCurv> | ref<Call> | ref<Csh>> {};
 
   static constexpr auto Known =
-      kw<"v"> | kw<"vn"> | kw<"vt"> | kw<"vp"> | kw<"p"> | kw<"l"> | kw<"f"> |
-      kw<"cstype"> | kw<"deg"> | kw<"bmat"> | kw<"step"> | kw<"curv"> |
-      kw<"curv2"> | kw<"surf"> | kw<"con"> | kw<"g"> | kw<"s"> | kw<"mg"> |
-      kw<"o"> | kw<"bevel"> | kw<"c_interp"> | kw<"d_interp"> | kw<"lod"> |
-      kw<"maplib"> | kw<"usemap"> | kw<"mtllib"> | kw<"usemtl"> |
-      kw<"shadow_obj"> | kw<"trace_obj"> | kw<"ctech"> | kw<"stech"> |
-      kw<"call"> | kw<"csh">;
+      kw<"v", "vn", "vt", "vp", "p", "l", "f", "cstype", "deg", "bmat", "step",
+         "curv", "curv2", "surf", "con", "g", "s", "mg", "o", "bevel",
+         "c_interp", "d_interp", "lod", "maplib", "usemap", "mtllib", "usemtl",
+         "shadow_obj", "trace_obj", "ctech", "stech", "call", "csh">;
   struct OtherStatement
-      : rule<!Known + create<ast::OtherStatement> +
-             assign<&ast::OtherStatement::keyword>(ref<DIRECTIVE>) +
+      : rule<!Known + assign<&ast::OtherStatement::keyword>(ref<DIRECTIVE>) +
              assign<&ast::OtherStatement::arguments>(ref<OptionalRest>)> {};
-  struct Doc : rule<create<ast::Document> + option(ref<BOM>) + many(blank) +
+  struct Doc : rule<option(ref<BOM>) + many(blank) +
                     many(append<&ast::Document::statements>(
                              ref<Statement> | ref<OtherStatement>) +
                          line_end)> {};

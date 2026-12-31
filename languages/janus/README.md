@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/janus/JanusGrammar.hpp` |
 | The AST | `src/core/janus/ast.hpp` |
+| Which names a reference sees | `src/core/janus/references/` |
 | Validation checks | `src/core/janus/validation/` |
 | Services of your own | `src/core/janus/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/janus/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -53,6 +54,10 @@ PROCEDURE main
   UNCALL double
   ...
 ```
+
+`CALL` and `UNCALL` link to a procedure of the same file, which gives go to
+definition, find references, rename and completion. An unknown procedure is an
+error.
 
 ## The command line
 

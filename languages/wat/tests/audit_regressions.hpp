@@ -27,7 +27,7 @@ inline void run() {
   REQUIRE(script && script->fields.size() == 1);
   const auto& body = std::get<ast::Func*>(script->fields[0])->body;
   REQUIRE(body.size() == 2);
-  CHECK(body[0]->op == "block" && body[0]->label == "$out");
+  CHECK(body[0]->op == "block" && body[0]->name == "$out");
   REQUIRE(body[0]->args.size() == 3);
   const auto* constant = std::get<ast::Instr*>(body[0]->args[0]);
   const auto* branch = std::get<ast::Instr*>(body[0]->args[1]);
@@ -36,8 +36,9 @@ inline void run() {
   REQUIRE(branch->args.size() == 3);
   CHECK(std::get<std::string>(branch->args[0]) == "2");
   CHECK(std::get<ast::Instr*>(branch->args[1])->op == "type");
-  CHECK(std::get<std::string>(branch->args[2]) == "$x");
+  CHECK(std::get<ast::Use*>(branch->args[2])->target.refText == "$x");
   CHECK(std::get<ast::Instr*>(body[0]->args[2])->op == "drop");
-  CHECK(body[1]->op == "loop" && !body[1]->label && body[1]->args.empty());
+  CHECK(body[1]->op == "loop" && body[1]->name.empty() &&
+        body[1]->args.empty());
 }
 }  // namespace audit_regressions

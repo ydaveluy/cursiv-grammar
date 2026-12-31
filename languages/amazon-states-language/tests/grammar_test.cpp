@@ -44,6 +44,11 @@ T* single(const std::vector<T*>& list) {
   return list.size() == 1 ? list[0] : nullptr;
 }
 
+bool names(const std::vector<cursiv::reference<ast::State>>& list,
+           std::string_view name) {
+  return list.size() == 1 && list[0].refText == name;
+}
+
 const ast::Binding* find(const ast::Object* obj, std::string_view key) {
   if (obj == nullptr) return nullptr;
   for (const ast::Binding* member : obj->members)
@@ -92,7 +97,7 @@ void dynamodb_example_reads_back() {
   const ast::Program* const program = r.valueAs<ast::Program>();
   REQUIRE(program != nullptr);
   CHECK(only(program->comment, "DYNAMODB_PUT_UPDATE_GET_ITEM"));
-  CHECK(only(program->start_at, "PutItem"));
+  CHECK(names(program->start_at, "PutItem"));
   CHECK(program->states.size() == 3);
 
   const ast::State* const put = find(program, "PutItem");
@@ -101,7 +106,7 @@ void dynamodb_example_reads_back() {
   CHECK(only(put->resources, "arn:aws:states:::dynamodb:putItem"));
   CHECK(put->result_paths.size() == 1 &&
         std::get<std::string>(put->result_paths[0]) == "$.putItemOutput");
-  CHECK(only(put->next, "UpdateItem"));
+  CHECK(names(put->next, "UpdateItem"));
   const ast::Object* const parameters = single(put->parameters);
   REQUIRE(parameters != nullptr);
   const ast::Binding* const table_name = find(parameters, "TableName.$");
@@ -121,14 +126,14 @@ void choice_state_composite_reads_back() {
   const ast::State* const choice = find(program, "ChoiceStateX");
   REQUIRE(choice != nullptr);
   CHECK(choice->choices.size() == 3);
-  CHECK(only(choice->default_states, "DefaultState"));
+  CHECK(names(choice->default_states, "DefaultState"));
   if (choice->choices.empty()) return;
 
   const ast::CompositeRule* const first =
       as<ast::CompositeRule>(choice->choices[0]);
   REQUIRE(first != nullptr);
   CHECK(only(first->logical_op, "Not"));
-  CHECK(only(first->next, "Public"));
+  CHECK(names(first->next, "Public"));
   REQUIRE(first->operands.size() == 1);
   const ast::ComparisonRule* const inner =
       as<ast::ComparisonRule>(first->operands[0]);
@@ -212,7 +217,7 @@ void json_values_and_escaped_names_read_back() {
       R"("Result":[null,"null","\u00E9","\uD83D\uDE00","line\nend"],"End":true}}})");
 
   const auto* program = r.valueAs<ast::Program>();
-  CHECK(program && only(program->start_at, "S"));
+  CHECK(program && names(program->start_at, "S"));
   const auto* state = find(program, "S");
   CHECK(state && only(state->types, "Pass"));
   if (!state || state->results.size() != 1) return;

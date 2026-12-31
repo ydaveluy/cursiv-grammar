@@ -53,16 +53,16 @@ void minimal_dump_holds_its_two_rooms() {
   REQUIRE(db != nullptr && db->rooms.size() == 2);
 
   const ast::Room& zero = *db->rooms[0];
-  CHECK(zero.roomno == "#0");
-  CHECK(zero.name.has_value() && *zero.name == "Room Zero");
-  CHECK(zero.location.has_value() && *zero.location == "-1");
+  CHECK(zero.name == "0");
+  CHECK(zero.title.has_value() && *zero.title == "Room Zero");
+  CHECK(zero.location.refText == "-1");
   CHECK(zero.description.has_value() &&
         *zero.description == "You are in Room Zero.  It's very dark here.");
   CHECK(!zero.password.has_value());
 
   const ast::Room& one = *db->rooms[1];
-  CHECK(one.roomno == "#1");
-  CHECK(one.location.has_value() && *one.location == "0");
+  CHECK(one.name == "1");
+  CHECK(one.location.refText == "0");
   CHECK(one.password.has_value() && *one.password == "potrzebie");
 }
 
@@ -77,8 +77,8 @@ void blank_fields_read_as_absent() {
   REQUIRE(db != nullptr && !db->rooms.empty());
 
   const ast::Room& zero = *db->rooms[0];
-  CHECK(zero.exits.has_value() && *zero.exits == "-1");
-  CHECK(zero.next_room.has_value() && *zero.next_room == "-1");
+  CHECK(zero.exits.refText == "-1");
+  CHECK(zero.next_room.refText == "-1");
   const auto* key = cursiv::ast_cast<ast::LegacyKey>(zero.key);
   CHECK(key && key->text == "-1");
   CHECK(!zero.fail_message.has_value());

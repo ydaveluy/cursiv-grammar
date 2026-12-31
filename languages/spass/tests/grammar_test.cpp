@@ -102,13 +102,14 @@ void the_examples_parse() {
     REQUIRE(parents.size() == 3);
     const auto* name = std::get_if<spass::ast::Term*>(&parents[0]);
     REQUIRE(name != nullptr);
-    CHECK(cursiv::ast_cast<spass::ast::AppTerm>(*name)->symbol == "1a");
+    CHECK(cursiv::ast_cast<spass::ast::AppTerm>(*name)->symbol.refText == "1a");
     CHECK(parents[1] == spass::ast::RefVal(std::int64_t{2}));
     const auto* call = std::get_if<spass::ast::Term*>(&parents[2]);
     REQUIRE(call != nullptr);
     const auto& args = cursiv::ast_cast<spass::ast::AppTerm>(*call)->args;
     REQUIRE(args.size() == 1);
-    CHECK(cursiv::ast_cast<spass::ast::AppTerm>(args[0])->symbol == "3");
+    CHECK(cursiv::ast_cast<spass::ast::AppTerm>(args[0])->symbol.refText ==
+          "3");
     const auto& entries = step.assoc->entries;
     REQUIRE(entries.size() == 2);
     CHECK(entries[0]->value == spass::ast::ValueVal(std::int64_t{4}));

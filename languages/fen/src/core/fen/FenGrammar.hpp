@@ -10,7 +10,7 @@ struct Fen : cursiv::GrammarSpec {
       cr<R"(\t\n\v\f\r\x1c-\x20\u0085\u2028\u2029)"> | uc::Zs;
   struct WS : terminal<some(Whitespace)> {};
   struct FIELD : terminal<some(!Whitespace + any)> {};
-  struct NUMBER : terminal<some(cr<"0-9">)> {};
+  struct NUMBER : terminal<some(d)> {};
   struct PIECE : terminal<cr<"A-Za-z">> {};
   struct PROMOTION : terminal<some(lit<"~">)> {};
 
@@ -22,22 +22,21 @@ struct Fen : cursiv::GrammarSpec {
   struct Placement
       : rule<some(append<&ast::Placement::ranks>(ref<Rank>), lit<"/">)> {};
   struct FenRule
-      : rule<create<ast::Fen>(
-            option(ref<WS>) + assign<&ast::Fen::placement>(ref<Placement>) +
-            option(
-                ref<WS> + assign<&ast::Fen::color>(ref<FIELD>) +
-                option(
-                    ref<WS> + assign<&ast::Fen::castling>(ref<FIELD>) +
-                    option(
-                        ref<WS> + assign<&ast::Fen::enpassant>(ref<FIELD>) +
-                        option(ref<WS> +
-                               assign<&ast::Fen::halfmoveClock>(ref<FIELD>) +
-                               option(ref<WS> +
-                                      assign<&ast::Fen::fullmoveClock>(
-                                          ref<FIELD>) +
-                                      many(ref<WS> + append<&ast::Fen::extra>(
-                                                         ref<FIELD>))))))) +
-            option(ref<WS>) + eof)> {};
+      : rule<option(ref<WS>) + assign<&ast::Fen::placement>(ref<Placement>) +
+             option(
+                 ref<WS> + assign<&ast::Fen::color>(ref<FIELD>) +
+                 option(
+                     ref<WS> + assign<&ast::Fen::castling>(ref<FIELD>) +
+                     option(
+                         ref<WS> + assign<&ast::Fen::enpassant>(ref<FIELD>) +
+                         option(ref<WS> +
+                                assign<&ast::Fen::halfmoveClock>(ref<FIELD>) +
+                                option(ref<WS> +
+                                       assign<&ast::Fen::fullmoveClock>(
+                                           ref<FIELD>) +
+                                       many(ref<WS> + append<&ast::Fen::extra>(
+                                                          ref<FIELD>))))))) +
+             option(ref<WS>) + eof> {};
   using entry = FenRule;
 };
 

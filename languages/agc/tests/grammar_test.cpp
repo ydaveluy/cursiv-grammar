@@ -208,6 +208,21 @@ void native_source_lines() {
   cursiv::test::expectCleanParse(engine(), "");
 }
 
+void mnemonic_labels() {
+  const auto parsed = cursiv::test::expectCleanParse(
+      engine(), "TC\tAXT,1\tCAF\nCAF\tAXT,2\tFOO\n");
+  const auto* doc = parsed.valueAs<ast::Document>();
+  REQUIRE(doc && doc->lines.size() == 2);
+  const auto* first = line_as<ast::InstructionLine>(doc->lines[0]);
+  const auto* second = line_as<ast::InstructionLine>(doc->lines[1]);
+  CHECK(first && first->label == "TC" && first->opcode == "AXT,1" &&
+        first->opcode2 == "CAF");
+  CHECK(second && second->label == "CAF" && second->opcode == "AXT,2");
+  const auto invalid = engine().parse("AXT,1\tTC\tFOO\n", cursiv::kNoCancel);
+  CHECK(!invalid.accepted || invalid.cst().recovered() ||
+        !invalid.diagnostics.empty());
+}
+
 }  // namespace
 
 int main() {
@@ -217,5 +232,6 @@ int main() {
   blank_row_ends_the_instruction();
   continuation_rows();
   native_source_lines();
+  mnemonic_labels();
   return cursiv::test::report("agc_grammar_test");
 }

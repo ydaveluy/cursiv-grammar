@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/turtle/TurtleGrammar.hpp` |
 | The AST | `src/core/turtle/ast.hpp` |
+| How a prefix links to its declaration | `src/core/turtle/references/` |
 | Validation checks | `src/core/turtle/validation/` |
 | Services of your own | `src/core/turtle/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/turtle/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Rename | `src/lsp/turtle/TurtleRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -46,6 +48,10 @@ ex:Alice a foaf:Person ;
     foaf:name "Alice" ;
     foaf:knows ex:Bob .
 ```
+
+The prefix of a prefixed name, such as `ex:` or `:`, links to the last
+`@prefix` or `PREFIX` that declares it before, in the same file; an unknown one is
+an error. Renaming a prefix stops where it is declared again.
 
 ## The command line
 

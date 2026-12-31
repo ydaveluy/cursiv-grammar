@@ -1,6 +1,4 @@
-// The pl0 language: its AST. Names, not references -- a nested procedure may
-// read an enclosing block's declarations, and no example needs the link
-// resolved to be useful.
+// The pl0 language: its AST.
 #pragma once
 
 #include <cstdint>
@@ -14,10 +12,16 @@ struct ConstDecl : cursiv::Extends<cursiv::AstNode> {
   string_view value;  // exact decimal lexeme; no parser-imposed integer bound
 };
 
+struct VarDecl : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+};
+
+struct Procedure;
+
 struct Expr : cursiv::Extends<cursiv::AstNode> {};
 
 struct NameExpr : cursiv::Extends<Expr> {
-  string_view name;
+  reference<ConstDecl, VarDecl> symbol;
 };
 
 struct NumberExpr : cursiv::Extends<Expr> {
@@ -60,20 +64,20 @@ struct CompareCond : cursiv::Extends<Cond> {
 struct Stmt : cursiv::Extends<cursiv::AstNode> {};
 
 struct AssignStmt : cursiv::Extends<Stmt> {
-  string_view name;
+  reference<VarDecl> variable;
   Expr* value;
 };
 
 struct CallStmt : cursiv::Extends<Stmt> {
-  string_view name;
+  reference<Procedure> procedure;
 };
 
 struct WriteStmt : cursiv::Extends<Stmt> {
-  string_view name;
+  reference<ConstDecl, VarDecl> symbol;
 };
 
 struct ReadStmt : cursiv::Extends<Stmt> {
-  string_view name;
+  reference<VarDecl> variable;
 };
 
 // `statement` may derive nothing (a dangling `;`, an empty procedure body):
@@ -107,7 +111,7 @@ struct Procedure : cursiv::Extends<cursiv::AstNode> {
 
 struct Block : cursiv::Extends<cursiv::AstNode> {
   vector<ConstDecl*> consts;
-  vector<string_view> vars;
+  vector<VarDecl*> vars;
   vector<Procedure*> procedures;
   Stmt* body;
 };

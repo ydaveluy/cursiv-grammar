@@ -34,13 +34,10 @@ struct Mdx : cursiv::GrammarSpec {
 
   static constexpr auto id_body = cr<"a-zA-Z_$"> + many(cr<"a-zA-Z0-9_$">);
   static constexpr auto reserved =
-      ikw<"AS"> | ikw<"CASE"> | ikw<"CELL"> | ikw<"CELL_ORDINAL"> |
-      ikw<"ELSE"> | ikw<"EMPTY"> | ikw<"END"> | ikw<"FORMATTED_VALUE"> |
-      ikw<"FROM"> | ikw<"HAVING"> | ikw<"MEMBER"> | ikw<"NON"> | ikw<"ON"> |
-      ikw<"SELECT"> | ikw<"SET"> | ikw<"THEN"> | ikw<"VALUE"> | ikw<"WHEN"> |
-      ikw<"WHERE"> | ikw<"WITH"> | ikw<"CREATE"> | ikw<"GLOBAL"> |
-      ikw<"SESSION"> | ikw<"AND"> | ikw<"OR"> | ikw<"XOR"> | ikw<"NOT"> |
-      ikw<"IS">;
+      ikw<"AS", "CASE", "CELL", "CELL_ORDINAL", "ELSE", "EMPTY", "END",
+          "FORMATTED_VALUE", "FROM", "HAVING", "MEMBER", "NON", "ON", "SELECT",
+          "SET", "THEN", "VALUE", "WHEN", "WHERE", "WITH", "CREATE", "GLOBAL",
+          "SESSION", "AND", "OR", "XOR", "NOT", "IS">;
   struct ID : terminal<!reserved + id_body> {};
 
   struct QUOTED_ID
@@ -127,8 +124,6 @@ struct Mdx : cursiv::GrammarSpec {
 
   struct Expression;
   struct ValueExpression;
-  struct ValueExpressionPrimary;
-  struct SelectStatementRule;
 
   struct WhenClause
       : rule<ref<WHEN> + assign<&ast::WhenClause::when>(ref<ValueExpression>) +
@@ -136,36 +131,28 @@ struct Mdx : cursiv::GrammarSpec {
   };
 
   struct CaseExpr
-      : rule<create<ast::CaseExpr>(
-            ref<CASE> +
-            option(assign<&ast::CaseExpr::operand>(ref<ValueExpression>)) +
-            some(append<&ast::CaseExpr::whens>(ref<WhenClause>)) +
-            option(ref<ELSE> +
-                   assign<&ast::CaseExpr::elseValue>(ref<ValueExpression>)) +
-            ref<END>)> {};
+      : rule<ref<CASE> +
+             option(assign<&ast::CaseExpr::operand>(ref<ValueExpression>)) +
+             some(append<&ast::CaseExpr::whens>(ref<WhenClause>)) +
+             option(ref<ELSE> +
+                    assign<&ast::CaseExpr::elseValue>(ref<ValueExpression>)) +
+             ref<END>> {};
 
   struct ValueExpressionPrimary0
-      : rule<create<ast::FunctionCall>(
-                 assign<&ast::FunctionCall::name>(identifier_text) +
-                 ref<LPAREN> +
-                 option(some(append<&ast::FunctionCall::args>(ref<Expression>),
-                             ref<COMMA>)) +
-                 ref<RPAREN>)  //
-             |
-             create<ast::Tuple>(
-                 ref<LPAREN> +
-                 some(append<&ast::Tuple::items>(ref<Expression>), ref<COMMA>) +
-                 ref<RPAREN>)  //
-             | create<ast::SetExpr>(
-                   ref<LBRACE> +
-                   option(some(append<&ast::SetExpr::items>(ref<Expression>),
-                               ref<COMMA>)) +
-                   ref<RBRACE>)  //
-             | ref<CaseExpr>     //
-             | create<ast::StringLiteral>(
-                   assign<&ast::StringLiteral::text>(ref<STRING>))  //
-             | create<ast::NumberLiteral>(
-                   assign<&ast::NumberLiteral::value>(ref<NUMBER>))  //
+      : rule<(assign<&ast::FunctionCall::name>(identifier_text) + ref<LPAREN> +
+              many(append<&ast::FunctionCall::args>(ref<Expression>),
+                   ref<COMMA>) +
+              ref<RPAREN>)  //
+             | (ref<LPAREN> +
+                some(append<&ast::Tuple::items>(ref<Expression>), ref<COMMA>) +
+                ref<RPAREN>)  //
+             | (ref<LBRACE> +
+                many(append<&ast::SetExpr::items>(ref<Expression>),
+                     ref<COMMA>) +
+                ref<RBRACE>)                                    //
+             | ref<CaseExpr>                                    //
+             | assign<&ast::StringLiteral::text>(ref<STRING>)   //
+             | assign<&ast::NumberLiteral::value>(ref<NUMBER>)  //
              | ref<KeyIdentifier> |
              create<ast::Identifier>(
                  flag<&ast::Identifier::quoted>(
@@ -175,33 +162,29 @@ struct Mdx : cursiv::GrammarSpec {
 
   struct ValueExpressionPrimary
       : rule<ref<ValueExpressionPrimary0> +
-             many(nest<ast::MemberAccess, &ast::MemberAccess::object>(
+             many(nest<&ast::MemberAccess::object>(
                       ref<DOT> +
                       (flag<&ast::MemberAccess::quoted>(
                            assign<&ast::MemberAccess::name>(ref<QUOTED_ID>)) |
                        assign<&ast::MemberAccess::name>(member_word_text))) |
-                  nest<ast::KeyAccess, &ast::KeyAccess::object>(
+                  nest<&ast::KeyAccess::object>(
                       ref<DOT> +
                       some(append<&ast::KeyAccess::parts>(ref<KeyPart>)))  //
-                  | nest<ast::MethodCall, &ast::MethodCall::object>(
+                  | nest<&ast::MethodCall::object>(
                         ref<DOT> + assign<&ast::MethodCall::name>(member_text) +
                         ref<LPAREN> +
-                        option(some(
-                            append<&ast::MethodCall::args>(ref<Expression>),
-                            ref<COMMA>)) +
+                        many(append<&ast::MethodCall::args>(ref<Expression>),
+                             ref<COMMA>) +
                         ref<RPAREN>))> {};
 
   // factor: MINUS value_expression_primary | PLUS value_expression_primary
   //       | value_expression_primary -- the sign applies once, not stacked.
   struct Factor
-      : rule<create<ast::UnaryExpr>(assign<&ast::UnaryExpr::op>(
-                                        as<ast::UnaryOp::minus>(lit<"-">)) +
-                                    assign<&ast::UnaryExpr::operand>(
-                                        ref<ValueExpressionPrimary>))  //
-             | create<ast::UnaryExpr>(assign<&ast::UnaryExpr::op>(
-                                          as<ast::UnaryOp::plus>(lit<"+">)) +
-                                      assign<&ast::UnaryExpr::operand>(
-                                          ref<ValueExpressionPrimary>))  //
+      : rule<(assign<&ast::UnaryExpr::op>(as<ast::UnaryOp::minus>(lit<"-">)) +
+              assign<&ast::UnaryExpr::operand>(ref<ValueExpressionPrimary>))  //
+             |
+             (assign<&ast::UnaryExpr::op>(as<ast::UnaryOp::plus>(lit<"+">)) +
+              assign<&ast::UnaryExpr::operand>(ref<ValueExpressionPrimary>))  //
              | ref<ValueExpressionPrimary>> {};
 
   // One native precedence table serves every expression slot, including CASE.
@@ -225,28 +208,25 @@ struct Mdx : cursiv::GrammarSpec {
   struct ValueExpression : rule<ref<Expression>> {};
 
   struct SetSpec
-      : rule<create<ast::SetFormula>(
-            ref<SET> + assign<&ast::SetFormula::name>(ref<Name>) + ref<AS> +
-            ((ref<QUOTE> + assign<&ast::SetFormula::expr>(ref<Expression>) +
-              ref<QUOTE>)  //
-             | assign<&ast::SetFormula::expr>(ref<Expression>)))> {};
+      : rule<ref<SET> + assign<&ast::SetFormula::name>(ref<Name>) + ref<AS> +
+             ((ref<QUOTE> + assign<&ast::SetFormula::expr>(ref<Expression>) +
+               ref<QUOTE>)  //
+              | assign<&ast::SetFormula::expr>(ref<Expression>))> {};
 
   struct MemberPropertyDef
-      : rule<create<ast::MemberProperty>(
-            assign<&ast::MemberProperty::name>(identifier_text) + ref<EQ> +
-            assign<&ast::MemberProperty::value>(ref<ValueExpression>))> {};
+      : rule<assign<&ast::MemberProperty::name>(identifier_text) + ref<EQ> +
+             assign<&ast::MemberProperty::value>(ref<ValueExpression>)> {};
 
   struct MemberSpec
-      : rule<create<ast::MemberFormula>(
-            ref<MEMBER> + assign<&ast::MemberFormula::name>(ref<Name>) +
-            ref<AS> +
-            ((ref<QUOTE> +
-              assign<&ast::MemberFormula::expr>(ref<ValueExpression>) +
-              ref<QUOTE>)  //
-             | assign<&ast::MemberFormula::expr>(ref<ValueExpression>)) +
-            option(ref<COMMA> + some(append<&ast::MemberFormula::properties>(
-                                         ref<MemberPropertyDef>),
-                                     ref<COMMA>)))> {};
+      : rule<ref<MEMBER> + assign<&ast::MemberFormula::name>(ref<Name>) +
+             ref<AS> +
+             ((ref<QUOTE> +
+               assign<&ast::MemberFormula::expr>(ref<ValueExpression>) +
+               ref<QUOTE>)  //
+              | assign<&ast::MemberFormula::expr>(ref<ValueExpression>)) +
+             option(ref<COMMA> + some(append<&ast::MemberFormula::properties>(
+                                          ref<MemberPropertyDef>),
+                                      ref<COMMA>))> {};
 
   // Writes into the caller's node (AxisSpec/SelectStatement): spliced as a
   // plain expression, not its own rule<>, or the generator sees two heads.
@@ -259,29 +239,25 @@ struct Mdx : cursiv::GrammarSpec {
       (ref<ID> | ref<AXIS_NUMBER>)+&(ref<COMMA> | ref<FROM>);
 
   struct AxisSpecRule
-      : rule<create<ast::AxisSpec>(
-            option(flag<&ast::AxisSpec::nonEmpty>(ref<NON>) + ref<EMPTY>) +
-            assign<&ast::AxisSpec::expr>(ref<Expression>) + option(dim_props) +
-            option(ref<HAVING> +
-                   assign<&ast::AxisSpec::having>(ref<Expression>)) +
-            ref<ON> +
-            ((flag<&ast::AxisSpec::axisFunction>(ikw<"AXIS">) + ref<LPAREN> +
-              ((assign<&ast::AxisSpec::axisName>(ref<AXIS_NUMBER>) +
-                &ref<RPAREN>) |
-               (!(ref<AXIS_NUMBER> + ref<RPAREN>) +
-                assign<&ast::AxisSpec::axisExpression>(ref<Expression>))) +
-              ref<RPAREN>) |
-             (!ikw<"AXIS"> +
-              ((assign<&ast::AxisSpec::axisName>(ref<ID> | ref<AXIS_NUMBER>) +
-                &(ref<COMMA> | ref<FROM>)) |
-               (!axis_name +
-                assign<&ast::AxisSpec::axisExpression>(ref<Expression>))))))> {
+      : rule<option(flag<&ast::AxisSpec::nonEmpty>(ref<NON>) + ref<EMPTY>) +
+             assign<&ast::AxisSpec::expr>(ref<Expression>) + option(dim_props) +
+             option(ref<HAVING> +
+                    assign<&ast::AxisSpec::having>(ref<Expression>)) +
+             ref<ON> +
+             ((flag<&ast::AxisSpec::axisFunction>(ikw<"AXIS">) + ref<LPAREN> +
+               (assign<&ast::AxisSpec::axisName>(ref<AXIS_NUMBER>) |
+                (!(ref<AXIS_NUMBER> + ref<RPAREN>)+assign<
+                    &ast::AxisSpec::axisExpression>(ref<Expression>))) +
+               ref<RPAREN>) |
+              (!ikw<"AXIS"> +
+               (assign<&ast::AxisSpec::axisName>(ref<ID> | ref<AXIS_NUMBER>) |
+                (!axis_name +
+                 assign<&ast::AxisSpec::axisExpression>(ref<Expression>)))))> {
   };
 
-  struct CellProperty
-      : rule<create<ast::CellProperty>(assign<&ast::CellProperty::name>(
-            ref<CELL_ORDINAL> | ref<VALUE> | ref<FORMATTED_VALUE> |
-            identifier_text))> {};
+  struct CellProperty : rule<assign<&ast::CellProperty::name>(
+                            ref<CELL_ORDINAL> | ref<VALUE> |
+                            ref<FORMATTED_VALUE> | identifier_text)> {};
 
   static constexpr auto cell_props =
       option(ref<CELL>) + ref<PROPERTIES> +
@@ -289,22 +265,21 @@ struct Mdx : cursiv::GrammarSpec {
            ref<COMMA>);
 
   struct SelectStatementRule
-      : rule<create<ast::SelectStatement>(
-            option(ref<WITH> + some(append<&ast::SelectStatement::formulas>(
-                                   ref<MemberSpec> | ref<SetSpec>))) +
-            ref<SELECT> +
-            (flag<&ast::SelectStatement::all>(lit<"*">) |
-             option(some(append<&ast::SelectStatement::axes>(ref<AxisSpecRule>),
-                         ref<COMMA>))) +
-            ref<FROM> +
-            ((ref<LPAREN> +
-              assign<&ast::SelectStatement::subquery>(
-                  ref<SelectStatementRule>) +
-              ref<RPAREN>) |
-             assign<&ast::SelectStatement::cube>(ref<Name>)) +
-            option(ref<WHERE> +
-                   assign<&ast::SelectStatement::slicer>(ref<Expression>)) +
-            option(cell_props))> {};
+      : rule<option(ref<WITH> + some(append<&ast::SelectStatement::formulas>(
+                                    ref<MemberSpec> | ref<SetSpec>))) +
+             ref<SELECT> +
+             (flag<&ast::SelectStatement::all>(lit<"*">) |
+              many(append<&ast::SelectStatement::axes>(ref<AxisSpecRule>),
+                   ref<COMMA>)) +
+             ref<FROM> +
+             ((ref<LPAREN> +
+               assign<&ast::SelectStatement::subquery>(
+                   ref<SelectStatementRule>) +
+               ref<RPAREN>) |
+              assign<&ast::SelectStatement::cube>(ref<Name>)) +
+             option(ref<WHERE> +
+                    assign<&ast::SelectStatement::slicer>(ref<Expression>)) +
+             option(cell_props)> {};
 
   struct Query : rule<ref<SelectStatementRule> + option(lit<";">)> {};
   using entry = Query;

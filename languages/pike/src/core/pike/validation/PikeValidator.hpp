@@ -10,6 +10,7 @@ class PikeValidator final : public cursiv::DefaultCoreService {
  public:
   using cursiv::DefaultCoreService::DefaultCoreService;
   void checkNumber(const ast::NumberLit&, cursiv::ValidationAcceptor&) const;
+  void checkArgument(const ast::Argument&, cursiv::ValidationAcceptor&) const;
 };
 
 struct PikeCoreServices;

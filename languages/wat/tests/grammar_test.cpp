@@ -86,9 +86,9 @@ void the_examples_parse() {
   REQUIRE(std::get_if<ast::Instr*>(&doIt->body[4]->args[0]) != nullptr);
   CHECK(std::get<ast::Instr*>(doIt->body[4]->args[0])->op == "type");
   REQUIRE(std::get<ast::Instr*>(doIt->body[4]->args[0])->args.size() == 1);
-  CHECK(std::get<std::string>(
-            std::get<ast::Instr*>(doIt->body[4]->args[0])->args[0]) ==
-        "$void_to_i32");
+  CHECK(std::get<ast::Use*>(
+            std::get<ast::Instr*>(doIt->body[4]->args[0])->args[0])
+            ->target.refText == "$void_to_i32");
 
   const std::string instrText = cursiv::test::readFile(
       std::string(CURSIV_TEST_DIR) + "/instructions.wat");
@@ -146,7 +146,7 @@ void the_examples_parse() {
   REQUIRE(data->strings.size() == 1);
   CHECK(data->strings[0] == "hi");
   REQUIRE(start != nullptr);
-  CHECK(start->func == "$init");
+  CHECK(std::get<ast::Use*>(start->func)->target.refText == "$init");
   CHECK(funcCount == 9);
 
   const std::string headerlessText =

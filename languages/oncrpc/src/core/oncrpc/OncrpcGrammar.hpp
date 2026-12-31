@@ -16,11 +16,9 @@ struct Oncrpc : cursiv::GrammarSpec {
   // rpcsvc-proto1.4.4 scanner symbols; runtime-reserved typedef names are
   // a separate semantic check and remain available to the parser.
   static constexpr auto Reserved =
-      kw<"const"> | kw<"union"> | kw<"switch"> | kw<"case"> | kw<"default"> |
-      kw<"struct"> | kw<"typedef"> | kw<"enum"> | kw<"opaque"> | kw<"bool"> |
-      kw<"void"> | kw<"char"> | kw<"int"> | kw<"unsigned"> | kw<"short"> |
-      kw<"long"> | kw<"hyper"> | kw<"float"> | kw<"double"> | kw<"string"> |
-      kw<"program"> | kw<"version">;
+      kw<"const", "union", "switch", "case", "default", "struct", "typedef",
+         "enum", "opaque", "bool", "void", "char", "int", "unsigned", "short",
+         "long", "hyper", "float", "double", "string", "program", "version">;
   struct ID : terminal<!Reserved + cr<"a-zA-Z_"> + many(w)> {};
 
   struct NUMBER
@@ -31,7 +29,10 @@ struct Oncrpc : cursiv::GrammarSpec {
       : terminal<lit<"\""> + many(escape | cr<R"(^"\\\r\n)">) + lit<"\"">> {};
   struct CHARACTER
       : terminal<lit<"'"> + many(escape | cr<R"(^'\\\r\n)">) + lit<"'">> {};
-  static constexpr auto ValueExpr = ref<NUMBER> | ref<ID>;
+  // A literal, or the name of a constant.
+  template <auto Literal, auto Constant>
+  static constexpr auto value_of =
+      assign<Literal>(ref<NUMBER>) | assign<Constant>(ref<ID>);
 
   struct PrimitiveType
       : rule<assign<&ast::PrimitiveType::kind>(
@@ -55,7 +56,7 @@ struct Oncrpc : cursiv::GrammarSpec {
             as<ast::Primitive::bool_>(kw<"bool">))> {};
 
   struct NamedType : rule<option(assign<&ast::NamedType::prefix>(
-                              kw<"struct"> | kw<"enum"> | kw<"union">)) +
+                              kw<"struct", "enum", "union">)) +
                           assign<&ast::NamedType::name>(ref<ID>)> {};
 
   struct OpaqueType : rule<create<ast::OpaqueType> + kw<"opaque">> {};
@@ -65,7 +66,8 @@ struct Oncrpc : cursiv::GrammarSpec {
 
   struct EnumConst
       : rule<assign<&ast::EnumConst::name>(ref<ID>) +
-             option(lit<"="> + assign<&ast::EnumConst::value>(ValueExpr))> {};
+             option(lit<"="> + value_of<&ast::EnumConst::value,
+                                        &ast::EnumConst::constant>)> {};
 
   struct EnumBody
       : rule<lit<"{"> +
@@ -84,7 +86,8 @@ struct Oncrpc : cursiv::GrammarSpec {
 
   struct CaseLabel
       : rule<kw<"case"> +
-             assign<&ast::CaseLabel::value>(ValueExpr | ref<CHARACTER>) +
+             (value_of<&ast::CaseLabel::value, &ast::CaseLabel::constant> |
+              assign<&ast::CaseLabel::value>(ref<CHARACTER>)) +
              lit<":">> {};
 
   struct CaseSpec
@@ -113,9 +116,10 @@ struct Oncrpc : cursiv::GrammarSpec {
 
   static constexpr auto ArraySuffix =
       (assign<&ast::ValueDecl::bound>(ArrayOpen) +
-       assign<&ast::ValueDecl::size>(ValueExpr) + lit<"]">) |
+       value_of<&ast::ValueDecl::size, &ast::ValueDecl::constant> + lit<"]">) |
       (assign<&ast::ValueDecl::bound>(VarOpen) +
-       option(assign<&ast::ValueDecl::size>(ValueExpr)) + lit<">">);
+       option(value_of<&ast::ValueDecl::size, &ast::ValueDecl::constant>) +
+       lit<">">);
 
   struct VoidDecl : rule<create<ast::VoidDecl> + kw<"void">> {};
 
@@ -125,17 +129,15 @@ struct Oncrpc : cursiv::GrammarSpec {
              assign<&ast::ValueDecl::name>(ref<ID>) + option(ArraySuffix)> {};
 
   struct Argument
-      : rule<create<ast::VoidDecl>(
-                 kw<"void"> + option(assign<&ast::VoidDecl::name>(ref<ID>))) |
-             create<ast::ValueDecl>(
-                 assign<&ast::ValueDecl::type>(ref<TypeSpecifier>) +
-                 option((flag<&ast::ValueDecl::pointer>(lit<"*">) +
-                         option(assign<&ast::ValueDecl::name>(ref<ID>))) |
-                        (assign<&ast::ValueDecl::name>(ref<ID>) +
-                         option(flag<&ast::ValueDecl::pointer>(lit<"*">) +
-                                option(append<&ast::ValueDecl::extraNames>(
-                                    ref<ID>))))) +
-                 option(ArraySuffix))> {};
+      : rule<(kw<"void"> + option(assign<&ast::VoidDecl::name>(ref<ID>))) |
+             (assign<&ast::ValueDecl::type>(ref<TypeSpecifier>) +
+              option((flag<&ast::ValueDecl::pointer>(lit<"*">) +
+                      option(assign<&ast::ValueDecl::name>(ref<ID>))) |
+                     (assign<&ast::ValueDecl::name>(ref<ID>) +
+                      option(flag<&ast::ValueDecl::pointer>(lit<"*">) +
+                             option(append<&ast::ValueDecl::extraNames>(
+                                 ref<ID>))))) +
+              option(ArraySuffix))> {};
 
   struct Declaration : rule<ref<VoidDecl> | ref<ValueDecl>> {};
 
@@ -157,33 +159,38 @@ struct Oncrpc : cursiv::GrammarSpec {
 
   struct ConstantDef
       : rule<kw<"const"> + assign<&ast::ConstantDef::name>(ref<ID>) + lit<"="> +
-             assign<&ast::ConstantDef::value>(ValueExpr | ref<STRING>) +
+             (value_of<&ast::ConstantDef::value, &ast::ConstantDef::constant> |
+              assign<&ast::ConstantDef::value>(ref<STRING>)) +
              lit<";">> {};
 
   struct Definition : rule<ref<TypedefDef> | ref<EnumDef> | ref<StructDef> |
                            ref<UnionDef> | ref<ConstantDef>> {};
 
   struct ProcedureDef
-      : rule<(assign<&ast::ProcedureDef::returnType>(ref<TypeSpecifier>) |
-              kw<"void">)+assign<&ast::ProcedureDef::name>(ref<ID>) +
-             lit<"("> +
-             many(append<&ast::ProcedureDef::arguments>(ref<Argument>),
-                  lit<",">) +
-             lit<")"> + lit<"="> +
-             assign<&ast::ProcedureDef::number>(ValueExpr) + lit<";">> {};
+      : rule<
+            (assign<&ast::ProcedureDef::returnType>(ref<TypeSpecifier>) |
+             kw<"void">)+assign<&ast::ProcedureDef::name>(ref<ID>) +
+            lit<"("> +
+            many(append<&ast::ProcedureDef::arguments>(ref<Argument>),
+                 lit<",">) +
+            lit<")"> + lit<"="> +
+            value_of<&ast::ProcedureDef::number, &ast::ProcedureDef::constant> +
+            lit<";">> {};
 
   struct VersionDef
       : rule<kw<"version"> + assign<&ast::VersionDef::name>(ref<ID>) +
              lit<"{"> +
              some(append<&ast::VersionDef::procedures>(ref<ProcedureDef>)) +
-             lit<"}"> + lit<"="> + assign<&ast::VersionDef::number>(ValueExpr) +
+             lit<"}"> + lit<"="> +
+             value_of<&ast::VersionDef::number, &ast::VersionDef::constant> +
              lit<";">> {};
 
   struct ProgramDef
       : rule<kw<"program"> + assign<&ast::ProgramDef::name>(ref<ID>) +
              lit<"{"> +
              some(append<&ast::ProgramDef::versions>(ref<VersionDef>)) +
-             lit<"}"> + lit<"="> + assign<&ast::ProgramDef::number>(ValueExpr) +
+             lit<"}"> + lit<"="> +
+             value_of<&ast::ProgramDef::number, &ast::ProgramDef::constant> +
              lit<";">> {};
 
   struct Specification : rule<many(append<&ast::Specification::items>(

@@ -21,9 +21,8 @@ struct Janus : cursiv::GrammarSpec {
   struct COMMENT : terminal<lit<";"> + many(cr<R"(^\r\n)">)> {};
 
   static constexpr auto Reserved =
-      ikw<"PROCEDURE"> | ikw<"IF"> | ikw<"THEN"> | ikw<"ELSE"> | ikw<"FI"> |
-      ikw<"FROM"> | ikw<"DO"> | ikw<"LOOP"> | ikw<"UNTIL"> | ikw<"CALL"> |
-      ikw<"UNCALL"> | ikw<"READ"> | ikw<"WRITE">;
+      ikw<"PROCEDURE", "IF", "THEN", "ELSE", "FI", "FROM", "DO", "LOOP",
+          "UNTIL", "CALL", "UNCALL", "READ", "WRITE">;
   // The original lexer folds ASCII case. Digit suffixes are a port extension.
   struct IDENT : terminal<as<upper_name>(!Reserved + cr<"a-zA-Z"> +
                                          many(cr<"a-zA-Z0-9">))> {};
@@ -49,8 +48,6 @@ struct Janus : cursiv::GrammarSpec {
   struct CALL : terminal<as<ast::CallKind::call>(ikw<"CALL">)> {};
   struct UNCALL : terminal<as<ast::CallKind::uncall>(ikw<"UNCALL">)> {};
 
-  struct Expression;
-  struct Lvalue;
   struct MinExp;
 
   // Precedence table with one level: expression: minexp | minexp BINOP
@@ -64,16 +61,11 @@ struct Janus : cursiv::GrammarSpec {
                     lit<"]">)> {};
 
   struct MinExp
-      : rule<create<ast::ParenExpr>(
-                 lit<"("> +
-                 assign<&ast::ParenExpr::expression>(ref<Expression>) +
-                 lit<")">) |
-             create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(UnaryOpTok) +
-                 assign<&ast::UnaryExpr::operand>(ref<Expression>)) |
-             ref<Lvalue> |
-             create<ast::ConstantExpr>(
-                 assign<&ast::ConstantExpr::value>(ref<NUM>))> {};
+      : rule<(lit<"("> + assign<&ast::ParenExpr::expression>(ref<Expression>) +
+              lit<")">) |
+             (assign<&ast::UnaryExpr::op>(UnaryOpTok) +
+              assign<&ast::UnaryExpr::operand>(ref<Expression>)) |
+             ref<Lvalue> | assign<&ast::ConstantExpr::value>(ref<NUM>)> {};
 
   struct Statement;
 
@@ -93,8 +85,7 @@ struct Janus : cursiv::GrammarSpec {
                                       ref<Statement>))) +
              ikw<"UNTIL"> + assign<&ast::DoStmt::until>(ref<Expression>)> {};
 
-  struct CallStmt : rule<create<ast::CallStmt> +
-                         assign<&ast::CallStmt::kind>(ref<CALL> | ref<UNCALL>) +
+  struct CallStmt : rule<assign<&ast::CallStmt::kind>(ref<CALL> | ref<UNCALL>) +
                          assign<&ast::CallStmt::target>(ref<IDENT>)> {};
 
   struct ReadStmt
@@ -106,13 +97,11 @@ struct Janus : cursiv::GrammarSpec {
       : rule<ikw<"WRITE"> + assign<&ast::WriteStmt::name>(ref<IDENT>)> {};
 
   struct LvalStmt
-      : rule<create<ast::ModStmt>(
-                 assign<&ast::ModStmt::target>(ref<Lvalue>) +
-                 assign<&ast::ModStmt::op>(ModOpTok) +
-                 assign<&ast::ModStmt::value>(ref<Expression>)) |
-             create<ast::SwapStmt>(
-                 assign<&ast::SwapStmt::target>(ref<Lvalue>) + lit<":"> +
-                 assign<&ast::SwapStmt::other>(ref<Lvalue>))> {};
+      : rule<(assign<&ast::ModStmt::target>(ref<Lvalue>) +
+              assign<&ast::ModStmt::op>(ModOpTok) +
+              assign<&ast::ModStmt::value>(ref<Expression>)) |
+             (assign<&ast::SwapStmt::target>(ref<Lvalue>) + lit<":"> +
+              assign<&ast::SwapStmt::other>(ref<Lvalue>))> {};
 
   struct Statement : rule<ref<IfStmt> | ref<DoStmt> | ref<CallStmt> |
                           ref<ReadStmt> | ref<WriteStmt> | ref<LvalStmt>> {};
@@ -127,8 +116,7 @@ struct Janus : cursiv::GrammarSpec {
                     lit<"]">)> {};
 
   struct Program
-      : rule<create<ast::Program> +
-             many(append<&ast::Program::decls>(ref<VarDecl>)) +
+      : rule<many(append<&ast::Program::decls>(ref<VarDecl>)) +
              many(append<&ast::Program::procedures>(ref<Procedure>))> {};
 
   using entry = Program;

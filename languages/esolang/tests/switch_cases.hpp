@@ -361,17 +361,17 @@ inline void run(const lolcode::LolcodeCoreServices& services) {
       const std::string_view name = test.name;
       if (name == "minimal-empty-case") {
         CHECK(first->cases.size() == 1 && first->cases[0]->literal == "1" &&
-              first->cases[0]->body.empty() && !first->hasDefault &&
-              first->defaultBody.empty());
+              first->cases[0]->body.empty() && !first->defaultBody);
       }
       if (name == "empty-default" || name == "comma-separated")
-        CHECK(first->hasDefault && first->defaultBody.empty());
+        CHECK(first->defaultBody && first->defaultBody->body.empty());
       if (name == "fallthrough-and-default") {
         const bool sizes = first->cases.size() == 3 &&
                            first->cases[0]->body.size() == 2 &&
                            first->cases[1]->body.size() == 1 &&
                            first->cases[2]->body.size() == 2;
-        CHECK(sizes && first->hasDefault && first->defaultBody.size() == 1);
+        CHECK(sizes && first->defaultBody &&
+              first->defaultBody->body.size() == 1);
         if (sizes) {
           CHECK(first->cases[0]->literal == "\"first\"" &&
                 first->cases[1]->literal == "\"fall\"" &&

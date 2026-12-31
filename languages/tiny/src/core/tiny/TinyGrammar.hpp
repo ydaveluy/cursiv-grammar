@@ -14,10 +14,8 @@ struct Tiny : cursiv::GrammarSpec {
   struct Integer : rule<as<std::string_view>(option(lit<"-">) + ref<INTEGER>)> {
   };
 
-  struct Factor
-      : rule<create<ast::VarRef>(assign<&ast::VarRef::name>(ref<ID>))  //
-             | create<ast::IntegerLiteral>(
-                   assign<&ast::IntegerLiteral::value>(ref<Integer>))> {};
+  struct Factor : rule<assign<&ast::VarRef::name>(ref<ID>)  //
+                       | assign<&ast::IntegerLiteral::value>(ref<Integer>)> {};
 
   struct Expr : infix<Factor, ast::BinaryExpr,
                       left(as<ast::Op::add>(lit<"+">) |
@@ -38,8 +36,8 @@ struct Tiny : cursiv::GrammarSpec {
   struct Stmt : rule<ref<AssignStmt> | ref<ReadStmt> | ref<WriteStmt>> {};
 
   struct Program
-      : rule<create<ast::Program> + kw<"BEGIN"> +
-             some(append<&ast::Program::statements>(ref<Stmt>)) + kw<"END">> {};
+      : rule<kw<"BEGIN"> + some(append<&ast::Program::statements>(ref<Stmt>)) +
+             kw<"END">> {};
 
   using entry = Program;
   using ignored = WS;

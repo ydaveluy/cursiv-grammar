@@ -26,36 +26,38 @@ inline J file_view(const rcs::ast::File& f) {
   for (auto* s : a.symbols)
     symbols.emplace_back(J::Array{hx(s->name), hx(s->revision)});
   for (auto* s : a.locks)
-    locks.emplace_back(J::Array{hx(s->name), hx(s->revision)});
+    locks.emplace_back(J::Array{hx(s->name), hx(s->revision.refText)});
   for (auto* d : f.deltas) {
     J::Array branches;
-    for (auto s : d->branches) branches.emplace_back(hx(s));
+    for (const auto& s : d->branches) branches.emplace_back(hx(s.refText));
     J commit = d->commitid ? hx(*d->commitid) : J(nullptr), log = nullptr,
       text = nullptr;
     for (auto* t : f.deltatexts)
-      if (t->revision == d->revision) {
+      if (t->revision.refText == d->name) {
         log = hx(t->log);
         text = hx(t->text);
       }
-    deltas.emplace_back(J::Object{{"revision", hx(d->revision)},
-                                  {"date", hx(d->date)},
-                                  {"author", hx(d->author)},
-                                  {"state", hx(d->state)},
-                                  {"next", d->next ? hx(*d->next) : J(nullptr)},
-                                  {"branches", branches},
-                                  {"commitid", commit},
-                                  {"log", log},
-                                  {"text", text}});
+    deltas.emplace_back(J::Object{
+        {"revision", hx(d->name)},
+        {"date", hx(d->date)},
+        {"author", hx(d->author)},
+        {"state", hx(d->state)},
+        {"next", d->next.refText.empty() ? J(nullptr) : hx(d->next.refText)},
+        {"branches", branches},
+        {"commitid", commit},
+        {"log", log},
+        {"text", text}});
   }
-  return J::Object{{"head", a.head.empty() ? J(nullptr) : hx(a.head)},
-                   {"branch", a.branch ? hx(*a.branch) : J(nullptr)},
-                   {"strict", a.strict},
-                   {"integrity", a.integrity ? hx(*a.integrity) : J(nullptr)},
-                   {"comment", a.comment ? hx(*a.comment) : J(nullptr)},
-                   {"expand", a.expand ? hx(*a.expand) : J(nullptr)},
-                   {"access", access},
-                   {"symbols", symbols},
-                   {"locks", locks},
-                   {"desc", hx(f.desc)},
-                   {"deltas", deltas}};
+  return J::Object{
+      {"head", a.head.refText.empty() ? J(nullptr) : hx(a.head.refText)},
+      {"branch", a.branch ? hx(*a.branch) : J(nullptr)},
+      {"strict", a.strict},
+      {"integrity", a.integrity ? hx(*a.integrity) : J(nullptr)},
+      {"comment", a.comment ? hx(*a.comment) : J(nullptr)},
+      {"expand", a.expand ? hx(*a.expand) : J(nullptr)},
+      {"access", access},
+      {"symbols", symbols},
+      {"locks", locks},
+      {"desc", hx(f.desc)},
+      {"deltas", deltas}};
 }

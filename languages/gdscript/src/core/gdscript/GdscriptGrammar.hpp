@@ -33,68 +33,13 @@ struct Gdscript : cursiv::GrammarSpec {
   // FORWARD DECLARATIONS
   // ====================
 
-  struct Ident;
   struct STRING;
-  struct Literal;
-  struct StringLit;
-  struct IntLit;
-  struct FloatLit;
-  struct Name;
-  struct Atom;
-  struct ArrayDecl;
-  struct KeyValue;
-  struct DictDecl;
-  struct GetNode;
-  struct SuperCall;
-  struct Primary;
-  struct IsExpr;
-  struct CompareExpr;
-  struct LogicNotExpr;
-  struct LogicExpr;
-  struct TernaryExpr;
   struct Expression;
-  struct CastPrimary;
-  struct ClassNameDecl;
-  struct PassDecl;
 
   struct Stmt;
-  struct VarDeclStmt;
-  struct ElifClause;
-  struct IfStmt;
-  struct WhileStmt;
-  struct ForStmt;
   struct Pattern;
-  struct MatchCase;
-  struct MatchStmt;
-  struct ContinueStmt;
-  struct BreakStmt;
-  struct ReturnStmt;
-  struct AssignStmt;
-  struct ExprStmt;
-  struct AssertStmt;
-  struct BreakpointStmt;
-  struct PassStmt;
 
-  struct WildcardPattern;
-  struct BindingPattern;
-  struct ArrayPattern;
-  struct DictKeyValuePattern;
-  struct DictPattern;
-
-  struct Inheritance;
-  struct ExportDecl;
-  struct SetGet;
-  struct ClassVarDecl;
-  struct ConstDecl;
-  struct SignalDecl;
-  struct EnumItem;
-  struct EnumDecl;
-  struct Param;
-  struct MethodDecl;
-  struct InnerClassDecl;
-  struct ToolDecl;
   struct TopLevelDecl;
-  struct Program;
 
   // A suite is either a single statement on the header's own line -- every
   // statement already ends on its own `stmtEnd` -- or an indented block.
@@ -148,55 +93,42 @@ struct Gdscript : cursiv::GrammarSpec {
   struct Literal
       : rule<ref<StringLit> | ref<FloatLit> | ref<IntLit> | ref<Name>> {};
 
-  struct ArrayDecl
-      : rule<create<ast::ListExpr>(
-            lit<"["> +
-            option(
-                some(append<&ast::ListExpr::elts>(ref<Expression>), lit<",">) +
-                option(lit<",">)) +
-            lit<"]">)> {};
+  struct ArrayDecl : rule<lit<"["> +
+                          many(append<&ast::ListExpr::elts>(ref<Expression>),
+                               lit<",">, trailing) +
+                          lit<"]">> {};
 
   struct KeyValue
-      : rule<create<ast::DictItem>(
-                 assign<&ast::DictItem::key>(ref<Expression>) + lit<":"> +
-                 assign<&ast::DictItem::value>(ref<Expression>))  //
-             | create<ast::DictItem>(
-                   assign<&ast::DictItem::name>(ref<Ident>) + lit<"="> +
-                   assign<&ast::DictItem::value>(ref<Expression>))> {};
+      : rule<(assign<&ast::DictItem::key>(ref<Expression>) + lit<":"> +
+              assign<&ast::DictItem::value>(ref<Expression>))  //
+             | (assign<&ast::DictItem::name>(ref<Ident>) + lit<"="> +
+                assign<&ast::DictItem::value>(ref<Expression>))> {};
 
-  struct DictDecl
-      : rule<create<ast::DictExpr>(
-            lit<"{"> +
-            option(
-                some(append<&ast::DictExpr::items>(ref<KeyValue>), lit<",">) +
-                option(lit<",">)) +
-            lit<"}">)> {};
+  struct DictDecl : rule<lit<"{"> +
+                         many(append<&ast::DictExpr::items>(ref<KeyValue>),
+                              lit<",">, trailing) +
+                         lit<"}">> {};
 
   struct GetNode
-      : rule<create<ast::GetNodeExpr>(
-            lit<"$"> + assign<&ast::GetNodeExpr::path>(ref<NodePath>))> {};
+      : rule<lit<"$"> + assign<&ast::GetNodeExpr::path>(ref<NodePath>)> {};
 
   // `.method(args)`: calls the parent class's own method of the same name.
   struct SuperCall
-      : rule<create<ast::SuperCall>(
-            lit<"."> + assign<&ast::SuperCall::method>(ref<Ident>) + lit<"("> +
-            option(some(append<&ast::SuperCall::args>(ref<Expression>),
-                        lit<",">)) +
-            lit<")">)> {};
+      : rule<lit<"."> + assign<&ast::SuperCall::method>(ref<Ident>) + lit<"("> +
+             many(append<&ast::SuperCall::args>(ref<Expression>), lit<",">) +
+             lit<")">> {};
 
-  struct Atom
-      : rule<create<ast::NodePathLit>(
-                 lit<"@"> + assign<&ast::NodePathLit::text>(ref<STRING>)) |
-             create<ast::BoolLit>(flag<&ast::BoolLit::value>(kw<"true">))  //
-             | create<ast::BoolLit>(kw<"false">)                           //
-             | create<ast::NullLit>(kw<"null">)                            //
-             | create<ast::SelfExpr>(kw<"self">)                           //
-             | ref<Literal>                                                //
-             | ref<ArrayDecl>                                              //
-             | ref<DictDecl>                                               //
-             | (lit<"("> + ref<Expression> + lit<")">)                     //
-             | ref<GetNode>                                                //
-             | ref<SuperCall>> {};
+  struct Atom : rule<(lit<"@"> + assign<&ast::NodePathLit::text>(ref<STRING>)) |
+                     flag<&ast::BoolLit::value>(kw<"true">)     //
+                     | create<ast::BoolLit>(kw<"false">)        //
+                     | create<ast::NullLit>(kw<"null">)         //
+                     | create<ast::SelfExpr>(kw<"self">)        //
+                     | ref<Literal>                             //
+                     | ref<ArrayDecl>                           //
+                     | ref<DictDecl>                            //
+                     | (lit<"("> + ref<Expression> + lit<")">)  //
+                     | ref<GetNode>                             //
+                     | ref<SuperCall>> {};
 
   // EXPRESSIONS: POSTFIX CHAIN AND PRECEDENCE
   // ============================================
@@ -204,27 +136,27 @@ struct Gdscript : cursiv::GrammarSpec {
   // one infix<> table.
 
   struct Primary
-      : rule<
-            ref<Atom> +
-            many(
-                nest<ast::Subscript, &ast::Subscript::value>(
-                    lit<"["> + assign<&ast::Subscript::index>(ref<Expression>) +
-                    lit<"]">)  //
-                | nest<ast::Attribute, &ast::Attribute::value>(
+      : rule<ref<Atom> +
+             many(nest<&ast::Subscript::value>(
+                      lit<"["> +
+                      assign<&ast::Subscript::index>(ref<Expression>) +
+                      lit<"]">)  //
+                  |
+                  nest<&ast::Attribute::value>(
                       lit<"."> + assign<&ast::Attribute::attr>(ref<Ident>))  //
-                | nest<ast::CallExpr, &ast::CallExpr::func>(
-                      lit<"("> +
-                      option(some(append<&ast::CallExpr::args>(ref<Expression>),
-                                  lit<",">)) +
-                      lit<")">))> {};
+                  | nest<&ast::CallExpr::func>(
+                        lit<"("> +
+                        many(append<&ast::CallExpr::args>(ref<Expression>),
+                             lit<",">) +
+                        lit<")">))> {};
 
   struct CastPrimary
       : rule<ref<Primary> +
-             many(nest<ast::CastExpr, &ast::CastExpr::value>(
+             many(nest<&ast::CastExpr::value>(
                  kw<"as"> + assign<&ast::CastExpr::type>(ref<TypeHint>)))> {};
   struct IsExpr
       : rule<ref<CastPrimary> +
-             many(nest<ast::IsExpr, &ast::IsExpr::value>(
+             many(nest<&ast::IsExpr::value>(
                  kw<"is"> + assign<&ast::IsExpr::type>(ref<CastPrimary>)))> {};
 
   static constexpr auto FactorOp = lit<"*"> | lit<"/"> | lit<"%">;
@@ -247,9 +179,8 @@ struct Gdscript : cursiv::GrammarSpec {
                      left(CompareOp), left(InOp))> {};
 
   struct LogicNotExpr
-      : rule<create<ast::UnaryOp>(
-                 assign<&ast::UnaryOp::op>(lit<"!"> | kw<"not">) +
-                 assign<&ast::UnaryOp::operand>(ref<LogicNotExpr>))  //
+      : rule<(assign<&ast::UnaryOp::op>(lit<"!"> | kw<"not">) +
+              assign<&ast::UnaryOp::operand>(ref<LogicNotExpr>))  //
              | ref<CompareExpr>> {};
 
   static constexpr auto LogicAndOp = kw<"and"> | lit<"&&">;
@@ -259,10 +190,9 @@ struct Gdscript : cursiv::GrammarSpec {
                            levels(left(LogicAndOp), left(LogicOrOp))> {};
 
   struct TernaryExpr
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::body>(ref<LogicExpr>) + kw<"if"> +
-                 assign<&ast::CondExpr::test>(ref<Expression>) + kw<"else"> +
-                 assign<&ast::CondExpr::orelse>(ref<TernaryExpr>))  //
+      : rule<(assign<&ast::CondExpr::body>(ref<LogicExpr>) + kw<"if"> +
+              assign<&ast::CondExpr::test>(ref<Expression>) + kw<"else"> +
+              assign<&ast::CondExpr::orelse>(ref<TernaryExpr>))  //
              | ref<LogicExpr>> {};
 
   struct Expression : rule<ref<TernaryExpr>> {};
@@ -274,8 +204,7 @@ struct Gdscript : cursiv::GrammarSpec {
   struct WildcardPattern : rule<create<ast::WildcardPattern>(kw<"_">)> {};
 
   struct BindingPattern
-      : rule<create<ast::BindingPattern>(
-            kw<"var"> + assign<&ast::BindingPattern::name>(ref<Ident>))> {};
+      : rule<kw<"var"> + assign<&ast::BindingPattern::name>(ref<Ident>)> {};
 
   template <auto Items, auto Rest, class Item>
   static constexpr auto pattern_items =
@@ -291,10 +220,9 @@ struct Gdscript : cursiv::GrammarSpec {
             lit<"]">)> {};
 
   struct DictKeyValuePattern
-      : rule<create<ast::DictKeyValuePattern>(
-            assign<&ast::DictKeyValuePattern::key>(ref<Expression>) +
-            option(lit<":"> +
-                   assign<&ast::DictKeyValuePattern::value>(ref<Pattern>)))> {};
+      : rule<assign<&ast::DictKeyValuePattern::key>(ref<Expression>) +
+             option(lit<":"> +
+                    assign<&ast::DictKeyValuePattern::value>(ref<Pattern>))> {};
 
   struct DictPattern
       : rule<create<ast::DictPattern>(
@@ -308,8 +236,7 @@ struct Gdscript : cursiv::GrammarSpec {
              | ref<BindingPattern>  //
              | ref<ArrayPattern>    //
              | ref<DictPattern>     //
-             | create<ast::LiteralPattern>(
-                   assign<&ast::LiteralPattern::value>(ref<Expression>))> {};
+             | assign<&ast::LiteralPattern::value>(ref<Expression>)> {};
 
   // STATEMENTS
   // ==========
@@ -317,79 +244,70 @@ struct Gdscript : cursiv::GrammarSpec {
   static constexpr auto stmtEnd = ref<NEWLINE> | lit<";"> | &dedent | eof;
 
   struct VarDeclStmt
-      : rule<create<ast::LocalVarDecl>(
-            kw<"var"> + assign<&ast::LocalVarDecl::name>(ref<Ident>) +
-            ((option(lit<":"> +
-                     assign<&ast::LocalVarDecl::typeHint>(ref<TypeHint>)) +
-              option(lit<"="> +
-                     assign<&ast::LocalVarDecl::value>(ref<Expression>))) |
-             (flag<&ast::LocalVarDecl::isInferred>(lit<":=">) +
-              assign<&ast::LocalVarDecl::value>(ref<Expression>))) +
-            stmtEnd)> {};
+      : rule<kw<"var"> + assign<&ast::LocalVarDecl::name>(ref<Ident>) +
+             ((option(lit<":"> +
+                      assign<&ast::LocalVarDecl::typeHint>(ref<TypeHint>)) +
+               option(lit<"="> +
+                      assign<&ast::LocalVarDecl::value>(ref<Expression>))) |
+              (flag<&ast::LocalVarDecl::isInferred>(lit<":=">) +
+               assign<&ast::LocalVarDecl::value>(ref<Expression>))) +
+             stmtEnd> {};
 
   struct ElifClause
-      : rule<create<ast::ElifClause>(
-            kw<"elif"> + assign<&ast::ElifClause::test>(ref<Expression>) +
-            lit<":"> + stmtOrSuite<&ast::ElifClause::body>)> {};
+      : rule<kw<"elif"> + assign<&ast::ElifClause::test>(ref<Expression>) +
+             lit<":"> + stmtOrSuite<&ast::ElifClause::body>> {};
 
-  struct IfStmt : rule<create<ast::IfStmt>(
-                      kw<"if"> + assign<&ast::IfStmt::test>(ref<Expression>) +
-                      lit<":"> + stmtOrSuite<&ast::IfStmt::body> +
-                      many(append<&ast::IfStmt::elifs>(ref<ElifClause>)) +
-                      option(kw<"else"> + lit<":"> +
-                             stmtOrSuite<&ast::IfStmt::orelse>))> {};
+  struct IfStmt : rule<kw<"if"> + assign<&ast::IfStmt::test>(ref<Expression>) +
+                       lit<":"> + stmtOrSuite<&ast::IfStmt::body> +
+                       many(append<&ast::IfStmt::elifs>(ref<ElifClause>)) +
+                       option(kw<"else"> + lit<":"> +
+                              stmtOrSuite<&ast::IfStmt::orelse>)> {};
 
   struct WhileStmt
-      : rule<create<ast::WhileStmt>(
-            kw<"while"> + assign<&ast::WhileStmt::test>(ref<Expression>) +
-            lit<":"> + stmtOrSuite<&ast::WhileStmt::body>)> {};
+      : rule<kw<"while"> + assign<&ast::WhileStmt::test>(ref<Expression>) +
+             lit<":"> + stmtOrSuite<&ast::WhileStmt::body>> {};
 
-  struct ForStmt : rule<create<ast::ForStmt>(
-                       kw<"for"> + assign<&ast::ForStmt::target>(ref<Ident>) +
-                       kw<"in"> + assign<&ast::ForStmt::iter>(ref<Expression>) +
-                       lit<":"> + stmtOrSuite<&ast::ForStmt::body>)> {};
+  struct ForStmt
+      : rule<kw<"for"> + assign<&ast::ForStmt::target>(ref<Ident>) + kw<"in"> +
+             assign<&ast::ForStmt::iter>(ref<Expression>) + lit<":"> +
+             stmtOrSuite<&ast::ForStmt::body>> {};
 
   struct MatchCase
-      : rule<create<ast::MatchCase>(
-            some(append<&ast::MatchCase::patterns>(ref<Pattern>), lit<",">) +
-            lit<":"> + stmtOrSuite<&ast::MatchCase::body>)> {};
+      : rule<some(append<&ast::MatchCase::patterns>(ref<Pattern>), lit<",">) +
+             lit<":"> + stmtOrSuite<&ast::MatchCase::body>> {};
 
   // Given the same `:` every other compound statement has before its suite
   struct MatchStmt
-      : rule<create<ast::MatchStmt>(
-            kw<"match"> + assign<&ast::MatchStmt::subject>(ref<Expression>) +
-            lit<":"> + ref<NEWLINE> + indent +
-            some(append<&ast::MatchStmt::cases>(ref<MatchCase>)) + dedent)> {};
+      : rule<kw<"match"> + assign<&ast::MatchStmt::subject>(ref<Expression>) +
+             lit<":"> + ref<NEWLINE> + indent +
+             some(append<&ast::MatchStmt::cases>(ref<MatchCase>)) + dedent> {};
 
   struct ContinueStmt
       : rule<create<ast::ContinueStmt>(kw<"continue"> + stmtEnd)> {};
   struct BreakStmt : rule<create<ast::BreakStmt>(kw<"break"> + stmtEnd)> {};
 
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt>(
-            kw<"return"> +
-            option(assign<&ast::ReturnStmt::value>(ref<Expression>)) +
-            stmtEnd)> {};
+      : rule<kw<"return"> +
+             option(assign<&ast::ReturnStmt::value>(ref<Expression>)) +
+             stmtEnd> {};
 
   static constexpr auto AssignOp =
       lit<"="> | lit<"+="> | lit<"-="> | lit<"*="> | lit<"/="> | lit<"%="> |
       lit<"&="> | lit<"|="> | lit<"^="> | lit<"<<="> | lit<">>=">;
 
   struct AssignStmt
-      : rule<create<ast::AssignStmt>(
-            assign<&ast::AssignStmt::target>(ref<Expression>) +
-            assign<&ast::AssignStmt::op>(AssignOp) +
-            assign<&ast::AssignStmt::value>(ref<Expression>) + stmtEnd)> {};
+      : rule<assign<&ast::AssignStmt::target>(ref<Expression>) +
+             assign<&ast::AssignStmt::op>(AssignOp) +
+             assign<&ast::AssignStmt::value>(ref<Expression>) + stmtEnd> {};
 
   struct ExprStmt
       : rule<assign<&ast::ExprStmt::value>(ref<Expression>) + stmtEnd> {};
 
   struct AssertStmt
-      : rule<create<ast::AssertStmt>(
-            kw<"assert"> + lit<"("> +
-            assign<&ast::AssertStmt::test>(ref<Expression>) +
-            option(lit<","> + assign<&ast::AssertStmt::msg>(ref<Expression>)) +
-            lit<")"> + stmtEnd)> {};
+      : rule<kw<"assert"> + lit<"("> +
+             assign<&ast::AssertStmt::test>(ref<Expression>) +
+             option(lit<","> + assign<&ast::AssertStmt::msg>(ref<Expression>)) +
+             lit<")"> + stmtEnd> {};
 
   struct BreakpointStmt
       : rule<create<ast::BreakpointStmt>(kw<"breakpoint"> + stmtEnd)> {};
@@ -405,111 +323,100 @@ struct Gdscript : cursiv::GrammarSpec {
   // ========================================
 
   struct Inheritance
-      : rule<create<ast::Inheritance>(
-            kw<"extends"> +
-            assign<&ast::Inheritance::base>(ref<Ident> | ref<STRING>) +
-            many(lit<"."> + append<&ast::Inheritance::path>(ref<Ident>)))> {};
+      : rule<kw<"extends"> +
+             assign<&ast::Inheritance::base>(ref<Ident> | ref<STRING>) +
+             many(lit<"."> + append<&ast::Inheritance::path>(ref<Ident>))> {};
 
   struct ExportDecl
-      : rule<create<ast::ExportDecl>(
-            kw<"export"> +
-            option(lit<"("> +
-                   option(assign<&ast::ExportDecl::hint>(ref<Ident>) +
-                          many(lit<","> + append<&ast::ExportDecl::args>(
-                                              ref<Expression>))) +
-                   lit<")">))> {};
+      : rule<kw<"export"> +
+             option(lit<"("> +
+                    option(assign<&ast::ExportDecl::hint>(ref<Ident>) +
+                           many(lit<","> + append<&ast::ExportDecl::args>(
+                                               ref<Expression>))) +
+                    lit<")">)> {};
 
   struct SetGet
-      : rule<create<ast::SetGet>(
-            kw<"setget"> + option(assign<&ast::SetGet::setter>(ref<Ident>)) +
-            option(lit<","> + assign<&ast::SetGet::getter>(ref<Ident>)))> {};
+      : rule<kw<"setget"> + option(assign<&ast::SetGet::setter>(ref<Ident>)) +
+             option(lit<","> + assign<&ast::SetGet::getter>(ref<Ident>))> {};
 
-  static constexpr auto RpcMode = kw<"remote"> | kw<"master"> | kw<"puppet"> |
-                                  kw<"remotesync"> | kw<"mastersync"> |
-                                  kw<"puppetsync"> | kw<"sync"> | kw<"slave">;
+  static constexpr auto RpcMode =
+      kw<"remote", "master", "puppet", "remotesync", "mastersync", "puppetsync",
+         "sync", "slave">;
 
   struct ClassVarDecl
-      : rule<create<ast::ClassVarDecl>(
-            option(assign<&ast::ClassVarDecl::exportDecl>(ref<ExportDecl>)) +
-            option(flag<&ast::ClassVarDecl::isOnready>(kw<"onready">) |
-                   assign<&ast::ClassVarDecl::rpcMode>(RpcMode)) +
-            kw<"var"> + assign<&ast::ClassVarDecl::name>(ref<Ident>) +
-            ((option(lit<":"> +
-                     assign<&ast::ClassVarDecl::typeHint>(ref<TypeHint>)) +
-              option(lit<"="> +
-                     assign<&ast::ClassVarDecl::value>(ref<Expression>)))  //
-             | (flag<&ast::ClassVarDecl::isInferred>(lit<":=">) +
-                assign<&ast::ClassVarDecl::value>(ref<Expression>))) +
-            option(assign<&ast::ClassVarDecl::setget>(ref<SetGet>)) +
-            stmtEnd)> {};
+      : rule<option(assign<&ast::ClassVarDecl::exportDecl>(ref<ExportDecl>)) +
+             option(flag<&ast::ClassVarDecl::isOnready>(kw<"onready">) |
+                    assign<&ast::ClassVarDecl::rpcMode>(RpcMode)) +
+             kw<"var"> + assign<&ast::ClassVarDecl::name>(ref<Ident>) +
+             ((option(lit<":"> +
+                      assign<&ast::ClassVarDecl::typeHint>(ref<TypeHint>)) +
+               option(lit<"="> +
+                      assign<&ast::ClassVarDecl::value>(ref<Expression>)))  //
+              | (flag<&ast::ClassVarDecl::isInferred>(lit<":=">) +
+                 assign<&ast::ClassVarDecl::value>(ref<Expression>))) +
+             option(assign<&ast::ClassVarDecl::setget>(ref<SetGet>)) +
+             stmtEnd> {};
 
   struct ConstDecl
-      : rule<create<ast::ConstDecl>(
-            kw<"const"> + assign<&ast::ConstDecl::name>(ref<Ident>) +
-            option(
-                flag<&ast::ConstDecl::isInferred>(lit<":"> + &lit<"=">) |
-                (lit<":"> + assign<&ast::ConstDecl::typeHint>(ref<TypeHint>))) +
-            lit<"="> + assign<&ast::ConstDecl::value>(ref<Expression>) +
-            stmtEnd)> {};
+      : rule<kw<"const"> + assign<&ast::ConstDecl::name>(ref<Ident>) +
+             option(flag<&ast::ConstDecl::isInferred>(lit<":"> + &lit<"=">) |
+                    (lit<":"> +
+                     assign<&ast::ConstDecl::typeHint>(ref<TypeHint>))) +
+             lit<"="> + assign<&ast::ConstDecl::value>(ref<Expression>) +
+             stmtEnd> {};
 
   struct SignalDecl
-      : rule<create<ast::SignalDecl>(
-            kw<"signal"> + assign<&ast::SignalDecl::name>(ref<Ident>) +
-            option(lit<"("> +
-                   option(some(append<&ast::SignalDecl::params>(ref<Ident>),
-                               lit<",">) +
-                          option(lit<",">)) +
-                   lit<")">) +
-            stmtEnd)> {};
+      : rule<kw<"signal"> + assign<&ast::SignalDecl::name>(ref<Ident>) +
+             option(lit<"("> +
+                    many(append<&ast::SignalDecl::params>(ref<Ident>), lit<",">,
+                         trailing) +
+                    lit<")">) +
+             stmtEnd> {};
 
-  struct EnumItem : rule<create<ast::EnumItem>(
-                        assign<&ast::EnumItem::name>(ref<Ident>) +
-                        option(lit<"="> + assign<&ast::EnumItem::value>(
-                                              ref<Expression>)))> {};
+  struct EnumItem : rule<assign<&ast::EnumItem::name>(ref<Ident>) +
+                         option(lit<"="> + assign<&ast::EnumItem::value>(
+                                               ref<Expression>))> {};
 
   struct EnumDecl
-      : rule<create<ast::EnumDecl>(
-            kw<"enum"> + option(assign<&ast::EnumDecl::name>(ref<Ident>)) +
-            lit<"{"> +
-            many(append<&ast::EnumDecl::items>(ref<EnumItem>), lit<",">) +
-            option(lit<",">) + lit<"}"> + stmtEnd)> {};
+      : rule<kw<"enum"> + option(assign<&ast::EnumDecl::name>(ref<Ident>)) +
+             lit<"{"> +
+             many(append<&ast::EnumDecl::items>(ref<EnumItem>), lit<",">,
+                  trailing) +
+             lit<"}"> + stmtEnd> {};
 
   struct Param
-      : rule<create<ast::Param>(
-            option(flag<&ast::Param::hasVarKeyword>(kw<"var">)) +
-            assign<&ast::Param::name>(ref<Ident>) +
-            option(flag<&ast::Param::isInferred>(lit<":"> + &lit<"=">) |
-                   (lit<":"> + assign<&ast::Param::typeHint>(ref<TypeHint>))) +
-            option(lit<"="> +
-                   assign<&ast::Param::defaultValue>(ref<Expression>)))> {};
+      : rule<option(flag<&ast::Param::hasVarKeyword>(kw<"var">)) +
+             assign<&ast::Param::name>(ref<Ident>) +
+             option(flag<&ast::Param::isInferred>(lit<":"> + &lit<"=">) |
+                    (lit<":"> + assign<&ast::Param::typeHint>(ref<TypeHint>))) +
+             option(lit<"="> +
+                    assign<&ast::Param::defaultValue>(ref<Expression>))> {};
 
   struct MethodDecl
-      : rule<create<ast::MethodDecl>(
-            option(assign<&ast::MethodDecl::rpcMode>(RpcMode)) +
-            option(flag<&ast::MethodDecl::isStatic>(kw<"static">)) +
-            kw<"func"> + assign<&ast::MethodDecl::name>(ref<Ident>) + lit<"("> +
-            option(
-                some(append<&ast::MethodDecl::params>(ref<Param>), lit<",">) +
-                option(lit<",">)) +
-            lit<")"> +
-            option(flag<&ast::MethodDecl::hasSuperCall>(lit<".">) + lit<"("> +
-                   many(append<&ast::MethodDecl::superArgs>(ref<Expression>),
-                        lit<",">) +
-                   option(lit<",">) + lit<")">) +
-            option(lit<"->"> +
-                   assign<&ast::MethodDecl::returnType>(ref<TypeHint>)) +
-            lit<":"> + stmtOrSuite<&ast::MethodDecl::body>)> {};
+      : rule<option(assign<&ast::MethodDecl::rpcMode>(RpcMode)) +
+             option(flag<&ast::MethodDecl::isStatic>(kw<"static">)) +
+             kw<"func"> + assign<&ast::MethodDecl::name>(ref<Ident>) +
+             lit<"("> +
+             many(append<&ast::MethodDecl::params>(ref<Param>), lit<",">,
+                  trailing) +
+             lit<")"> +
+             option(flag<&ast::MethodDecl::hasSuperCall>(lit<".">) + lit<"("> +
+                    many(append<&ast::MethodDecl::superArgs>(ref<Expression>),
+                         lit<",">, trailing) +
+                    lit<")">) +
+             option(lit<"->"> +
+                    assign<&ast::MethodDecl::returnType>(ref<TypeHint>)) +
+             lit<":"> + stmtOrSuite<&ast::MethodDecl::body>> {};
 
   struct InnerClassDecl
-      : rule<create<ast::InnerClassDecl>(
-            kw<"class"> + assign<&ast::InnerClassDecl::name>(ref<Ident>) +
-            option(assign<&ast::InnerClassDecl::headerInherits>(
-                ref<Inheritance>)) +
-            lit<":"> +
-            (append<&ast::InnerClassDecl::body>(ref<TopLevelDecl>) |
-             (ref<NEWLINE> + indent +
-              many(append<&ast::InnerClassDecl::body>(ref<TopLevelDecl>)) +
-              dedent)))> {};
+      : rule<kw<"class"> + assign<&ast::InnerClassDecl::name>(ref<Ident>) +
+             option(assign<&ast::InnerClassDecl::headerInherits>(
+                 ref<Inheritance>)) +
+             lit<":"> +
+             (append<&ast::InnerClassDecl::body>(ref<TopLevelDecl>) |
+              (ref<NEWLINE> + indent +
+               many(append<&ast::InnerClassDecl::body>(ref<TopLevelDecl>)) +
+               dedent))> {};
   struct ToolDecl : rule<create<ast::ToolDecl>(kw<"tool"> + option(stmtEnd))> {
   };
   struct ClassNameDecl
@@ -523,9 +430,8 @@ struct Gdscript : cursiv::GrammarSpec {
                              ref<MethodDecl> | ref<InnerClassDecl>> {};
   // The blank and comment lines before the first declaration end with a
   // NEWLINE.
-  struct Program : rule<create<ast::Program>(
-                       option(lit<"\xef\xbb\xbf">) + option(ref<NEWLINE>) +
-                       many(append<&ast::Program::body>(ref<TopLevelDecl>)))> {
+  struct Program : rule<option(lit<"\xef\xbb\xbf">) + option(ref<NEWLINE>) +
+                        many(append<&ast::Program::body>(ref<TopLevelDecl>))> {
   };
 
   using entry = Program;

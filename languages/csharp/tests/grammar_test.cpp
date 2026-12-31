@@ -246,6 +246,7 @@ void the_examples_parse() {
                                      {"a = new T { 1 };", 0, 1, 0, 1, 0},
                                      {"a = new T[] { 1 };", 0, 1, 0, 1, 0},
                                      {"a = new T[1] { 2 };", 0, 1, 0, 0, 1},
+                                     {"a = new(x, y);", 0, 1, 0, 1, 0},
                                      {"a = new T;", 0, 1, 0, 0, 1}};
     for (const auto& c : cases) {
       const auto result = cursiv::test::expectCleanParse(
@@ -261,6 +262,31 @@ void the_examples_parse() {
             c.objects);
       CHECK(csharp_audit::nodes<ArrayCreationExpr>(result).size() == c.arrays);
     }
+  }
+
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser, "class C { void M() { var (a, b) = c; } }");
+    const auto assignments =
+        csharp_audit::nodes<csharp::ast::AssignExpr>(result);
+    REQUIRE(assignments.size() == 1);
+    CHECK(cursiv::ast_cast<csharp::ast::DeconstructionExpr>(
+        assignments[0]->target));
+  }
+
+  // The token after the `>` tells type arguments from two comparisons.
+  for (const auto& [call, count] :
+       {std::pair{"f(a < b, c > d);", 2U}, std::pair{"f(a < b, c >= d);", 2U},
+        std::pair{"f(a < b, c >> d);", 2U}, std::pair{"f(a < b, c > -d);", 2U},
+        std::pair{"f(a < b, c > +d);", 2U}, std::pair{"f(a < b, c > *d);", 2U},
+        std::pair{"f(a < b, c > (d));", 1U}, std::pair{"f(a < b, c > .d);", 1U},
+        std::pair{"f(x.a < b, c > -d);", 2U}}) {
+    const auto result = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "class C { void M() { " + std::string(call) + " } }", call);
+    CHECK(csharp_audit::nodes<csharp::ast::InvokeExpr>(result)
+              .front()
+              ->args.size() == count);
   }
 
   {

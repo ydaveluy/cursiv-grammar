@@ -27,10 +27,11 @@ CMake generates the parser automatically, including when the grammar changes.
 | The grammar | `src/core/langium/LangiumGrammar.hpp` |
 | The AST | `src/core/langium/ast.hpp` |
 | Validation checks | `src/core/langium/validation/` |
+| How names link | `src/core/langium/references/` |
 | Services of your own | `src/core/langium/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/langium/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -51,6 +52,12 @@ Statement:
 CatalogDefinition:
     'CREATE' (catalogSyntax?='CATALOG' | 'DATABASE') name=Identifier;
 ```
+
+Rule calls and type names link to the rules, interfaces, types and inferred
+types of the grammar and of the files it imports, so go to definition, find
+references, rename and completion work, and an unknown name is an error. While
+an imported file is not in the workspace, no unknown name is reported.
+Parameters and the grammar names after `with` are plain text.
 
 ## The command line
 

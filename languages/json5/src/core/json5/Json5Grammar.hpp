@@ -166,7 +166,7 @@ struct Json5 : cursiv::GrammarSpec {
   struct IDENTIFIER
       : terminal<as<identifier_value>(ident_start + many(ident_part))> {};
 
-  struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL : terminal<as<bool>(kw<"true", "false">)> {};
   struct NULLK : terminal<as<null_value>(kw<"null">)> {};
 
   static constexpr auto decint = lit<"0"> | (cr<"1-9"> + many(d));
@@ -175,7 +175,7 @@ struct Json5 : cursiv::GrammarSpec {
   struct NUMBER
       : terminal<as<std::string_view>(
             option(cr<"+-">) +
-            (kw<"Infinity"> | kw<"NaN"> | (lit<"0"> + cr<"xX"> + some(hexd)) |
+            (kw<"Infinity", "NaN"> | (lit<"0"> + cr<"xX"> + some(hexd)) |
              (((decint + option(lit<"."> + many(d))) | (lit<"."> + some(d))) +
               option(expo))))> {};
 
@@ -192,16 +192,15 @@ struct Json5 : cursiv::GrammarSpec {
       : rule<assign<&ast::Member::name>(ref<STRING> | ref<IDENTIFIER>) +
              lit<":"> + assign<&ast::Member::value>(value)> {};
 
-  struct Object
-      : rule<lit<"{"> +
-             option(some(append<&ast::Object::members>(ref<Member>), lit<",">) +
-                    option(lit<",">)) +
-             lit<"}">> {};
+  struct Object : rule<lit<"{"> +
+                       many(append<&ast::Object::members>(ref<Member>),
+                            lit<",">, trailing) +
+                       lit<"}">> {};
 
-  struct Array : rule<lit<"["> +
-                      option(some(append<&ast::Array::items>(value), lit<",">) +
-                             option(lit<",">)) +
-                      lit<"]">> {};
+  struct Array
+      : rule<lit<"["> +
+             many(append<&ast::Array::items>(value), lit<",">, trailing) +
+             lit<"]">> {};
 
   struct Doc : rule<assign<&ast::Doc::value>(value)> {};
 

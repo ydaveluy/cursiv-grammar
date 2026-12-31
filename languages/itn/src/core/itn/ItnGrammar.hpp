@@ -30,8 +30,7 @@ struct Itn : cursiv::GrammarSpec {
   struct BlankLine : rule<option(ref<WS>) + ref<NEWLINE>> {};
 
   struct Itinerary
-      : rule<create<ast::Itinerary> +
-             many(ref<BlankLine> | ref<META> |
+      : rule<many(ref<BlankLine> | ref<META> |
                   (option(ref<BOM>) +
                    ((append<&ast::Itinerary::names>(ref<NAME>) + LineEnd) |
                     append<&ast::Itinerary::lines>(ref<Line>)))) +

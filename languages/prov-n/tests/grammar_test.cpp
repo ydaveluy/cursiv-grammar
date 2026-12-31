@@ -49,7 +49,7 @@ endDocument)prov");
     const auto* e =
         cursiv::ast_cast<provn::ast::EntityExpr>(doc->expressions[0]);
     REQUIRE(e);
-    CHECK(e->entity == "𐀀");
+    CHECK(e->entity->local == "𐀀");
     REQUIRE(e->attributes.size() == 3);
     const auto* integer =
         cursiv::ast_cast<provn::ast::IntLiteral>(e->attributes[0]->value);
@@ -78,7 +78,9 @@ endDocument)prov");
   for (const auto* source :
        {"document activity(a,2000-02-29T24:00:00,-) endDocument",
         "document activity(a,0000-02-29T00:00:00,-) endDocument",
-        "document activity(a,-0004-02-29T00:00:00,-) endDocument"}) {
+        "document activity(a,-0004-02-29T00:00:00,-) endDocument",
+        // A local part may start like a comment.
+        "document entity(ex://a, [p=\"1\"%%ex://t]) endDocument"}) {
     cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
 
@@ -125,20 +127,21 @@ endDocument)prov");
   REQUIRE(ex4.defaultNamespace.has_value());
   CHECK(*ex4.defaultNamespace == "http://anotherexample.org/");
   REQUIRE(ex4.prefixes.size() == 1);
-  CHECK(ex4.prefixes[0]->prefix == "ex");
+  CHECK(ex4.prefixes[0]->name == "ex:");
   REQUIRE(ex4.expressions.size() == 4);
 
   REQUIRE(ex4.expressions[0]->type ==
           &cursiv::kAstTypeTag<provn::ast::EntityExpr>);
   const auto& entity0 =
       *static_cast<const provn::ast::EntityExpr*>(ex4.expressions[0]);
-  CHECK(entity0.entity == "e2");
+  CHECK(entity0.entity->local == "e2");
 
   REQUIRE(ex4.expressions[2]->type ==
           &cursiv::kAstTypeTag<provn::ast::EntityExpr>);
   const auto& entity2 =
       *static_cast<const provn::ast::EntityExpr*>(ex4.expressions[2]);
-  CHECK(entity2.entity == "ex:e2");
+  CHECK(entity2.entity->prefix.refText == "ex:");
+  CHECK(entity2.entity->local == "e2");
 
   // example1.provn: the typed attribute value on the second entity.
   const std::string ex1Text = cursiv::test::readFile(

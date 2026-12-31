@@ -2,20 +2,18 @@
 
 A language library built with [cursiv](https://github.com/ydaveluy/cursiv).
 
-The corpus is a compact FLOW-MATIC-like operation language inspired by the
-1958 UNIVAC example. The primary reference located was Sperry Rand's
-[U1518 FLOW-MATIC Programming System, 1958](https://www.bitsavers.org/pdf/univac/flow-matic/U1518_FLOW-MATIC_Programming_System_1958.pdf).
-Only its indexed introductory text was available during this review: direct
-fetches were blocked or timed out. The complete native statement/lexical
-specification and a matching compiler edition remain unverified.
+This port reads a compact FLOW-MATIC dialect inspired by the 1958 UNIVAC
+examples. The [U1518 manual, pp. 76–78](https://bitsavers.trailing-edge.com/pdf/univac/flow-matic/U1518_FLOW-MATIC_Programming_System_1958.pdf#page=85)
+uses X-1 routines for addition and multiplication. The compiler ignores the
+English descriptions of those routines.
 
-The local grammar additionally allows omitted operation periods and `(END)`,
-empty operations, case-insensitive words and arithmetic extensions; these are
-not asserted to be a universal 1958 standard. Selected arithmetic operand and
-GIVING checks are local policies pending fuller native evidence. The AST keeps
-source file-designator tokens, unresolved operation labels and `hasEnd`; no
-native file linking, execution, arithmetic typing or full data-description
-language is implemented. No original compiler/runtime was executed.
+The port parses arithmetic expressions as an extension. Its operand and
+`GIVING` checks follow local conventions. For example, `SUBTRACT` requires
+a field as its first operand. The grammar accepts case-insensitive keywords,
+empty operations and omitted periods or `(END)` markers.
+
+The AST keeps `hasEnd`. The port does not implement execution, arithmetic
+typing or the full data-description language.
 
 ## Build
 
@@ -41,11 +39,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/flowmatic/FlowmaticGrammar.hpp` |
 | The AST | `src/core/flowmatic/ast.hpp` |
+| Which operations and files a name can link to | `src/core/flowmatic/references/` |
 | Validation checks | `src/core/flowmatic/validation/` |
 | Services of your own | `src/core/flowmatic/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/flowmatic/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -66,6 +65,10 @@ statements — `INPUT`/`OUTPUT` file bindings, `COMPARE`/`MOVE`/`TEST` on a
 field within a file letter, `IF`/`OTHERWISE ... GO TO OPERATION N` control
 transfer. Canonical examples end each operation with `.` and the program with
 `(END)`; this import grammar also accepts their omission.
+
+`OPERATION N` links to the line with that number, and a file letter to the
+`INPUT` or `OUTPUT` that declares `FILE-N`, in any letter case. A missing one is
+an error, except `W`, the working storage. Field names are not linked.
 
 ## The command line
 

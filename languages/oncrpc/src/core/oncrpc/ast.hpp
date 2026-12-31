@@ -9,7 +9,22 @@
 
 namespace oncrpc::ast {
 
+// A value is written as a literal, kept as text, or as the name of a constant.
 using ConstValue = std::string_view;
+
+struct ConstantDef;
+struct EnumConst;
+struct ProgramDef;
+struct VersionDef;
+struct ProcedureDef;
+struct StructDef;
+struct UnionDef;
+struct EnumDef;
+struct ValueDecl;
+
+// The name of a constant, of an enum value or of a part of a program.
+using ConstantRef = cursiv::reference<ConstantDef, EnumConst, ProgramDef,
+                                      VersionDef, ProcedureDef>;
 
 struct Definition : cursiv::Extends<cursiv::AstNode> {};
 
@@ -36,11 +51,9 @@ struct PrimitiveType : cursiv::Extends<TypeSpec> {
   Primitive kind;
 };
 
-// An identifier standing for a type defined elsewhere (a `typedef`, or a
-// named `enum`/`struct`/`union`): held as text, not resolved -- a `.x` file
-// routinely names types an imported header supplies.
+// The name of a `typedef`, `enum`, `struct` or `union`.
 struct NamedType : cursiv::Extends<TypeSpec> {
-  string_view name;
+  reference<StructDef, UnionDef, EnumDef, ValueDecl> name;
   string_view prefix;
 };
 
@@ -50,6 +63,7 @@ struct StringType : cursiv::Extends<TypeSpec> {};
 struct EnumConst : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   ConstValue value;
+  ConstantRef constant;
 };
 
 struct EnumType : cursiv::Extends<TypeSpec> {
@@ -70,7 +84,8 @@ struct ValueDecl : cursiv::Extends<Declaration> {
   vector<string_view> extraNames;
   boolean pointer;
   Bound bound;
-  optional<ConstValue> size;  // set for `fixed`, optional for `variable`
+  optional<ConstValue> size;  // a literal bound of an array
+  ConstantRef constant;
 };
 
 struct StructType : cursiv::Extends<TypeSpec> {
@@ -79,6 +94,7 @@ struct StructType : cursiv::Extends<TypeSpec> {
 
 struct CaseLabel : cursiv::Extends<cursiv::AstNode> {
   ConstValue value;
+  ConstantRef constant;
 };
 
 struct CaseSpec : cursiv::Extends<cursiv::AstNode> {
@@ -114,6 +130,7 @@ struct UnionDef : cursiv::Extends<Definition> {
 struct ConstantDef : cursiv::Extends<Definition> {
   string_view name;
   ConstValue value;
+  ConstantRef constant;
 };
 
 struct ProcedureDef : cursiv::Extends<cursiv::AstNode> {
@@ -121,18 +138,21 @@ struct ProcedureDef : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   vector<Declaration*> arguments;
   ConstValue number;
+  ConstantRef constant;
 };
 
 struct VersionDef : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   vector<ProcedureDef*> procedures;
   ConstValue number;
+  ConstantRef constant;
 };
 
 struct ProgramDef : cursiv::Extends<Definition> {
   string_view name;
   vector<VersionDef*> versions;
   ConstValue number;
+  ConstantRef constant;
 };
 
 struct Specification : cursiv::Extends<cursiv::AstNode> {

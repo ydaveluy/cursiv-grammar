@@ -13,9 +13,9 @@ struct Prolog : cursiv::GrammarSpec {
   // identifier classes. These ranges are the native table's three classes.
   static constexpr auto Latin1 = cr<R"(\x00-\xff)">;
   static constexpr auto NameStart = cr<R"(a-z\xaa\xb5\xba\xdf-\xf6\xf8-\xff)"> |
-                                    (!Latin1 + !uc::Lu + uc::XID_Start);
+                                    (!uc::Lu + uc::XID_Start);
   static constexpr auto VariableStart =
-      cr<R"(A-Z_\xc0-\xd6\xd8-\xde)"> | (!Latin1 + uc::Lu);
+      cr<R"(A-Z_\xc0-\xd6\xd8-\xde)"> | uc::Lu;
   static constexpr auto IdContinue =
       cr<R"(0-9A-Z_a-z\xaa\xb5\xba\xc0-\xd6\xd8-\xf6\xf8-\xff)"> |
       (!Latin1 + uc::XID_Continue);
@@ -96,8 +96,6 @@ struct Prolog : cursiv::GrammarSpec {
   struct Term;
   struct ArgTerm;
   struct ListArgTerm;
-  struct Primary;
-  struct PowerTerm;
   struct DictEntry;
   static constexpr auto PrefixGraphic =
       ref<GraphicOp<"-">> | ref<GraphicOp<"+">> | ref<GraphicOp<"\\">> |
@@ -122,46 +120,33 @@ struct Prolog : cursiv::GrammarSpec {
              many(append<&ast::DictTerm::entries>(ref<DictEntry>), lit<",">) +
              lit<"}">> {};
   struct Primary
-      : rule<
-            ref<Dict> | ref<Variable> |
-            create<ast::BracedTerm>(lit<"("> +
-                                    assign<&ast::BracedTerm::inner>(ref<Term>) +
-                                    lit<")">) |
-            create<ast::FloatTerm>(assign<&ast::FloatTerm::value>(ref<FLOAT>)) |
-            create<ast::RationalTerm>(
-                assign<&ast::RationalTerm::text>(ref<RATIONAL>)) |
-            create<ast::IntegerTerm>(
-                assign<&ast::IntegerTerm::value>(ref<INTEGER>)) |
-            create<ast::StringTerm>(
-                assign<&ast::StringTerm::value>(ref<STRING>)) |
-            create<ast::CodeListTerm>(
-                assign<&ast::CodeListTerm::value>(ref<CODES>)) |
-            create<ast::QuasiTerm>(
-                lit<"{|"> + assign<&ast::QuasiTerm::syntax>(ref<Term>) +
-                assign<&ast::QuasiTerm::content>(ref<QUASI_CONTENT>)) |
-            create<ast::CompoundTerm>(
-                (assign<&ast::CompoundTerm::functor>(Atom) |
-                 flag<&ast::CompoundTerm::nilFunctor>(
-                     assign<&ast::CompoundTerm::functor>(ref<NIL>))) +
-                lit<"("> +
-                many(append<&ast::CompoundTerm::args>(ref<ArgTerm>), lit<",">) +
-                lit<")">) |
-            create<ast::ListTerm>(
-                lit<"["> +
-                some(append<&ast::ListTerm::items>(ref<ListArgTerm>),
-                     lit<",">) +
-                option(lit<"|"> + assign<&ast::ListTerm::tail>(ref<Term>)) +
-                lit<"]">) |
-            create<ast::NilTerm>(ref<NIL>) |
-            create<ast::CurlyTerm>(lit<"{"> +
-                                   assign<&ast::CurlyTerm::inner>(ref<Term>) +
-                                   lit<"}">) |
-            ref<AtomTerm>> {};
+      : rule<ref<Dict> | ref<Variable> |
+             (lit<"("> + assign<&ast::BracedTerm::inner>(ref<Term>) +
+              lit<")">) |
+             assign<&ast::FloatTerm::value>(ref<FLOAT>) |
+             assign<&ast::RationalTerm::text>(ref<RATIONAL>) |
+             assign<&ast::IntegerTerm::value>(ref<INTEGER>) |
+             assign<&ast::StringTerm::value>(ref<STRING>) |
+             assign<&ast::CodeListTerm::value>(ref<CODES>) |
+             (lit<"{|"> + assign<&ast::QuasiTerm::syntax>(ref<Term>) +
+              assign<&ast::QuasiTerm::content>(ref<QUASI_CONTENT>)) |
+             ((assign<&ast::CompoundTerm::functor>(Atom) |
+               flag<&ast::CompoundTerm::nilFunctor>(
+                   assign<&ast::CompoundTerm::functor>(ref<NIL>))) +
+              lit<"("> +
+              many(append<&ast::CompoundTerm::args>(ref<ArgTerm>), lit<",">) +
+              lit<")">) |
+             (lit<"["> +
+              some(append<&ast::ListTerm::items>(ref<ListArgTerm>), lit<",">) +
+              option(lit<"|"> + assign<&ast::ListTerm::tail>(ref<Term>)) +
+              lit<"]">) |
+             create<ast::NilTerm>(ref<NIL>) |
+             (lit<"{"> + assign<&ast::CurlyTerm::inner>(ref<Term>) + lit<"}">) |
+             ref<AtomTerm>> {};
   // SWI's priority-1 fx operator binds before dot and power.
   struct DollarTerm
-      : rule<create<ast::UnaryTerm>(
-                 assign<&ast::UnaryTerm::op>(ref<GraphicOp<"$">>) + NotFunctor +
-                 assign<&ast::UnaryTerm::operand>(ref<Primary>)) |
+      : rule<(assign<&ast::UnaryTerm::op>(ref<GraphicOp<"$">>) + NotFunctor +
+              assign<&ast::UnaryTerm::operand>(ref<Primary>)) |
              ref<Primary>> {};
   // Dot binds tighter than `^` and `**`, which bind tighter than the prefix
   // `-`, `+` and `\`.
@@ -238,9 +223,7 @@ struct Prolog : cursiv::GrammarSpec {
   struct ArgTerm : Expression<false, true>::Term {};
   struct ListArgTerm : Expression<false, false>::Term {};
   struct Item : rule<assign<&ast::Item::term>(ref<Term>) + ref<FULLSTOP>> {};
-  struct PText
-      : rule<create<ast::PText> + many(append<&ast::PText::items>(ref<Item>))> {
-  };
+  struct PText : rule<many(append<&ast::PText::items>(ref<Item>))> {};
   using entry = PText;
   using ignored = WS;
   using hidden = list<LINE_COMMENT, BLOCK_COMMENT>;

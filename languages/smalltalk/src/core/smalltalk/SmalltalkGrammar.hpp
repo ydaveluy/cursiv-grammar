@@ -74,7 +74,7 @@ struct Smalltalk : cursiv::GrammarSpec {
 
   // nil/true/false/self/super: a pseudo-variable where a state reads one.
   static constexpr auto ReservedWord =
-      kw<"nil"> | kw<"true"> | kw<"false"> | kw<"self"> | kw<"super">;
+      kw<"nil", "true", "false", "self", "super">;
   struct Name : rule<ref<ID>> {};
 
   struct Expression;
@@ -88,20 +88,17 @@ struct Smalltalk : cursiv::GrammarSpec {
       ref<BINARY_SELECTOR> | ref<KeywordSelectorText> | ref<STRING>);
 
   // #foo -- no gap between the '#' and the symbol text.
-  struct Symbol
-      : rule<lit<"#"> + gap::none + create<ast::SymbolLiteral>(SymbolBody)> {};
+  struct Symbol : rule<lit<"#"> + gap::none + SymbolBody> {};
 
   // The same shapes, unprefixed: a literal array's bare items are implicit
   // symbols (#(foo bar: + 1)).
-  struct BareSymbol : rule<create<ast::SymbolLiteral>(SymbolBody)> {};
+  struct BareSymbol : rule<SymbolBody> {};
 
   struct PseudoVariable
-      : rule<create<ast::PseudoVariable>(
-            assign<&ast::PseudoVariable::name>(ReservedWord))> {};
+      : rule<assign<&ast::PseudoVariable::name>(ReservedWord)> {};
 
-  struct NumberLiteral
-      : rule<create<ast::NumberLiteral>(assign<&ast::NumberLiteral::value>(
-            ref<NUMBER> | ref<HEX_NUMBER>))> {};
+  struct NumberLiteral : rule<assign<&ast::NumberLiteral::value>(
+                             ref<NUMBER> | ref<HEX_NUMBER>)> {};
 
   struct CharLiteral
       : rule<assign<&ast::CharLiteral::value>(ref<CHARACTER_CONSTANT>)> {};
@@ -118,40 +115,38 @@ struct Smalltalk : cursiv::GrammarSpec {
   // Only the three literal constants retain their values in a literal array.
   // Bare self/super are symbols there, not receiver-dependent pseudo-variables.
   struct ArrayConstant
-      : rule<create<ast::PseudoVariable>(assign<&ast::PseudoVariable::name>(
-            kw<"nil"> | kw<"true"> | kw<"false">))> {};
+      : rule<assign<&ast::PseudoVariable::name>(kw<"nil", "true", "false">)> {};
   static constexpr auto ArrayItem = ref<ArrayConstant> | ScalarLiteral;
 
   struct LiteralArray
-      : rule<create<ast::LiteralArray> + lit<"#("> +
+      : rule<lit<"#("> +
              many(append<&ast::LiteralArray::items>(
                  ArrayItem | ref<BareLiteralArray> | ref<BareSymbol>)) +
              lit<")">> {};
 
   struct BareLiteralArray
-      : rule<create<ast::LiteralArray> + lit<"("> +
+      : rule<lit<"("> +
              many(append<&ast::LiteralArray::items>(
                  ArrayItem | ref<BareLiteralArray> | ref<BareSymbol>)) +
              lit<")">> {};
 
   // Amber closes a nonempty parameter list with its own mandatory pipe.
-  struct Block : rule<create<ast::Block> + lit<"["> +
+  struct Block : rule<lit<"["> +
                       option(some(ref<BLOCK_PARAM> +
                                   append<&ast::Block::params>(ref<Name>)) +
                              lit<"|">) +
                       assign<&ast::Block::body>(ref<Sequence>) + lit<"]">> {};
 
   struct DynamicArray
-      : rule<create<ast::DynamicArray> + lit<"{"> +
-             option(some(append<&ast::DynamicArray::items>(ref<Expression>),
-                         some(lit<".">))) +
+      : rule<lit<"{"> +
+             many(append<&ast::DynamicArray::items>(ref<Expression>),
+                  some(lit<".">)) +
              many(lit<".">) + lit<"}">> {};
 
   struct DynamicDictionary
-      : rule<create<ast::DynamicDictionary> + lit<"#{"> +
-             option(
-                 some(append<&ast::DynamicDictionary::items>(ref<Expression>),
-                      some(lit<".">))) +
+      : rule<lit<"#{"> +
+             many(append<&ast::DynamicDictionary::items>(ref<Expression>),
+                  some(lit<".">)) +
              many(lit<".">) + lit<"}">> {};
 
   struct VarRef : rule<assign<&ast::VarRef::name>(ref<Name>)> {};
@@ -164,46 +159,39 @@ struct Smalltalk : cursiv::GrammarSpec {
   // send as its own receiver.
   struct UnarySend
       : rule<ref<Operand> |
-             create<ast::MessageSend>(
-                 assign<&ast::MessageSend::receiver>(ref<UnarySend>) +
-                 append<&ast::MessageSend::selectorParts>(ref<Name>))> {};
+             (assign<&ast::MessageSend::receiver>(ref<UnarySend>) +
+              append<&ast::MessageSend::selectorParts>(ref<Name>))> {};
 
   // binarySend, folded left the same way; the right operand is its own
   // unary chain, never the outer fold.
   struct BinarySend
       : rule<ref<UnarySend> |
-             create<ast::MessageSend>(
-                 assign<&ast::MessageSend::receiver>(ref<BinarySend>) +
-                 append<&ast::MessageSend::selectorParts>(
-                     ref<BINARY_SELECTOR>) +
-                 append<&ast::MessageSend::args>(ref<UnarySend>))> {};
+             (assign<&ast::MessageSend::receiver>(ref<BinarySend>) +
+              append<&ast::MessageSend::selectorParts>(ref<BINARY_SELECTOR>) +
+              append<&ast::MessageSend::args>(ref<UnarySend>))> {};
 
   // keywordSend: one message, one or more keyword:arg pairs -- not a fold.
   struct KeywordSend
-      : rule<create<ast::MessageSend>(
-            assign<&ast::MessageSend::receiver>(ref<BinarySend>) +
-            some(append<&ast::MessageSend::selectorParts>(ref<KEYWORD>) +
-                 append<&ast::MessageSend::args>(ref<BinarySend>)))> {};
+      : rule<assign<&ast::MessageSend::receiver>(ref<BinarySend>) +
+             some(append<&ast::MessageSend::selectorParts>(ref<KEYWORD>) +
+                  append<&ast::MessageSend::args>(ref<BinarySend>))> {};
 
   struct CascadedMessage
-      : rule<create<ast::CascadedMessage>(
-            (append<&ast::CascadedMessage::selectorParts>(
-                 ref<BINARY_SELECTOR>) +
-             append<&ast::CascadedMessage::args>(ref<UnarySend>)) |
-            append<&ast::CascadedMessage::selectorParts>(ref<Name>) |
-            some(append<&ast::CascadedMessage::selectorParts>(ref<KEYWORD>) +
-                 append<&ast::CascadedMessage::args>(ref<BinarySend>)))> {};
+      : rule<(append<&ast::CascadedMessage::selectorParts>(
+                  ref<BINARY_SELECTOR>) +
+              append<&ast::CascadedMessage::args>(ref<UnarySend>)) |
+             append<&ast::CascadedMessage::selectorParts>(ref<Name>) |
+             some(append<&ast::CascadedMessage::selectorParts>(ref<KEYWORD>) +
+                  append<&ast::CascadedMessage::args>(ref<BinarySend>))> {};
 
   struct Cascade
-      : rule<create<ast::Cascade>(
-            assign<&ast::Cascade::base>(ref<KeywordSend> | ref<BinarySend>) +
-            some(lit<";"> +
-                 append<&ast::Cascade::messages>(ref<CascadedMessage>)))> {};
+      : rule<assign<&ast::Cascade::base>(ref<KeywordSend> | ref<BinarySend>) +
+             some(lit<";"> +
+                  append<&ast::Cascade::messages>(ref<CascadedMessage>))> {};
 
   struct Assignment
-      : rule<create<ast::Assignment>(
-            assign<&ast::Assignment::name>(ref<Name>) + lit<":="> +
-            assign<&ast::Assignment::value>(ref<Expression>))> {};
+      : rule<assign<&ast::Assignment::name>(ref<Name>) + lit<":="> +
+             assign<&ast::Assignment::value>(ref<Expression>)> {};
 
   struct Expression : rule<ref<Assignment> | ref<Cascade> | ref<KeywordSend> |
                            ref<BinarySend>> {};
@@ -222,8 +210,8 @@ struct Smalltalk : cursiv::GrammarSpec {
        option(some(lit<".">) + option(Answer))) |
       Answer;
 
-  struct Sequence : rule<create<ast::Sequence> + option(Temps) +
-                         many(lit<".">) + option(Statements)> {};
+  struct Sequence : rule<option(Temps) + many(lit<".">) + option(Statements)> {
+  };
 
   using entry = Sequence;
   using ignored = list<WS, COMMENT>;

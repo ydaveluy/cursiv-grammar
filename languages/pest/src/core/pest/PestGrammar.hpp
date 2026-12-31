@@ -38,19 +38,18 @@ struct Pest : cursiv::GrammarSpec {
   struct ZeroOrMoreOp : rule<create<ast::ZeroOrMore> + lit<"*">> {};
   struct OneOrMoreOp : rule<create<ast::OneOrMore> + lit<"+">> {};
   struct RepeatExactOp
-      : rule<create<ast::RepeatExact> + lit<"{"> +
-             assign<&ast::RepeatExact::count>(ref<NUMBER>) + lit<"}">> {};
+      : rule<lit<"{"> + assign<&ast::RepeatExact::count>(ref<NUMBER>) +
+             lit<"}">> {};
   struct RepeatMinOp
-      : rule<create<ast::RepeatMin> + lit<"{"> +
-             assign<&ast::RepeatMin::min>(ref<NUMBER>) + lit<","> + lit<"}">> {
-  };
+      : rule<lit<"{"> + assign<&ast::RepeatMin::min>(ref<NUMBER>) + lit<","> +
+             lit<"}">> {};
   struct RepeatMaxOp
-      : rule<create<ast::RepeatMax> + lit<"{"> + lit<","> +
-             assign<&ast::RepeatMax::max>(ref<NUMBER>) + lit<"}">> {};
+      : rule<lit<"{"> + lit<","> + assign<&ast::RepeatMax::max>(ref<NUMBER>) +
+             lit<"}">> {};
   struct RepeatMinMaxOp
-      : rule<create<ast::RepeatMinMax> + lit<"{"> +
-             assign<&ast::RepeatMinMax::min>(ref<NUMBER>) + lit<","> +
-             assign<&ast::RepeatMinMax::max>(ref<NUMBER>) + lit<"}">> {};
+      : rule<lit<"{"> + assign<&ast::RepeatMinMax::min>(ref<NUMBER>) +
+             lit<","> + assign<&ast::RepeatMinMax::max>(ref<NUMBER>) +
+             lit<"}">> {};
 
   struct Term
       : rule<option(lit<"#"> + assign<&ast::Term::tag>(ref<IDENTIFIER>) +
@@ -73,7 +72,7 @@ struct Pest : cursiv::GrammarSpec {
                        lit<".."> +
                        option(assign<&ast::PeekSlice::end>(ref<INTEGER>)) +
                        lit<"]">)  //
-                 | create<ast::RuleRef>(assign<&ast::RuleRef::name>(
+                 | create<ast::RuleRef>(assign<&ast::RuleRef::rule>(
                        ref<IDENTIFIER> | kw<"PEEK">))  //
                  | create<ast::StringLit>(
                        assign<&ast::StringLit::text>(ref<STRING>))  //
@@ -91,15 +90,11 @@ struct Pest : cursiv::GrammarSpec {
 
   // Sequence binds before choice.
   struct SequenceRule
-      : rule<append<&ast::Sequence::terms>(ref<Term>) +
-             many(ref<SEQ_OP> + append<&ast::Sequence::terms>(ref<Term>))> {};
+      : rule<some(append<&ast::Sequence::terms>(ref<Term>), ref<SEQ_OP>)> {};
 
   struct Expression
-      : rule<option(ref<CHOICE_OP>) +
-             append<&ast::Expression::alternatives>(ref<SequenceRule>) +
-             many(ref<CHOICE_OP> +
-                  append<&ast::Expression::alternatives>(ref<SequenceRule>))> {
-  };
+      : rule<some(append<&ast::Expression::alternatives>(ref<SequenceRule>),
+                  ref<CHOICE_OP>, leading)> {};
 
   struct RuleDecl
       : rule<assign<&ast::RuleDecl::name>(ref<IDENTIFIER>) + lit<"="> +

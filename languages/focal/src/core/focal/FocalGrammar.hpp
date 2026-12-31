@@ -104,9 +104,8 @@ struct Focal : cursiv::GrammarSpec {
 
   // Declared before VARIABLE so a builtin name wins the lexical tie at
   // `name(expr)`.
-  struct BUILTIN : terminal<ikw<"fsin"> | ikw<"fcos"> | ikw<"fexp"> |
-                            ikw<"flog"> | ikw<"fatn"> | ikw<"fsqt"> |
-                            ikw<"fabs"> | ikw<"fsgn"> | ikw<"fitr">> {};
+  struct BUILTIN : terminal<ikw<"fsin", "fcos", "fexp", "flog", "fatn", "fsqt",
+                                "fabs", "fsgn", "fitr">> {};
   struct RANDOM_BUILTIN : terminal<ikw<"fran">> {};
 
   struct VARIABLE : terminal<cr<"A-Za-z"> + many(cr<"A-Za-z0-9">)> {};
@@ -128,102 +127,83 @@ struct Focal : cursiv::GrammarSpec {
                      left(ref<AddOperator>))> {};
 
   struct Term
-      : rule<create<ast::GroupedExpression>(
-                 lit<"("> +
-                 assign<&ast::GroupedExpression::expression>(ref<Expression>) +
-                 lit<")">) |
-             create<ast::GroupedExpression>(
-                 lit<"["> +
-                 assign<&ast::GroupedExpression::expression>(ref<Expression>) +
-                 lit<"]">) |
-             create<ast::GroupedExpression>(
-                 lit<"<"> +
-                 assign<&ast::GroupedExpression::expression>(ref<Expression>) +
-                 lit<">">) |
-             create<ast::NumberLiteral>(
-                 assign<&ast::NumberLiteral::value>(ref<NumberValue>)) |
-             create<ast::BuiltinCall>(
-                 assign<&ast::BuiltinCall::name>(ref<BUILTIN>) + lit<"("> +
-                 assign<&ast::BuiltinCall::arg>(ref<Expression>) + lit<")">) |
-             create<ast::BuiltinCall>(
-                 assign<&ast::BuiltinCall::name>(ref<RANDOM_BUILTIN>) +
-                 lit<"("> +
-                 option(assign<&ast::BuiltinCall::arg>(ref<Expression>)) +
-                 lit<")">) |
-             create<ast::IndexedVariable>(
-                 assign<&ast::IndexedVariable::name>(ref<VARIABLE>) + lit<"("> +
-                 assign<&ast::IndexedVariable::index>(ref<Expression>) +
-                 lit<")">) |
-             create<ast::VariableRef>(
-                 assign<&ast::VariableRef::name>(ref<VARIABLE>))> {};
+      : rule<(lit<"("> +
+              assign<&ast::GroupedExpression::expression>(ref<Expression>) +
+              lit<")">) |
+             (lit<"["> +
+              assign<&ast::GroupedExpression::expression>(ref<Expression>) +
+              lit<"]">) |
+             (lit<"<"> +
+              assign<&ast::GroupedExpression::expression>(ref<Expression>) +
+              lit<">">) |
+             assign<&ast::NumberLiteral::value>(ref<NumberValue>) |
+             (assign<&ast::BuiltinCall::name>(ref<BUILTIN>) + lit<"("> +
+              assign<&ast::BuiltinCall::arg>(ref<Expression>) + lit<")">) |
+             (assign<&ast::BuiltinCall::name>(ref<RANDOM_BUILTIN>) + lit<"("> +
+              option(assign<&ast::BuiltinCall::arg>(ref<Expression>)) +
+              lit<")">) |
+             (assign<&ast::IndexedVariable::name>(ref<VARIABLE>) + lit<"("> +
+              assign<&ast::IndexedVariable::index>(ref<Expression>) +
+              lit<")">) |
+             assign<&ast::VariableRef::name>(ref<VARIABLE>)> {};
 
   struct LineNumber
-      : rule<create<ast::LineNumber> +
-             assign<&ast::LineNumber::group>(ref<INTEGER>) + lit<"."> +
+      : rule<assign<&ast::LineNumber::group>(ref<INTEGER>) + lit<"."> +
              assign<&ast::LineNumber::line>(ref<INTEGER>)> {};
 
   struct Command;
 
   struct AskPair
-      : rule<create<ast::AskPair> +
-             option(assign<&ast::AskPair::prompt>(ref<STRING_LITERAL>) +
+      : rule<option(assign<&ast::AskPair::prompt>(ref<STRING_LITERAL>) +
                     lit<",">) +
              some(append<&ast::AskPair::variables>(ref<VARIABLE>), lit<",">)> {
   };
 
   struct Ask
-      : rule<create<ast::AskCommand> +
-             (kw<"ASK"> | kw<"A">)+some(
-                 append<&ast::AskCommand::pairs>(ref<AskPair>), lit<",">) +
+      : rule<kw<"ASK", "A"> +
+             some(append<&ast::AskCommand::pairs>(ref<AskPair>), lit<",">) +
              option(lit<";"> + assign<&ast::AskCommand::next>(ref<Command>))> {
   };
 
   struct Do
-      : rule<create<ast::DoCommand> +
-             (kw<"DO"> |
-              kw<"D">)+option(flag<&ast::DoCommand::all>(ikw<"all">) |
-                              assign<&ast::DoCommand::target>(ref<LineNumber>) |
-                              assign<&ast::DoCommand::group>(ref<INTEGER>)) +
+      : rule<kw<"DO", "D"> +
+             option(flag<&ast::DoCommand::all>(ikw<"all">) |
+                    assign<&ast::DoCommand::target>(ref<LineNumber>) |
+                    assign<&ast::DoCommand::group>(ref<INTEGER>)) +
              option(lit<";"> + assign<&ast::DoCommand::next>(ref<Command>))> {};
 
-  struct For : rule<create<ast::ForCommand> +
-                    (kw<"FOR"> | kw<"F">)+assign<&ast::ForCommand::variable>(
-                        ref<VARIABLE>) +
-                    lit<"="> + assign<&ast::ForCommand::from>(ref<Expression>) +
-                    option(lit<","> +
-                           ((assign<&ast::ForCommand::step>(ref<Expression>) +
-                             lit<","> +
-                             assign<&ast::ForCommand::to>(ref<Expression>)) |
-                            assign<&ast::ForCommand::to>(ref<Expression>))) +
-                    lit<";"> + assign<&ast::ForCommand::body>(ref<Command>)> {};
+  struct For
+      : rule<
+            kw<"FOR", "F"> + assign<&ast::ForCommand::variable>(ref<VARIABLE>) +
+            lit<"="> + assign<&ast::ForCommand::from>(ref<Expression>) +
+            option(lit<","> +
+                   ((assign<&ast::ForCommand::step>(ref<Expression>) +
+                     lit<","> + assign<&ast::ForCommand::to>(ref<Expression>)) |
+                    assign<&ast::ForCommand::to>(ref<Expression>))) +
+            lit<";"> + assign<&ast::ForCommand::body>(ref<Command>)> {};
 
   struct Quit
-      : rule<create<ast::QuitCommand> +
-             (kw<"QUIT"> | kw<"Q">)+option(
-                 lit<";"> + assign<&ast::QuitCommand::next>(ref<Command>))> {};
-
-  struct Set
-      : rule<create<ast::SetCommand> +
-             (kw<"SET"> |
-              kw<"S">)+assign<&ast::SetCommand::variable>(ref<VARIABLE>) +
-             option(lit<"("> +
-                    assign<&ast::SetCommand::index>(ref<Expression>) +
-                    lit<")">) +
-             lit<"="> + assign<&ast::SetCommand::value>(ref<Expression>) +
-             option(lit<";"> + assign<&ast::SetCommand::next>(ref<Command>))> {
+      : rule<kw<"QUIT", "Q"> +
+             option(lit<";"> + assign<&ast::QuitCommand::next>(ref<Command>))> {
   };
 
+  struct Set
+      : rule<
+            kw<"SET", "S"> + assign<&ast::SetCommand::variable>(ref<VARIABLE>) +
+            option(lit<"("> + assign<&ast::SetCommand::index>(ref<Expression>) +
+                   lit<")">) +
+            lit<"="> + assign<&ast::SetCommand::value>(ref<Expression>) +
+            option(lit<";"> + assign<&ast::SetCommand::next>(ref<Command>))> {};
+
   struct Goto
-      : rule<create<ast::GotoCommand> +
-             (kw<"GOTO"> | kw<"G"> | kw<"GO">)+option(
-                 assign<&ast::GotoCommand::target>(ref<LineNumber>)) +
+      : rule<kw<"GOTO", "G", "GO"> +
+             option(assign<&ast::GotoCommand::target>(ref<LineNumber>)) +
              option(lit<";"> + assign<&ast::GotoCommand::next>(ref<Command>))> {
   };
 
   struct If
-      : rule<create<ast::IfCommand> +
-             (kw<"IF"> |
-              kw<"I">)+assign<&ast::IfCommand::condition>(ref<Expression>) +
+      : rule<kw<"IF", "I"> +
+             assign<&ast::IfCommand::condition>(ref<Expression>) +
              assign<&ast::IfCommand::negative>(ref<LineNumber>) +
              option(lit<","> + assign<&ast::IfCommand::zero>(ref<LineNumber>) +
                     option(lit<","> + assign<&ast::IfCommand::positive>(
@@ -253,45 +233,36 @@ struct Focal : cursiv::GrammarSpec {
                                     ref<DumpVariables>;
 
   struct Type
-      : rule<create<ast::TypeCommand> +
-             (kw<"TYPE"> |
-              kw<"T">)+append<&ast::TypeCommand::items>(type_item) +
-             many(option(lit<",">) +
-                  append<&ast::TypeCommand::items>(type_item)) +
+      : rule<kw<"TYPE", "T"> +
+             some(append<&ast::TypeCommand::items>(type_item),
+                  option(lit<",">)) +
              option(lit<";"> + assign<&ast::TypeCommand::next>(ref<Command>))> {
   };
 
-  struct Return
-      : rule<create<ast::ReturnCommand> +
-             (kw<"RETURN"> | kw<"R">)+option(
-                 lit<";"> + assign<&ast::ReturnCommand::next>(ref<Command>))> {
-  };
+  struct Return : rule<kw<"RETURN", "R"> +
+                       option(lit<";"> + assign<&ast::ReturnCommand::next>(
+                                             ref<Command>))> {};
 
-  struct Write : rule<create<ast::WriteCommand> +
-                      (kw<"WRITE"> | kw<"W">)+option(
-                          flag<&ast::WriteCommand::all>(ikw<"all">) |
-                          assign<&ast::WriteCommand::target>(ref<LineNumber>) |
-                          assign<&ast::WriteCommand::group>(ref<INTEGER>)) +
-                      option(lit<";"> +
-                             assign<&ast::WriteCommand::next>(ref<Command>))> {
-  };
+  struct Write
+      : rule<kw<"WRITE", "W"> +
+             option(flag<&ast::WriteCommand::all>(ikw<"all">) |
+                    assign<&ast::WriteCommand::target>(ref<LineNumber>) |
+                    assign<&ast::WriteCommand::group>(ref<INTEGER>)) +
+             option(lit<";"> +
+                    assign<&ast::WriteCommand::next>(ref<Command>))> {};
 
-  struct Erase : rule<create<ast::EraseCommand>(
-                     (kw<"ERASE"> | kw<"E">)+option(
-                         flag<&ast::EraseCommand::all>(kw<"ALL">) |
-                         assign<&ast::EraseCommand::target>(ref<LineNumber>) |
-                         assign<&ast::EraseCommand::group>(ref<INTEGER>)) +
-                     option(lit<";"> +
-                            assign<&ast::EraseCommand::next>(ref<Command>)))> {
-  };
+  struct Erase
+      : rule<kw<"ERASE", "E"> +
+             option(flag<&ast::EraseCommand::all>(kw<"ALL">) |
+                    assign<&ast::EraseCommand::target>(ref<LineNumber>) |
+                    assign<&ast::EraseCommand::group>(ref<INTEGER>)) +
+             option(lit<";"> +
+                    assign<&ast::EraseCommand::next>(ref<Command>))> {};
 
-  struct Modify
-      : rule<create<ast::ModifyCommand>(
-            (kw<"MODIFY"> |
-             kw<"M">)+assign<&ast::ModifyCommand::target>(ref<LineNumber>))> {};
+  struct Modify : rule<kw<"MODIFY", "M"> +
+                       assign<&ast::ModifyCommand::target>(ref<LineNumber>)> {};
 
-  struct Comment : rule<create<ast::CommentCommand> +
-                        assign<&ast::CommentCommand::text>(ref<COMMENT>)> {};
+  struct Comment : rule<assign<&ast::CommentCommand::text>(ref<COMMENT>)> {};
 
   struct Command : rule<ref<Ask> | ref<Do> | ref<For> | ref<Set> | ref<Quit> |
                         ref<Goto> | ref<If> | ref<Type> | ref<Return> |
@@ -299,11 +270,10 @@ struct Focal : cursiv::GrammarSpec {
   };
 
   struct Statement
-      : rule<create<ast::Statement> +
-             option(assign<&ast::Statement::number>(ref<LineNumber>)) +
+      : rule<option(assign<&ast::Statement::number>(ref<LineNumber>)) +
              assign<&ast::Statement::command>(ref<Command>)> {};
 
-  struct Program : rule<create<ast::Program> + many(ref<EOL>) +
+  struct Program : rule<many(ref<EOL>) +
                         some(append<&ast::Program::statements>(ref<Statement>),
                              some(ref<EOL>)) +
                         many(ref<EOL>)> {};

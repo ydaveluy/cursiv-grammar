@@ -73,8 +73,8 @@ void LangiumValidator::checkParserRule(const ast::AbstractParserRule& n,
       a.error(*p, "a parameter may be declared only once")
           .property<&ast::Parameter::name>();
   if (const auto* p = cursiv::ast_cast<ast::ParserRule>(&n)) {
-    if (p->fragment &&
-        (!p->returnType.empty() || !p->dataType.empty() || p->inferredType))
+    if (p->fragment && (!p->returnType.refText.empty() ||
+                        !p->dataType.empty() || p->inferredType))
       a.error(*p, "fragment rules cannot specify a return type");
   } else if (cursiv::ast_cast<ast::InfixRule>(&n) && !n.dataType.empty()) {
     a.error(n, "infix rules cannot return a primitive value")

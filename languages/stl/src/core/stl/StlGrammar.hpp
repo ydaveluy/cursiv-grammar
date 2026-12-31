@@ -56,8 +56,7 @@ struct Stl : cursiv::GrammarSpec {
                       option(flag<&ast::Solid::hasEnd>(
                           assign<&ast::Solid::endName>(ref<ENDSOLID_LINE>)))> {
   };
-  struct Doc : rule<create<ast::Document> +
-                    many(append<&ast::Document::solids>(ref<Solid>))> {};
+  struct Doc : rule<many(append<&ast::Document::solids>(ref<Solid>))> {};
   using entry = Doc;
   using ignored = WS;
 };

@@ -15,8 +15,6 @@ class RcsValidator final : public cursiv::DefaultCoreService {
 
   void checkDeltaRevisionsUnique(const ast::File& file,
                                  cursiv::ValidationAcceptor& accept) const;
-  void checkDeltaTextMatchesDelta(const ast::File& file,
-                                  cursiv::ValidationAcceptor& accept) const;
 };
 
 struct RcsCoreServices;

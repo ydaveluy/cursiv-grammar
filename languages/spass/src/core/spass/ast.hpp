@@ -27,8 +27,24 @@ struct Description : cursiv::Extends<cursiv::AstNode> {
 // binding a list of variable terms over a body.
 struct Term : cursiv::Extends<cursiv::AstNode> {};
 
+// A name of `list_of_symbols`.
+struct SymSpec : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+  optional<std::int64_t> arity;
+};
+struct FunctionSpec : cursiv::Extends<SymSpec> {};
+struct PredicateSpec : cursiv::Extends<SymSpec> {};
+struct SortSpec : cursiv::Extends<PredicateSpec> {};
+
+// A variable as a quantifier lists it.
+struct VarDecl : cursiv::Extends<Term> {
+  string_view name;
+};
+
 struct AppTerm : cursiv::Extends<Term> {
-  string_view symbol;
+  // A term has a connective, or names a declared symbol or a variable.
+  string_view connective;
+  reference<SymSpec, VarDecl> symbol;
   vector<Term*> args;
 };
 
@@ -42,20 +58,15 @@ struct QuantTerm : cursiv::Extends<Term> {
   Term* body = nullptr;
 };
 
-struct SymSpec : cursiv::Extends<cursiv::AstNode> {
-  string_view name;
-  optional<std::int64_t> arity;
-};
-
 struct SymbolList : cursiv::Extends<cursiv::AstNode> {
   vector<SymSpec*> functions;
   vector<SymSpec*> predicates;
-  vector<string_view> sorts;
+  vector<SortSpec*> sorts;
 };
 
 struct SubsortDecl : cursiv::Extends<cursiv::AstNode> {
-  string_view first;
-  string_view second;
+  reference<PredicateSpec> first;
+  reference<PredicateSpec> second;
 };
 
 // The 'forall(vars, term).' shape reaches this through `term` itself (a
@@ -65,14 +76,14 @@ struct TermDecl : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct PredDecl : cursiv::Extends<cursiv::AstNode> {
-  string_view pred;
-  vector<string_view> sorts;
+  reference<PredicateSpec> pred;
+  vector<reference<PredicateSpec>> sorts;
 };
 
 struct GenDecl : cursiv::Extends<cursiv::AstNode> {
-  string_view sort;
+  reference<PredicateSpec> sort;
   boolean freely;
-  vector<string_view> functions;
+  vector<reference<FunctionSpec>> functions;
 };
 
 struct DeclarationList : cursiv::Extends<cursiv::AstNode> {

@@ -90,7 +90,7 @@ struct Caql : cursiv::GrammarSpec {
       option(cr<"+-">) + NumeralBody + DurationUnit;
   struct DURATION
       : terminal<DurationPart + many(many(cr<R"( \t)">) + DurationPart)> {};
-  struct CONSTANT : terminal<kw<"VIEW_PERIOD"> | kw<"VIEW_RANGE">> {};
+  struct CONSTANT : terminal<kw<"VIEW_PERIOD", "VIEW_RANGE">> {};
   struct DIRECTIVE : terminal<lit<"#"> + some(cr<R"(^\r\n)">) + (eol | eof)> {};
 
   // Plain text (no operator value): each is also a legal name, so it is
@@ -122,7 +122,7 @@ struct Caql : cursiv::GrammarSpec {
   struct ConstantLit : rule<assign<&ast::ConstantLit::name>(ref<CONSTANT>)> {};
 
   struct Grouping
-      : rule<create<ast::Grouping>(
+      : rule<
             (flag<&ast::Grouping::ignoring>(ref<IGNORING>) | ref<ON>)+lit<"("> +
             many(append<&ast::Grouping::labels>(ref<Name>), lit<",">) +
             lit<")"> +
@@ -132,20 +132,19 @@ struct Caql : cursiv::GrammarSpec {
                                         many(append<&ast::Grouping::sideLabels>(
                                                  ref<Name>),
                                              lit<",">) +
-                                        lit<")">))))> {};
+                                        lit<")">)))> {};
 
   struct BraceExpr
-      : rule<create<ast::BraceExpr>(
-            assign<&ast::BraceExpr::name>(ref<Name>) + lit<"{"> +
-            some(append<&ast::BraceExpr::operands>(ref<Expression>), lit<",">) +
-            lit<"}">)> {};
+      : rule<assign<&ast::BraceExpr::name>(ref<Name>) + lit<"{"> +
+             some(append<&ast::BraceExpr::operands>(ref<Expression>),
+                  lit<",">) +
+             lit<"}">> {};
 
-  struct CallArg : rule<create<ast::CallArg>(
-                       option((flag<&ast::CallArg::limit>(
-                                   assign<&ast::CallArg::name>(kw<"limit">)) |
-                               assign<&ast::CallArg::name>(ref<Name>)) +
-                              lit<"=">) +
-                       assign<&ast::CallArg::value>(ref<Expression>))> {};
+  struct CallArg : rule<option((flag<&ast::CallArg::limit>(
+                                    assign<&ast::CallArg::name>(kw<"limit">)) |
+                                assign<&ast::CallArg::name>(ref<Name>)) +
+                               lit<"=">) +
+                        assign<&ast::CallArg::value>(ref<Expression>)> {};
 
   template <auto Args, auto Sources>
   static constexpr auto CallBody =
@@ -155,9 +154,8 @@ struct Caql : cursiv::GrammarSpec {
       (lit<"{"> + many(append<Sources>(ref<Expression>), lit<",">) + lit<"}">);
 
   struct CallExpr
-      : rule<create<ast::CallExpr>(
-            assign<&ast::CallExpr::name>(ref<Name>) +
-            CallBody<&ast::CallExpr::args, &ast::CallExpr::sources>)> {};
+      : rule<assign<&ast::CallExpr::name>(ref<Name>) +
+             CallBody<&ast::CallExpr::args, &ast::CallExpr::sources>> {};
 
   struct Atom : rule<ref<BraceExpr>                                          //
                      | ref<CallExpr>                                         //
@@ -166,27 +164,24 @@ struct Caql : cursiv::GrammarSpec {
                      | ref<UuidLit>                                          //
                      | (lit<"("> + ref<Expression> + lit<")">)> {};
 
-  struct HighNot : rule<create<ast::UnaryExpr>(
-                            assign<&ast::UnaryExpr::op>(
-                                as<ast::Operator::logical_not>(lit<"!">)) +
-                            assign<&ast::UnaryExpr::operand>(ref<HighNot>)) |
+  struct HighNot : rule<(assign<&ast::UnaryExpr::op>(
+                             as<ast::Operator::logical_not>(lit<"!">)) +
+                         assign<&ast::UnaryExpr::operand>(ref<HighNot>)) |
                         ref<Atom>> {};
 
   // Right-associative, tightest: `a^b^c` is `a^(b^c)`.
   struct PowExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<HighNot>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::pow>(lit<"^">)) +
-                 option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
-                 assign<&ast::BinaryExpr::right>(ref<PowExpr>))  //
+      : rule<(assign<&ast::BinaryExpr::left>(ref<HighNot>) +
+              assign<&ast::BinaryExpr::op>(as<ast::Operator::pow>(lit<"^">)) +
+              option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
+              assign<&ast::BinaryExpr::right>(ref<PowExpr>))  //
              | ref<HighNot>> {};
 
   // A subquery range chains: `expr[1h:5m][1d:1h]` applies the second range
   // to the first's own result.
   struct Subqueried
       : rule<ref<PowExpr> +
-             many(nest<ast::Subquery, &ast::Subquery::operand>(
+             many(nest<&ast::Subquery::operand>(
                  lit<"["> + assign<&ast::Subquery::range>(ref<DURATION>) +
                  lit<":"> +
                  option(assign<&ast::Subquery::step>(ref<DURATION>)) +
@@ -195,86 +190,75 @@ struct Caql : cursiv::GrammarSpec {
                         assign<&ast::Subquery::offset>(ref<DURATION>))))> {};
 
   // Prefix, binds tighter than `*`/`/`/`%` and looser than `^`.
-  struct UnaryExpr
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(
-                     as<ast::Operator::add>(lit<"+">) |
-                     as<ast::Operator::subtract>(lit<"-">)) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
-             | ref<Subqueried>> {};
+  struct UnaryExpr : rule<(assign<&ast::UnaryExpr::op>(
+                               as<ast::Operator::add>(lit<"+">) |
+                               as<ast::Operator::subtract>(lit<"-">)) +
+                           assign<&ast::UnaryExpr::operand>(ref<UnaryExpr>))  //
+                          | ref<Subqueried>> {};
 
   struct MultExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<MultExpr>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::multiply>(lit<"*">) |
-                     as<ast::Operator::divide>(lit<"/">) |
-                     as<ast::Operator::modulo>(lit<"%">)) +
-                 option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
-                 assign<&ast::BinaryExpr::right>(ref<UnaryExpr>))  //
+      : rule<(assign<&ast::BinaryExpr::left>(ref<MultExpr>) +
+              assign<&ast::BinaryExpr::op>(
+                  as<ast::Operator::multiply>(lit<"*">) |
+                  as<ast::Operator::divide>(lit<"/">) |
+                  as<ast::Operator::modulo>(lit<"%">)) +
+              option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
+              assign<&ast::BinaryExpr::right>(ref<UnaryExpr>))  //
              | ref<UnaryExpr>> {};
 
   struct AddExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<AddExpr>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::add>(lit<"+">) |
-                     as<ast::Operator::subtract>(lit<"-">)) +
-                 option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
-                 assign<&ast::BinaryExpr::right>(ref<MultExpr>))  //
+      : rule<(assign<&ast::BinaryExpr::left>(ref<AddExpr>) +
+              assign<&ast::BinaryExpr::op>(
+                  as<ast::Operator::add>(lit<"+">) |
+                  as<ast::Operator::subtract>(lit<"-">)) +
+              option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
+              assign<&ast::BinaryExpr::right>(ref<MultExpr>))  //
              | ref<MultExpr>> {};
 
   struct CompareExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<CompareExpr>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::deq>(lit<"==">) |
-                     as<ast::Operator::ne>(lit<"!=">) |
-                     as<ast::Operator::gt>(lit<">">) |
-                     as<ast::Operator::lt>(lit<"<">) |
-                     as<ast::Operator::ge>(lit<">=">) |
-                     as<ast::Operator::le>(lit<"<=">)) +
-                 option(flag<&ast::BinaryExpr::boolMod>(ref<BOOL>)) +
-                 option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
-                 assign<&ast::BinaryExpr::right>(ref<AddExpr>))  //
+      : rule<(assign<&ast::BinaryExpr::left>(ref<CompareExpr>) +
+              assign<&ast::BinaryExpr::op>(as<ast::Operator::deq>(lit<"==">) |
+                                           as<ast::Operator::ne>(lit<"!=">) |
+                                           as<ast::Operator::gt>(lit<">">) |
+                                           as<ast::Operator::lt>(lit<"<">) |
+                                           as<ast::Operator::ge>(lit<">=">) |
+                                           as<ast::Operator::le>(lit<"<=">)) +
+              option(flag<&ast::BinaryExpr::boolMod>(ref<BOOL>)) +
+              option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
+              assign<&ast::BinaryExpr::right>(ref<AddExpr>))  //
              | ref<AddExpr>> {};
 
   struct AndUnlessExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<AndUnlessExpr>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::logical_and>(ref<AND>) |
-                     as<ast::Operator::logical_unless>(ref<UNLESS>)) +
-                 option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
-                 assign<&ast::BinaryExpr::right>(ref<CompareExpr>))  //
+      : rule<(assign<&ast::BinaryExpr::left>(ref<AndUnlessExpr>) +
+              assign<&ast::BinaryExpr::op>(
+                  as<ast::Operator::logical_and>(ref<AND>) |
+                  as<ast::Operator::logical_unless>(ref<UNLESS>)) +
+              option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
+              assign<&ast::BinaryExpr::right>(ref<CompareExpr>))  //
              | ref<CompareExpr>> {};
 
   struct OrExpr
-      : rule<create<ast::BinaryExpr>(
-                 assign<&ast::BinaryExpr::left>(ref<OrExpr>) +
-                 assign<&ast::BinaryExpr::op>(
-                     as<ast::Operator::logical_or>(ref<OR>)) +
-                 option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
-                 assign<&ast::BinaryExpr::right>(ref<AndUnlessExpr>))  //
+      : rule<(assign<&ast::BinaryExpr::left>(ref<OrExpr>) +
+              assign<&ast::BinaryExpr::op>(
+                  as<ast::Operator::logical_or>(ref<OR>)) +
+              option(assign<&ast::BinaryExpr::matching>(ref<Grouping>)) +
+              assign<&ast::BinaryExpr::right>(ref<AndUnlessExpr>))  //
              | ref<AndUnlessExpr>> {};
 
-  struct LowNot : rule<create<ast::UnaryExpr>(
-                           assign<&ast::UnaryExpr::op>(
-                               as<ast::Operator::logical_not>(ref<NOT>)) +
-                           assign<&ast::UnaryExpr::operand>(ref<LowNot>)) |
+  struct LowNot : rule<(assign<&ast::UnaryExpr::op>(
+                            as<ast::Operator::logical_not>(ref<NOT>)) +
+                        assign<&ast::UnaryExpr::operand>(ref<LowNot>)) |
                        ref<OrExpr>> {};
 
   // Loosest: the `| name(args)` metrics-aggregation pipe, chainable.
   struct Expression
-      : rule<create<ast::PipeExpr>(
-                 assign<&ast::PipeExpr::operand>(ref<Expression>) + lit<"|"> +
-                 assign<&ast::PipeExpr::name>(ref<Name>) +
-                 CallBody<&ast::PipeExpr::args, &ast::PipeExpr::sources>)  //
+      : rule<(assign<&ast::PipeExpr::operand>(ref<Expression>) + lit<"|"> +
+              assign<&ast::PipeExpr::name>(ref<Name>) +
+              CallBody<&ast::PipeExpr::args, &ast::PipeExpr::sources>)  //
              | ref<LowNot>> {};
 
-  struct Query : rule<create<ast::Query>(
-                     many(append<&ast::Query::directives>(ref<DIRECTIVE>)) +
-                     assign<&ast::Query::expression>(ref<Expression>))> {};
+  struct Query : rule<many(append<&ast::Query::directives>(ref<DIRECTIVE>)) +
+                      assign<&ast::Query::expression>(ref<Expression>)> {};
 
   using entry = Query;
   using ignored = WS;

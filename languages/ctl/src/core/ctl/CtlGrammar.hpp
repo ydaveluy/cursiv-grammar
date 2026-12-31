@@ -12,7 +12,7 @@ inline constexpr auto quoted_name = [](std::string_view text) {
 
 struct Ctl : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \r\n\t\f)">)> {};
-  static constexpr auto word_boundary = cr<"a-zA-Z0-9_">;
+  static constexpr auto word_boundary = w;
   static constexpr auto quantifier = lit<"A"> | lit<"E">;
   static constexpr auto modality = lit<"X"> | lit<"F"> | lit<"G">;
 
@@ -50,24 +50,21 @@ struct Ctl : cursiv::GrammarSpec {
                  assign<&ast::AtomicProp::name>(ref<ATOMIC>) |
                  flag<&ast::AtomicProp::quoted>(
                      assign<&ast::AtomicProp::name>(ref<QUOTED>))) |
-             create<ast::Quantified>(
-                 assign<&ast::Quantified::quantifier>(
-                     as<ast::PathQuantifier::inevitable>(lit<"A">) |
-                     ref<EXISTS>) +
-                 assign<&ast::Quantified::path>(ref<Primary>)) |
-             create<ast::UnaryTemporal>(
-                 assign<&ast::UnaryTemporal::modality>(
-                     as<ast::TemporalModality::next>(lit<"X">) |
-                     as<ast::TemporalModality::finally>(lit<"F">) |
-                     as<ast::TemporalModality::globally>(lit<"G">)) +
-                 assign<&ast::UnaryTemporal::operand>(ref<Primary>)) |
+             (assign<&ast::Quantified::quantifier>(
+                  as<ast::PathQuantifier::inevitable>(lit<"A">) | ref<EXISTS>) +
+              assign<&ast::Quantified::path>(ref<Primary>)) |
+             (assign<&ast::UnaryTemporal::modality>(
+                  as<ast::TemporalModality::next>(lit<"X">) |
+                  as<ast::TemporalModality::finally>(lit<"F">) |
+                  as<ast::TemporalModality::globally>(lit<"G">)) +
+              assign<&ast::UnaryTemporal::operand>(ref<Primary>)) |
              create<ast::Grouped>(
                  (lit<"("> + assign<&ast::Grouped::inner>(ref<Proposition>) +
                   lit<")">) |
                  (lit<"["> + assign<&ast::Grouped::inner>(ref<Proposition>) +
                   lit<"]">)) |
-             create<ast::Not>((lit<"⌐"> | lit<"~"> | kw<"not">)+assign<
-                              &ast::Not::operand>(ref<Primary>)) |
+             ((lit<"⌐"> | lit<"~"> |
+               kw<"not">)+assign<&ast::Not::operand>(ref<Primary>)) |
              create<ast::Missing>> {};
 
   using entry = Proposition;

@@ -70,8 +70,7 @@ struct Creole : cursiv::GrammarSpec {
   struct PIPE_END : terminal<lit<"|"> + blanks + line_break> {};
   // Four hyphens alone on their line, read with its line break or the end of
   // the text.
-  struct HLINE
-      : terminal<blanks + lit<"----", !cr<"-">> + blanks + (line_break | eof)> {
+  struct HLINE : terminal<blanks + lit<"----"> + blanks + (line_break | eof)> {
   };
   // A closer occupies its whole line. Reading complete body lines also
   // admits an empty block, without mistaking }}}suffix for a closer.
@@ -329,8 +328,7 @@ struct Creole : cursiv::GrammarSpec {
       list | append<&ast::Document::blocks>(ref<Paragraph> | ref<Title> |
                                             ref<TableRow> | ref<Preformatted>);
 
-  struct Doc : rule<create<ast::Document> + option(ref<BLANK_LINES>) +
-                    many(unit) + option(last)> {};
+  struct Doc : rule<option(ref<BLANK_LINES>) + many(unit) + option(last)> {};
 
   using entry = Doc;
 };

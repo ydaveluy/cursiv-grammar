@@ -25,20 +25,23 @@ struct Literal : cursiv::Extends<cursiv::AstNode> {
   string_view text;
 };
 
+// What a reference can name: an explicit or an inline target.
+struct Target : cursiv::Extends<cursiv::AstNode> {};
+
 // `word_` -- a reference to a target defined elsewhere in the document.
 struct Reference : cursiv::Extends<cursiv::AstNode> {
-  string_view name;
+  reference<Target> name;
 };
 
 // _`target name` -- an inline internal target.
-struct HyperlinkTarget : cursiv::Extends<cursiv::AstNode> {
+struct HyperlinkTarget : cursiv::Extends<Target> {
   string name;
 };
 
-// `` `label <url>`_ ``, content kept whole: the label/url split is a
-// consumer's job, not the tree's.
+// `` `name`_ `` or `` `label <url>`_ ``. `text` is the name referred to: the
+// content, or `name` in `` `label <name_>`_ ``.
 struct Hyperlink : cursiv::Extends<cursiv::AstNode> {
-  string_view text;
+  reference<Target> text;
 };
 
 // Single backticks delimit interpreted text. A role may precede or follow
@@ -74,9 +77,9 @@ struct Directive : cursiv::Extends<cursiv::AstNode> {
 
 // The target header is distinct from a comment. Destination is raw URI or
 // indirect reference text; indented continuation lines retain their hierarchy.
-struct ExplicitTarget : cursiv::Extends<cursiv::AstNode> {
+struct ExplicitTarget : cursiv::Extends<Target> {
   boolean anonymous;
-  string_view name;
+  string name;
   string_view destination;
   DirectiveBody* continuation;
 };

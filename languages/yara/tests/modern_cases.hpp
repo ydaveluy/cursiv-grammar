@@ -170,6 +170,7 @@ rule r {condition: included})YR"},
       }
       if (auto x = cursiv::ast_cast<a::OfExpr>(node)) {
         child(x->quantifier);
+        for (auto part : x->set) child(part);
         child(x->range);
         child(x->offset);
       }
@@ -185,6 +186,8 @@ rule r {condition: included})YR"},
         for (auto part : x->items) child(part);
       if (auto x = cursiv::ast_cast<a::ForExpr>(node)) {
         child(x->quantifier);
+        for (auto part : x->vars) child(part);
+        for (auto part : x->set) child(part);
         child(x->iterable);
         child(x->body);
       }
@@ -211,6 +214,14 @@ rule r {condition: included})YR"},
                     bool quoted = false) {
     auto value = cursiv::ast_cast<a::Literal>(expr);
     return value && value->text == text && value->quoted == quoted;
+  };
+  auto string = [](const a::Expr* expr, std::string_view name) {
+    auto use = cursiv::ast_cast<a::StringRef>(expr);
+    return use && use->sigil == "$" && use->definition.refText == name;
+  };
+  auto named = [](const a::Expr* expr, std::string_view name) {
+    auto use = cursiv::ast_cast<a::NameRef>(expr);
+    return use && use->definition.refText == name;
   };
   {
     auto result = parse("meta-precision");
@@ -273,7 +284,7 @@ rule r {condition: included})YR"},
     auto at =
         conjunction ? cursiv::ast_cast<a::AtExpr>(conjunction->left) : nullptr;
     CHECK(conjunction && conjunction->op == "and" && at &&
-          literal(at->subject, "$a") && literal(at->offset, "0") &&
+          string(at->subject, "a") && literal(at->offset, "0") &&
           literal(conjunction->right, "true"));
   }
   {
@@ -282,7 +293,8 @@ rule r {condition: included})YR"},
     auto r = rr ? *rr : nullptr;
     auto of = r ? cursiv::ast_cast<a::OfExpr>(r->condition) : nullptr;
     CHECK(of && of->percentage && literal(of->quantifier, "50") && !of->them &&
-          of->set.size() == 2 && of->set[0] == "$a" && of->set[1] == "$b");
+          of->set.size() == 2 && string(of->set[0], "a") &&
+          string(of->set[1], "b"));
   }
   {
     auto result = parse("rule-set-list");
@@ -290,12 +302,12 @@ rule r {condition: included})YR"},
     auto r = rr ? *rr : nullptr;
     auto of = r ? cursiv::ast_cast<a::OfExpr>(r->condition) : nullptr;
     CHECK(of && literal(of->quantifier, "any") && of->set.size() == 2 &&
-          of->set[0] == "aa" && of->set[1] == "bb");
+          named(of->set[0], "aa") && named(of->set[1], "bb"));
     auto wildcard = parse("rule-set-wild");
     rr = rule(wildcard, 2);
     r = rr ? *rr : nullptr;
     of = r ? cursiv::ast_cast<a::OfExpr>(r->condition) : nullptr;
-    CHECK(of && of->set.size() == 1 && of->set[0] == "a*");
+    CHECK(of && of->set.size() == 1 && literal(of->set[0], "a*"));
   }
   {
     auto result = parse("for-text-enumeration");
@@ -304,7 +316,7 @@ rule r {condition: included})YR"},
     auto loop = r ? cursiv::ast_cast<a::ForExpr>(r->condition) : nullptr;
     auto set = loop ? cursiv::ast_cast<a::SetExpr>(loop->iterable) : nullptr;
     CHECK(loop && literal(loop->quantifier, "any") && loop->vars.size() == 1 &&
-          loop->vars[0] == "s" && set && set->items.size() == 2 &&
+          loop->vars[0]->name == "s" && set && set->items.size() == 2 &&
           literal(set->items[0], "a", true) &&
           literal(set->items[1], "b", true));
   }
@@ -322,7 +334,7 @@ rule r {condition: included})YR"},
                         : nullptr;
     CHECK(conjunction && conjunction->op == "and" && loop &&
           literal(loop->quantifier, "all") && loop->vars.size() == 1 &&
-          loop->vars[0] == "i" && addition && addition->op == "+" &&
+          loop->vars[0]->name == "i" && addition && addition->op == "+" &&
           literal(addition->left, "2") && literal(addition->right, "1"));
     auto hex = r && r->strings.size() == 2
                    ? std::get_if<a::HexPattern*>(&r->strings[0]->value)
@@ -416,7 +428,7 @@ rule r {condition: included})YR"},
        "yara.base64-alphabet", "\"abc\")"},
       {R"(rule r {strings:$s="a\q" condition:$s})", "yara.escape", "\\q"},
       {R"(rule r {strings:$s="a" $s="b" condition:$s})",
-       "yara.duplicate-string", "$s=\"b"},
+       "yara.duplicate-string", "s=\"b"},
       {R"(rule r {meta:m=1.5 condition:true})", "yara.meta-float", "1.5"},
       {R"(rule r {strings:$s="a" condition:101% of them})", "yara.percentage",
        "101"},

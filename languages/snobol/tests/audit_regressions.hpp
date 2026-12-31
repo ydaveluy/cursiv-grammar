@@ -110,9 +110,9 @@ inline void run() {
     CHECK(first && first->subject && first->subject->name == "X_1.A" &&
           first->hasReplacement && call && call->fn == ast::Builtin::replace);
     const auto* transfer = first ? first->transfer : nullptr;
-    CHECK(transfer && transfer->mode == "S" && transfer->label == "YES" &&
-          transfer->next && transfer->next->mode == "F" &&
-          transfer->next->label == "NO");
+    CHECK(transfer && transfer->mode == "S" &&
+          transfer->label.refText == "YES" && transfer->next &&
+          transfer->next->mode == "F" && transfer->next->label.refText == "NO");
     CHECK(second && second->subject && second->subject->keyword &&
           second->hasReplacement && second->replacement.empty());
     CHECK(jump && jump->transfer && jump->transfer->mode == "f" &&

@@ -106,12 +106,10 @@ struct Ocl : cursiv::GrammarSpec {
 
   static constexpr auto IdBody = cr<"a-zA-Z_$"> + many(cr<"a-zA-Z0-9_$@">);
   static constexpr auto Reserved =
-      kw<"and"> | kw<"body"> | kw<"context"> | kw<"def"> | kw<"derive"> |
-      kw<"else"> | kw<"endif"> | kw<"endpackage"> | kw<"false"> | kw<"if"> |
-      kw<"implies"> | kw<"in"> | kw<"init"> | kw<"inv"> | kw<"invalid"> |
-      kw<"let"> | kw<"not"> | kw<"null"> | kw<"or"> | kw<"package"> |
-      kw<"post"> | kw<"pre"> | kw<"self"> | kw<"static"> | kw<"then"> |
-      kw<"true"> | kw<"xor">;
+      kw<"and", "body", "context", "def", "derive", "else", "endif",
+         "endpackage", "false", "if", "implies", "in", "init", "inv", "invalid",
+         "let", "not", "null", "or", "package", "post", "pre", "self", "static",
+         "then", "true", "xor">;
   static constexpr auto identifierValue = [](std::string_view text) {
     return text.starts_with("_'")
                ? unescape(text.substr(1))
@@ -147,8 +145,8 @@ struct Ocl : cursiv::GrammarSpec {
             (IdBody | (lit<"_'"> + many(EscapeSequence | cr<R"(^'\\\r\n)">) +
                        lit<"'">)))> {};
 
-  struct CollectionKind : rule<kw<"OrderedSet"> | kw<"Bag"> | kw<"Set"> |
-                               kw<"Sequence"> | kw<"Map">> {};
+  struct CollectionKind
+      : rule<kw<"OrderedSet", "Bag", "Set", "Sequence", "Map">> {};
 
   struct Expression;
   struct ConditionalExpression;
@@ -161,28 +159,22 @@ struct Ocl : cursiv::GrammarSpec {
              assign<&ast::IdentOptType::type>(ref<Type>)> {};
 
   struct Type
-      : rule<create<ast::ParamType>(
-                 assign<&ast::ParamType::keyword>(
-                     kw<"Sequence"> | kw<"Set"> | kw<"Bag"> | kw<"OrderedSet"> |
-                     kw<"Collection"> | kw<"Ref">) +
-                 lit<"("> + append<&ast::ParamType::args>(ref<Type>) +
-                 lit<")">)  //
-             |
-             create<ast::ParamType>(
-                 assign<&ast::ParamType::keyword>(kw<"Map"> | kw<"Function">) +
-                 lit<"("> + append<&ast::ParamType::args>(ref<Type>) +
-                 lit<","> + append<&ast::ParamType::args>(ref<Type>) +
-                 lit<")">)  //
-             | create<ast::TupleType>(
-                   kw<"Tuple"> + lit<"("> +
-                   many(append<&ast::TupleType::parts>(ref<TupleTypePart>),
-                        lit<",">) +
-                   lit<")">) |
-             create<ast::NamedType>(assign<&ast::NamedType::name>(ref<ID>))> {};
+      : rule<(assign<&ast::ParamType::keyword>(
+                  kw<"Sequence", "Set", "Bag", "OrderedSet", "Collection",
+                     "Ref">) +
+              lit<"("> + append<&ast::ParamType::args>(ref<Type>) +
+              lit<")">)  //
+             | (assign<&ast::ParamType::keyword>(kw<"Map", "Function">) +
+                lit<"("> + append<&ast::ParamType::args>(ref<Type>) + lit<","> +
+                append<&ast::ParamType::args>(ref<Type>) + lit<")">)  //
+             | (kw<"Tuple"> + lit<"("> +
+                many(append<&ast::TupleType::parts>(ref<TupleTypePart>),
+                     lit<",">) +
+                lit<")">) |
+             assign<&ast::NamedType::name>(ref<ID>)> {};
 
   struct IdentOptType
-      : rule<create<ast::IdentOptType> +
-             assign<&ast::IdentOptType::name>(ref<ID>) +
+      : rule<assign<&ast::IdentOptType::name>(ref<ID>) +
              option(lit<":"> + assign<&ast::IdentOptType::type>(ref<Type>))> {};
 
   struct TuplePart
@@ -198,30 +190,24 @@ struct Ocl : cursiv::GrammarSpec {
   struct PrimaryFactor
       : rule<ref<ConditionalExpression> | ref<LetExpression> |
              ref<TupleLiteral> | create<ast::InvalidLit>(kw<"invalid">) |
-             create<ast::NameRef>(flag<&ast::NameRef::isSelf>(
-                 assign<&ast::NameRef::name>(kw<"self">))) |
-             create<ast::NullLit>(kw<"null">)  //
-             | create<ast::BoolLit>(
-                   assign<&ast::BoolLit::value>(kw<"true"> | kw<"false">))  //
-             | create<ast::IntLit>(assign<&ast::IntLit::value>(ref<INT>))   //
-             | create<ast::FloatLit>(
-                   assign<&ast::FloatLit::value>(ref<FLOAT_LITERAL>))  //
-             | create<ast::StringLit>(assign<&ast::StringLit::value>(
-                   ref<STRING1_LITERAL> | ref<STRING2_LITERAL>))  //
-             | create<ast::EnumLit>(
-                   assign<&ast::EnumLit::text>(ref<ENUMERATION_LITERAL>))  //
-             | create<ast::SetLiteral>(
-                   assign<&ast::SetLiteral::kind>(ref<CollectionKind>) +
-                   lit<"{"> +
-                   many(append<&ast::SetLiteral::items>(ref<Expression>),
-                        lit<",">) +
-                   lit<"}">)  //
-             | create<ast::DirectCall>(
-                   assign<&ast::DirectCall::name>(ref<ID>) + lit<"("> +
-                   many(append<&ast::DirectCall::args>(ref<Expression>),
-                        lit<",">) +
-                   lit<")">)                                               //
-             | create<ast::NameRef>(assign<&ast::NameRef::name>(ref<ID>))  //
+             flag<&ast::NameRef::isSelf>(
+                 assign<&ast::NameRef::name>(kw<"self">)) |
+             create<ast::NullLit>(kw<"null">)                     //
+             | assign<&ast::BoolLit::value>(kw<"true", "false">)  //
+             | assign<&ast::IntLit::value>(ref<INT>)              //
+             | assign<&ast::FloatLit::value>(ref<FLOAT_LITERAL>)  //
+             | assign<&ast::StringLit::value>(ref<STRING1_LITERAL> |
+                                              ref<STRING2_LITERAL>)   //
+             | assign<&ast::EnumLit::text>(ref<ENUMERATION_LITERAL>)  //
+             | (assign<&ast::SetLiteral::kind>(ref<CollectionKind>) + lit<"{"> +
+                many(append<&ast::SetLiteral::items>(ref<Expression>),
+                     lit<",">) +
+                lit<"}">)  //
+             | (assign<&ast::DirectCall::name>(ref<ID>) + lit<"("> +
+                many(append<&ast::DirectCall::args>(ref<Expression>),
+                     lit<",">) +
+                lit<")">)                            //
+             | assign<&ast::NameRef::name>(ref<ID>)  //
              | (lit<"("> + ref<Expression> + lit<")">)> {};
 
   // One postfix chain, not two separate suffix loops over the same span:
@@ -231,7 +217,7 @@ struct Ocl : cursiv::GrammarSpec {
   // ways.
   struct NavigationExpression
       : rule<ref<PrimaryFactor> +
-             many(nest<ast::Call, &ast::Call::object>(
+             many(nest<&ast::Call::object>(
                       (lit<"."> | flag<&ast::Call::arrow>(lit<"->">)) +
                       assign<&ast::Call::name>(ref<ID>) + lit<"("> +
                       option(some(append<&ast::Call::params>(ref<IdentOptType>),
@@ -241,9 +227,9 @@ struct Ocl : cursiv::GrammarSpec {
                            lit<",">) +
                       lit<")">)  //
                   |
-                  nest<ast::IterateCall, &ast::IterateCall::object>(
-                      lit<"->"> + kw<"iterate"> + lit<"("> +
-                      assign<&ast::IterateCall::accumVar>(ref<ID>) +
+                  nest<&ast::IterateCall::object>(
+                      lit<"->"> + kw<"iterate"> +
+                      lit<"("> + assign<&ast::IterateCall::accumVar>(ref<ID>) +
                       option(lit<":"> + assign<&ast::IterateCall::iteratorType>(
                                             ref<Type>)) +
                       lit<";"> +
@@ -254,19 +240,18 @@ struct Ocl : cursiv::GrammarSpec {
                       assign<&ast::IterateCall::body>(ref<Expression>) +
                       lit<")">)  //
                   |
-                  nest<ast::MemberAccess, &ast::MemberAccess::object>(
+                  nest<&ast::MemberAccess::object>(
                       (lit<"."> | flag<&ast::MemberAccess::arrow>(lit<"->">)) +
                       assign<&ast::MemberAccess::name>(ref<ID>))  //
-                  | nest<ast::IndexExpr, &ast::IndexExpr::object>(
+                  | nest<&ast::IndexExpr::object>(
                         lit<"["> +
                         assign<&ast::IndexExpr::index>(ref<Expression>) +
                         lit<"]">))> {};
 
   struct UnaryExpression
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(kw<"not"> | lit<"-"> | lit<"+"> |
-                                             lit<"?"> | lit<"!">) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryExpression>))  //
+      : rule<(assign<&ast::UnaryExpr::op>(kw<"not"> | lit<"-"> | lit<"+"> |
+                                          lit<"?"> | lit<"!">) +
+              assign<&ast::UnaryExpr::operand>(ref<UnaryExpression>))  //
              | ref<NavigationExpression>> {};
 
   // Eight levels, tightest to loosest: multiplicative,
@@ -274,7 +259,7 @@ struct Ocl : cursiv::GrammarSpec {
   // `<:`/`/:` sit with relational, `:` with equality.
   struct LogicalExpression
       : infix<UnaryExpression, ast::BinaryExpr,
-              levels(left(lit<"*"> | lit<"/"> | kw<"mod"> | kw<"div">),
+              levels(left(lit<"*"> | lit<"/"> | kw<"mod", "div">),
                      left(lit<"+"> | lit<"-"> | lit<".."> | lit<"|->">),
                      left(lit<"<="> | lit<">="> | lit<"<"> | lit<">"> |
                           lit<"<:"> | lit<"/:">),
@@ -289,7 +274,7 @@ struct Ocl : cursiv::GrammarSpec {
              kw<"endif">> {};
 
   struct LetBinding
-      : rule<create<ast::LetBinding> + assign<&ast::LetBinding::name>(ref<ID>) +
+      : rule<assign<&ast::LetBinding::name>(ref<ID>) +
              option(lit<":"> + assign<&ast::LetBinding::type>(ref<Type>)) +
              lit<"="> + assign<&ast::LetBinding::value>(ref<Expression>)> {};
 
@@ -318,8 +303,7 @@ struct Ocl : cursiv::GrammarSpec {
   struct ContextSpec
       : rule<ref<SingleInvariant> | ref<SingleDerivedAttribute>> {};
 
-  struct Model : rule<create<ast::Model> +
-                      some(append<&ast::Model::specs>(ref<ContextSpec>))> {};
+  struct Model : rule<some(append<&ast::Model::specs>(ref<ContextSpec>))> {};
 
   using entry = Model;
   using ignored = WS;

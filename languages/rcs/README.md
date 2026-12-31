@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/rcs/RcsGrammar.hpp` |
 | The AST | `src/core/rcs/ast.hpp` |
+| Which revision a number can link to | `src/core/rcs/references/` |
 | Validation checks | `src/core/rcs/validation/` |
 | Services of your own | `src/core/rcs/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/rcs/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -46,6 +47,10 @@ locks;
 desc
 @Minimal admin section: only the fields the grammar requires, no deltas.@
 ```
+
+The revision numbers of `head`, `next`, `branches`, the locks and the delta texts
+link to their delta. A missing revision is an error, a warning for a lock. Tags
+in `symbols` are not linked, as they may name a branch.
 
 ## The command line
 

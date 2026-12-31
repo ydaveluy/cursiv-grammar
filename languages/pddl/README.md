@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/pddl/PddlGrammar.hpp` |
 | The AST | `src/core/pddl/ast.hpp` |
+| Which names a use can link to | `src/core/pddl/references/` |
 | Validation checks | `src/core/pddl/validation/` |
 | Services of your own | `src/core/pddl/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/pddl/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -46,6 +47,13 @@ Generated files live under `build/src/generated-src/`; do not edit them.
    :precondition (clear ?y)
    :effect (and (on ?x ?y) (not (clear ?y)))))
 ```
+
+A predicate, function, type, constant, object or variable links to its
+declaration, ignoring case, and a problem also reads the declarations of the
+domain it names, taken from its own folder when one is there; of several, the
+one whose path begins most like that of the problem. An unknown name is a
+warning. An undeclared type is not reported, and a problem whose domain is not
+in the workspace reports nothing.
 
 PDDL (the Planning Domain Definition Language) has no upstream example
 corpus, so `example/` is empty; the documents this port exercises live under

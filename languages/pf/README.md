@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/pf/PfGrammar.hpp` |
 | The AST | `src/core/pf/ast.hpp` |
+| What a name can link to | `src/core/pf/references/` |
 | Validation checks | `src/core/pf/validation/` |
 | Services of your own | `src/core/pf/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/pf/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Renaming a macro | `src/lsp/pf/PfRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -53,6 +55,12 @@ pass out on $ext_if proto { tcp, udp } from any to any keep state
 pf.conf, OpenBSD's packet-filter configuration language: macros (`$ext_if`),
 tables, options and filter rules read top to bottom, last matching `pass`/
 `block` deciding — except `quick`, which stops the ruleset there.
+
+A `$macro` used as an interface, an address, a port, a protocol, an ICMP type,
+an OS, a tag or a queue name of a filter option links to the last definition
+above it, and an unknown one is an error unless the file has an include or
+another file includes it; renaming it renames every `$name` of the file. A
+`<table>` links to its declaration, and an undeclared one is accepted.
 
 ## The command line
 

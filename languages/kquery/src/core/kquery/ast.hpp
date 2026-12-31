@@ -18,15 +18,30 @@ struct NumberLit : cursiv::Extends<Expr> {
   string_view text;
 };
 
-struct VarRef : cursiv::Extends<Expr> {
-  string_view name;
-};
-
 // `name:expression`, KLEE's let-binding: the name labels the value for reuse
-// later in the same document, read back as a plain `VarRef`.
+// later in the same query, read back as a plain `VarRef`.
 struct NamedExpr : cursiv::Extends<Expr> {
   string_view name;
   Expr* value;
+};
+
+struct VarRef : cursiv::Extends<Expr> {
+  reference<NamedExpr> name;
+};
+
+struct ArrayDecl;
+struct UpdateExpr;
+
+// `name:[...] @ base`, a label of an array version. Labels of expressions and
+// of versions are told apart.
+struct NamedVersion : cursiv::Extends<Expr> {
+  string_view name;
+  UpdateExpr* value;
+};
+
+// The array that is read or written: a declared array or a labelled version.
+struct VersionRef : cursiv::Extends<Expr> {
+  reference<ArrayDecl, NamedVersion> name;
 };
 
 // The arithmetic, bitwise and comparison families, and `Concat`: one shape,
@@ -110,7 +125,7 @@ struct QueryCommand : cursiv::Extends<TranslationUnit> {
   vector<Expr*> constraints;
   Expr* query;
   vector<Expr*> evalExprs;
-  vector<string_view> evalArrayNames;
+  vector<reference<ArrayDecl>> evalArrayNames;
 };
 
 struct Document : cursiv::Extends<cursiv::AstNode> {

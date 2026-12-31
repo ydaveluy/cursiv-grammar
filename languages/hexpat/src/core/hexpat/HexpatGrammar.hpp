@@ -14,20 +14,16 @@ struct Hexpat : cursiv::GrammarSpec {
 
   struct ID : terminal<cr<"a-zA-Z_"> + many(w)> {};
   struct PRIMITIVE
-      : terminal<kw<"u128"> | kw<"u96"> | kw<"u64"> | kw<"u48"> | kw<"u32"> |
-                 kw<"u24"> | kw<"u16"> | kw<"u8"> | kw<"s128"> | kw<"s96"> |
-                 kw<"s64"> | kw<"s48"> | kw<"s32"> | kw<"s24"> | kw<"s16"> |
-                 kw<"s8"> | kw<"double"> | kw<"float"> | kw<"char16"> |
-                 kw<"char"> | kw<"str"> | kw<"bool"> | kw<"auto">> {};
+      : terminal<
+            kw<"u128", "u96", "u64", "u48", "u32", "u24", "u16", "u8", "s128",
+               "s96", "s64", "s48", "s32", "s24", "s16", "s8", "double",
+               "float", "char16", "char", "str", "bool", "auto">> {};
 
   // Numeric spellings are retained in the AST, including native separators
   // and u/f/d suffixes; their values are not evaluated by this port.
-  static constexpr auto HexDigits =
-      cr<"0-9a-fA-F"> + many(option(lit<"'">) + cr<"0-9a-fA-F">);
-  static constexpr auto OctDigits =
-      cr<"0-7"> + many(option(lit<"'">) + cr<"0-7">);
-  static constexpr auto BinDigits =
-      cr<"01"> + many(option(lit<"'">) + cr<"01">);
+  static constexpr auto HexDigits = some(cr<"0-9a-fA-F">, option(lit<"'">));
+  static constexpr auto OctDigits = some(cr<"0-7">, option(lit<"'">));
+  static constexpr auto BinDigits = some(cr<"01">, option(lit<"'">));
   static constexpr auto DecimalDigits = d + many(option(lit<"'">) + d);
   struct INT_LIT
       : terminal<((lit<"0"> + cr<"xX"> + HexDigits) |
@@ -50,8 +46,8 @@ struct Hexpat : cursiv::GrammarSpec {
       : terminal<lit<"\""> + many(CharEscape | cr<R"(^"\\\r\n\x00)">) +
                  lit<"\"">> {};
 
-  static constexpr auto EndianKw = kw<"le"> | kw<"be">;
-  static constexpr auto IoKw = kw<"in"> | kw<"out">;
+  static constexpr auto EndianKw = kw<"le", "be">;
+  static constexpr auto IoKw = kw<"in", "out">;
 
   static constexpr auto OpMul = lit<"*"> | lit<"/"> | lit<"%">;
   static constexpr auto OpAdd = lit<"+"> | lit<"-">;
@@ -71,30 +67,12 @@ struct Hexpat : cursiv::GrammarSpec {
                                    lit<"^="> | lit<"%="> | lit<"=", !lit<"=">>;
 
   struct Expression;
-  struct Ternary;
-  struct InfixExpr;
-  struct Unary;
-  struct Postfix;
-  struct Primary;
-  struct ParExpr;
-  struct TypeName;
-  struct TypeArg;
-  struct WhileSize;
-  struct At;
-  struct Attribute;
-  struct PatternItem;
-  struct PatternElem;
-  struct Padding;
   struct Block;
-  struct StructBlock;
-  struct UnionBlock;
-  struct BitfieldBlock;
   struct StructStatement;
   struct UnionStatement;
   struct BitfieldStatement;
   struct Stmt;
   struct StructMember;
-  struct Namespace;
   struct DocumentItem;
 
   // ---- expressions ----
@@ -117,51 +95,44 @@ struct Hexpat : cursiv::GrammarSpec {
              | ref<StringLitExpr>                     //
              | ref<BoolLitExpr>                       //
              | create<ast::DollarExpr>(lit<"$">)      //
-             | create<ast::AddressofExpr>(
-                   kw<"addressof"> + lit<"("> +
-                   assign<&ast::AddressofExpr::operand>(ref<Expression>) +
-                   lit<")">)  //
-             | create<ast::SizeofExpr>(
-                   kw<"sizeof"> + lit<"("> +
-                   (assign<&ast::SizeofExpr::operand>(ref<Expression>) |
-                    assign<&ast::SizeofExpr::primType>(ref<PRIMITIVE>)) +
-                   lit<")">)  //
-             | create<ast::TypenameofExpr>(
-                   kw<"typenameof"> + lit<"("> +
-                   (assign<&ast::TypenameofExpr::operand>(ref<Expression>) |
-                    assign<&ast::TypenameofExpr::primType>(ref<PRIMITIVE>)) +
-                   lit<")">)  //
-             | create<ast::CastCallExpr>(
-                   option(assign<&ast::CastCallExpr::endian>(EndianKw)) +
-                   assign<&ast::CastCallExpr::type>(ref<PRIMITIVE>) + lit<"("> +
-                   assign<&ast::CastCallExpr::operand>(ref<Expression>) +
-                   lit<")">)  //
+             | (kw<"addressof"> + lit<"("> +
+                assign<&ast::AddressofExpr::operand>(ref<Expression>) +
+                lit<")">)  //
+             | (kw<"sizeof"> + lit<"("> +
+                (assign<&ast::SizeofExpr::operand>(ref<Expression>) |
+                 assign<&ast::SizeofExpr::primType>(ref<PRIMITIVE>)) +
+                lit<")">)  //
+             | (kw<"typenameof"> + lit<"("> +
+                (assign<&ast::TypenameofExpr::operand>(ref<Expression>) |
+                 assign<&ast::TypenameofExpr::primType>(ref<PRIMITIVE>)) +
+                lit<")">)  //
+             | (option(assign<&ast::CastCallExpr::endian>(EndianKw)) +
+                assign<&ast::CastCallExpr::type>(ref<PRIMITIVE>) + lit<"("> +
+                assign<&ast::CastCallExpr::operand>(ref<Expression>) +
+                lit<")">)  //
              | ref<IdentExpr>> {};
 
   struct Postfix
       : rule<ref<Primary> +
-             many(nest<ast::IndexExpr, &ast::IndexExpr::array>(
+             many(nest<&ast::IndexExpr::array>(
                       lit<"["> +
                       assign<&ast::IndexExpr::index>(ref<Expression>) +
                       lit<"]">)  //
-                  |
-                  nest<ast::CallExpr, &ast::CallExpr::callee>(
-                      lit<"("> +
-                      option(some(append<&ast::CallExpr::args>(ref<Expression>),
-                                  lit<",">)) +
-                      lit<")">)  //
-                  | nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                  | nest<&ast::CallExpr::callee>(
+                        lit<"("> +
+                        many(append<&ast::CallExpr::args>(ref<Expression>),
+                             lit<",">) +
+                        lit<")">)  //
+                  | nest<&ast::MemberExpr::object>(
                         lit<"."> + assign<&ast::MemberExpr::field>(ref<ID>))  //
-                  | nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                  | nest<&ast::MemberExpr::object>(
                         flag<&ast::MemberExpr::scoped>(lit<"::">) +
                         assign<&ast::MemberExpr::field>(ref<ID>)))> {};
 
-  struct Unary : rule<create<ast::UnaryExpr>(
-                          assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
-                          assign<&ast::UnaryExpr::operand>(ref<Unary>))  //
-                      | create<ast::UnaryExpr>(
-                            assign<&ast::UnaryExpr::op>(lit<"~"> | lit<"!">) +
-                            assign<&ast::UnaryExpr::operand>(ref<Unary>))  //
+  struct Unary : rule<(assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
+                       assign<&ast::UnaryExpr::operand>(ref<Unary>))  //
+                      | (assign<&ast::UnaryExpr::op>(lit<"~"> | lit<"!">) +
+                         assign<&ast::UnaryExpr::operand>(ref<Unary>))  //
                       | ref<Postfix>> {};
 
   struct InfixExpr : infix<Unary, ast::BinaryExpr,
@@ -178,17 +149,15 @@ struct Hexpat : cursiv::GrammarSpec {
                                   left(OpLOr))> {};
 
   struct Ternary
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<InfixExpr>) + lit<"?"> +
-                 assign<&ast::CondExpr::thenValue>(ref<Expression>) + lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<Ternary>))  //
+      : rule<(assign<&ast::CondExpr::cond>(ref<InfixExpr>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<Expression>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<Ternary>))  //
              | ref<InfixExpr>> {};
 
   struct Expression
-      : rule<create<ast::AssignExpr>(
-                 assign<&ast::AssignExpr::target>(ref<Unary>) +
-                 assign<&ast::AssignExpr::op>(OpAssign) +
-                 assign<&ast::AssignExpr::value>(ref<Expression>))  //
+      : rule<(assign<&ast::AssignExpr::target>(ref<Unary>) +
+              assign<&ast::AssignExpr::op>(OpAssign) +
+              assign<&ast::AssignExpr::value>(ref<Expression>))  //
              | ref<Ternary>> {};
 
   struct ParExpr : rule<lit<"("> + ref<Expression> + lit<")">> {};
@@ -208,11 +177,9 @@ struct Hexpat : cursiv::GrammarSpec {
                                       left(OpLAnd),                //
                                       left(OpLOr))> {};
   struct ArgumentExpr
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<ArgumentInfix>) + lit<"?"> +
-                 assign<&ast::CondExpr::thenValue>(ref<ArgumentExpr>) +
-                 lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<ArgumentExpr>))  //
+      : rule<(assign<&ast::CondExpr::cond>(ref<ArgumentInfix>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<ArgumentExpr>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<ArgumentExpr>))  //
              | ref<ArgumentInfix>> {};
 
   // ---- types, attributes, addresses, patterns ----
@@ -235,8 +202,8 @@ struct Hexpat : cursiv::GrammarSpec {
 
   struct AttrItem
       : rule<(assign<&ast::AttrItem::type>(ref<TypeName>) + lit<"("> +
-              option(some(append<&ast::AttrItem::args>(ref<Expression>),
-                          lit<",">)) +
+              many(append<&ast::AttrItem::args>(ref<Expression>),
+                   lit<",">) +
               lit<")">)  //
              | assign<&ast::AttrItem::name>(ref<ID>)> {};
 
@@ -252,10 +219,9 @@ struct Hexpat : cursiv::GrammarSpec {
       : rule<lit<"@"> + assign<&ast::At::expr>(ref<Expression>) +
              option(kw<"in"> + assign<&ast::At::section>(ref<Expression>))> {};
 
-  struct PatternItem : rule<create<ast::PatternItem>(
-                           assign<&ast::PatternItem::from>(ref<Expression>) +
-                           option(lit<"..."> + assign<&ast::PatternItem::to>(
-                                                   ref<Expression>)))> {};
+  struct PatternItem : rule<assign<&ast::PatternItem::from>(ref<Expression>) +
+                            option(lit<"..."> + assign<&ast::PatternItem::to>(
+                                                    ref<Expression>))> {};
 
   struct PatternElem
       : rule<some(append<&ast::PatternElem::alts>(ref<PatternItem>),
@@ -400,16 +366,14 @@ struct Hexpat : cursiv::GrammarSpec {
              assign<&ast::TryCatchStmt::catchBlock>(ref<StructBlock>)> {};
 
   struct StructStatement
-      : rule<ref<StructBlock>                                        //
-             | ref<StructMember>                                     //
-             | ref<StructIf>                                         //
-             | ref<StructMatch>                                      //
-             | create<ast::BreakStmt>(kw<"break"> + lit<";">)        //
-             | create<ast::ContinueStmt>(kw<"continue"> + lit<";">)  //
-             | create<ast::ReturnStmt>(kw<"return"> + lit<";">)      //
-             |
-             create<ast::ExprStmt>(
-                 assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)  //
+      : rule<ref<StructBlock>                                               //
+             | ref<StructMember>                                            //
+             | ref<StructIf>                                                //
+             | ref<StructMatch>                                             //
+             | create<ast::BreakStmt>(kw<"break"> + lit<";">)               //
+             | create<ast::ContinueStmt>(kw<"continue"> + lit<";">)         //
+             | create<ast::ReturnStmt>(kw<"return"> + lit<";">)             //
+             | (assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)  //
              | ref<StructTryCatch>> {};
 
   // ---- union-context statements ----
@@ -430,9 +394,7 @@ struct Hexpat : cursiv::GrammarSpec {
              | create<ast::BreakStmt>(kw<"break"> + lit<";">)        //
              | create<ast::ContinueStmt>(kw<"continue"> + lit<";">)  //
              | create<ast::ReturnStmt>(kw<"return"> + lit<";">)      //
-             | create<ast::ExprStmt>(
-                   assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)> {
-  };
+             | (assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)> {};
 
   // ---- bitfield-context statements ----
 
@@ -452,9 +414,7 @@ struct Hexpat : cursiv::GrammarSpec {
              | create<ast::BreakStmt>(kw<"break"> + lit<";">)        //
              | create<ast::ContinueStmt>(kw<"continue"> + lit<";">)  //
              | create<ast::ReturnStmt>(kw<"return"> + lit<";">)      //
-             | create<ast::ExprStmt>(
-                   assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)> {
-  };
+             | (assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)> {};
 
   // ---- function/block-context statements ----
 
@@ -505,8 +465,7 @@ struct Hexpat : cursiv::GrammarSpec {
                          lit<",">)) +
              lit<","> + option(assign<&ast::ForStmt::cond>(ref<Expression>)) +
              lit<","> +
-             option(some(append<&ast::ForStmt::update>(ref<Expression>),
-                         lit<",">)) +
+             many(append<&ast::ForStmt::update>(ref<Expression>), lit<",">) +
              lit<")"> + assign<&ast::ForStmt::body>(ref<Stmt>)> {};
 
   struct MatchCase
@@ -534,16 +493,13 @@ struct Hexpat : cursiv::GrammarSpec {
              | ref<MatchStatement>  //
              | ref<For>             //
              | ref<While>           //
-             | create<ast::ReturnStmt>(
-                   kw<"return"> +
-                   option(assign<&ast::ReturnStmt::value>(ref<Expression>)) +
-                   lit<";">)                                         //
-             | create<ast::BreakStmt>(kw<"break"> + lit<";">)        //
-             | create<ast::ContinueStmt>(kw<"continue"> + lit<";">)  //
-             |
-             create<ast::ExprStmt>(
-                 assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)  //
-             | (ref<Padding> + lit<";">)                                     //
+             | (kw<"return"> +
+                option(assign<&ast::ReturnStmt::value>(ref<Expression>)) +
+                lit<";">)                                                   //
+             | create<ast::BreakStmt>(kw<"break"> + lit<";">)               //
+             | create<ast::ContinueStmt>(kw<"continue"> + lit<";">)         //
+             | (assign<&ast::ExprStmt::value>(ref<Expression>) + lit<";">)  //
+             | (ref<Padding> + lit<";">)                                    //
              | ref<TryCatch>> {};
 
   // ---- top-level declarations ----
@@ -563,8 +519,8 @@ struct Hexpat : cursiv::GrammarSpec {
 
   struct Fn
       : rule<kw<"fn"> + assign<&ast::Fn::name>(ref<ID>) + lit<"("> +
-             option(some(append<&ast::Fn::params>(ref<Param>), lit<",">)) +
-             lit<")"> + assign<&ast::Fn::body>(ref<BlockRule>) + lit<";">> {};
+             many(append<&ast::Fn::params>(ref<Param>), lit<",">) + lit<")"> +
+             assign<&ast::Fn::body>(ref<BlockRule>) + lit<";">> {};
 
   struct Struct
       : rule<kw<"struct"> + assign<&ast::Struct::name>(ref<ID>) +

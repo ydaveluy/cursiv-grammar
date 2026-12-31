@@ -40,9 +40,10 @@ inline void rexx_native_regressions(const auto& language) {
           cursiv::ast_cast<ast::HexLit>(hexSay->value) && binarySay &&
           cursiv::ast_cast<ast::BinaryLit>(binarySay->value));
   }
-  for (const char* source : {"say length ('x')\n", "say length/* c */('x')\n",
-                             "say length/*outer /* inner */ tail*/('x')\n",
-                             "say 'length'/*c*/('x')\n"}) {
+  for (const char* source :
+       {"say length ('x')\n", "say length/* c */('x')\n",
+        "say length/*outer /* inner */ tail*/('x')\n",
+        "say length/* c *//**/('x')\n", "say 'length'/*c*/('x')\n"}) {
     const auto parsed = cursiv::test::expectCleanParse(
         *language.language.parser, source, source);
     const auto* block = parsed.template valueAs<ast::Block>();
@@ -157,6 +158,22 @@ inline void rexx_native_regressions(const auto& language) {
     CHECK(symbol && symbol->name == "say");
     CHECK(!values[1] && cursiv::ast_cast<ast::NumberLit>(values[2]));
   }
+  // Past the first `=`, `=` compares. A quoted label may follow a value.
+  {
+    const auto parsed = cursiv::test::expectCleanParse(
+        *language.language.parser, "x = a = b\nx = 1 'lab': (a) = b\n");
+    const auto* block = parsed.template valueAs<ast::Block>();
+    REQUIRE(block);
+    REQUIRE(block->body.size() == 4);
+    const auto* first = cursiv::ast_cast<ast::Assignment>(block->body[0]);
+    const auto* second = cursiv::ast_cast<ast::Assignment>(block->body[1]);
+    const auto* label = cursiv::ast_cast<ast::Label>(block->body[2]);
+    const auto* command = cursiv::ast_cast<ast::CommandStmt>(block->body[3]);
+    CHECK(first && cursiv::ast_cast<ast::BinExpr>(first->value));
+    CHECK(second && cursiv::ast_cast<ast::NumberLit>(second->value));
+    CHECK(label && label->name == "lab");
+    CHECK(command && cursiv::ast_cast<ast::BinExpr>(command->value));
+  }
   // An include that the clause goes on behind is a comment.
   {
     const auto parsed = cursiv::test::expectCleanParse(
@@ -213,12 +230,20 @@ inline void rexx_native_regressions(const auto& language) {
   }
   cursiv::test::expectCleanParse(*language.language.parser,
                                  "if a then b\nelse lab: c\n");
+  cursiv::test::expectCleanParse(*language.language.parser,
+                                 "do i = to(3) to total\nend i\n");
+  cursiv::test::expectCleanParse(*language.language.parser, "x = to 3\n");
   const char* invalid[] = {
       "if a then b\nelse\n",
       "if a then b\nelse == 3\n",
       "if a then nop else nop\n",
       "nop say 1\n",
       "do\nnop end\n",
+      "do i = to 3\nend\n",
+      "do i = by 3\nend\n",
+      "do i = for 3\nend\n",
+      "do i = while 3\nend\n",
+      "do i = until 3\nend\n",
       "select\nwhen a then nop when b then c\nend\n",
       "binary_bad1 = '0 1 0 1'b\n",
       "binary_bad2 = \"1 0 1 0\"B\n",

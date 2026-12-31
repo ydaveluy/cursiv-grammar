@@ -52,8 +52,8 @@ struct Datalog : cursiv::GrammarSpec {
             lit<"\""> + many(cr<R"(^"\\\n)"> | (lit<"\\"> + cr<R"("\\\n)">)) +
             lit<"\"">)> {};
   struct INTEGER : terminal<IntegerBody + !NameChar> {};
-  struct NameValue : rule<ref<ATOM> | ref<VARIABLE> | ref<INTEGER> |
-                          kw<"true"> | kw<"false">> {};
+  struct NameValue
+      : rule<ref<ATOM> | ref<VARIABLE> | ref<INTEGER> | kw<"true", "false">> {};
 
   struct Variable : rule<assign<&ast::Variable::name>(ref<VARIABLE>)> {};
 
@@ -73,34 +73,31 @@ struct Datalog : cursiv::GrammarSpec {
 
   struct ExternalLiteral
       : rule<
-            create<ast::ExternalLiteral> +
             assign<&ast::ExternalLiteral::variable>(ref<Variable>) + lit<":-"> +
             assign<&ast::ExternalLiteral::external>(ref<NameValue>) + lit<"("> +
             some(append<&ast::ExternalLiteral::args>(ref<Term>), lit<",">) +
             lit<")">> {};
 
   struct EqualityLiteral
-      : rule<create<ast::EqualityLiteral> +
-             assign<&ast::EqualityLiteral::left>(ref<Term>) +
+      : rule<assign<&ast::EqualityLiteral::left>(ref<Term>) +
              (flag<&ast::EqualityLiteral::negated>(lit<"!=">) |
               lit<"=">)+assign<&ast::EqualityLiteral::right>(ref<Term>)> {};
 
   struct PredicateAtom
-      : rule<create<ast::PredicateAtom> +
-             (assign<&ast::PredicateAtom::predicate>(ref<NameValue>) |
+      : rule<(assign<&ast::PredicateAtom::predicate>(ref<NameValue>) |
               flag<&ast::PredicateAtom::quoted>(
                   assign<&ast::PredicateAtom::predicate>(ref<STRING>))) +
-             option(lit<"("> +
-                    option(some(append<&ast::PredicateAtom::args>(ref<Term>),
-                                lit<",">)) +
-                    lit<")">)> {};
+             option(
+                 lit<"("> +
+                 many(append<&ast::PredicateAtom::args>(ref<Term>), lit<",">) +
+                 lit<")">)> {};
 
   struct Literal
       : rule<ref<ExternalLiteral> | ref<EqualityLiteral> | ref<PredicateAtom>> {
   };
 
   struct Clause
-      : rule<create<ast::Clause> + assign<&ast::Clause::head>(ref<Literal>) +
+      : rule<assign<&ast::Clause::head>(ref<Literal>) +
              option(lit<":-"> + some(append<&ast::Clause::body>(ref<Literal>),
                                      lit<",">))> {};
 
@@ -121,8 +118,7 @@ struct Datalog : cursiv::GrammarSpec {
   };
 
   struct Program
-      : rule<create<ast::Program> +
-             many(append<&ast::Program::statements>(ref<Statement>))> {};
+      : rule<many(append<&ast::Program::statements>(ref<Statement>))> {};
 
   using entry = Program;
   using ignored = list<WS, COMMENT>;

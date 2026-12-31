@@ -58,34 +58,11 @@ struct Sharc : cursiv::GrammarSpec {
 
   // Forward declarations: value expressions and statement bodies recurse
   // into each other and into themselves.
-  struct NumberLit;
-  struct NameRef;
-  struct AddrOf;
-  struct LengthOf;
-  struct VarAddr;
   struct Atom;
-  struct Factor;
-  struct Term;
   struct ValueExpr;
-  struct StringLit;
-  struct CharLit;
-  struct InitExpr;
 
   struct Statement;
-  struct StmtAtom;
-  struct Stmt;
-  struct Compute;
-  struct FlowControl;
-  struct ImmMov;
-  struct Misc;
   struct Declaration;
-  struct IfComputeMov;
-  struct ComputeMovExpr;
-  struct Sec;
-  struct Seg;
-  struct EndSeg;
-  struct DirectiveExp;
-  struct Program;
 
   // ==================== value expressions ====================
   static constexpr auto MultiplyOp = as<ast::Operator::multiply>(lit<"*">) |
@@ -103,12 +80,9 @@ struct Sharc : cursiv::GrammarSpec {
 
   struct ValueExprText;
   struct Factor : rule<ref<Atom> | (lit<"("> + ref<ValueExpr> + lit<")">)> {};
-  struct Term
-      : rule<create<ast::UnaryMinus>(
-                 lit<"-"> + assign<&ast::UnaryMinus::operand>(ref<Term>)) |
-             create<ast::BitNot>(lit<"~"> +
-                                 assign<&ast::BitNot::operand>(ref<Term>)) |
-             ref<Factor>> {};
+  struct Term : rule<(lit<"-"> + assign<&ast::UnaryMinus::operand>(ref<Term>)) |
+                     (lit<"~"> + assign<&ast::BitNot::operand>(ref<Term>)) |
+                     ref<Factor>> {};
   struct ValueExpr : infix<Term, ast::BinaryExpr,
                            levels(left(MultiplyOp), left(AddOp), left(ShiftOp),
                                   left(AndOp), left(OrOp), left(XorOp))> {};
@@ -117,14 +91,12 @@ struct Sharc : cursiv::GrammarSpec {
 
   struct NameRef : rule<assign<&ast::NameRef::name>(ref<ID>)> {};
 
-  struct AddrOf : rule<create<ast::AddrOf>(
-                      (lit<"@"> + assign<&ast::AddrOf::name>(ref<ID>)) |
-                      (ikw<"ADDRESS"> + lit<"("> +
-                       assign<&ast::AddrOf::name>(ref<ID>) + lit<")">))> {};
+  struct AddrOf : rule<(lit<"@"> + assign<&ast::AddrOf::name>(ref<ID>)) |
+                       (ikw<"ADDRESS"> + lit<"("> +
+                        assign<&ast::AddrOf::name>(ref<ID>) + lit<")">)> {};
 
-  struct LengthOf : rule<create<ast::LengthOf>(
-                        ikw<"length"> + lit<"("> +
-                        assign<&ast::LengthOf::name>(ref<ID>) + lit<")">)> {};
+  struct LengthOf : rule<ikw<"length"> + lit<"("> +
+                         assign<&ast::LengthOf::name>(ref<ID>) + lit<")">> {};
 
   struct VarAddr : rule<ref<AddrOf> | ref<LengthOf>> {};
 
@@ -138,118 +110,92 @@ struct Sharc : cursiv::GrammarSpec {
 
   // Instruction expression syntax needs no expression AST; every operator
   // still consumes the same token sequence as its structured counterpart.
-  struct AtomText
-      : rule<as<instruction_text>(
-            ref<NUM> | (lit<"@"> + ref<ID>) |
-            ((ikw<"length"> | ikw<"address">)+lit<"("> + ref<ID> + lit<")">) |
-            ref<ID>)> {};
+  struct AtomText : rule<as<instruction_text>(ref<NUM> | (lit<"@"> + ref<ID>) |
+                                              (ikw<"length", "address"> +
+                                               lit<"("> + ref<ID> + lit<")">) |
+                                              ref<ID>)> {};
   struct FactorText
       : rule<as<instruction_text>(
             ref<AtomText> | (lit<"("> + ref<ValueExprText> + lit<")">))> {};
   struct TermText : rule<as<instruction_text>((cr<"-~"> + ref<TermText>) |
                                               ref<FactorText>)> {};
   struct ValueExprText
-      : rule<as<instruction_text>(ref<TermText> +
-                                  many(ValueOperator + ref<TermText>))> {};
+      : rule<as<instruction_text>(some(ref<TermText>, ValueOperator))> {};
   static constexpr auto ValueSkip = ref<ValueExprText>;
   static constexpr auto AtomSkip = ref<AtomText>;
 
   // ==================== registers ====================
   static constexpr auto RReg =
-      ikw<"r0"> | ikw<"r1"> | ikw<"r2"> | ikw<"r3"> | ikw<"r4"> | ikw<"r5"> |
-      ikw<"r6"> | ikw<"r7"> | ikw<"r8"> | ikw<"r9"> | ikw<"r10"> | ikw<"r11"> |
-      ikw<"r12"> | ikw<"r13"> | ikw<"r14"> | ikw<"r15">;
+      ikw<"r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10",
+          "r11", "r12", "r13", "r14", "r15">;
   static constexpr auto FReg =
-      ikw<"f0"> | ikw<"f1"> | ikw<"f2"> | ikw<"f3"> | ikw<"f4"> | ikw<"f5"> |
-      ikw<"f6"> | ikw<"f7"> | ikw<"f8"> | ikw<"f9"> | ikw<"f10"> | ikw<"f11"> |
-      ikw<"f12"> | ikw<"f13"> | ikw<"f14"> | ikw<"f15">;
+      ikw<"f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10",
+          "f11", "f12", "f13", "f14", "f15">;
   static constexpr auto BReg =
-      ikw<"b0"> | ikw<"b1"> | ikw<"b2"> | ikw<"b3"> | ikw<"b4"> | ikw<"b5"> |
-      ikw<"b6"> | ikw<"b7"> | ikw<"b8"> | ikw<"b9"> | ikw<"b10"> | ikw<"b11"> |
-      ikw<"b12"> | ikw<"b13"> | ikw<"b14"> | ikw<"b15">;
+      ikw<"b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "b10",
+          "b11", "b12", "b13", "b14", "b15">;
   static constexpr auto LReg =
-      ikw<"l0"> | ikw<"l1"> | ikw<"l2"> | ikw<"l3"> | ikw<"l4"> | ikw<"l5"> |
-      ikw<"l6"> | ikw<"l7"> | ikw<"l8"> | ikw<"l9"> | ikw<"l10"> | ikw<"l11"> |
-      ikw<"l12"> | ikw<"l13"> | ikw<"l14"> | ikw<"l15">;
-  static constexpr auto IA = ikw<"i0"> | ikw<"i1"> | ikw<"i2"> | ikw<"i3"> |
-                             ikw<"i4"> | ikw<"i5"> | ikw<"i6"> | ikw<"i7">;
-  static constexpr auto IC = ikw<"i8"> | ikw<"i9"> | ikw<"i10"> | ikw<"i11"> |
-                             ikw<"i12"> | ikw<"i13"> | ikw<"i14"> | ikw<"i15">;
-  static constexpr auto MB = ikw<"m0"> | ikw<"m1"> | ikw<"m2"> | ikw<"m3"> |
-                             ikw<"m4"> | ikw<"m5"> | ikw<"m6"> | ikw<"m7">;
-  static constexpr auto MD = ikw<"m8"> | ikw<"m9"> | ikw<"m10"> | ikw<"m11"> |
-                             ikw<"m12"> | ikw<"m13"> | ikw<"m14"> | ikw<"m15">;
-  static constexpr auto SReg = ikw<"mode1"> | ikw<"mode2"> | ikw<"irptl"> |
-                               ikw<"imask"> | ikw<"imaskp"> | ikw<"astat"> |
-                               ikw<"stky"> | ikw<"ustat1"> | ikw<"ustat2">;
+      ikw<"l0", "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "l9", "l10",
+          "l11", "l12", "l13", "l14", "l15">;
+  static constexpr auto IA =
+      ikw<"i0", "i1", "i2", "i3", "i4", "i5", "i6", "i7">;
+  static constexpr auto IC =
+      ikw<"i8", "i9", "i10", "i11", "i12", "i13", "i14", "i15">;
+  static constexpr auto MB =
+      ikw<"m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7">;
+  static constexpr auto MD =
+      ikw<"m8", "m9", "m10", "m11", "m12", "m13", "m14", "m15">;
+  static constexpr auto SReg = ikw<"mode1", "mode2", "irptl", "imask", "imaskp",
+                                   "astat", "stky", "ustat1", "ustat2">;
   static constexpr auto IReg = IA | IC;
   static constexpr auto MReg = MB | MD;
   static constexpr auto DagReg = IReg | MReg | BReg | LReg;
   static constexpr auto DReg = RReg | FReg;
   static constexpr auto UReg2 =
-      DReg | ikw<"pc"> | ikw<"pcstk"> | ikw<"pcstkp"> | ikw<"faddr"> |
-      ikw<"daddr"> | ikw<"laddr"> | ikw<"curlcntr"> | DagReg | ikw<"px1"> |
-      ikw<"px2"> | ikw<"px"> | ikw<"tperiod"> | ikw<"tcount"> | SReg;
+      DReg |
+      ikw<"pc", "pcstk", "pcstkp", "faddr", "daddr", "laddr", "curlcntr"> |
+      DagReg | ikw<"px1", "px2", "px", "tperiod", "tcount"> | SReg;
   static constexpr auto UReg = UReg2 | ikw<"lcntr">;
-  static constexpr auto MRF = ikw<"mr0f"> | ikw<"mr1f"> | ikw<"mr2f">;
-  static constexpr auto MRB = ikw<"mr0b"> | ikw<"mr1b"> | ikw<"mr2b">;
-  static constexpr auto MR = ikw<"mrb"> | ikw<"mrf">;
+  static constexpr auto MRF = ikw<"mr0f", "mr1f", "mr2f">;
+  static constexpr auto MRB = ikw<"mr0b", "mr1b", "mr2b">;
+  static constexpr auto MR = ikw<"mrb", "mrf">;
   // VisualDSP++ 5.0 assembler Table 1-11; suspect printed cells are
   // kept out of this set. C-struct field names need a separate identifier.
   static constexpr auto ReservedWord =
-      UReg | MRF | MRB | MR | ikw<".align"> | ikw<".compress"> | ikw<".elif"> |
-      ikw<".else"> | ikw<".endif"> | ikw<".extern"> | ikw<".file"> |
-      ikw<".file_attr"> | ikw<".forcecompress"> | ikw<".global"> | ikw<".if"> |
-      ikw<".import"> | ikw<".leftmargin"> | ikw<".list"> | ikw<".list_data"> |
-      ikw<".list_datfile"> | ikw<".list_deftab"> | ikw<".list_loctab"> |
-      ikw<".list_wrapdata"> | ikw<".newpage"> | ikw<".nocompress"> |
-      ikw<".nolist_data"> | ikw<".nolist_datfile"> | ikw<".nolist_wrapdata"> |
-      ikw<".pagelength"> | ikw<".pagewidth"> | ikw<".precision"> |
-      ikw<".previous"> | ikw<".round_minus"> | ikw<".round_nearest"> |
-      ikw<".round_plus"> | ikw<".round_zero"> | ikw<".section"> |
-      ikw<".struct"> | ikw<".var"> | ikw<".weak"> | ikw<"abs"> | ikw<"acs"> |
-      ikw<"act"> | ikw<"address"> | ikw<"and"> | ikw<"ashift"> | ikw<"av"> |
-      ikw<"bb"> | ikw<"bclr"> | ikw<"bf"> | ikw<"bit"> | ikw<"bitrev"> |
-      ikw<"bm"> | ikw<"bset"> | ikw<"btgl"> | ikw<"btsts"> | ikw<"by"> |
-      ikw<"ca"> | ikw<"cache"> | ikw<"call"> | ikw<"ch"> | ikw<"ci"> |
-      ikw<"cjump"> | ikw<"cl"> | ikw<"clip"> | ikw<"comp"> | ikw<"copysign"> |
-      ikw<"cos"> | ikw<"db"> | ikw<"dec"> | ikw<"def"> | ikw<"dim"> |
-      ikw<"dm"> | ikw<"dma1e"> | ikw<"dma1s"> | ikw<"dma2e"> | ikw<"dma2s"> |
-      ikw<"dmabank1"> | ikw<"dmabank2"> | ikw<"dmabank3"> | ikw<"dmadr"> |
-      ikw<"dmawait"> | ikw<"do"> | ikw<"dovl"> | ikw<"eb"> | ikw<"ece"> |
-      ikw<"ef"> | ikw<"else"> | ikw<"emuclk"> | ikw<"emuclk2"> |
-      ikw<"emuidle"> | ikw<"emun"> | ikw<"endef"> | ikw<"eos"> | ikw<"eq"> |
-      ikw<"ex"> | ikw<"exp"> | ikw<"exp2"> | ikw<"fdep"> | ikw<"fext"> |
-      ikw<"file"> | ikw<"fix"> | ikw<"flag0_in"> | ikw<"flag1_in"> |
-      ikw<"flag2_in"> | ikw<"flag3_in"> | ikw<"float"> | ikw<"flush"> |
-      ikw<"fmerg"> | ikw<"forever"> | ikw<"fpack"> | ikw<"fractional"> |
-      ikw<"fta"> | ikw<"ftb"> | ikw<"ftc"> | ikw<"funpack"> |
-      ikw<"gcc_compiled"> | ikw<"ge"> | ikw<"gt"> | ikw<"idle16"> | ikw<"if"> |
-      ikw<"inc"> | ikw<"jump"> | ikw<"la"> | ikw<"lce"> | ikw<"le"> |
-      ikw<"lefto"> | ikw<"leftz"> | ikw<"length"> | ikw<"line"> | ikw<"ln"> |
-      ikw<"load"> | ikw<"log2"> | ikw<"logb"> | ikw<"loop"> | ikw<"lr"> |
-      ikw<"lshift"> | ikw<"lt"> | ikw<"mant"> | ikw<"max"> | ikw<"mbm"> |
-      ikw<"min"> | ikw<"mod"> | ikw<"modify"> | ikw<"ms"> | ikw<"mv"> |
-      ikw<"ne"> | ikw<"nofz"> | ikw<"nop"> | ikw<"nopspecial"> | ikw<"not"> |
-      ikw<"nu"> | ikw<"nw"> | ikw<"offsetof"> | ikw<"or"> | ikw<"p20"> |
-      ikw<"p32"> | ikw<"p40"> | ikw<"pack"> | ikw<"page"> | ikw<"pm"> |
-      ikw<"pmadr"> | ikw<"pmbank1"> | ikw<"pmdae"> | ikw<"pmdas"> | ikw<"pop"> |
-      ikw<"povl1"> | ikw<"psa1e"> | ikw<"psa1s"> | ikw<"psa2e"> | ikw<"psa3e"> |
-      ikw<"psa3s"> | ikw<"psa4e"> | ikw<"psa4s"> | ikw<"push"> | ikw<"read"> |
-      ikw<"recips"> | ikw<"retain_name"> | ikw<"rframe"> | ikw<"rnd"> |
-      ikw<"rot"> | ikw<"rs"> | ikw<"rsqrts"> | ikw<"rti"> | ikw<"rts"> |
-      ikw<"scalb"> | ikw<"scl"> | ikw<"se"> | ikw<"set"> | ikw<"sf"> |
-      ikw<"sin"> | ikw<"size"> | ikw<"sizeof"> | ikw<"sqr"> | ikw<"sr"> |
-      ikw<"ssf"> | ikw<"ssfr"> | ikw<"ssi"> | ikw<"ssir"> | ikw<"st"> |
-      ikw<"step"> | ikw<"struct"> | ikw<"sts"> | ikw<"suf"> | ikw<"sufr"> |
-      ikw<"sv"> | ikw<"sw"> | ikw<"sz"> | ikw<"tag"> | ikw<"tf"> | ikw<"tgl"> |
-      ikw<"trap"> | ikw<"true"> | ikw<"trunc"> | ikw<"tst"> | ikw<"type"> |
-      ikw<"uf"> | ikw<"ui"> | ikw<"unpack"> | ikw<"until"> | ikw<"ur"> |
-      ikw<"usf"> | ikw<"usfr"> | ikw<"usi"> | ikw<"usir"> | ikw<"uuf"> |
-      ikw<"uufr"> | ikw<"uuir"> | ikw<"val"> | ikw<"with"> | ikw<"xor"> |
-      ikw<"__adi__"> | ikw<"__date__"> | ikw<"__file__"> |
-      ikw<"__lastsuffix__"> | ikw<"__line__"> | ikw<"__normal_word_code__"> |
-      ikw<"__short_word_code__"> | ikw<"__time__">;
+      UReg | MRF | MRB | MR |
+      ikw<".align", ".compress", ".elif", ".else", ".endif", ".extern", ".file",
+          ".file_attr", ".forcecompress", ".global", ".if", ".import",
+          ".leftmargin", ".list", ".list_data", ".list_datfile", ".list_deftab",
+          ".list_loctab", ".list_wrapdata", ".newpage", ".nocompress",
+          ".nolist_data", ".nolist_datfile", ".nolist_wrapdata", ".pagelength",
+          ".pagewidth", ".precision", ".previous", ".round_minus",
+          ".round_nearest", ".round_plus", ".round_zero", ".section", ".struct",
+          ".var", ".weak", "abs", "acs", "act", "address", "and", "ashift",
+          "av", "bb", "bclr", "bf", "bit", "bitrev", "bm", "bset", "btgl",
+          "btsts", "by", "ca", "cache", "call", "ch", "ci", "cjump", "cl",
+          "clip", "comp", "copysign", "cos", "db", "dec", "def", "dim", "dm",
+          "dma1e", "dma1s", "dma2e", "dma2s", "dmabank1", "dmabank2",
+          "dmabank3", "dmadr", "dmawait", "do", "dovl", "eb", "ece", "ef",
+          "else", "emuclk", "emuclk2", "emuidle", "emun", "endef", "eos", "eq",
+          "ex", "exp", "exp2", "fdep", "fext", "file", "fix", "flag0_in",
+          "flag1_in", "flag2_in", "flag3_in", "float", "flush", "fmerg",
+          "forever", "fpack", "fractional", "fta", "ftb", "ftc", "funpack",
+          "gcc_compiled", "ge", "gt", "idle16", "if", "inc", "jump", "la",
+          "lce", "le", "lefto", "leftz", "length", "line", "ln", "load", "log2",
+          "logb", "loop", "lr", "lshift", "lt", "mant", "max", "mbm", "min",
+          "mod", "modify", "ms", "mv", "ne", "nofz", "nop", "nopspecial", "not",
+          "nu", "nw", "offsetof", "or", "p20", "p32", "p40", "pack", "page",
+          "pm", "pmadr", "pmbank1", "pmdae", "pmdas", "pop", "povl1", "psa1e",
+          "psa1s", "psa2e", "psa3e", "psa3s", "psa4e", "psa4s", "push", "read",
+          "recips", "retain_name", "rframe", "rnd", "rot", "rs", "rsqrts",
+          "rti", "rts", "scalb", "scl", "se", "set", "sf", "sin", "size",
+          "sizeof", "sqr", "sr", "ssf", "ssfr", "ssi", "ssir", "st", "step",
+          "struct", "sts", "suf", "sufr", "sv", "sw", "sz", "tag", "tf", "tgl",
+          "trap", "true", "trunc", "tst", "type", "uf", "ui", "unpack", "until",
+          "ur", "usf", "usfr", "usi", "usir", "uuf", "uufr", "uuir", "val",
+          "with", "xor", "__adi__", "__date__", "__file__", "__lastsuffix__",
+          "__line__", "__normal_word_code__", "__short_word_code__",
+          "__time__">;
 
   // Exact words are reserved in every symbol position; keyword boundaries
   // keep r1_name, r1.local and r1$foo as identifiers. Dot-digit runs stay NUM.
@@ -261,16 +207,15 @@ struct Sharc : cursiv::GrammarSpec {
   static constexpr auto AddOrSub = lit<"+"> | lit<"-">;
 
   static constexpr auto Condition =
-      ikw<"eq"> | ikw<"lt"> | ikw<"le"> | ikw<"ac"> | ikw<"av"> | ikw<"mv"> |
-      ikw<"ms"> | ikw<"sv"> | ikw<"sz"> | ikw<"flag0_in"> | ikw<"flag1_in"> |
-      ikw<"flag2_in"> | ikw<"flag3_in"> | ikw<"tf"> | ikw<"bm"> | ikw<"lce"> |
-      (ikw<"not"> + ikw<"lce">) | ikw<"ne"> | ikw<"ge"> | ikw<"gt"> |
+      ikw<"eq", "lt", "le", "ac", "av", "mv", "ms", "sv", "sz", "flag0_in",
+          "flag1_in", "flag2_in", "flag3_in", "tf", "bm", "lce"> |
+      (ikw<"not"> + ikw<"lce">) | ikw<"ne", "ge", "gt"> |
       (ikw<"not"> + ikw<"ac">) | (ikw<"not"> + ikw<"av">) |
       (ikw<"not"> + ikw<"mv">) | (ikw<"not"> + ikw<"ms">) |
       (ikw<"not"> + ikw<"sv">) | (ikw<"not"> + ikw<"sz">) |
       (ikw<"not"> + ikw<"flag0_in">) | (ikw<"not"> + ikw<"flag1_in">) |
       (ikw<"not"> + ikw<"flag2_in">) | (ikw<"not"> + ikw<"flag3_in">) |
-      (ikw<"not"> + ikw<"tf">) | ikw<"nbm"> | ikw<"forever"> | ikw<"true">;
+      (ikw<"not"> + ikw<"tf">) | ikw<"nbm", "forever", "true">;
 
   // ==================== memory addressing ====================
   static constexpr auto MemIaMb = lit<"("> + IA + lit<","> + MB + lit<")">;
@@ -339,12 +284,12 @@ struct Sharc : cursiv::GrammarSpec {
       (ikw<"comp"> + lit<"("> + FReg + lit<","> + FReg + lit<")">);
 
   static constexpr auto MultiMod1_ =
-      lit<"("> + (ikw<"si"> | ikw<"ui"> | ikw<"sf"> | ikw<"uf">)+lit<")">;
+      lit<"("> + ikw<"si", "ui", "sf", "uf"> + lit<")">;
   static constexpr auto MultiMod2_ =
-      lit<"("> + (ikw<"ssi"> | ikw<"sui"> | ikw<"usi"> | ikw<"uui"> |
-                  ikw<"ssf"> | ikw<"suf"> | ikw<"usf"> | ikw<"uuf"> |
-                  ikw<"ssfr"> | ikw<"sufr"> | ikw<"usfr"> |
-                  ikw<"uufr">)+lit<")">;
+      lit<"("> +
+      ikw<"ssi", "sui", "usi", "uui", "ssf", "suf", "usf", "uuf", "ssfr",
+          "sufr", "usfr", "uufr"> +
+      lit<")">;
   static constexpr auto MultiR = RReg + lit<"*"> + RReg + option(MultiMod2_);
   static constexpr auto MultiExpR = MultiR | (MR + AddOrSub + MultiR) |
                                     (ikw<"sat"> + MR + option(MultiMod1_)) |
@@ -448,8 +393,8 @@ struct Sharc : cursiv::GrammarSpec {
   static constexpr auto FlowControl10Frag = MemMdIc | JumpAddrPc;
 
   static constexpr auto JumpModifier =
-      lit<"("> + ((ikw<"db"> + option(lit<","> + (ikw<"la"> | ikw<"ci">))) |
-                  ikw<"la"> | ikw<"ci">)+lit<")">;
+      lit<"("> + ((ikw<"db"> + option(lit<","> + ikw<"la", "ci">)) |
+                  ikw<"la", "ci">)+lit<")">;
   static constexpr auto JumpModifier2 = lit<"("> + ikw<"db"> + lit<")">;
   static constexpr auto JumpModifier3 =
       lit<"("> +
@@ -511,18 +456,16 @@ struct Sharc : cursiv::GrammarSpec {
 
   // ==================== misc ====================
   static constexpr auto Misc20 =
-      (ikw<"push"> | ikw<"pop">)+(ikw<"loop"> | ikw<"sts"> | ikw<"pcstk">);
+      ikw<"push", "pop"> + ikw<"loop", "sts", "pcstk">;
   struct MiscBody
       : rule<as<instruction_text>(
-            (ikw<"bit"> +
-             (ikw<"set"> | ikw<"clr"> | ikw<"tgl"> | ikw<"tst"> |
-              ikw<"xor">)+SReg +
+            (ikw<"bit"> + ikw<"set", "clr", "tgl", "tst", "xor"> + SReg +
              ValueSkip) |
             (ikw<"bitrev"> + (MemIaInt | MemIcInt)) |
             (ikw<"modify"> + lit<"("> + IA + lit<","> + ValueSkip + lit<")">) |
             (ikw<"modify"> + lit<"("> + IC + lit<","> + ValueSkip + lit<")">) |
             (Misc20 + many(lit<","> + Misc20)) | (ikw<"flush"> + ikw<"cache">) |
-            ikw<"nop"> | ikw<"idle"> | ikw<"idle16"> |
+            ikw<"nop", "idle", "idle16"> |
             (ikw<"cjump"> + JumpAddrIntOrPc + option(JumpModifier2)) |
             ikw<"rframe">)> {};
 
@@ -551,31 +494,27 @@ struct Sharc : cursiv::GrammarSpec {
       append<&ast::Declaration::names>(ref<ID>) + lit<"="> +
       append<&ast::Declaration::values>(ref<ValueExpr>);
 
-  struct Declaration : rule<create<ast::Declaration>(
-                           ikw<".var"> + (DeclExp1 | DeclExp2 | DeclExp3 |
-                                          DeclExp4 | DeclExp5))> {};
+  struct Declaration : rule<ikw<".var"> + (DeclExp1 | DeclExp2 | DeclExp3 |
+                                           DeclExp4 | DeclExp5)> {};
 
   // ==================== sections and segments ====================
   static constexpr auto SegQ1 =
-      lit<"/"> +
-      (ikw<"pm"> | ikw<"code"> | ikw<"dm"> | ikw<"data64"> | ikw<"data">);
+      lit<"/"> + ikw<"pm", "code", "dm", "data64", "data">;
   static constexpr auto SegQ2 =
-      lit<"/"> + (ikw<"no_init"> | ikw<"zero_init"> | ikw<"runtime_init">);
+      lit<"/"> + ikw<"no_init", "zero_init", "runtime_init">;
   static constexpr auto SegQ3 = lit<"/"> + ikw<"dmaonly">;
   struct SegQualifier
       : rule<(SegQ1 + option(SegQ2 | SegQ3)) | (SegQ2 + option(SegQ1 | SegQ3)) |
              (SegQ3 + option(SegQ1 | SegQ2))> {};
 
   struct Sec
-      : rule<create<ast::SectionDecl>(
-            ikw<".section"> +
-            option(assign<&ast::SectionDecl::qualifier>(ref<SegQualifier>)) +
-            assign<&ast::SectionDecl::name>(ref<ID>))> {};
+      : rule<ikw<".section"> +
+             option(assign<&ast::SectionDecl::qualifier>(ref<SegQualifier>)) +
+             assign<&ast::SectionDecl::name>(ref<ID>)> {};
 
-  struct Seg : rule<create<ast::SegmentDecl>(
-                   ikw<".segment"> +
-                   assign<&ast::SegmentDecl::qualifier>(ref<SegQualifier>) +
-                   assign<&ast::SegmentDecl::name>(ref<ID>))> {};
+  struct Seg : rule<ikw<".segment"> +
+                    assign<&ast::SegmentDecl::qualifier>(ref<SegQualifier>) +
+                    assign<&ast::SegmentDecl::name>(ref<ID>)> {};
 
   struct EndSeg : rule<create<ast::EndSeg> + ikw<".endseg">> {};
 
@@ -583,15 +522,13 @@ struct Sharc : cursiv::GrammarSpec {
   // Directives with the same argument shape share one branch. Their
   // original keyword spelling remains in the tree.
   static constexpr auto no_argument_directive =
-      ikw<".compress"> | ikw<".forcecompress"> | ikw<".list"> | ikw<".nolist"> |
-      ikw<".list_data"> | ikw<".list_datfile"> | ikw<".list_wrapdata"> |
-      ikw<".newpage"> | ikw<".nocompress"> | ikw<".nolist_data"> |
-      ikw<".nolist_datfile"> | ikw<".nolist_wrapdata"> | ikw<".round_minus"> |
-      ikw<".round_nearest"> | ikw<".round_plus"> | ikw<".round_zero"> |
-      ikw<".previous">;
+      ikw<".compress", ".forcecompress", ".list", ".nolist", ".list_data",
+          ".list_datfile", ".list_wrapdata", ".newpage", ".nocompress",
+          ".nolist_data", ".nolist_datfile", ".nolist_wrapdata", ".round_minus",
+          ".round_nearest", ".round_plus", ".round_zero", ".previous">;
   static constexpr auto value_directive =
-      ikw<".align"> | ikw<".leftmargin"> | ikw<".list_deftab"> |
-      ikw<".list_loctab"> | ikw<".pagelength"> | ikw<".pagewidth">;
+      ikw<".align", ".leftmargin", ".list_deftab", ".list_loctab",
+          ".pagelength", ".pagewidth">;
 
   struct FileAttribute
       : rule<assign<&ast::FileAttribute::name>(ref<ID>) +
@@ -602,8 +539,7 @@ struct Sharc : cursiv::GrammarSpec {
       : rule<assign<&ast::Directive::keyword>(no_argument_directive) |
              (assign<&ast::Directive::keyword>(value_directive) +
               append<&ast::Directive::values>(ref<ValueExpr>)) |
-             (assign<&ast::Directive::keyword>(ikw<".extern"> |
-                                               ikw<".global">) +
+             (assign<&ast::Directive::keyword>(ikw<".extern", ".global">) +
               some(append<&ast::Directive::names>(ref<ID>), lit<",">)) |
              (assign<&ast::Directive::keyword>(ikw<".file">) +
               append<&ast::Directive::strings>(ref<STRING>)) |
@@ -635,8 +571,7 @@ struct Sharc : cursiv::GrammarSpec {
       : rule<unlabelled | (some(label) + (unlabelled | &eof))> {};
 
   struct Program
-      : rule<create<ast::Program> +
-             some(append<&ast::Program::statements>(ref<Statement>))> {};
+      : rule<some(append<&ast::Program::statements>(ref<Statement>))> {};
 
   using entry = Program;
   using ignored = WS;

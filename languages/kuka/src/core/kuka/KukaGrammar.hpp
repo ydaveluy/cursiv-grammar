@@ -100,24 +100,17 @@ struct Kuka : cursiv::GrammarSpec {
   struct NEWLINE : terminal<option(lit<"\r">) + lit<"\n">> {};
 
   static constexpr auto reserved =
-      ikw<"AND"> | ikw<"ANIN"> | ikw<"ANOUT"> | ikw<"B_AND"> | ikw<"B_NOT"> |
-      ikw<"B_OR"> | ikw<"B_EXOR"> | ikw<"BOOL"> | ikw<"BRAKE"> | ikw<"C_DIS"> |
-      ikw<"C_ORI"> | ikw<"C_PTP"> | ikw<"C_VEL"> | ikw<"CASE"> |
-      ikw<"CAST_FROM"> | ikw<"CAST_TO"> | ikw<"CHAR"> | ikw<"CIRC_REL"> |
-      ikw<"CIRC"> | ikw<"CONST"> | ikw<"CONTINUE"> | ikw<"DELAY"> |
-      ikw<"DECL"> | ikw<"DEF"> | ikw<"DEFAULT"> | ikw<"DEFDAT"> |
-      ikw<"DEFFCT"> | ikw<"DO"> | ikw<"ELSE"> | ikw<"END"> | ikw<"ENDDAT"> |
-      ikw<"ENDFCT"> | ikw<"ENDFOR"> | ikw<"ENDIF"> | ikw<"ENDLOOP"> |
-      ikw<"ENDSWITCH"> | ikw<"ENDWHILE"> | ikw<"ENUM"> | ikw<"EXIT"> |
-      ikw<"EXT"> | ikw<"EXTFCT"> | ikw<"FALSE"> | ikw<"FOR"> | ikw<"GLOBAL"> |
-      ikw<"GOTO"> | ikw<"HALT"> | ikw<"IF"> | ikw<"IMPORT"> | ikw<"INTERRUPT"> |
-      ikw<"INT"> | ikw<"IS"> | ikw<"LIN_REL"> | ikw<"LIN"> | ikw<"LOOP"> |
-      ikw<"MAXIMUM"> | ikw<"MINIMUM"> | ikw<"NOT"> | ikw<"OR"> | ikw<"PRIO"> |
-      ikw<"PTP_REL"> | ikw<"PTP"> | ikw<"PUBLIC"> | ikw<"REAL"> |
-      ikw<"REPEAT"> | ikw<"RETURN"> | ikw<"SEC"> | ikw<"SIGNAL"> |
-      ikw<"STRUC"> | ikw<"SWITCH"> | ikw<"THEN"> | ikw<"TO"> | ikw<"TRIGGER"> |
-      ikw<"TRUE"> | ikw<"UNTIL"> | ikw<"WAIT"> | ikw<"WHEN"> | ikw<"WHILE"> |
-      ikw<"EXOR">;
+      ikw<"AND", "ANIN", "ANOUT", "B_AND", "B_NOT", "B_OR", "B_EXOR", "BOOL",
+          "BRAKE", "C_DIS", "C_ORI", "C_PTP", "C_VEL", "CASE", "CAST_FROM",
+          "CAST_TO", "CHAR", "CIRC_REL", "CIRC", "CONST", "CONTINUE", "DELAY",
+          "DECL", "DEF", "DEFAULT", "DEFDAT", "DEFFCT", "DO", "ELSE", "END",
+          "ENDDAT", "ENDFCT", "ENDFOR", "ENDIF", "ENDLOOP", "ENDSWITCH",
+          "ENDWHILE", "ENUM", "EXIT", "EXT", "EXTFCT", "FALSE", "FOR", "GLOBAL",
+          "GOTO", "HALT", "IF", "IMPORT", "INTERRUPT", "INT", "IS", "LIN_REL",
+          "LIN", "LOOP", "MAXIMUM", "MINIMUM", "NOT", "OR", "PRIO", "PTP_REL",
+          "PTP", "PUBLIC", "REAL", "REPEAT", "RETURN", "SEC", "SIGNAL", "STRUC",
+          "SWITCH", "THEN", "TO", "TRIGGER", "TRUE", "UNTIL", "WAIT", "WHEN",
+          "WHILE", "EXOR">;
   struct IDENTIFIER
       : terminal<!reserved + cr<"a-zA-Z_$"> + many(cr<"a-zA-Z_$0-9">)> {};
 
@@ -165,14 +158,11 @@ struct Kuka : cursiv::GrammarSpec {
   static constexpr auto MulOp =
       as<ast::Op::mul>(lit<"*">) | as<ast::Op::div>(lit<"/">);
   static constexpr auto GeomOp = ref<OpGeom>;
-  static constexpr auto NotOp = ikw<"NOT"> | ikw<"B_NOT">;
-  static constexpr auto PrimitiveKw =
-      ikw<"BOOL"> | ikw<"CHAR"> | ikw<"INT"> | ikw<"REAL">;
+  static constexpr auto NotOp = ikw<"NOT", "B_NOT">;
+  static constexpr auto PrimitiveKw = ikw<"BOOL", "CHAR", "INT", "REAL">;
 
   // Mutually referencing: the expression ladder bottoms out at Primary,
   // which parenthesizes a full AssignmentExpr, which climbs the ladder again.
-  struct Expression;
-  struct GeomExpr;
   struct UnaryNot;
   struct UnarySign;
   struct Primary;
@@ -197,24 +187,20 @@ struct Kuka : cursiv::GrammarSpec {
   struct GeomExpr
       : infix<UnaryNot, ast::BinaryExpr, left(as<ast::Op::geom>(lit<":">))> {};
 
-  struct UnaryNot : rule<create<ast::UnaryExpr>(
-                             assign<&ast::UnaryExpr::op>(NotOp) +
-                             assign<&ast::UnaryExpr::operand>(ref<UnaryNot>)) |
+  struct UnaryNot : rule<(assign<&ast::UnaryExpr::op>(NotOp) +
+                          assign<&ast::UnaryExpr::operand>(ref<UnaryNot>)) |
                          ref<UnarySign>> {};
 
-  struct UnarySign
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnarySign>)) |
-             ref<Primary>> {};
+  struct UnarySign : rule<(assign<&ast::UnaryExpr::op>(lit<"+"> | lit<"-">) +
+                           assign<&ast::UnaryExpr::operand>(ref<UnarySign>)) |
+                          ref<Primary>> {};
 
   struct Primary : rule<(lit<"("> + ref<AssignmentExpr> + lit<")">) |
                         ref<VarRef> | ref<Literal>> {};
 
   struct AssignmentExpr
-      : rule<create<ast::Assign>(
-                 assign<&ast::Assign::target>(ref<Expression>) + lit<"="> +
-                 assign<&ast::Assign::value>(ref<AssignmentExpr>)) |
+      : rule<(assign<&ast::Assign::target>(ref<Expression>) + lit<"="> +
+              assign<&ast::Assign::value>(ref<AssignmentExpr>)) |
              ref<Expression>> {};
 
   template <auto Id>
@@ -238,17 +224,15 @@ struct Kuka : cursiv::GrammarSpec {
   struct FieldName : NamedVar<ref<IDENTIFIER> | ikw<"SEC">> {};
 
   struct VarRef
-      : rule<create<ast::VarRef>(
-            append<&ast::VarRef::path>(ref<VarName>) +
-            many(lit<"."> + append<&ast::VarRef::path>(ref<FieldName>)) +
-            option(flag<&ast::VarRef::called>(lit<"(">) +
-                   option(some(append<&ast::VarRef::args>(ref<AssignmentExpr>),
-                               lit<",">)) +
-                   lit<")">))> {};
+      : rule<append<&ast::VarRef::path>(ref<VarName>) +
+             many(lit<"."> + append<&ast::VarRef::path>(ref<FieldName>)) +
+             option(flag<&ast::VarRef::called>(lit<"(">) +
+                    many(append<&ast::VarRef::args>(ref<AssignmentExpr>),
+                         lit<",">) +
+                    lit<")">)> {};
 
   struct EnumLit
-      : rule<create<ast::EnumLit>(
-            lit<"#"> + assign<&ast::EnumLit::name>(ref<IDENTIFIER>))> {};
+      : rule<lit<"#"> + assign<&ast::EnumLit::name>(ref<IDENTIFIER>)> {};
   struct IntLit : rule<assign<&ast::IntLit::value>(ref<INTLITERAL>)> {};
   struct FloatLit : rule<assign<&ast::FloatLit::value>(ref<FLOATLITERAL>)> {};
   struct CharLit : rule<assign<&ast::CharLit::value>(ref<CHARLITERAL>)> {};
@@ -262,13 +246,12 @@ struct Kuka : cursiv::GrammarSpec {
       : rule<assign<&ast::StructElement::name>(ref<VarName>) +
              assign<&ast::StructElement::value>(ref<UnarySign>)> {};
   struct StructLit
-      : rule<create<ast::StructLit>(
-            lit<"{"> +
-            option(assign<&ast::StructLit::typeName>(ref<IDENTIFIER>) +
-                   lit<":">) +
-            some(append<&ast::StructLit::elements>(ref<StructElement>),
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             option(assign<&ast::StructLit::typeName>(ref<IDENTIFIER>) +
+                    lit<":">) +
+             some(append<&ast::StructLit::elements>(ref<StructElement>),
+                  lit<",">) +
+             lit<"}">> {};
 
   struct Literal
       : rule<ref<IntLit> | ref<FloatLit> | ref<CharLit> | ref<StringLit> |
@@ -285,24 +268,21 @@ struct Kuka : cursiv::GrammarSpec {
                                                 ref<IDENTIFIER>))> {};
 
   struct ForwardDecl
-      : rule<create<ast::ForwardDecl>(
+      : rule<
             (ikw<"EXT"> + assign<&ast::ForwardDecl::name>(ref<IDENTIFIER>) +
              lit<"("> +
-             option(some(append<&ast::ForwardDecl::params>(ref<ParamType>),
-                         lit<",">)) +
+             many(append<&ast::ForwardDecl::params>(ref<ParamType>), lit<",">) +
              lit<")">) |
             (flag<&ast::ForwardDecl::isFunction>(ikw<"EXTFCT">) +
              assign<&ast::ForwardDecl::returnType>(ref<TypeRef>) +
              assign<&ast::ForwardDecl::name>(ref<IDENTIFIER>) + lit<"("> +
-             option(some(append<&ast::ForwardDecl::params>(ref<ParamType>),
-                         lit<",">)) +
-             lit<")">))> {};
+             many(append<&ast::ForwardDecl::params>(ref<ParamType>), lit<",">) +
+             lit<")">)> {};
 
   struct SignalDecl
-      : rule<create<ast::SignalDecl>(
-            ikw<"SIGNAL"> + assign<&ast::SignalDecl::name>(ref<IDENTIFIER>) +
-            assign<&ast::SignalDecl::address>(ref<Primary>) +
-            option(ikw<"TO"> + assign<&ast::SignalDecl::to>(ref<Primary>)))> {};
+      : rule<ikw<"SIGNAL"> + assign<&ast::SignalDecl::name>(ref<IDENTIFIER>) +
+             assign<&ast::SignalDecl::address>(ref<Primary>) +
+             option(ikw<"TO"> + assign<&ast::SignalDecl::to>(ref<Primary>))> {};
 
   // A routine-local declaration: an optional DECL, then a typed name list
   // or a SIGNAL line -- GLOBAL/CONST and an initialiser are DEFDAT-only.
@@ -355,18 +335,16 @@ struct Kuka : cursiv::GrammarSpec {
              option(assign<&ast::ArrayInit::index1>(ref<Expression>) +
                     option(lit<","> + option(assign<&ast::ArrayInit::index2>(
                                           ref<Expression>))))));
-  struct ArrayInit : rule<create<ast::ArrayInit>(
-                         assign<&ast::ArrayInit::name>(ref<IDENTIFIER>) +
-                         lit<"["> + ArrayIndices + lit<"]"> + lit<"="> +
-                         assign<&ast::ArrayInit::value>(ref<UnarySign>))> {};
+  struct ArrayInit : rule<assign<&ast::ArrayInit::name>(ref<IDENTIFIER>) +
+                          lit<"["> + ArrayIndices + lit<"]"> + lit<"="> +
+                          assign<&ast::ArrayInit::value>(ref<UnarySign>)> {};
 
   struct ImportDecl
-      : rule<create<ast::ImportDecl>(
-            ikw<"IMPORT"> + assign<&ast::ImportDecl::type>(ref<TypeRef>) +
-            assign<&ast::ImportDecl::localName>(ref<VarName>) + ikw<"IS"> +
-            lit<"/R1/"> +
-            assign<&ast::ImportDecl::moduleName>(ref<IDENTIFIER>) + lit<".."> +
-            assign<&ast::ImportDecl::remoteName>(ref<VarName>))> {};
+      : rule<ikw<"IMPORT"> + assign<&ast::ImportDecl::type>(ref<TypeRef>) +
+             assign<&ast::ImportDecl::localName>(ref<VarName>) + ikw<"IS"> +
+             lit<"/R1/"> +
+             assign<&ast::ImportDecl::moduleName>(ref<IDENTIFIER>) + lit<".."> +
+             assign<&ast::ImportDecl::remoteName>(ref<VarName>)> {};
 
   struct Param : rule<assign<&ast::Param::name>(ref<VarName>) +
                       option(lit<":"> +
@@ -381,49 +359,45 @@ struct Kuka : cursiv::GrammarSpec {
                           as<ast::SimpleKind::halt_>(ikw<"HALT">))> {};
 
   struct ForStmt
-      : rule<create<ast::ForStmt>(
-            ikw<"FOR"> + assign<&ast::ForStmt::var>(ref<IDENTIFIER>) +
-            lit<"="> + assign<&ast::ForStmt::from>(ref<Expression>) +
-            ikw<"TO"> + assign<&ast::ForStmt::to>(ref<Expression>) +
-            option(assign<&ast::ForStmt::stepName>(ref<IDENTIFIER>) +
-                   assign<&ast::ForStmt::step>(ref<Expression>)) +
-            ref<NEWLINE> +
-            many(append<&ast::ForStmt::body>(ref<StmtRule>) | ref<NEWLINE>) +
-            ikw<"ENDFOR">)> {};
+      : rule<ikw<"FOR"> + assign<&ast::ForStmt::var>(ref<IDENTIFIER>) +
+             lit<"="> + assign<&ast::ForStmt::from>(ref<Expression>) +
+             ikw<"TO"> + assign<&ast::ForStmt::to>(ref<Expression>) +
+             option(assign<&ast::ForStmt::stepName>(ref<IDENTIFIER>) +
+                    assign<&ast::ForStmt::step>(ref<Expression>)) +
+             ref<NEWLINE> +
+             many(append<&ast::ForStmt::body>(ref<StmtRule>) | ref<NEWLINE>) +
+             ikw<"ENDFOR">> {};
 
   struct GotoStmt
-      : rule<create<ast::GotoStmt>(
-            ikw<"GOTO"> + assign<&ast::GotoStmt::target>(ref<IDENTIFIER>) +
-            ref<NEWLINE>)> {};
+      : rule<ikw<"GOTO"> + assign<&ast::GotoStmt::target>(ref<IDENTIFIER>) +
+             ref<NEWLINE>> {};
 
-  struct LabelStmt : rule<create<ast::LabelStmt>(
-                         assign<&ast::LabelStmt::name>(ref<IDENTIFIER>) +
-                         lit<":"> + ref<NEWLINE>)> {};
+  struct LabelStmt : rule<assign<&ast::LabelStmt::name>(ref<IDENTIFIER>) +
+                          lit<":"> + ref<NEWLINE>> {};
 
   // A statement list's blank lines are their own alternative beside the
   // append, never folded into StmtRule -- StmtRule always builds a Stmt.
   struct IfStmt
-      : rule<create<ast::IfStmt>(
-            ikw<"IF"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-            ikw<"THEN"> + ref<NEWLINE> +
-            many(append<&ast::IfStmt::thenBody>(ref<StmtRule>) | ref<NEWLINE>) +
-            option(ikw<"ELSE"> + ref<NEWLINE> +
-                   many(append<&ast::IfStmt::elseBody>(ref<StmtRule>) |
-                        ref<NEWLINE>)) +
-            ikw<"ENDIF"> + ref<NEWLINE>)> {};
+      : rule<ikw<"IF"> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+             ikw<"THEN"> + ref<NEWLINE> +
+             many(append<&ast::IfStmt::thenBody>(ref<StmtRule>) |
+                  ref<NEWLINE>) +
+             option(ikw<"ELSE"> + ref<NEWLINE> +
+                    many(append<&ast::IfStmt::elseBody>(ref<StmtRule>) |
+                         ref<NEWLINE>)) +
+             ikw<"ENDIF"> + ref<NEWLINE>> {};
 
   struct LoopStmt
-      : rule<create<ast::LoopStmt>(
-            ikw<"LOOP"> + ref<NEWLINE> +
-            many(append<&ast::LoopStmt::body>(ref<StmtRule>) | ref<NEWLINE>) +
-            ikw<"ENDLOOP"> + ref<NEWLINE>)> {};
+      : rule<ikw<"LOOP"> + ref<NEWLINE> +
+             many(append<&ast::LoopStmt::body>(ref<StmtRule>) | ref<NEWLINE>) +
+             ikw<"ENDLOOP"> + ref<NEWLINE>> {};
 
   struct RepeatStmt
-      : rule<create<ast::RepeatStmt>(
-            ikw<"REPEAT"> + ref<NEWLINE> +
-            many(append<&ast::RepeatStmt::body>(ref<StmtRule>) | ref<NEWLINE>) +
-            ikw<"UNTIL"> + assign<&ast::RepeatStmt::cond>(ref<Expression>) +
-            ref<NEWLINE>)> {};
+      : rule<ikw<"REPEAT"> + ref<NEWLINE> +
+             many(append<&ast::RepeatStmt::body>(ref<StmtRule>) |
+                  ref<NEWLINE>) +
+             ikw<"UNTIL"> + assign<&ast::RepeatStmt::cond>(ref<Expression>) +
+             ref<NEWLINE>> {};
 
   struct CaseGroup
       : rule<ikw<"CASE"> +
@@ -433,118 +407,107 @@ struct Kuka : cursiv::GrammarSpec {
                   ref<NEWLINE>)> {};
 
   struct SwitchStmt
-      : rule<create<ast::SwitchStmt>(
-            ikw<"SWITCH"> + assign<&ast::SwitchStmt::subject>(ref<Expression>) +
-            ref<NEWLINE> + many(ref<NEWLINE>) +
-            some(append<&ast::SwitchStmt::cases>(ref<CaseGroup>)) +
-            option(flag<&ast::SwitchStmt::hasDefault>(ikw<"DEFAULT">) +
-                   ref<NEWLINE> +
-                   many(append<&ast::SwitchStmt::defaultBody>(ref<StmtRule>) |
-                        ref<NEWLINE>)) +
-            ikw<"ENDSWITCH"> + ref<NEWLINE>)> {};
+      : rule<ikw<"SWITCH"> +
+             assign<&ast::SwitchStmt::subject>(ref<Expression>) + ref<NEWLINE> +
+             many(ref<NEWLINE>) +
+             some(append<&ast::SwitchStmt::cases>(ref<CaseGroup>)) +
+             option(flag<&ast::SwitchStmt::hasDefault>(ikw<"DEFAULT">) +
+                    ref<NEWLINE> +
+                    many(append<&ast::SwitchStmt::defaultBody>(ref<StmtRule>) |
+                         ref<NEWLINE>)) +
+             ikw<"ENDSWITCH"> + ref<NEWLINE>> {};
 
   struct WaitStmt
-      : rule<create<ast::WaitStmt>(
-            ikw<"WAIT"> +
-            ((ikw<"FOR"> + assign<&ast::WaitStmt::value>(ref<Expression>)) |
-             (flag<&ast::WaitStmt::seconds>(ikw<"SEC">) +
-              assign<&ast::WaitStmt::value>(ref<Expression>))) +
-            ref<NEWLINE>)> {};
+      : rule<ikw<"WAIT"> +
+             ((ikw<"FOR"> + assign<&ast::WaitStmt::value>(ref<Expression>)) |
+              (flag<&ast::WaitStmt::seconds>(ikw<"SEC">) +
+               assign<&ast::WaitStmt::value>(ref<Expression>))) +
+             ref<NEWLINE>> {};
 
   struct WhileStmt
-      : rule<create<ast::WhileStmt>(
-            ikw<"WHILE"> + assign<&ast::WhileStmt::cond>(ref<Expression>) +
-            ref<NEWLINE> +
-            many(append<&ast::WhileStmt::body>(ref<StmtRule>) | ref<NEWLINE>) +
-            ikw<"ENDWHILE"> + ref<NEWLINE>)> {};
+      : rule<ikw<"WHILE"> + assign<&ast::WhileStmt::cond>(ref<Expression>) +
+             ref<NEWLINE> +
+             many(append<&ast::WhileStmt::body>(ref<StmtRule>) | ref<NEWLINE>) +
+             ikw<"ENDWHILE"> + ref<NEWLINE>> {};
 
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt>(
-            ikw<"RETURN"> +
-            option(assign<&ast::ReturnStmt::value>(ref<AssignmentExpr>)) +
-            ref<NEWLINE>)> {};
+      : rule<ikw<"RETURN"> +
+             option(assign<&ast::ReturnStmt::value>(ref<AssignmentExpr>)) +
+             ref<NEWLINE>> {};
 
   struct BrakeStmt
-      : rule<create<ast::BrakeStmt>(
-            ikw<"BRAKE"> +
-            option(assign<&ast::BrakeStmt::target>(ref<IDENTIFIER>)) +
-            ref<NEWLINE>)> {};
+      : rule<ikw<"BRAKE"> +
+             option(assign<&ast::BrakeStmt::target>(ref<IDENTIFIER>)) +
+             ref<NEWLINE>> {};
 
-  struct ExprStmt : rule<create<ast::ExprStmt>(
-                        assign<&ast::ExprStmt::value>(ref<AssignmentExpr>) +
-                        ref<NEWLINE>)> {};
+  struct ExprStmt : rule<assign<&ast::ExprStmt::value>(ref<AssignmentExpr>) +
+                         ref<NEWLINE>> {};
 
   struct InterruptDeclStmt
-      : rule<create<ast::InterruptDeclStmt>(
-            option(flag<&ast::InterruptDeclStmt::global>(ikw<"GLOBAL">)) +
-            ikw<"INTERRUPT"> + ikw<"DECL"> +
-            assign<&ast::InterruptDeclStmt::number>(ref<Primary>) +
-            ikw<"WHEN"> +
-            assign<&ast::InterruptDeclStmt::condition>(ref<Expression>) +
-            ikw<"DO"> +
-            assign<&ast::InterruptDeclStmt::action>(ref<AssignmentExpr>) +
-            ref<NEWLINE>)> {};
+      : rule<option(flag<&ast::InterruptDeclStmt::global>(ikw<"GLOBAL">)) +
+             ikw<"INTERRUPT"> + ikw<"DECL"> +
+             assign<&ast::InterruptDeclStmt::number>(ref<Primary>) +
+             ikw<"WHEN"> +
+             assign<&ast::InterruptDeclStmt::condition>(ref<Expression>) +
+             ikw<"DO"> +
+             assign<&ast::InterruptDeclStmt::action>(ref<AssignmentExpr>) +
+             ref<NEWLINE>> {};
 
   struct InterruptCtrlStmt
-      : rule<create<ast::InterruptCtrlStmt>(
-            ikw<"INTERRUPT"> +
-            assign<&ast::InterruptCtrlStmt::mode>(ref<IDENTIFIER>) +
-            option(assign<&ast::InterruptCtrlStmt::number>(ref<Primary>)) +
-            ref<NEWLINE>)> {};
+      : rule<ikw<"INTERRUPT"> +
+             assign<&ast::InterruptCtrlStmt::mode>(ref<IDENTIFIER>) +
+             option(assign<&ast::InterruptCtrlStmt::number>(ref<Primary>)) +
+             ref<NEWLINE>> {};
 
   static constexpr auto ApproxMod = as<ast::MotionMod::dis>(ikw<"C_DIS">) |
                                     as<ast::MotionMod::ori>(ikw<"C_ORI">) |
                                     as<ast::MotionMod::vel>(ikw<"C_VEL">);
 
   struct PtpStmt
-      : rule<create<ast::MotionStmt>(
-            assign<&ast::MotionStmt::kind>(
-                as<ast::MotionKind::ptp>(ikw<"PTP">) |
-                as<ast::MotionKind::ptp_rel>(ikw<"PTP_REL">)) +
-            assign<&ast::MotionStmt::target>(ref<GeomExpr>) +
-            option(flag<&ast::MotionStmt::continuous>(ikw<"C_PTP">) +
-                   option(assign<&ast::MotionStmt::approx>(ApproxMod))) +
-            ref<NEWLINE>)> {};
+      : rule<assign<&ast::MotionStmt::kind>(
+                 as<ast::MotionKind::ptp>(ikw<"PTP">) |
+                 as<ast::MotionKind::ptp_rel>(ikw<"PTP_REL">)) +
+             assign<&ast::MotionStmt::target>(ref<GeomExpr>) +
+             option(flag<&ast::MotionStmt::continuous>(ikw<"C_PTP">) +
+                    option(assign<&ast::MotionStmt::approx>(ApproxMod))) +
+             ref<NEWLINE>> {};
 
-  struct LinStmt : rule<create<ast::MotionStmt>(
-                       assign<&ast::MotionStmt::kind>(
-                           as<ast::MotionKind::lin>(ikw<"LIN">)) +
-                       assign<&ast::MotionStmt::target>(ref<GeomExpr>) +
-                       option(assign<&ast::MotionStmt::approx>(ApproxMod)) +
-                       ref<NEWLINE>)> {};
+  struct LinStmt : rule<assign<&ast::MotionStmt::kind>(
+                            as<ast::MotionKind::lin>(ikw<"LIN">)) +
+                        assign<&ast::MotionStmt::target>(ref<GeomExpr>) +
+                        option(assign<&ast::MotionStmt::approx>(ApproxMod)) +
+                        ref<NEWLINE>> {};
 
   struct LinRelStmt
-      : rule<create<ast::MotionStmt>(
-            assign<&ast::MotionStmt::kind>(
-                as<ast::MotionKind::lin_rel>(ikw<"LIN_REL">)) +
-            assign<&ast::MotionStmt::target>(ref<GeomExpr>) +
-            option(assign<&ast::MotionStmt::approx>(ApproxMod)) +
-            option(assign<&ast::MotionStmt::status>(ref<EnumLit>)) +
-            ref<NEWLINE>)> {};
+      : rule<assign<&ast::MotionStmt::kind>(
+                 as<ast::MotionKind::lin_rel>(ikw<"LIN_REL">)) +
+             assign<&ast::MotionStmt::target>(ref<GeomExpr>) +
+             option(assign<&ast::MotionStmt::approx>(ApproxMod)) +
+             option(assign<&ast::MotionStmt::status>(ref<EnumLit>)) +
+             ref<NEWLINE>> {};
 
   struct CircStmt
-      : rule<create<ast::MotionStmt>(
-            assign<&ast::MotionStmt::kind>(
-                as<ast::MotionKind::circ>(ikw<"CIRC">) |
-                as<ast::MotionKind::circ_rel>(ikw<"CIRC_REL">)) +
-            assign<&ast::MotionStmt::target>(ref<GeomExpr>) + lit<","> +
-            assign<&ast::MotionStmt::auxTarget>(ref<GeomExpr>) +
-            option(lit<","> +
-                   assign<&ast::MotionStmt::auxName>(ref<IDENTIFIER>) +
-                   assign<&ast::MotionStmt::auxValue>(ref<Primary>)) +
-            option(assign<&ast::MotionStmt::approx>(ApproxMod)) +
-            ref<NEWLINE>)> {};
+      : rule<assign<&ast::MotionStmt::kind>(
+                 as<ast::MotionKind::circ>(ikw<"CIRC">) |
+                 as<ast::MotionKind::circ_rel>(ikw<"CIRC_REL">)) +
+             assign<&ast::MotionStmt::target>(ref<GeomExpr>) + lit<","> +
+             assign<&ast::MotionStmt::auxTarget>(ref<GeomExpr>) +
+             option(lit<","> +
+                    assign<&ast::MotionStmt::auxName>(ref<IDENTIFIER>) +
+                    assign<&ast::MotionStmt::auxValue>(ref<Primary>)) +
+             option(assign<&ast::MotionStmt::approx>(ApproxMod)) +
+             ref<NEWLINE>> {};
 
   struct TriggerStmt
-      : rule<create<ast::TriggerStmt>(
-            ikw<"TRIGGER"> + ikw<"WHEN"> +
-            assign<&ast::TriggerStmt::name>(ref<IDENTIFIER>) + lit<"="> +
-            assign<&ast::TriggerStmt::value>(ref<Expression>) + ikw<"DELAY"> +
-            lit<"="> + assign<&ast::TriggerStmt::delay>(ref<Expression>) +
-            ikw<"DO"> + assign<&ast::TriggerStmt::action>(ref<AssignmentExpr>) +
-            option(ikw<"PRIO"> + lit<"="> +
-                   assign<&ast::TriggerStmt::priority>(ref<Expression>)) +
-            ref<NEWLINE>)> {};
+      : rule<ikw<"TRIGGER"> + ikw<"WHEN"> +
+             assign<&ast::TriggerStmt::name>(ref<IDENTIFIER>) + lit<"="> +
+             assign<&ast::TriggerStmt::value>(ref<Expression>) + ikw<"DELAY"> +
+             lit<"="> + assign<&ast::TriggerStmt::delay>(ref<Expression>) +
+             ikw<"DO"> +
+             assign<&ast::TriggerStmt::action>(ref<AssignmentExpr>) +
+             option(ikw<"PRIO"> + lit<"="> +
+                    assign<&ast::TriggerStmt::priority>(ref<Expression>)) +
+             ref<NEWLINE>> {};
 
   struct AnalogParam
       : rule<assign<&ast::AnalogParam::name>(ref<IDENTIFIER>) + lit<"="> +
@@ -553,17 +516,15 @@ struct Kuka : cursiv::GrammarSpec {
   // A bare name is already a valid expression, so the channel-link form
   // needs no alternative of its own here.
   struct AnoutStmt
-      : rule<create<ast::AnalogStmt>(
-            ikw<"ANOUT"> + assign<&ast::AnalogStmt::channel>(ref<IDENTIFIER>) +
-            assign<&ast::AnalogStmt::value>(ref<AssignmentExpr>) +
-            many(append<&ast::AnalogStmt::params>(ref<AnalogParam>)) +
-            ref<NEWLINE>)> {};
+      : rule<ikw<"ANOUT"> + assign<&ast::AnalogStmt::channel>(ref<IDENTIFIER>) +
+             assign<&ast::AnalogStmt::value>(ref<AssignmentExpr>) +
+             many(append<&ast::AnalogStmt::params>(ref<AnalogParam>)) +
+             ref<NEWLINE>> {};
 
-  struct AninStmt : rule<create<ast::AnalogStmt>(
-                        flag<&ast::AnalogStmt::isInput>(ikw<"ANIN">) +
-                        assign<&ast::AnalogStmt::channel>(ref<IDENTIFIER>) +
-                        assign<&ast::AnalogStmt::value>(ref<AssignmentExpr>) +
-                        ref<NEWLINE>)> {};
+  struct AninStmt : rule<flag<&ast::AnalogStmt::isInput>(ikw<"ANIN">) +
+                         assign<&ast::AnalogStmt::channel>(ref<IDENTIFIER>) +
+                         assign<&ast::AnalogStmt::value>(ref<AssignmentExpr>) +
+                         ref<NEWLINE>> {};
 
   struct StmtRule
       : rule<(ref<SimpleStmt> + ref<NEWLINE>) | ref<ForStmt> | ref<GotoStmt> |
@@ -590,21 +551,18 @@ struct Kuka : cursiv::GrammarSpec {
       : rule<option(flag<&ast::Routine::global>(ikw<"GLOBAL">)) +
              ((ikw<"DEF"> + assign<&ast::Routine::name>(ref<IDENTIFIER>) +
                lit<"("> +
-               option(
-                   some(append<&ast::Routine::params>(ref<Param>), lit<",">)) +
+               many(append<&ast::Routine::params>(ref<Param>), lit<",">) +
                lit<")"> + ref<NEWLINE> + RoutineBody + ikw<"END">) |
               (flag<&ast::Routine::isFunction>(ikw<"DEFFCT">) +
                assign<&ast::Routine::returnType>(ref<TypeRef>) +
                assign<&ast::Routine::name>(ref<IDENTIFIER>) + lit<"("> +
-               option(
-                   some(append<&ast::Routine::params>(ref<Param>), lit<",">)) +
+               many(append<&ast::Routine::params>(ref<Param>), lit<",">) +
                lit<")"> + ref<NEWLINE> + RoutineBody + ikw<"ENDFCT">))> {};
 
   struct RoutineModule
-      : rule<create<ast::RoutineModule>(
-            assign<&ast::RoutineModule::main>(ref<Routine>) +
-            many(append<&ast::RoutineModule::subs>(ref<Routine>) |
-                 ref<NEWLINE>))> {};
+      : rule<assign<&ast::RoutineModule::main>(ref<Routine>) +
+             many(append<&ast::RoutineModule::subs>(ref<Routine>) |
+                  ref<NEWLINE>)> {};
 
   static constexpr auto DataList =
       many((append<&ast::DataModule::items>(ref<ForwardDecl>) + ref<NEWLINE>) |
@@ -616,10 +574,9 @@ struct Kuka : cursiv::GrammarSpec {
            ref<NEWLINE>);
 
   struct DataModule
-      : rule<create<ast::DataModule>(
-            ikw<"DEFDAT"> + assign<&ast::DataModule::name>(ref<IDENTIFIER>) +
-            option(flag<&ast::DataModule::isPublic>(ikw<"PUBLIC">)) +
-            ref<NEWLINE> + DataList + ikw<"ENDDAT"> + many(ref<NEWLINE>))> {};
+      : rule<ikw<"DEFDAT"> + assign<&ast::DataModule::name>(ref<IDENTIFIER>) +
+             option(flag<&ast::DataModule::isPublic>(ikw<"PUBLIC">)) +
+             ref<NEWLINE> + DataList + ikw<"ENDDAT"> + many(ref<NEWLINE>)> {};
 
   struct Module : rule<assign<&ast::Module::data>(ref<DataModule>) |
                        assign<&ast::Module::routines>(ref<RoutineModule>)> {};

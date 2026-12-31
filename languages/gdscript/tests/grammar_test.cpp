@@ -45,6 +45,17 @@ void the_examples_parse() {
       cursiv::createLanguage<gdscript::GdscriptCoreServices,
                              gdscript::GdscriptSharedCoreServices,
                              gdscript::install_core_module>();
+  for (const char* source :
+       {"enum E { A, B, }\n", "func _init().(a,):\n    pass\n"}) {
+    cursiv::test::expectCleanParse(*language.language.parser, source);
+  }
+  for (const char* source :
+       {"enum E { , }\n", "func _init().(,):\n    pass\n"}) {
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
+  }
   gdscript_pattern_rest::run(language.language);
   // Blank and comment lines before the first declaration keep the level; an
   // indented declaration does not.

@@ -139,6 +139,31 @@ void the_examples_parse() {
     CHECK(foundSlice);
   }
 
+  {
+    const auto result = cursiv::test::expectCleanParse(
+        parser, "f(){ m->obj.fnName(1).value; m->a->b[0]; m->(g(1)); }");
+    const auto* program = as<ast::Program>(result.value);
+    REQUIRE(program && program->decls.size() == 1);
+    const auto* f = as<ast::FunctionDef>(program->decls[0]);
+    REQUIRE(f && f->body.size() == 3);
+    const auto expr = [&](std::size_t i) {
+      const auto* statement = as<ast::ExprStmt>(f->body[i]);
+      return statement ? statement->value : nullptr;
+    };
+    const auto* field = as<ast::MemberExpr>(expr(0));
+    REQUIRE(field && field->field == "value");
+    const auto* call = as<ast::CallExpr>(field->object);
+    REQUIRE(call && call->args.size() == 1);
+    const auto* access = as<ast::ModAccessExpr>(call->callee);
+    CHECK(access && as<ast::MemberExpr>(access->member));
+    const auto* index = as<ast::IndexExpr>(expr(1));
+    REQUIRE(index);
+    const auto* outer = as<ast::ModAccessExpr>(index->array);
+    CHECK(outer && as<ast::ModAccessExpr>(outer->module_));
+    const auto* grouped = as<ast::ModAccessExpr>(expr(2));
+    CHECK(grouped && as<ast::ParenExpr>(grouped->member));
+  }
+
   // The language manual's table (Section 8.3): `::` sits between `|` and
   // `&&`/`||`, and is right-associative.
   {

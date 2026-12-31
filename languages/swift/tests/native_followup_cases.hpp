@@ -101,6 +101,30 @@ let raw = #"""
         "switch x { #elseif FLAG\ncase 1: break\n#endif }\n"}) {
     CHECK(!clean(services.parser->parse(text, cursiv::kNoCancel)));
   }
+  // A line that begins with an operator between blanks goes on with the last.
+  for (const std::string text :
+       {"let x = a\n  + b\n", "foo(a)\n  || bar\n", "x = a\n  + b\n  + c\n"}) {
+    const auto r = services.parser->parse(text, cursiv::kNoCancel);
+    const auto* file = cursiv::ast_cast<ast::File>(r.value);
+    CHECK(clean(r) && file && file->statements.size() == 1);
+  }
+  // `>` ends type arguments only where it is not part of an operator.
+  const auto arguments = [&](const std::string& text) {
+    const auto r = services.parser->parse(text, cursiv::kNoCancel);
+    const auto* file = cursiv::ast_cast<ast::File>(r.value);
+    const auto* statement =
+        clean(r) && file && file->statements.size() == 1
+            ? cursiv::ast_cast<ast::ExprStmt>(file->statements[0])
+            : nullptr;
+    const auto* call =
+        statement ? cursiv::ast_cast<ast::CallExpr>(statement->value) : nullptr;
+    return call ? call->args.size() : 0;
+  };
+  for (const std::string text :
+       {"f(a<b, c>=d)\n", "f(a<b, c>>d)\n", "f(a<b, c>-d)\n", "f(a<b, c>d)\n"})
+    CHECK(arguments(text) == 2);
+  CHECK(arguments("f(a<b, c>(d))\n") == 1);
+  CHECK(arguments("f(a<b<c>>?.none)\n") == 1);
   for (const std::string text :
        {"let x = \"\"\"same line\"\"\"\n", "let x = \"\"\"\nvalue\"\"\"\n",
         "let x = \"\"\"\n value\n  \"\"\"\n",

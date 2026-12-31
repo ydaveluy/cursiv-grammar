@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/lisa/LisaGrammar.hpp` |
 | The AST | `src/core/lisa/ast.hpp` |
+| Which names a reference sees | `src/core/lisa/references/` |
 | Validation checks | `src/core/lisa/validation/` |
 | Services of your own | `src/core/lisa/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/lisa/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -50,6 +51,9 @@ program{
  print(my_dfa);
 }
 ```
+
+A variable links to its declaration in the same program. An undeclared variable
+is an error.
 
 ## The command line
 

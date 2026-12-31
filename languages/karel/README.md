@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/karel/KarelGrammar.hpp` |
 | The AST | `src/core/karel/ast.hpp` |
+| Which instructions a call can link to | `src/core/karel/references/` |
 | Validation checks | `src/core/karel/validation/` |
 | Services of your own | `src/core/karel/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/karel/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -57,6 +58,9 @@ BEGINNING-OF-PROGRAM
 
 END-OF-PROGRAM
 ```
+
+A call of an instruction links to its `DEFINE` in the same file, and an unknown
+one is an error. The five built-in instructions are accepted in any letter case.
 
 ## The command line
 

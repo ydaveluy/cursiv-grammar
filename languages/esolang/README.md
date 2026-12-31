@@ -28,11 +28,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/lolcode/LolcodeGrammar.hpp` |
 | The AST | `src/core/lolcode/ast.hpp` |
+| Which declaration a name can link to | `src/core/lolcode/references/` |
 | Validation checks | `src/core/lolcode/validation/` |
 | Services of your own | `src/core/lolcode/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/lolcode/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -45,6 +46,11 @@ KTHXBYE
 ```
 
 `HAI` opens a program and `KTHXBYE` closes it. `VISIBLE` prints its arguments; programs can also declare variables, functions, loops and conditionals.
+
+A name links to its `I HAS A`, function, parameter or loop variable declared
+above it in the same file (a function body may also name what comes below the
+function), and an unknown one is a warning; `IT` is built in. Names inside
+strings, such as `:{x}`, are not linked, so rename leaves them.
 
 ## The command line
 

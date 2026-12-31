@@ -60,8 +60,7 @@ struct Icalendar : cursiv::GrammarSpec {
              line_end> {};
 
   struct Document
-      : rule<create<ast::Document> +
-             many(ref<EOL> |
+      : rule<many(ref<EOL> |
                   append<&ast::Document::components>(ref<Component>) |
                   append<&ast::Document::properties>(ref<Property>))> {};
 

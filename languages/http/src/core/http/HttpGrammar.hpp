@@ -62,8 +62,7 @@ struct Http : cursiv::GrammarSpec {
   struct BODY : terminal<some(byte)> {};
 
   struct Message
-      : rule<create<ast::Message> +
-             (assign<&ast::Message::request_line>(ref<RequestLine>) |
+      : rule<(assign<&ast::Message::request_line>(ref<RequestLine>) |
               assign<&ast::Message::status_line>(ref<StatusLine>)) +
              many(append<&ast::Message::headers>(ref<HeaderField>) +
                   ref<CRLF>) +

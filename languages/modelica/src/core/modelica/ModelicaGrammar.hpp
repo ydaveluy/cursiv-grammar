@@ -15,19 +15,15 @@ struct Modelica : cursiv::GrammarSpec {
 
   // Modelica reserved words remain unavailable in IDENT-only contexts.
   static constexpr auto Reserved =
-      kw<"algorithm"> | kw<"discrete"> | kw<"false"> | kw<"loop"> | kw<"pure"> |
-      kw<"and"> | kw<"each"> | kw<"final"> | kw<"model"> | kw<"record"> |
-      kw<"annotation"> | kw<"else"> | kw<"flow"> | kw<"not"> | kw<"redeclare"> |
-      kw<"elseif"> | kw<"for"> | kw<"operator"> | kw<"replaceable"> |
-      kw<"block"> | kw<"elsewhen"> | kw<"function"> | kw<"or"> | kw<"return"> |
-      kw<"break"> | kw<"encapsulated"> | kw<"if"> | kw<"outer"> | kw<"stream"> |
-      kw<"class"> | kw<"end"> | kw<"import"> | kw<"output"> | kw<"then"> |
-      kw<"connect"> | kw<"enumeration"> | kw<"impure"> | kw<"package"> |
-      kw<"true"> | kw<"connector"> | kw<"equation"> | kw<"in"> |
-      kw<"parameter"> | kw<"type"> | kw<"constant"> | kw<"expandable"> |
-      kw<"initial"> | kw<"partial"> | kw<"when"> | kw<"constrainedby"> |
-      kw<"extends"> | kw<"inner"> | kw<"protected"> | kw<"while"> | kw<"der"> |
-      kw<"external"> | kw<"input"> | kw<"public"> | kw<"within">;
+      kw<"algorithm", "discrete", "false", "loop", "pure", "and", "each",
+         "final", "model", "record", "annotation", "else", "flow", "not",
+         "redeclare", "elseif", "for", "operator", "replaceable", "block",
+         "elsewhen", "function", "or", "return", "break", "encapsulated", "if",
+         "outer", "stream", "class", "end", "import", "output", "then",
+         "connect", "enumeration", "impure", "package", "true", "connector",
+         "equation", "in", "parameter", "type", "constant", "expandable",
+         "initial", "partial", "when", "constrainedby", "extends", "inner",
+         "protected", "while", "der", "external", "input", "public", "within">;
 
   static constexpr auto QChar =
       cr<R"( 0-9A-Za-z_!#$%&()*+,./:;<>=?@[]{}|~^"-)">;
@@ -91,10 +87,9 @@ struct Modelica : cursiv::GrammarSpec {
   static constexpr auto AddOp = lit<"+"> | lit<"-"> | lit<".+"> | lit<".-">;
   static constexpr auto RelOp =
       lit<"<="> | lit<"<>"> | lit<"<"> | lit<">="> | lit<">"> | lit<"==">;
-  static constexpr auto TypePrefixFlow = kw<"flow"> | kw<"stream">;
-  static constexpr auto TypePrefixVar =
-      kw<"discrete"> | kw<"parameter"> | kw<"constant">;
-  static constexpr auto TypePrefixCaus = kw<"input"> | kw<"output">;
+  static constexpr auto TypePrefixFlow = kw<"flow", "stream">;
+  static constexpr auto TypePrefixVar = kw<"discrete", "parameter", "constant">;
+  static constexpr auto TypePrefixCaus = kw<"input", "output">;
 
   // Class prefixes always land in an ast::ClassDef, whether reached through
   // a full class_definition or a short_class_definition -- one splice, two
@@ -110,88 +105,37 @@ struct Modelica : cursiv::GrammarSpec {
         assign<&ast::ClassDef::kind>(kw<"connector">)) |
        assign<&ast::ClassDef::kind>(kw<"type">) |
        assign<&ast::ClassDef::kind>(kw<"package">) |
-       (option(assign<&ast::ClassDef::purity>(kw<"pure"> | kw<"impure">)) +
+       (option(assign<&ast::ClassDef::purity>(kw<"pure", "impure">)) +
         option(flag<&ast::ClassDef::isOperator>(kw<"operator">)) +
         assign<&ast::ClassDef::kind>(kw<"function">)) |
        assign<&ast::ClassDef::kind>(kw<"operator">));
 
   struct Subscript;
-  struct Primary;
-  struct Term;
-  struct ArithExpr;
-  struct Relation;
-  struct LogicalFactor;
-  struct LogicalExpr;
-  struct SimpleExpression;
   struct Expression;
-  struct ExprRow;
-  struct Name;
-  struct SpecialCallCallee;
-  struct CallCallee;
   struct ComponentReference;
   struct RefPart;
-  struct FunctionArguments;
   struct FunctionArgument;
-  struct FunctionPartialApplication;
-  struct NamedArgument;
-  struct ForIndex;
-  struct Annotation;
   struct ClassMod;
   struct Argument;
-  struct ElementModWithFlags;
-  struct ElementReplaceableWithFlags;
-  struct ElementReplaceable;
-  struct ElementRedeclare;
-  struct Modification;
-  struct ComponentDecl;
-  struct ComponentDecl1;
-  struct ComponentClause;
   struct ComponentClause1;
   struct ShortClassDefinition;
-  struct ClassDefinition;
   struct ClassSpecifier;
   struct LongClassSpec;
   struct ShortClassSpec;
-  struct EnumLiteral;
   struct DerClassSpec;
-  struct ImportClause;
-  struct ExtendsClause;
-  struct Element;
-  struct ElementDecl;
   struct Composition;
-  struct DefaultSection;
-  struct PublicSection;
-  struct ProtectedSection;
-  struct EquationSection;
-  struct AlgorithmSection;
-  struct ExternalCall;
   struct Equation;
-  struct IfEquation;
-  struct ForEquation;
   struct ConnectEquation;
-  struct WhenEquation;
-  struct EqBlock;
   struct Statement;
-  struct StmtBlock;
-  struct IfStmt;
-  struct ForStmt;
-  struct WhileStmt;
-  struct WhenStmt;
-  struct WithinClause;
-  struct TopClassDef;
-  struct StoredDefinition;
 
   // -- names and references ----
 
   struct Name : rule<option(flag<&ast::Name::global>(lit<".">)) +
-                     append<&ast::Name::parts>(ref<IDENT>) +
-                     many(lit<"."> + append<&ast::Name::parts>(ref<IDENT>))> {};
+                     some(append<&ast::Name::parts>(ref<IDENT>), lit<".">)> {};
 
   struct SpecialCallCallee
-      : rule<create<ast::ComponentRef> +
-             append<&ast::ComponentRef::parts>(
-                 create<ast::RefPart>(assign<&ast::RefPart::name>(
-                     kw<"der"> | kw<"initial"> | kw<"pure">)))> {};
+      : rule<append<&ast::ComponentRef::parts>(create<ast::RefPart>(
+            assign<&ast::RefPart::name>(kw<"der", "initial", "pure">)))> {};
 
   struct CallCallee : rule<ref<ComponentReference> | ref<SpecialCallCallee>> {};
 
@@ -204,8 +148,7 @@ struct Modelica : cursiv::GrammarSpec {
 
   struct ComponentReference
       : rule<option(flag<&ast::ComponentRef::global>(lit<".">)) +
-             append<&ast::ComponentRef::parts>(ref<RefPart>) +
-             many(lit<"."> + append<&ast::ComponentRef::parts>(ref<RefPart>))> {
+             some(append<&ast::ComponentRef::parts>(ref<RefPart>), lit<".">)> {
   };
 
   // -- expressions ----
@@ -261,16 +204,14 @@ struct Modelica : cursiv::GrammarSpec {
 
   struct Primary
       : rule<
-            create<ast::NumberLit>(
-                assign<&ast::NumberLit::value>(ref<UNSIGNED_NUMBER>))  //
-            | create<ast::StringLit>(
-                  assign<&ast::StringLit::value>(ref<STRING>))  //
+
+            assign<&ast::NumberLit::value>(ref<UNSIGNED_NUMBER>)  //
+            | assign<&ast::StringLit::value>(ref<STRING>)         //
             | (create<ast::BoolLit> +
                (flag<&ast::BoolLit::value>(kw<"true">) | kw<"false">))  //
-            | create<ast::CallExpr>(
-                  assign<&ast::CallExpr::callee>(ref<CallCallee>) + lit<"("> +
-                  option(assign<&ast::CallExpr::args>(ref<FunctionArguments>)) +
-                  lit<")">)            //
+            | (assign<&ast::CallExpr::callee>(ref<CallCallee>) + lit<"("> +
+               option(assign<&ast::CallExpr::args>(ref<FunctionArguments>)) +
+               lit<")">)               //
             | ref<ComponentReference>  //
             | (lit<"("> +
                append<&ast::TupleExpr::items>(ref<Expression> |
@@ -279,12 +220,11 @@ struct Modelica : cursiv::GrammarSpec {
                     append<&ast::TupleExpr::items>(
                         ref<Expression> | create<ast::OmittedOutput>)) +
                lit<")">)  //
-            | (lit<"["> + append<&ast::MatrixLit::rows>(ref<ExprRow>) +
-               many(lit<";"> + append<&ast::MatrixLit::rows>(ref<ExprRow>)) +
+            | (lit<"["> +
+               some(append<&ast::MatrixLit::rows>(ref<ExprRow>), lit<";">) +
                lit<"]">)  //
-            | create<ast::ArrayLit>(
-                  lit<"{"> + assign<&ast::ArrayLit::args>(ref<ArrayArguments>) +
-                  lit<"}">)  //
+            | (lit<"{"> + assign<&ast::ArrayLit::args>(ref<ArrayArguments>) +
+               lit<"}">)  //
             | (create<ast::EndExpr> + kw<"end">)> {};
 
   // Power takes one operator; the multiplicative operators chain to the left.
@@ -296,10 +236,10 @@ struct Modelica : cursiv::GrammarSpec {
   struct ArithExpr : rule<(create<ast::UnaryExpr>(
                                assign<&ast::UnaryExpr::op>(AddOp) +
                                assign<&ast::UnaryExpr::operand>(ref<Term>))  //
-                           | ref<Term>)+many(nest<ast::BinaryExpr,
-                                                  &ast::BinaryExpr::left>(
-                         assign<&ast::BinaryExpr::op>(AddOp) +
-                         assign<&ast::BinaryExpr::right>(ref<Term>)))> {};
+                           | (ref<Term>)) +
+                          many(nest<&ast::BinaryExpr::left>(
+                              assign<&ast::BinaryExpr::op>(AddOp) +
+                              assign<&ast::BinaryExpr::right>(ref<Term>)))> {};
 
   struct Relation : infix<ArithExpr, ast::BinaryExpr, nonassoc(RelOp)> {};
 
@@ -691,27 +631,24 @@ struct Modelica : cursiv::GrammarSpec {
   };
 
   struct Equation
-      : rule<create<ast::EqEquality>(
-                 assign<&ast::EqEquality::lhs>(ref<SimpleExpression>) +
-                 lit<"="> + assign<&ast::EqEquality::rhs>(ref<Expression>) +
-                 many(append<&ast::EqEquality::docStrings>(ref<STRING>),
-                      lit<"+">) +
-                 option(
-                     assign<&ast::EqEquality::annotation>(ref<Annotation>)))  //
+      : rule<(assign<&ast::EqEquality::lhs>(ref<SimpleExpression>) + lit<"="> +
+              assign<&ast::EqEquality::rhs>(ref<Expression>) +
+              many(append<&ast::EqEquality::docStrings>(ref<STRING>),
+                   lit<"+">) +
+              option(assign<&ast::EqEquality::annotation>(ref<Annotation>)))  //
              | ref<IfEquation>                                                //
              | ref<ForEquation>                                               //
              | ref<ConnectEquation>                                           //
              | ref<WhenEquation>                                              //
-             | create<ast::CallEquation>(
-                   assign<&ast::CallEquation::callee>(ref<ComponentReference>) +
-                   lit<"("> +
-                   option(assign<&ast::CallEquation::args>(
-                       ref<FunctionArguments>)) +
-                   lit<")"> +
-                   many(append<&ast::CallEquation::docStrings>(ref<STRING>),
-                        lit<"+">) +
-                   option(assign<&ast::CallEquation::annotation>(
-                       ref<Annotation>)))> {};
+             |
+             (assign<&ast::CallEquation::callee>(ref<ComponentReference>) +
+              lit<"("> +
+              option(assign<&ast::CallEquation::args>(ref<FunctionArguments>)) +
+              lit<")"> +
+              many(append<&ast::CallEquation::docStrings>(ref<STRING>),
+                   lit<"+">) +
+              option(
+                  assign<&ast::CallEquation::annotation>(ref<Annotation>)))> {};
 
   // -- statements ----
 
@@ -760,26 +697,19 @@ struct Modelica : cursiv::GrammarSpec {
              option(assign<&ast::WhenStmt::annotation>(ref<Annotation>))> {};
 
   struct Statement
-      : rule<
-            create<ast::AssignStmt>(
-                assign<&ast::AssignStmt::target>(ref<ComponentReference>) +
-                lit<":="> + assign<&ast::AssignStmt::value>(ref<Expression>) +
-                many(append<&ast::AssignStmt::docStrings>(ref<STRING>),
-                     lit<"+">) +
-                option(
-                    assign<&ast::AssignStmt::annotation>(ref<Annotation>)))  //
-            |
-            create<ast::CallStmt>(
-                assign<&ast::CallStmt::callee>(ref<ComponentReference>) +
+      : rule<(assign<&ast::AssignStmt::target>(ref<ComponentReference>) +
+              lit<":="> + assign<&ast::AssignStmt::value>(ref<Expression>) +
+              many(append<&ast::AssignStmt::docStrings>(ref<STRING>),
+                   lit<"+">) +
+              option(assign<&ast::AssignStmt::annotation>(ref<Annotation>)))  //
+             | (assign<&ast::CallStmt::callee>(ref<ComponentReference>) +
                 lit<"("> +
                 option(assign<&ast::CallStmt::args>(ref<FunctionArguments>)) +
                 lit<")"> +
                 many(append<&ast::CallStmt::docStrings>(ref<STRING>),
                      lit<"+">) +
                 option(assign<&ast::CallStmt::annotation>(ref<Annotation>)))  //
-            |
-            create<ast::MultiAssignStmt>(
-                lit<"("> +
+             | (lit<"("> +
                 append<&ast::MultiAssignStmt::targets>(
                     ref<Expression> | create<ast::OmittedOutput>) +
                 many(lit<","> +
@@ -795,22 +725,20 @@ struct Modelica : cursiv::GrammarSpec {
                      lit<"+">) +
                 option(assign<&ast::MultiAssignStmt::annotation>(
                     ref<Annotation>)))  //
-            | create<ast::BreakStmt>(
-                  kw<"break"> +
-                  many(append<&ast::BreakStmt::docStrings>(ref<STRING>),
-                       lit<"+">) +
-                  option(
-                      assign<&ast::BreakStmt::annotation>(ref<Annotation>)))  //
-            | create<ast::ReturnStmt>(
-                  kw<"return"> +
-                  many(append<&ast::ReturnStmt::docStrings>(ref<STRING>),
-                       lit<"+">) +
-                  option(assign<&ast::ReturnStmt::annotation>(
-                      ref<Annotation>)))  //
-            | ref<IfStmt>                 //
-            | ref<ForStmt>                //
-            | ref<WhileStmt>              //
-            | ref<WhenStmt>> {};
+             |
+             (kw<"break"> +
+              many(append<&ast::BreakStmt::docStrings>(ref<STRING>),
+                   lit<"+">) +
+              option(assign<&ast::BreakStmt::annotation>(ref<Annotation>)))  //
+             |
+             (kw<"return"> +
+              many(append<&ast::ReturnStmt::docStrings>(ref<STRING>),
+                   lit<"+">) +
+              option(assign<&ast::ReturnStmt::annotation>(ref<Annotation>)))  //
+             | ref<IfStmt>                                                    //
+             | ref<ForStmt>                                                   //
+             | ref<WhileStmt>                                                 //
+             | ref<WhenStmt>> {};
 
   // -- top level ----
 

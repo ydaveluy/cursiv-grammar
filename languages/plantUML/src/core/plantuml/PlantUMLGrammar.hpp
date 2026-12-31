@@ -79,9 +79,9 @@ struct PlantUML : cursiv::GrammarSpec {
        option(kw<"class">)) |
       flag<&ast::ClassDecl::is_interface>(kw<"interface">) |
       assign<&ast::ClassDecl::kind>(
-          kw<"class"> | kw<"annotation"> | kw<"entity"> | kw<"exception"> |
-          kw<"record"> | kw<"dataclass"> | kw<"metaclass"> | kw<"stereotype"> |
-          kw<"struct"> | kw<"protocol"> | kw<"circle"> | kw<"diamond"> |
+          kw<"class", "annotation", "entity", "exception", "record",
+             "dataclass", "metaclass", "stereotype", "struct", "protocol",
+             "circle", "diamond"> |
           lit<"<>"> | lit<"()">);
   static constexpr auto class_name =
       (assign<&ast::ClassDecl::displayName>(ref<ASSOC_DETAIL>) + kw<"as"> +
@@ -91,16 +91,15 @@ struct PlantUML : cursiv::GrammarSpec {
               assign<&ast::ClassDecl::displayName>(ref<ASSOC_DETAIL>))) |
       assign<&ast::ClassDecl::name>(ref<ASSOC_DETAIL>);
   struct ClassDecl
-      : rule<create<ast::ClassDecl>(
-            class_type + class_name +
-            option(assign<&ast::ClassDecl::stereotype>(ref<STEREOTYPE>)) +
-            option(kw<"extends"> + some(append<&ast::ClassDecl::extends>(
-                                            ref<IDENT> | ref<ASSOC_DETAIL>),
-                                        lit<",">)) +
-            option(kw<"implements"> + some(append<&ast::ClassDecl::implements>(
-                                               ref<IDENT> | ref<ASSOC_DETAIL>),
-                                           lit<",">)) +
-            option(assign<&ast::ClassDecl::body>(ref<ClassBody>)))> {};
+      : rule<class_type + class_name +
+             option(assign<&ast::ClassDecl::stereotype>(ref<STEREOTYPE>)) +
+             option(kw<"extends"> + some(append<&ast::ClassDecl::extends>(
+                                             ref<IDENT> | ref<ASSOC_DETAIL>),
+                                         lit<",">)) +
+             option(kw<"implements"> + some(append<&ast::ClassDecl::implements>(
+                                                ref<IDENT> | ref<ASSOC_DETAIL>),
+                                            lit<",">)) +
+             option(assign<&ast::ClassDecl::body>(ref<ClassBody>))> {};
   static constexpr auto enum_name =
       (assign<&ast::EnumDecl::displayName>(ref<ASSOC_DETAIL>) + kw<"as"> +
        assign<&ast::EnumDecl::name>(ref<IDENT>)) |
@@ -109,10 +108,9 @@ struct PlantUML : cursiv::GrammarSpec {
               assign<&ast::EnumDecl::displayName>(ref<ASSOC_DETAIL>))) |
       assign<&ast::EnumDecl::name>(ref<ASSOC_DETAIL>);
   struct EnumDecl
-      : rule<create<ast::EnumDecl>(
-            kw<"enum"> + enum_name +
-            option(assign<&ast::EnumDecl::stereotype>(ref<STEREOTYPE>)) +
-            option(assign<&ast::EnumDecl::body>(ref<ClassBody>)))> {};
+      : rule<kw<"enum"> + enum_name +
+             option(assign<&ast::EnumDecl::stereotype>(ref<STEREOTYPE>)) +
+             option(assign<&ast::EnumDecl::body>(ref<ClassBody>))> {};
 
   // Note headers remain structured; note text is content, not declarations.
   static constexpr auto horizontal = cr<R"( \t)">;
@@ -135,9 +133,8 @@ struct PlantUML : cursiv::GrammarSpec {
       (gap::line | eof);
   static constexpr auto anchored_note =
       kw<"note"> +
-      option(some(horizontal) +
-             assign<&ast::NoteDecl::position>(kw<"left"> | kw<"right"> |
-                                              kw<"top"> | kw<"bottom">)) +
+      option(some(horizontal) + assign<&ast::NoteDecl::position>(
+                                    kw<"left", "right", "top", "bottom">)) +
       option(some(horizontal) + kw<"of"> + some(horizontal) +
              assign<&ast::NoteDecl::target>(ref<IDENT> | ref<ASSOC_DETAIL>)) +
       option(some(horizontal) + kw<"as"> + some(horizontal) +
@@ -149,8 +146,7 @@ struct PlantUML : cursiv::GrammarSpec {
       option(some(horizontal) + assign<&ast::NoteDecl::color>(ref<NoteColor>)) +
       many(horizontal) +
       assign<&ast::NoteDecl::text>(ref<AFTER_COLON> | ref<NoteBlock>);
-  struct NoteDecl
-      : rule<create<ast::NoteDecl>(quoted_note | tight(anchored_note))> {};
+  struct NoteDecl : rule<quoted_note | tight(anchored_note)> {};
 
   struct Association
       : rule<assign<&ast::Association::left>(ref<IDENT> | ref<ASSOC_DETAIL>) +
@@ -218,18 +214,16 @@ struct PlantUML : cursiv::GrammarSpec {
        assign<&ast::ContainerDecl::name>(ref<NAMESPACE_ID>)) |
       assign<&ast::ContainerDecl::name>(ref<NAMESPACE_ID>);
   struct PackageDecl
-      : rule<create<ast::ContainerDecl>(
-            gap::line + assign<&ast::ContainerDecl::kind>(kw<"package">) +
-            !gap::line + !gap::none + package_name +
-            ((container_stereotype + container_color + package_multiline) |
-             (container_color + container_inline)) +
-            (gap::line | eof))> {};
+      : rule<gap::line + assign<&ast::ContainerDecl::kind>(kw<"package">) +
+             !gap::line + !gap::none + package_name +
+             ((container_stereotype + container_color + package_multiline) |
+              (container_color + container_inline)) +
+             (gap::line | eof)> {};
   struct NamespaceDecl
-      : rule<create<ast::ContainerDecl>(
-            gap::line + assign<&ast::ContainerDecl::kind>(kw<"namespace">) +
-            !gap::line + !gap::none + namespace_name + container_stereotype +
-            container_color + (namespace_multiline | container_inline) +
-            (gap::line | eof))> {};
+      : rule<gap::line + assign<&ast::ContainerDecl::kind>(kw<"namespace">) +
+             !gap::line + !gap::none + namespace_name + container_stereotype +
+             container_color + (namespace_multiline | container_inline) +
+             (gap::line | eof)> {};
 
   struct DiagramElement
       : rule<ref<ClassDecl> | ref<EnumDecl> | ref<Association> |

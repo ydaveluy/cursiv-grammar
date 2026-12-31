@@ -13,14 +13,11 @@ struct Propcalc : cursiv::GrammarSpec {
   struct Expression;
 
   struct Atom
-      : rule<create<ast::Negation>(lit<"!"> +
-                                   assign<&ast::Negation::operand>(ref<Atom>)) |
-             create<ast::Grouped>(
-                 lit<"("> + assign<&ast::Grouped::expression>(ref<Expression>) +
-                 lit<")">) |
-             create<ast::VariableRef>(
-                 assign<&ast::VariableRef::name>(ref<VARIABLE>) +
-                 many(append<&ast::VariableRef::extraNames>(ref<VARIABLE>))) |
+      : rule<(lit<"!"> + assign<&ast::Negation::operand>(ref<Atom>)) |
+             (lit<"("> + assign<&ast::Grouped::expression>(ref<Expression>) +
+              lit<")">) |
+             (assign<&ast::VariableRef::name>(ref<VARIABLE>) +
+              many(append<&ast::VariableRef::extraNames>(ref<VARIABLE>))) |
              create<ast::VariableRef>> {};
 
   struct Expression

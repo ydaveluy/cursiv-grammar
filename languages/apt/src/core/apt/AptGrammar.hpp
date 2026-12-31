@@ -32,8 +32,7 @@ struct Apt : cursiv::GrammarSpec {
              assign<&ast::Record::distribution>(ref<FieldWord>) +
              many(ref<WSS> + append<&ast::Record::components>(ref<FieldWord>)) +
              option(ref<WSS>) + &(ref<COMMENT> | ref<EOL> | eof)> {};
-  struct Document : rule<create<ast::Document> +
-                         many(ref<WSS> | ref<EOL> | ref<COMMENT> |
+  struct Document : rule<many(ref<WSS> | ref<EOL> | ref<COMMENT> |
                               append<&ast::Document::records>(ref<Record>))> {};
   using entry = Document;
 };

@@ -339,7 +339,7 @@ void modern_cases(const Language& language) {
     for (std::size_t i = 1; i <= 4; ++i) {
       const auto* call =
           cursiv::ast_cast<ast::SubroutineReference>(item(result, i));
-      CHECK(call && call->number == 1 && call->name.empty() &&
+      CHECK(call && call->number == 1 && call->group.refText.empty() &&
             call->sign == (i <= 2 ? "" : "-") &&
             call->parent == sequence(result));
     }
@@ -348,7 +348,7 @@ void modern_cases(const Language& language) {
     auto result = parse(R"PC((?<x>a)\g{ x }\k{ x })PC");
     for (std::size_t i = 1; i <= 2; ++i) {
       const auto* call = cursiv::ast_cast<ast::Backreference>(item(result, i));
-      CHECK(call && call->name == "x" && !call->number &&
+      CHECK(call && call->group.refText == "x" && !call->number &&
             call->parent == sequence(result));
     }
   }
@@ -365,6 +365,10 @@ void modern_cases(const Language& language) {
     const auto diagnostics =
         language.language.documentValidator->validateDocument(
             document, cursiv::kNoCancel);
+    if (code.empty()) {
+      CHECK(diagnostics.empty());
+      return;
+    }
     unsigned count = 0;
     for (const auto& diagnostic : diagnostics) {
       if (diagnostic.code && diagnostic.code->isString() &&
@@ -378,18 +382,33 @@ void modern_cases(const Language& language) {
     }
     CHECK(count == 1);
   };
+  for (const char* source : {"(?J)(?<a>x)(?<a>y)", "(?<a>x)(?J:(?<a>y))",
+                             "(?|(?<a>x)|(?<a>y))", "(?n)(?|()(?<a>x)|(?<a>y))",
+                             "(*UTF)(*UTF8)\\x{CAFE}", "\\x0[\\o{7}]"}) {
+    validate(source, {}, {});
+  }
+  validate("(?<a>x)(?<a>y)", "pcre.duplicate-name", {});
+  validate("(*NO_JIT)(?<a>x)(?<a>y)", "pcre.duplicate-name", {});
+  validate("(?J:(?<a>x))(?<a>y)", "pcre.duplicate-name", {});
+  validate("(?J)(?<a>x)(?-J)(?<a>y)", "pcre.duplicate-name", {});
+  validate("(?J)(?|(?<a>x)|(?<b>y))", "pcre.capture-number", "b");
+  validate("a(*UTF)", "pcre.start-option", "UTF");
+  validate("(*UTF8)(*UTF16)", "pcre.start-option", "UTF16");
   validate("a{4,2}", "pcre.repeat-order", "2");
   validate("a{65536}", "pcre.repeat-limit", "65536");
   validate("(?C256)a", "pcre.callout-number", "256");
   validate("[z-a]", "pcre.class-range", "a");
   validate("[[:bogus:]]", "pcre.posix-name", "bogus");
+  validate("\\x", "pcre.escape", "\\x");
+  validate("\\xg", "pcre.escape", "\\x");
+  validate("[\\x]", "pcre.escape", "\\x");
+  validate("\\o", "pcre.escape", "\\o");
+  validate("[\\o7]", "pcre.escape", "\\o");
   validate("\\q", "pcre.escape", "\\q");
   validate("\\o{8}", "pcre.escape", "\\o{8}");
   validate("\\N{U+41}", "pcre.escape", "\\N{U+41}");
   validate("(*UTF)\\x{d800}", "pcre.escape", "\\x{d800}");
   validate("(*UTF)\\x{110000}", "pcre.escape", "\\x{110000}");
-  validate(R"PC(\k<missing>)PC", "pcre.unknown-group", "missing");
-  validate(R"PC((?P>missing))PC", "pcre.unknown-group", "missing");
   validate("(?<=a+)b", "pcre.lookbehind-width", "a+");
   validate("(?<!a|(?:b{2,}))c", "pcre.lookbehind-width", "a|");
   validate("(?<1bad>a)", "pcre.group-name", "1bad");

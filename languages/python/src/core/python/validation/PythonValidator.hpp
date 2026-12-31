@@ -25,6 +25,7 @@ class PythonValidator final : public cursiv::DefaultCoreService {
   void checkWithItem(const ast::WithItem&, cursiv::ValidationAcceptor&) const;
   void checkTry(const ast::TryStmt&, cursiv::ValidationAcceptor&) const;
   void checkCall(const ast::CallExpr&, cursiv::ValidationAcceptor&) const;
+  void checkClass(const ast::ClassDef&, cursiv::ValidationAcceptor&) const;
   void checkExprStmt(const ast::ExprStmt&, cursiv::ValidationAcceptor&) const;
   void checkMatchValue(const ast::MatchValue&,
                        cursiv::ValidationAcceptor&) const;

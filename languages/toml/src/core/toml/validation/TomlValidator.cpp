@@ -4,8 +4,8 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
-#include <vector>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "cursiv/workspace/Document.hpp"
@@ -101,75 +101,69 @@ bool valid_date_time(const ast::DateTime& value) {
 void scalar(const cursiv::AstNode& owner, const ast::Val& value,
             std::string_view property, std::size_t index,
             cursiv::ValidationAcceptor& accept) {
-  const auto raw = source(owner, property, index, accept);
-  if (std::holds_alternative<std::string>(value))
-    string(raw, accept);
-  else if (std::holds_alternative<std::int64_t>(value) && !raw.text.empty() &&
-           !integer_in_range(raw.text))
-    accept
-        .error(owner,
-               "The integer is outside the supported signed 64-bit range.",
-               "toml.integer.range")
-        .range(raw.span);
-  else if (const auto* date = std::get_if<ast::DateTime>(&value);
-           date && !valid_date_time(*date))
+  if (std::holds_alternative<std::string>(value)) {
+    string(source(owner, property, index, accept), accept);
+  } else if (const auto* integer = std::get_if<std::int64_t>(&value);
+             integer && *integer == 0) {
+    // The integer converters preserve a failed conversion as zero.
+    const auto raw = source(owner, property, index, accept);
+    if (!raw.text.empty() && !integer_in_range(raw.text))
+      accept
+          .error(owner,
+                 "The integer is outside the supported signed 64-bit range.",
+                 "toml.integer.range")
+          .range(raw.span);
+  } else if (const auto* date = std::get_if<ast::DateTime>(&value);
+             date && !valid_date_time(*date)) {
     accept
         .error(owner, "Invalid calendar date, time or UTC offset.",
                "toml.datetime")
-        .range(raw.span);
+        .range(source(owner, property, index, accept).span);
+  }
 }
 
-// A namespace trie models decoded components, never strings joined with dots.
-// Array-table headers descend into their most recently appended element.
+// Names borrow decoded key parts. A null child marks a value, including
+// an inline table closed to further declarations.
 struct Namespace {
-  enum Kind { Table, ArrayTable, Value, Frozen } kind = Table;
-  bool declared = false;
-  bool dotted = false;
-  std::unordered_map<std::string, std::unique_ptr<Namespace>> fields;
-  std::vector<std::unique_ptr<Namespace>> elements;
+  enum Kind { Implicit, Table, Dotted, ArrayTable } kind = Implicit;
+  std::unordered_map<std::string_view, std::unique_ptr<Namespace>> fields;
+
+  Namespace* child(std::string_view name) {
+    const auto [it, inserted] = fields.try_emplace(name);
+    if (inserted) it->second = std::make_unique<Namespace>();
+    return it->second.get();
+  }
 };
 struct Paths {
   cursiv::ValidationAcceptor& accept;
   void conflict(const ast::Key& key, std::string_view message) {
     accept.error(key, message, "toml.key.conflict");
   }
-  Namespace* child(Namespace& parent, std::string_view name) {
-    auto& entry = parent.fields[std::string(name)];
-    if (!entry) entry = std::make_unique<Namespace>();
-    return entry.get();
-  }
   Namespace* header(Namespace& root, const ast::Table& table) {
     if (!table.key || table.key->parts.empty()) return &root;
     Namespace* at = &root;
     const auto& parts = table.key->parts;
     for (std::size_t i = 0; i < parts.size(); ++i) {
-      auto* next = child(*at, parts[i]);
+      auto* next = at->child(parts[i]);
       const bool last = i + 1 == parts.size();
       if (last && table.is_array) {
-        if (next->kind == Namespace::Value || next->kind == Namespace::Frozen ||
-            (next->kind == Namespace::Table &&
-             (next->declared || next->dotted || !next->fields.empty()))) {
+        if (!next || (next->kind != Namespace::ArrayTable &&
+                      (next->kind != Namespace::Implicit ||
+                       !next->fields.empty()))) {
           conflict(*table.key,
                    "An array-table cannot replace an existing value or table.");
           return nullptr;
         }
-        next->kind = Namespace::ArrayTable;
-        next->elements.push_back(std::make_unique<Namespace>());
-        next->elements.back()->declared = true;
-        return next->elements.back().get();
+        // Only the latest array element can receive new entries.
+        *next = Namespace{Namespace::ArrayTable, {}};
+        return next;
       }
-      if (next->kind == Namespace::ArrayTable && !last) {
-        if (next->elements.empty()) return nullptr;
-        at = next->elements.back().get();
-        continue;
-      }
-      if (next->kind != Namespace::Table ||
-          (last && (next->declared || next->dotted))) {
+      if (!next || (last && next->kind != Namespace::Implicit)) {
         conflict(*table.key,
                  "The table path is already defined or extends a value.");
         return nullptr;
       }
-      if (last) next->declared = true;
+      if (last) next->kind = Namespace::Table;
       at = next;
     }
     return at;
@@ -179,30 +173,21 @@ struct Paths {
       if (!kv || !kv->key || kv->key->parts.empty()) continue;
       Namespace* at = &table;
       const auto& parts = kv->key->parts;
-      bool invalid = false;
       for (std::size_t i = 0; i + 1 < parts.size(); ++i) {
-        auto* next = child(*at, parts[i]);
-        if (next->kind != Namespace::Table || next->declared) {
+        auto* next = at->child(parts[i]);
+        if (!next || (next->kind != Namespace::Implicit &&
+                      next->kind != Namespace::Dotted)) {
           conflict(
               *kv->key,
               "The key path extends a value or an already declared table.");
-          invalid = true;
+          at = nullptr;
           break;
         }
-        next->dotted = true;
+        next->kind = Namespace::Dotted;
         at = next;
       }
-      if (invalid) continue;
-      const std::string name(parts[parts.size() - 1]);
-      if (at->fields.contains(name)) {
+      if (at && !at->fields.try_emplace(parts.back()).second)
         conflict(*kv->key, "The key is already defined.");
-        continue;
-      }
-      auto value = std::make_unique<Namespace>();
-      value->kind = std::holds_alternative<ast::InlineTable*>(kv->value)
-                        ? Namespace::Frozen
-                        : Namespace::Value;
-      at->fields.emplace(name, std::move(value));
     }
   }
 };

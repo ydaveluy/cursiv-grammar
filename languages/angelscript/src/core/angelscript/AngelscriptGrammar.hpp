@@ -17,8 +17,7 @@ struct Angelscript : cursiv::GrammarSpec {
   // The script builder's directives, other than `#include`. No condition is
   // evaluated: the text between `#if` and `#endif` is read.
   struct DIRECTIVE
-      : terminal<(lit<"#if", !w> + some(cr<" \t">) + ref<ID>) |
-                 lit<"#endif", !w> |
+      : terminal<(lit<"#if"> + some(cr<" \t">) + ref<ID>) | lit<"#endif", !w> |
                  ((lit<"#pragma", !w> | lit<"#!">)+many(cr<R"(^\r\n)">))> {};
 
   static constexpr auto hex_digit = cr<"0-9a-fA-F">;
@@ -31,11 +30,9 @@ struct Angelscript : cursiv::GrammarSpec {
                  (lit<"\""> + many(escape | cr<R"(^"\\\r\n)">) + lit<"\"">) |
                  (lit<"'"> + many(escape | cr<R"(^'\\\r\n)">) + lit<"'">)> {};
 
-  struct PRIMTYPE
-      : terminal<kw<"void"> | kw<"int"> | kw<"int8"> | kw<"int16"> |
-                 kw<"int32"> | kw<"int64"> | kw<"uint"> | kw<"uint8"> |
-                 kw<"uint16"> | kw<"uint32"> | kw<"uint64"> | kw<"float"> |
-                 kw<"double"> | kw<"bool">> {};
+  struct PRIMTYPE : terminal<kw<"void", "int", "int8", "int16", "int32",
+                                "int64", "uint", "uint8", "uint16", "uint32",
+                                "uint64", "float", "double", "bool">> {};
 
   static constexpr auto NumberBody =
       ((some(d) + option(lit<"."> + many(d))) | (lit<"."> + some(d))) +
@@ -48,7 +45,7 @@ struct Angelscript : cursiv::GrammarSpec {
 
   struct LITERAL : terminal<NumberBody  //
                             | BitsBody  //
-                            | kw<"true"> | kw<"false"> | kw<"null">> {};
+                            | kw<"true", "false", "null">> {};
 
   // Adjacent strings form one literal, including across comments.
   struct Literal : rule<some(ref<STRING>) | ref<LITERAL>> {};
@@ -63,29 +60,27 @@ struct Angelscript : cursiv::GrammarSpec {
   struct ShiftOp : rule<(Gt + gap::none + Gt + gap::none + Gt) |
                         (Lt + gap::none + Lt) | (Gt + gap::none + Gt)> {};
 
-  static constexpr auto FuncModifier = kw<"shared"> | kw<"external">;
+  static constexpr auto FuncModifier = kw<"shared", "external">;
   static constexpr auto ClassModifier =
-      kw<"shared"> | kw<"abstract"> | kw<"final"> | kw<"external">;
-  static constexpr auto InterfaceModifier = kw<"external"> | kw<"shared">;
-  static constexpr auto Visibility = kw<"private"> | kw<"protected">;
+      kw<"shared", "abstract", "final", "external">;
+  static constexpr auto InterfaceModifier = kw<"external", "shared">;
+  static constexpr auto Visibility = kw<"private", "protected">;
   static constexpr auto FuncAttr =
-      kw<"override"> | kw<"final"> | kw<"explicit"> | kw<"property">;
+      kw<"override", "final", "explicit", "property">;
 
   struct TypeRef;
-  struct Expr;
   struct Assign;
   struct Statement;
   struct BlockStmt;
   struct VarDecl;
-  struct ClassDecl;
   struct ScriptItem;
 
   // -- Types ----------------------------------------------------------
 
   struct GenericArgs
-      : rule<create<ast::GenericArgs>(
-            Lt + some(append<&ast::GenericArgs::args>(ref<TypeRef>), lit<",">) +
-            Gt)> {};
+      : rule<Lt +
+             some(append<&ast::GenericArgs::args>(ref<TypeRef>), lit<",">) +
+             Gt> {};
 
   struct ScopeSegment
       : rule<create<ast::ScopeSegment>(
@@ -102,9 +97,8 @@ struct Angelscript : cursiv::GrammarSpec {
   struct ArraySuffix : rule<create<ast::ArraySuffix>(lit<"["> + lit<"]">)> {};
 
   struct HandleSuffix
-      : rule<create<ast::HandleSuffix>(
-            lit<"@"> +
-            option(flag<&ast::HandleSuffix::isConst>(kw<"const">)))> {};
+      : rule<lit<"@"> +
+             option(flag<&ast::HandleSuffix::isConst>(kw<"const">))> {};
 
   struct TypeSuffix : rule<ref<ArraySuffix> | ref<HandleSuffix>> {};
 
@@ -115,139 +109,119 @@ struct Angelscript : cursiv::GrammarSpec {
              many(append<&ast::GenericName::generics>(ref<GenericArgs>)) +
              many(append<&ast::TypeRef::suffixes>(ref<TypeSuffix>))> {};
 
-  struct TypeMod : rule<create<ast::TypeMod>(
-                       option(flag<&ast::TypeMod::byRef>(lit<"&">) +
-                              option(assign<&ast::TypeMod::dir>(
-                                  kw<"in"> | kw<"out"> | kw<"inout">))))> {};
+  struct TypeMod
+      : rule<option(
+            flag<&ast::TypeMod::byRef>(lit<"&">) +
+            option(assign<&ast::TypeMod::dir>(kw<"in", "out", "inout">)))> {};
 
   // -- Expressions ------------------------------------------------------
 
-  struct Arg : rule<create<ast::Arg>(
-                   option(assign<&ast::Arg::name>(ref<ID>) + lit<":">) +
-                   assign<&ast::Arg::value>(ref<Assign>))> {};
+  struct Arg : rule<option(assign<&ast::Arg::name>(ref<ID>) + lit<":">) +
+                    assign<&ast::Arg::value>(ref<Assign>)> {};
 
   struct ArgList
-      : rule<create<ast::ArgList>(
-            lit<"("> +
-            option(append<&ast::ArgList::items>(ref<Arg>) +
-                   many(lit<","> + append<&ast::ArgList::items>(ref<Arg>))) +
-            lit<")">)> {};
+      : rule<lit<"("> + many(append<&ast::ArgList::items>(ref<Arg>), lit<",">) +
+             lit<")">> {};
 
-  struct ConstructCall : rule<create<ast::ConstructExpr>(
-                             assign<&ast::ConstructExpr::type>(ref<TypeRef>) +
-                             assign<&ast::ConstructExpr::args>(ref<ArgList>))> {
+  struct ConstructCall : rule<assign<&ast::ConstructExpr::type>(ref<TypeRef>) +
+                              assign<&ast::ConstructExpr::args>(ref<ArgList>)> {
   };
 
-  struct FuncCall : rule<create<ast::CallExpr>(
-                        option(flag<&ast::CallExpr::rooted>(lit<"::">)) +
-                        many(append<&ast::CallExpr::scope>(ref<ScopeSegment>)) +
-                        assign<&ast::CallExpr::name>(ref<ID>) +
-                        assign<&ast::CallExpr::args>(ref<ArgList>))> {};
+  struct FuncCall
+      : rule<option(flag<&ast::CallExpr::rooted>(lit<"::">)) +
+             many(append<&ast::CallExpr::scope>(ref<ScopeSegment>)) +
+             assign<&ast::CallExpr::name>(ref<ID>) +
+             assign<&ast::CallExpr::args>(ref<ArgList>)> {};
 
   struct VarAccess
-      : rule<create<ast::VarAccessExpr>(
-            option(flag<&ast::VarAccessExpr::rooted>(lit<"::">)) +
-            many(append<&ast::VarAccessExpr::scope>(ref<ScopeSegment>)) +
-            assign<&ast::VarAccessExpr::name>(ref<ID>) + !lit<"(">)> {};
+      : rule<option(flag<&ast::VarAccessExpr::rooted>(lit<"::">)) +
+             many(append<&ast::VarAccessExpr::scope>(ref<ScopeSegment>)) +
+             assign<&ast::VarAccessExpr::name>(ref<ID>) + !lit<"(">> {};
 
-  struct Cast : rule<create<ast::CastExpr>(
-                    kw<"cast"> + Lt +
-                    assign<&ast::CastExpr::type>(ref<TypeRef>) + Gt + lit<"("> +
-                    assign<&ast::CastExpr::operand>(ref<Assign>) + lit<")">)> {
-  };
+  struct Cast
+      : rule<kw<"cast"> + Lt + assign<&ast::CastExpr::type>(ref<TypeRef>) + Gt +
+             lit<"("> + assign<&ast::CastExpr::operand>(ref<Assign>) +
+             lit<")">> {};
 
   struct LambdaParam
-      : rule<create<ast::LambdaParam>(
-            option(assign<&ast::LambdaParam::type>(ref<TypeRef>) +
-                   assign<&ast::LambdaParam::mod>(ref<TypeMod>)) +
-            assign<&ast::LambdaParam::name>(ref<ID>))> {};
+      : rule<option(assign<&ast::LambdaParam::type>(ref<TypeRef>) +
+                    assign<&ast::LambdaParam::mod>(ref<TypeMod>)) +
+             assign<&ast::LambdaParam::name>(ref<ID>)> {};
 
   struct Lambda
-      : rule<create<ast::LambdaExpr>(
-            kw<"function"> + lit<"("> +
-            option(append<&ast::LambdaExpr::params>(ref<LambdaParam>) +
-                   many(lit<","> +
-                        append<&ast::LambdaExpr::params>(ref<LambdaParam>))) +
-            lit<")"> + assign<&ast::LambdaExpr::body>(ref<BlockStmt>))> {};
+      : rule<kw<"function"> + lit<"("> +
+             many(append<&ast::LambdaExpr::params>(ref<LambdaParam>),
+                  lit<",">) +
+             lit<")"> + assign<&ast::LambdaExpr::body>(ref<BlockStmt>)> {};
 
   // `VOID` alone is ported directly; as a *parameter list*, `(void)` already
   // reads as a one-parameter list with type `void` and no name (see
   // ParamList), so no separate alternative for it repeats there.
-  struct PrimaryExpr
-      : rule<create<ast::VoidExpr>(kw<"void">)  //
-             | ref<ConstructCall>               //
-             | ref<FuncCall>                    //
-             | ref<VarAccess>                   //
-             | ref<Cast>                        //
-             | create<ast::LiteralExpr>(
-                   assign<&ast::LiteralExpr::text>(ref<Literal>))  //
-             | (lit<"("> + ref<Assign> + lit<")">)                 //
-             | ref<Lambda>> {};
+  struct PrimaryExpr : rule<create<ast::VoidExpr>(kw<"void">)                //
+                            | ref<ConstructCall>                             //
+                            | ref<FuncCall>                                  //
+                            | ref<VarAccess>                                 //
+                            | ref<Cast>                                      //
+                            | assign<&ast::LiteralExpr::text>(ref<Literal>)  //
+                            | (lit<"("> + ref<Assign> + lit<")">)            //
+                            | ref<Lambda>> {};
 
   struct IndexArgFirst
-      : rule<create<ast::IndexArg>(
-            option(assign<&ast::IndexArg::name>(ref<ID>) + lit<":">) +
-            assign<&ast::IndexArg::value>(ref<Assign>))> {};
+      : rule<option(assign<&ast::IndexArg::name>(ref<ID>) + lit<":">) +
+             assign<&ast::IndexArg::value>(ref<Assign>)> {};
 
   struct IndexArgRest
-      : rule<create<ast::IndexArg>(
-            option(assign<&ast::IndexArg::name>(ref<ID>) + lit<":">) +
-            assign<&ast::IndexArg::value>(ref<Assign>))> {};
+      : rule<option(assign<&ast::IndexArg::name>(ref<ID>) + lit<":">) +
+             assign<&ast::IndexArg::value>(ref<Assign>)> {};
 
   struct PostfixChain
       : rule<ref<PrimaryExpr> +
-             many(nest<ast::MemberCallExpr, &ast::MemberCallExpr::object>(
+             many(nest<&ast::MemberCallExpr::object>(
                       lit<"."> +
                       option(flag<&ast::MemberCallExpr::rooted>(lit<"::">)) +
                       many(append<&ast::MemberCallExpr::scope>(
                           ref<ScopeSegment>)) +
                       assign<&ast::MemberCallExpr::name>(ref<ID>) +
                       assign<&ast::MemberCallExpr::args>(ref<ArgList>))  //
-                  | nest<ast::MemberExpr, &ast::MemberExpr::object>(
+                  | nest<&ast::MemberExpr::object>(
                         lit<"."> + assign<&ast::MemberExpr::name>(ref<ID>) +
                         !lit<"(">)  //
-                  | nest<ast::IndexExpr, &ast::IndexExpr::object>(
+                  | nest<&ast::IndexExpr::object>(
                         lit<"["> +
                         append<&ast::IndexExpr::items>(ref<IndexArgFirst>) +
                         many(lit<","> + append<&ast::IndexExpr::items>(
                                             ref<IndexArgRest>)) +
                         lit<"]">)  //
-                  | nest<ast::CallPostfixExpr, &ast::CallPostfixExpr::callee>(
+                  | nest<&ast::CallPostfixExpr::callee>(
                         assign<&ast::CallPostfixExpr::args>(ref<ArgList>))  //
-                  | nest<ast::PostIncDecExpr, &ast::PostIncDecExpr::operand>(
+                  | nest<&ast::PostIncDecExpr::operand>(
                         assign<&ast::PostIncDecExpr::op>(lit<"++"> |
                                                          lit<"--">)))> {};
 
   struct PrefixChain
-      : rule<create<ast::PrefixExpr>(
-                 assign<&ast::PrefixExpr::op>(lit<"-"> | lit<"+"> | lit<"!"> |
-                                              kw<"not"> | lit<"++"> |
-                                              lit<"--"> | lit<"~"> | lit<"@">) +
-                 assign<&ast::PrefixExpr::operand>(ref<PrefixChain>))  //
+      : rule<(assign<&ast::PrefixExpr::op>(lit<"-"> | lit<"+"> | lit<"!"> |
+                                           kw<"not"> | lit<"++"> | lit<"--"> |
+                                           lit<"~"> | lit<"@">) +
+              assign<&ast::PrefixExpr::operand>(ref<PrefixChain>))  //
              | ref<PostfixChain>> {};
 
   struct InitList;
 
   struct InitListItem
-      : rule<create<ast::InitListItem>(
-                 assign<&ast::InitListItem::value>(ref<Assign>))  //
-             | create<ast::InitListItem>(
-                   assign<&ast::InitListItem::nested>(ref<InitList>))> {};
+      : rule<assign<&ast::InitListItem::value>(ref<Assign>)  //
+             | assign<&ast::InitListItem::nested>(ref<InitList>)> {};
 
   struct InitList
-      : rule<create<ast::InitList>(
-            lit<"{"> +
-            option(append<&ast::InitList::items>(ref<InitListItem>)) +
-            many(lit<","> +
-                 option(append<&ast::InitList::items>(ref<InitListItem>))) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             some(option(append<&ast::InitList::items>(ref<InitListItem>)),
+                  lit<",">) +
+             lit<"}">> {};
 
   struct ExprTerm
       : rule<ref<PrefixChain>  //
-             | create<ast::InitListExpr>(
-                   option(assign<&ast::InitListExpr::type>(ref<TypeRef>) +
-                          lit<"=">) +
-                   assign<&ast::InitListExpr::list>(ref<InitList>))> {};
+             | (option(assign<&ast::InitListExpr::type>(ref<TypeRef>) +
+                       lit<"=">) +
+                assign<&ast::InitListExpr::list>(ref<InitList>))> {};
 
   static constexpr auto MulOp = lit<"*"> | lit<"/"> | lit<"%">;
   static constexpr auto AddOp = lit<"+"> | lit<"-">;
@@ -258,16 +232,15 @@ struct Angelscript : cursiv::GrammarSpec {
               levels(left(lit<"**">), left(MulOp), left(AddOp),
                      left(ref<ShiftOp>), left(lit<"&">), left(lit<"^">),
                      left(lit<"|">), left(lit<"<="> | lit<">="> | Lt | Gt),
-                     left(lit<"=="> | lit<"!="> | kw<"is"> | kw<"!is"> |
-                          kw<"xor"> | lit<"^^">),
+                     left(lit<"=="> | lit<"!="> | kw<"is", "!is", "xor"> |
+                          lit<"^^">),
                      left(lit<"&&"> | kw<"and">), left(lit<"||"> | kw<"or">))> {
   };
 
   struct Condition
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<Expr>) + lit<"?"> +
-                 assign<&ast::CondExpr::thenValue>(ref<Assign>) + lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<Assign>))  //
+      : rule<(assign<&ast::CondExpr::cond>(ref<Expr>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<Assign>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<Assign>))  //
              | ref<Expr>> {};
 
   static constexpr auto AssignOp =
@@ -275,23 +248,20 @@ struct Angelscript : cursiv::GrammarSpec {
       lit<"^="> | lit<"%="> | lit<"**="> | lit<"<<="> | lit<">>="> |
       lit<">>>="> | lit<"=">;
 
-  struct Assign : rule<create<ast::AssignExpr>(
-                           assign<&ast::AssignExpr::target>(ref<Condition>) +
-                           assign<&ast::AssignExpr::op>(AssignOp) +
-                           assign<&ast::AssignExpr::value>(ref<Assign>))  //
+  struct Assign : rule<(assign<&ast::AssignExpr::target>(ref<Condition>) +
+                        assign<&ast::AssignExpr::op>(AssignOp) +
+                        assign<&ast::AssignExpr::value>(ref<Assign>))  //
                        | ref<Condition>> {};
 
   // -- Statements -------------------------------------------------------
 
   struct ExprStmt
-      : rule<create<ast::ExprStmt>(
-            option(assign<&ast::ExprStmt::value>(ref<Assign>)) + lit<";">)> {};
+      : rule<option(assign<&ast::ExprStmt::value>(ref<Assign>)) + lit<";">> {};
 
-  struct BlockStmt : rule<create<ast::BlockStmt>(
-                         lit<"{"> +
-                         many(append<&ast::BlockStmt::items>(ref<VarDecl>) |
-                              append<&ast::BlockStmt::items>(ref<Statement>)) +
-                         lit<"}">)> {};
+  struct BlockStmt : rule<lit<"{"> +
+                          many(append<&ast::BlockStmt::items>(ref<VarDecl>) |
+                               append<&ast::BlockStmt::items>(ref<Statement>)) +
+                          lit<"}">> {};
 
   struct IfStmt
       : rule<kw<"if"> + lit<"("> + assign<&ast::IfStmt::cond>(ref<Assign>) +
@@ -304,9 +274,7 @@ struct Angelscript : cursiv::GrammarSpec {
       : rule<kw<"for"> + lit<"("> +
              assign<&ast::ForStmt::init>(ref<VarDecl> | ref<ExprStmt>) +
              assign<&ast::ForStmt::cond>(ref<ExprStmt>) +
-             option(
-                 append<&ast::ForStmt::steps>(ref<Assign>) +
-                 many(lit<","> + append<&ast::ForStmt::steps>(ref<Assign>))) +
+             many(append<&ast::ForStmt::steps>(ref<Assign>), lit<",">) +
              lit<")"> + assign<&ast::ForStmt::body>(ref<Statement>)> {};
 
   struct WhileStmt
@@ -326,9 +294,8 @@ struct Angelscript : cursiv::GrammarSpec {
       : rule<create<ast::ContinueStmt>(kw<"continue"> + lit<";">)> {};
 
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt>(
-            kw<"return"> +
-            option(assign<&ast::ReturnStmt::value>(ref<Assign>)) + lit<";">)> {
+      : rule<kw<"return"> +
+             option(assign<&ast::ReturnStmt::value>(ref<Assign>)) + lit<";">> {
   };
 
   struct TryStmt
@@ -337,10 +304,9 @@ struct Angelscript : cursiv::GrammarSpec {
   };
 
   struct CaseClause
-      : rule<create<ast::CaseClause>(
-            ((kw<"case"> + assign<&ast::CaseClause::value>(ref<Expr>))  //
-             | flag<&ast::CaseClause::isDefault>(kw<"default">)) +
-            lit<":"> + many(append<&ast::CaseClause::body>(ref<Statement>)))> {
+      : rule<((kw<"case"> + assign<&ast::CaseClause::value>(ref<Expr>))  //
+              | flag<&ast::CaseClause::isDefault>(kw<"default">)) +
+             lit<":"> + many(append<&ast::CaseClause::body>(ref<Statement>))> {
   };
 
   struct SwitchStmt
@@ -364,105 +330,93 @@ struct Angelscript : cursiv::GrammarSpec {
   // -- Declarations -------------------------------------------------------
 
   struct Param
-      : rule<create<ast::Param>(
-            assign<&ast::Param::type>(ref<TypeRef>) +
-            assign<&ast::Param::mod>(ref<TypeMod>) +
-            option(assign<&ast::Param::name>(ref<ID>)) +
-            option(lit<"="> + assign<&ast::Param::defaultValue>(ref<Expr>)))> {
+      : rule<assign<&ast::Param::type>(ref<TypeRef>) +
+             assign<&ast::Param::mod>(ref<TypeMod>) +
+             option(assign<&ast::Param::name>(ref<ID>)) +
+             option(lit<"="> + assign<&ast::Param::defaultValue>(ref<Expr>))> {
   };
 
   struct ParamList
-      : rule<create<ast::ParamList>(
-            lit<"("> +
-            option(
-                append<&ast::ParamList::params>(ref<Param>) +
-                many(lit<","> + append<&ast::ParamList::params>(ref<Param>))) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             many(append<&ast::ParamList::params>(ref<Param>), lit<",">) +
+             lit<")">> {};
 
   struct VarInit
-      : rule<create<ast::VarInit>(
-            assign<&ast::VarInit::name>(ref<ID>) +
-            option(
-                (lit<"="> + (assign<&ast::VarInit::initList>(ref<InitList>)  //
-                             | assign<&ast::VarInit::initExpr>(ref<Expr>)))  //
-                | assign<&ast::VarInit::ctorArgs>(ref<ArgList>)))> {};
+      : rule<assign<&ast::VarInit::name>(ref<ID>) +
+             option(
+                 (lit<"="> + (assign<&ast::VarInit::initList>(ref<InitList>)  //
+                              | assign<&ast::VarInit::initExpr>(ref<Expr>)))  //
+                 | assign<&ast::VarInit::ctorArgs>(ref<ArgList>))> {};
 
   struct VarDecl
-      : rule<create<ast::VarDecl>(
-            option(assign<&ast::VarDecl::visibility>(Visibility)) +
-            assign<&ast::VarDecl::type>(ref<TypeRef>) +
-            append<&ast::VarDecl::declarators>(ref<VarInit>) +
-            many(lit<","> + append<&ast::VarDecl::declarators>(ref<VarInit>)) +
-            lit<";">)> {};
+      : rule<option(assign<&ast::VarDecl::visibility>(Visibility)) +
+             assign<&ast::VarDecl::type>(ref<TypeRef>) +
+             some(append<&ast::VarDecl::declarators>(ref<VarInit>), lit<",">) +
+             lit<";">> {};
 
   struct ImportDecl
-      : rule<create<ast::ImportDecl>(
-            kw<"import"> + assign<&ast::ImportDecl::returnType>(ref<TypeRef>) +
-            option(flag<&ast::ImportDecl::returnByRef>(lit<"&">)) +
-            assign<&ast::ImportDecl::name>(ref<ID>) +
-            assign<&ast::ImportDecl::params>(ref<ParamList>) +
-            many(append<&ast::ImportDecl::attr>(FuncAttr)) + kw<"from"> +
-            assign<&ast::ImportDecl::source>(ref<STRING>) + lit<";">)> {};
+      : rule<kw<"import"> + assign<&ast::ImportDecl::returnType>(ref<TypeRef>) +
+             option(flag<&ast::ImportDecl::returnByRef>(lit<"&">)) +
+             assign<&ast::ImportDecl::name>(ref<ID>) +
+             assign<&ast::ImportDecl::params>(ref<ParamList>) +
+             many(append<&ast::ImportDecl::attr>(FuncAttr)) + kw<"from"> +
+             assign<&ast::ImportDecl::source>(ref<STRING>) + lit<";">> {};
 
   struct EnumValue
-      : rule<create<ast::EnumValue>(
-            assign<&ast::EnumValue::name>(ref<ID>) +
-            option(lit<"="> + assign<&ast::EnumValue::value>(ref<Expr>)))> {};
+      : rule<assign<&ast::EnumValue::name>(ref<ID>) +
+             option(lit<"="> + assign<&ast::EnumValue::value>(ref<Expr>))> {};
 
   struct EnumDecl
-      : rule<create<ast::EnumDecl>(
-            many(append<&ast::EnumDecl::modifiers>(FuncModifier)) + kw<"enum"> +
-            assign<&ast::EnumDecl::name>(ref<ID>) +
-            (flag<&ast::EnumDecl::forwardDecl>(lit<";">)  //
-             | (lit<"{"> +
-                some(append<&ast::EnumDecl::values>(ref<EnumValue>), lit<",">) +
-                lit<"}">)))> {};
+      : rule<many(append<&ast::EnumDecl::modifiers>(FuncModifier)) +
+             kw<"enum"> + assign<&ast::EnumDecl::name>(ref<ID>) +
+             (flag<&ast::EnumDecl::forwardDecl>(lit<";">)  //
+              |
+              (lit<"{"> +
+               some(append<&ast::EnumDecl::values>(ref<EnumValue>), lit<",">) +
+               lit<"}">))> {};
 
   struct TypedefDecl
-      : rule<create<ast::TypedefDecl>(
-            kw<"typedef"> + assign<&ast::TypedefDecl::primtype>(ref<PRIMTYPE>) +
-            assign<&ast::TypedefDecl::name>(ref<ID>) + lit<";">)> {};
+      : rule<kw<"typedef"> +
+             assign<&ast::TypedefDecl::primtype>(ref<PRIMTYPE>) +
+             assign<&ast::TypedefDecl::name>(ref<ID>) + lit<";">> {};
 
   struct FuncdefDecl
-      : rule<create<ast::FuncdefDecl>(
-            many(append<&ast::FuncdefDecl::modifiers>(FuncModifier)) +
-            kw<"funcdef"> +
-            assign<&ast::FuncdefDecl::returnType>(ref<TypeRef>) +
-            option(flag<&ast::FuncdefDecl::returnByRef>(lit<"&">)) +
-            assign<&ast::FuncdefDecl::name>(ref<ID>) +
-            assign<&ast::FuncdefDecl::params>(ref<ParamList>) + lit<";">)> {};
+      : rule<many(append<&ast::FuncdefDecl::modifiers>(FuncModifier)) +
+             kw<"funcdef"> +
+             assign<&ast::FuncdefDecl::returnType>(ref<TypeRef>) +
+             option(flag<&ast::FuncdefDecl::returnByRef>(lit<"&">)) +
+             assign<&ast::FuncdefDecl::name>(ref<ID>) +
+             assign<&ast::FuncdefDecl::params>(ref<ParamList>) + lit<";">> {};
 
   struct AccessorDecl
-      : rule<create<ast::AccessorDecl>(
+      : rule<
             (flag<&ast::AccessorDecl::isSetter>(kw<"set">)  //
              |
              kw<"get">)+option(flag<&ast::AccessorDecl::isConst>(kw<"const">)) +
             many(append<&ast::AccessorDecl::attr>(FuncAttr)) +
             (flag<&ast::AccessorDecl::declOnly>(lit<";">)  //
-             | assign<&ast::AccessorDecl::body>(ref<BlockStmt>)))> {};
+             | assign<&ast::AccessorDecl::body>(ref<BlockStmt>))> {};
 
   struct VirtPropDecl
-      : rule<create<ast::VirtPropDecl>(
-            option(assign<&ast::VirtPropDecl::visibility>(Visibility)) +
-            assign<&ast::VirtPropDecl::type>(ref<TypeRef>) +
-            option(flag<&ast::VirtPropDecl::byRef>(lit<"&">)) +
-            assign<&ast::VirtPropDecl::name>(ref<ID>) + lit<"{"> +
-            many(append<&ast::VirtPropDecl::accessors>(ref<AccessorDecl>)) +
-            lit<"}">)> {};
+      : rule<option(assign<&ast::VirtPropDecl::visibility>(Visibility)) +
+             assign<&ast::VirtPropDecl::type>(ref<TypeRef>) +
+             option(flag<&ast::VirtPropDecl::byRef>(lit<"&">)) +
+             assign<&ast::VirtPropDecl::name>(ref<ID>) + lit<"{"> +
+             many(append<&ast::VirtPropDecl::accessors>(ref<AccessorDecl>)) +
+             lit<"}">> {};
 
   struct FuncDecl
-      : rule<create<ast::FuncDecl>(
-            many(append<&ast::FuncDecl::modifiers>(FuncModifier)) +
-            option(assign<&ast::FuncDecl::visibility>(Visibility)) +
-            option((assign<&ast::FuncDecl::returnType>(ref<TypeRef>) +
-                    option(flag<&ast::FuncDecl::returnByRef>(lit<"&">)))  //
-                   | flag<&ast::FuncDecl::isDestructor>(lit<"~">)) +
-            assign<&ast::FuncDecl::name>(ref<ID>) +
-            assign<&ast::FuncDecl::params>(ref<ParamList>) +
-            option(flag<&ast::FuncDecl::isConst>(kw<"const">)) +
-            many(append<&ast::FuncDecl::attr>(FuncAttr)) +
-            (flag<&ast::FuncDecl::declOnly>(lit<";">)  //
-             | assign<&ast::FuncDecl::body>(ref<BlockStmt>)))> {};
+      : rule<many(append<&ast::FuncDecl::modifiers>(FuncModifier)) +
+             option(assign<&ast::FuncDecl::visibility>(Visibility)) +
+             option((assign<&ast::FuncDecl::returnType>(ref<TypeRef>) +
+                     option(flag<&ast::FuncDecl::returnByRef>(lit<"&">)))  //
+                    | flag<&ast::FuncDecl::isDestructor>(lit<"~">)) +
+             assign<&ast::FuncDecl::name>(ref<ID>) +
+             assign<&ast::FuncDecl::params>(ref<ParamList>) +
+             option(flag<&ast::FuncDecl::isConst>(kw<"const">)) +
+             many(append<&ast::FuncDecl::attr>(FuncAttr)) +
+             (flag<&ast::FuncDecl::declOnly>(lit<";">)  //
+              | assign<&ast::FuncDecl::body>(ref<BlockStmt>))> {};
 
   struct ClassMember : rule<ref<VirtPropDecl>  //
                             | ref<FuncDecl>    //
@@ -470,58 +424,51 @@ struct Angelscript : cursiv::GrammarSpec {
                             | ref<FuncdefDecl>> {};
 
   struct ClassDecl
-      : rule<create<ast::ClassDecl>(
-            many(append<&ast::ClassDecl::modifiers>(ClassModifier)) +
-            kw<"class"> + assign<&ast::ClassDecl::name>(ref<ID>) +
-            (flag<&ast::ClassDecl::forwardDecl>(lit<";">)  //
-             |
-             (option(lit<":"> + append<&ast::ClassDecl::bases>(ref<ID>) +
-                     many(lit<","> + append<&ast::ClassDecl::bases>(ref<ID>))) +
-              lit<"{"> +
-              many(append<&ast::ClassDecl::members>(ref<ClassMember>)) +
-              lit<"}">)))> {};
+      : rule<many(append<&ast::ClassDecl::modifiers>(ClassModifier)) +
+             kw<"class"> + assign<&ast::ClassDecl::name>(ref<ID>) +
+             (flag<&ast::ClassDecl::forwardDecl>(lit<";">)  //
+              | (option(lit<":"> + some(append<&ast::ClassDecl::bases>(ref<ID>),
+                                        lit<",">)) +
+                 lit<"{"> +
+                 many(append<&ast::ClassDecl::members>(ref<ClassMember>)) +
+                 lit<"}">))> {};
 
   struct MixinDecl
-      : rule<create<ast::MixinDecl>(
-            kw<"mixin"> + assign<&ast::MixinDecl::class_>(ref<ClassDecl>))> {};
+      : rule<kw<"mixin"> + assign<&ast::MixinDecl::class_>(ref<ClassDecl>)> {};
 
   struct IntfMthdDecl
-      : rule<create<ast::IntfMthdDecl>(
-            assign<&ast::IntfMthdDecl::returnType>(ref<TypeRef>) +
-            option(flag<&ast::IntfMthdDecl::returnByRef>(lit<"&">)) +
-            assign<&ast::IntfMthdDecl::name>(ref<ID>) +
-            assign<&ast::IntfMthdDecl::params>(ref<ParamList>) +
-            option(flag<&ast::IntfMthdDecl::isConst>(kw<"const">)) +
-            lit<";">)> {};
+      : rule<assign<&ast::IntfMthdDecl::returnType>(ref<TypeRef>) +
+             option(flag<&ast::IntfMthdDecl::returnByRef>(lit<"&">)) +
+             assign<&ast::IntfMthdDecl::name>(ref<ID>) +
+             assign<&ast::IntfMthdDecl::params>(ref<ParamList>) +
+             option(flag<&ast::IntfMthdDecl::isConst>(kw<"const">)) +
+             lit<";">> {};
 
   struct InterfaceMember : rule<ref<VirtPropDecl> | ref<IntfMthdDecl>> {};
 
   struct InterfaceDecl
-      : rule<create<ast::InterfaceDecl>(
-            many(append<&ast::InterfaceDecl::modifiers>(InterfaceModifier)) +
-            kw<"interface"> + assign<&ast::InterfaceDecl::name>(ref<ID>) +
-            (flag<&ast::InterfaceDecl::forwardDecl>(lit<";">)  //
-             |
-             (option(lit<":"> + append<&ast::InterfaceDecl::bases>(ref<ID>) +
-                     many(lit<","> +
-                          append<&ast::InterfaceDecl::bases>(ref<ID>))) +
-              lit<"{"> +
-              many(append<&ast::InterfaceDecl::members>(ref<InterfaceMember>)) +
-              lit<"}">)))> {};
+      : rule<many(append<&ast::InterfaceDecl::modifiers>(InterfaceModifier)) +
+             kw<"interface"> + assign<&ast::InterfaceDecl::name>(ref<ID>) +
+             (flag<&ast::InterfaceDecl::forwardDecl>(lit<";">)  //
+              | (option(lit<":"> +
+                        some(append<&ast::InterfaceDecl::bases>(ref<ID>),
+                             lit<",">)) +
+                 lit<"{"> +
+                 many(append<&ast::InterfaceDecl::members>(
+                     ref<InterfaceMember>)) +
+                 lit<"}">))> {};
 
-  struct IncludeDecl : rule<create<ast::IncludeDecl>(
-                           lit<"#include", !w> +
-                           assign<&ast::IncludeDecl::path>(ref<STRING>))> {};
+  struct IncludeDecl : rule<lit<"#include", !w> +
+                            assign<&ast::IncludeDecl::path>(ref<STRING>)> {};
 
   struct NamespaceName : rule<some(ref<ID>, lit<"::">)> {};
 
   struct NamespaceDecl
-      : rule<create<ast::NamespaceDecl>(
-            kw<"namespace"> +
-            assign<&ast::NamespaceDecl::name>(ref<NamespaceName>) + lit<"{"> +
-            many(append<&ast::NamespaceDecl::items>(ref<ScriptItem>) |
-                 lit<";">) +
-            lit<"}">)> {};
+      : rule<kw<"namespace"> +
+             assign<&ast::NamespaceDecl::name>(ref<NamespaceName>) + lit<"{"> +
+             many(append<&ast::NamespaceDecl::items>(ref<ScriptItem>) |
+                  lit<";">) +
+             lit<"}">> {};
 
   struct ScriptItem : rule<ref<IncludeDecl>      //
                            | ref<ImportDecl>     //
@@ -537,8 +484,7 @@ struct Angelscript : cursiv::GrammarSpec {
                            | ref<NamespaceDecl>> {};
 
   struct Script
-      : rule<create<ast::Script>(
-            many(append<&ast::Script::items>(ref<ScriptItem>) | lit<";">))> {};
+      : rule<many(append<&ast::Script::items>(ref<ScriptItem>) | lit<";">)> {};
 
   using entry = Script;
   using ignored = list<WS, DIRECTIVE>;

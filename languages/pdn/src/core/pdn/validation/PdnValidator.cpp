@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <vector>
+#include <utility>
 
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "pdn/CoreServices.hpp"
@@ -13,15 +13,16 @@ namespace pdn {
 
 void PdnValidator::checkUniqueTags(const ast::Game& game,
                                    cursiv::ValidationAcceptor& accept) const {
-  std::unordered_map<std::string_view, std::vector<const ast::Tag*>> names;
-  for (const ast::Tag* const tag : game.tags)
-    if (tag != nullptr) names[tag->name].push_back(tag);
-
-  for (const auto& [name, tags] : names) {
-    if (tags.size() <= 1) continue;
-    const std::string message = "Duplicate tag: " + std::string(name);
-    for (const ast::Tag* const tag : tags)
-      accept.error(*tag, message).property<&ast::Tag::name>();
+  if (game.tags.size() < 2) return;
+  std::unordered_map<std::string_view, const ast::Tag*> names;
+  for (const auto* tag : game.tags) {
+    if (!tag) continue;
+    const auto [it, inserted] = names.try_emplace(tag->name, tag);
+    if (inserted) continue;
+    const std::string message = "Duplicate tag: " + std::string(tag->name);
+    if (const auto* first = std::exchange(it->second, nullptr))
+      accept.error(*first, message).property<&ast::Tag::name>();
+    accept.error(*tag, message).property<&ast::Tag::name>();
   }
 }
 
@@ -45,12 +46,9 @@ void PdnValidator::checkVariation(const ast::Variation& variation,
 
 void PdnValidator::checkResults(const ast::Game& game,
                                 cursiv::ValidationAcceptor& accept) const {
-  for (const auto outcome : game.results)
-    if (outcome != game.results[0]) {
-      accept.error(game, "Conflicting game result markers.", "pdn.results")
-          .property<&ast::Game::results>();
-      break;
-    }
+  if (game.results.size() > 1)
+    accept.error(game, "A game can have only one result marker.", "pdn.results")
+        .property<&ast::Game::results>();
 }
 
 void register_validation_checks(PdnCoreServices& services) {

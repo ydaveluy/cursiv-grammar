@@ -84,6 +84,13 @@ static void audit_regression() {
                              "try: pass\nexcept*: pass\n",
                              "try: pass\nexcept: pass\nexcept A: pass\n",
                              "f(a=1,a=2)\n",
+                             "f(x=1, y)\n",
+                             "f(**kwargs, y)\n",
+                             "f(**kwargs, *args)\n",
+                             "f(x=1, *args, y)\n",
+                             "class C(metaclass=M, Base): pass\n",
+                             "class C(**options, *bases): pass\n",
+                             "class C(metaclass=M, **options, metaclass=N): pass\n",
                              "*a\n",
                              "x=\"\\x1\"\n",
                              "x=\"\\u123\"\n",
@@ -102,6 +109,9 @@ static void audit_regression() {
   }
   for (const auto* source :
        {"x=(1\n+2)\n", "x=1+\\\n2\n", "def f(**kw,): pass\n",
+        "f(x, *a, y, b=1, *c, d=2, **e, f=3, **g,)\n",
+        "class C(Base, metaclass=M, *bases, **options): pass\n",
+        "class C(Selected := Base): pass\n",
         "x=lambda **kw,:kw\n", "def f(*,a,b=1,**kw,): pass\n",
         "x=b\"a\" br\"b\"\n", "x=\"\\uD800\"\n", "x=\"\\U0010FFFF\"\n",
         "x=\"\\q\"\n", "x=f\"{1+\n2}\"\n", "x=[a:=1]\n",

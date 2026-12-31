@@ -10,6 +10,7 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
+#include "cursiv/utils/Cancellation.hpp"
 #include "native_regressions.hpp"
 #include "pest/CoreServices.hpp"
 #include "pest/ast.hpp"
@@ -71,6 +72,8 @@ void the_examples_parse() {
     }
   }
 
+  // The built-in rules come with the workspace.
+  language.shared->workspaceManager->initializeWorkspace({}, cursiv::kNoCancel);
   native_regressions(language.language);
 }
 

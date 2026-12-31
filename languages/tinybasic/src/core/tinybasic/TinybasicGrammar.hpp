@@ -46,14 +46,11 @@ struct Tinybasic : cursiv::GrammarSpec {
 
   // A name or a string, wherever either is legal -- an INPUT prompt/target,
   // or an assignment's two sides.
-  struct Vara
-      : rule<create<ast::VarRef>(assign<&ast::VarRef::name>(ref<VAR>))  //
-             | create<ast::StringLit>(
-                   assign<&ast::StringLit::value>(ref<STRING>))> {};
+  struct Vara : rule<assign<&ast::VarRef::name>(ref<VAR>)  //
+                     | assign<&ast::StringLit::value>(ref<STRING>)> {};
 
   struct Factor : rule<ref<Vara>  //
-                       | create<ast::NumberLit>(
-                             assign<&ast::NumberLit::value>(ref<NUMBER>))> {};
+                       | assign<&ast::NumberLit::value>(ref<NUMBER>)> {};
 
   struct Term : infix<Factor, ast::BinaryExpr,
                       left(as<ast::Operator::multiply>(lit<"*">) |
@@ -61,8 +58,7 @@ struct Tinybasic : cursiv::GrammarSpec {
 
   // Only the first term of an expression may have a sign.
   struct SignedTerm
-      : rule<create<ast::Negate>(lit<"-"> +
-                                 assign<&ast::Negate::operand>(ref<Term>)) |
+      : rule<(lit<"-"> + assign<&ast::Negate::operand>(ref<Term>)) |
              (option(lit<"+">) + ref<Term>)> {};
 
   struct Expression : rule<ref<SignedTerm> +
@@ -73,46 +69,36 @@ struct Tinybasic : cursiv::GrammarSpec {
                                assign<&ast::BinaryExpr::right>(ref<Term>)))> {};
 
   struct Statement
-      : rule<
-            create<ast::PrintStmt>(
-                lit<"PRINT"> +
-                some(append<&ast::PrintStmt::items>(ref<Expression>),
-                     lit<",">))  //
-            | create<ast::IfStmt>(
-                  lit<"IF"> + assign<&ast::IfStmt::left>(ref<Expression>) +
-                  assign<&ast::IfStmt::op>(ref<RelNe> |
-                                           as<ast::RelOp::le>(lit<"<=">) |
-                                           as<ast::RelOp::ge>(lit<">=">) |
-                                           as<ast::RelOp::lt>(lit<"<">) |
-                                           as<ast::RelOp::gt>(lit<">">) |
-                                           as<ast::RelOp::eq>(lit<"=">)) +
-                  assign<&ast::IfStmt::right>(ref<Expression>) +
-                  option(lit<"THEN">) +
-                  assign<&ast::IfStmt::then>(ref<Statement>))  //
-            | create<ast::GotoStmt>(
-                  lit<"GOTO"> + assign<&ast::GotoStmt::target>(ref<NUMBER>))  //
-            | create<ast::InputStmt>(
-                  lit<"INPUT"> + some(append<&ast::InputStmt::items>(ref<Vara>),
-                                      lit<",">))  //
-            |
-            create<ast::LetStmt>(
-                option(lit<"LET">) + assign<&ast::LetStmt::target>(ref<Vara>) +
+      : rule<(lit<"PRINT"> +
+              some(append<&ast::PrintStmt::items>(ref<Expression>),
+                   lit<",">))  //
+             |
+             (lit<"IF"> + assign<&ast::IfStmt::left>(ref<Expression>) +
+              assign<&ast::IfStmt::op>(
+                  ref<RelNe> | as<ast::RelOp::le>(lit<"<=">) |
+                  as<ast::RelOp::ge>(lit<">=">) | as<ast::RelOp::lt>(lit<"<">) |
+                  as<ast::RelOp::gt>(lit<">">) | as<ast::RelOp::eq>(lit<"=">)) +
+              assign<&ast::IfStmt::right>(ref<Expression>) +
+              option(lit<"THEN">) +
+              assign<&ast::IfStmt::then>(ref<Statement>))                   //
+             | (lit<"GOTO"> + assign<&ast::GotoStmt::target>(ref<NUMBER>))  //
+             | (lit<"INPUT"> + some(append<&ast::InputStmt::items>(ref<Vara>),
+                                    lit<",">))  //
+             | (option(lit<"LET">) + assign<&ast::LetStmt::target>(ref<Vara>) +
                 lit<"="> + assign<&ast::LetStmt::value>(ref<Expression>))  //
-            | create<ast::GosubStmt>(
-                  lit<"GOSUB"> +
-                  assign<&ast::GosubStmt::target>(ref<Expression>))  //
-            | (create<ast::ReturnStmt> + lit<"RETURN">)              //
-            | (create<ast::ClearStmt> + lit<"CLEAR">)                //
-            | (create<ast::ListStmt> + lit<"LIST">)                  //
-            | (create<ast::RunStmt> + lit<"RUN">)                    //
-            | (create<ast::EndStmt> + lit<"END">)> {};
+             | (lit<"GOSUB"> +
+                assign<&ast::GosubStmt::target>(ref<Expression>))  //
+             | (create<ast::ReturnStmt> + lit<"RETURN">)           //
+             | (create<ast::ClearStmt> + lit<"CLEAR">)             //
+             | (create<ast::ListStmt> + lit<"LIST">)               //
+             | (create<ast::RunStmt> + lit<"RUN">)                 //
+             | (create<ast::EndStmt> + lit<"END">)> {};
 
   struct Line : rule<option(assign<&ast::Line::number>(ref<NUMBER>)) +
                      assign<&ast::Line::statement>(ref<Statement>) + ref<CR>> {
   };
 
-  struct Program : rule<create<ast::Program> +
-                        many(append<&ast::Program::lines>(ref<Line>))> {};
+  struct Program : rule<many(append<&ast::Program::lines>(ref<Line>))> {};
 
   using entry = Program;
   using ignored = WS;

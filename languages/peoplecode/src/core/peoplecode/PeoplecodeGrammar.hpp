@@ -76,30 +76,26 @@ struct Peoplecode : cursiv::GrammarSpec {
 
   struct AppClassPath
       : rule<ref<GENERIC_ID> + some(lit<":"> + ref<GENERIC_ID>)> {};
-  struct AppPkgPrefix
-      : rule<ref<GENERIC_ID> + many(lit<":"> + ref<GENERIC_ID>)> {};
+  struct AppPkgPrefix : rule<some(ref<GENERIC_ID>, lit<":">)> {};
 
-  struct VarType;
   struct VarType : rule<as<type_text>(ref<GENERIC_ID> +
                                       (some(lit<":"> + ref<GENERIC_ID>) |
                                        option(ikw<"of"> + ref<VarType>)))> {};
 
   struct AppClassImport
-      : rule<create<ast::ImportStmt>(
-            ikw<"import"> +
-            ((assign<&ast::ImportStmt::target>(ref<AppPkgPrefix>) + lit<":"> +
-              flag<&ast::ImportStmt::wildcard>(lit<"*">)) |
-             assign<&ast::ImportStmt::target>(ref<AppClassPath>)))> {};
+      : rule<ikw<"import"> +
+             ((assign<&ast::ImportStmt::target>(ref<AppPkgPrefix>) + lit<":"> +
+               flag<&ast::ImportStmt::wildcard>(lit<"*">)) |
+              assign<&ast::ImportStmt::target>(ref<AppClassPath>))> {};
 
-  struct EventKw : rule<ikw<"FieldFormula"> | ikw<"FieldChange">> {};
+  struct EventKw : rule<ikw<"FieldFormula", "FieldChange">> {};
   struct RecDefnPath : rule<ref<GENERIC_ID> + lit<"."> + ref<GENERIC_ID>> {};
   struct ExtFuncImport
-      : rule<create<ast::DeclareFuncStmt>(
-            ikw<"Declare"> + ikw<"Function"> +
-            assign<&ast::DeclareFuncStmt::name>(ref<GENERIC_ID>) +
-            ikw<"PeopleCode"> +
-            assign<&ast::DeclareFuncStmt::recDefnPath>(ref<RecDefnPath>) +
-            assign<&ast::DeclareFuncStmt::event>(ref<EventKw>))> {};
+      : rule<ikw<"Declare"> + ikw<"Function"> +
+             assign<&ast::DeclareFuncStmt::name>(ref<GENERIC_ID>) +
+             ikw<"PeopleCode"> +
+             assign<&ast::DeclareFuncStmt::recDefnPath>(ref<RecDefnPath>) +
+             assign<&ast::DeclareFuncStmt::event>(ref<EventKw>)> {};
 
   struct Expr;
 
@@ -112,31 +108,27 @@ struct Peoplecode : cursiv::GrammarSpec {
       lit<"("> + many(append<Member>(ref<Param>), lit<",">) + lit<")">;
 
   struct MethodDecl
-      : rule<create<ast::MethodDecl>(
-            ikw<"method"> + assign<&ast::MethodDecl::name>(ref<GENERIC_ID>) +
-            ParamListOf<&ast::MethodDecl::params> +
-            option(ikw<"Returns"> +
-                   assign<&ast::MethodDecl::returnType>(ref<VarType>)))> {};
+      : rule<ikw<"method"> + assign<&ast::MethodDecl::name>(ref<GENERIC_ID>) +
+             ParamListOf<&ast::MethodDecl::params> +
+             option(ikw<"Returns"> +
+                    assign<&ast::MethodDecl::returnType>(ref<VarType>))> {};
 
   struct ConstantDecl
-      : rule<create<ast::ConstantDecl>(
-            ikw<"Constant"> + assign<&ast::ConstantDecl::name>(ref<VAR_ID>) +
-            lit<"="> + assign<&ast::ConstantDecl::value>(ref<Expr>))> {};
+      : rule<ikw<"Constant"> + assign<&ast::ConstantDecl::name>(ref<VAR_ID>) +
+             lit<"="> + assign<&ast::ConstantDecl::value>(ref<Expr>)> {};
 
   struct PropertyDecl
-      : rule<create<ast::PropertyDecl>(
-            ikw<"property"> +
-            assign<&ast::PropertyDecl::varType>(ref<VarType>) +
-            assign<&ast::PropertyDecl::name>(ref<GENERIC_ID>) +
-            option(flag<&ast::PropertyDecl::hasGet>(ikw<"get">)) +
-            option(flag<&ast::PropertyDecl::hasSet>(ikw<"set">)) +
-            option(flag<&ast::PropertyDecl::readonly>(ikw<"readonly">)))> {};
+      : rule<ikw<"property"> +
+             assign<&ast::PropertyDecl::varType>(ref<VarType>) +
+             assign<&ast::PropertyDecl::name>(ref<GENERIC_ID>) +
+             option(flag<&ast::PropertyDecl::hasGet>(ikw<"get">)) +
+             option(flag<&ast::PropertyDecl::hasSet>(ikw<"set">)) +
+             option(flag<&ast::PropertyDecl::readonly>(ikw<"readonly">))> {};
 
   struct InstanceDecl
-      : rule<create<ast::InstanceDecl>(
-            ikw<"instance"> +
-            assign<&ast::InstanceDecl::varType>(ref<VarType>) +
-            some(append<&ast::InstanceDecl::names>(ref<VAR_ID>), lit<",">))> {};
+      : rule<ikw<"instance"> +
+             assign<&ast::InstanceDecl::varType>(ref<VarType>) +
+             some(append<&ast::InstanceDecl::names>(ref<VAR_ID>), lit<",">)> {};
 
   static constexpr auto ClassMembers = some(
       append<&ast::ClassBlock::members>(ref<MethodDecl> | ref<ConstantDecl> |
@@ -144,22 +136,19 @@ struct Peoplecode : cursiv::GrammarSpec {
       many(lit<";">));
 
   struct ClassBlock
-      : rule<create<ast::ClassBlock>(
-            option(flag<&ast::ClassBlock::isPrivate>(ikw<"private">)) +
-            ClassMembers)> {};
+      : rule<option(flag<&ast::ClassBlock::isPrivate>(ikw<"private">)) +
+             ClassMembers> {};
 
   struct PrivateClassBlock
-      : rule<create<ast::ClassBlock>(
-            flag<&ast::ClassBlock::isPrivate>(ikw<"private">) + ClassMembers)> {
+      : rule<flag<&ast::ClassBlock::isPrivate>(ikw<"private">) + ClassMembers> {
   };
 
   struct ClassDeclaration
-      : rule<create<ast::ClassDecl>(
-            ikw<"class"> + assign<&ast::ClassDecl::name>(ref<GENERIC_ID>) +
-            option(
-                append<&ast::ClassDecl::blocks>(ref<ClassBlock>) +
-                many(append<&ast::ClassDecl::blocks>(ref<PrivateClassBlock>))) +
-            ikw<"end-class">)> {};
+      : rule<ikw<"class"> + assign<&ast::ClassDecl::name>(ref<GENERIC_ID>) +
+             option(append<&ast::ClassDecl::blocks>(ref<ClassBlock>) +
+                    many(append<&ast::ClassDecl::blocks>(
+                        ref<PrivateClassBlock>))) +
+             ikw<"end-class">> {};
 
   struct Stmt;
 
@@ -169,102 +158,90 @@ struct Peoplecode : cursiv::GrammarSpec {
       option(append<Member>(ref<Stmt>));
 
   struct MethodImpl
-      : rule<create<ast::MethodImplStmt>(
-            ikw<"method"> +
-            assign<&ast::MethodImplStmt::name>(ref<GENERIC_ID>) +
-            StmtListOf<&ast::MethodImplStmt::body> + ikw<"end-method">)> {};
+      : rule<ikw<"method"> +
+             assign<&ast::MethodImplStmt::name>(ref<GENERIC_ID>) +
+             StmtListOf<&ast::MethodImplStmt::body> + ikw<"end-method">> {};
 
   struct GetImpl
-      : rule<create<ast::GetImplStmt>(
-            ikw<"get"> + assign<&ast::GetImplStmt::name>(ref<GENERIC_ID>) +
-            StmtListOf<&ast::GetImplStmt::body> + ikw<"end-get">)> {};
+      : rule<ikw<"get"> + assign<&ast::GetImplStmt::name>(ref<GENERIC_ID>) +
+             StmtListOf<&ast::GetImplStmt::body> + ikw<"end-get">> {};
 
   struct SetImpl
-      : rule<create<ast::SetImplStmt>(
-            ikw<"set"> + assign<&ast::SetImplStmt::name>(ref<GENERIC_ID>) +
-            StmtListOf<&ast::SetImplStmt::body> + ikw<"end-set">)> {};
+      : rule<ikw<"set"> + assign<&ast::SetImplStmt::name>(ref<GENERIC_ID>) +
+             StmtListOf<&ast::SetImplStmt::body> + ikw<"end-set">> {};
 
   struct FuncImpl
-      : rule<create<ast::FuncImplStmt>(
-            ikw<"Function"> +
-            assign<&ast::FuncImplStmt::name>(ref<GENERIC_ID>) +
-            option(ParamListOf<&ast::FuncImplStmt::params>) +
-            option(ikw<"Returns"> +
-                   assign<&ast::FuncImplStmt::returnType>(ref<VarType>)) +
-            option(lit<";">) + StmtListOf<&ast::FuncImplStmt::body> +
-            ikw<"End-Function">)> {};
+      : rule<ikw<"Function"> +
+             assign<&ast::FuncImplStmt::name>(ref<GENERIC_ID>) +
+             option(ParamListOf<&ast::FuncImplStmt::params>) +
+             option(ikw<"Returns"> +
+                    assign<&ast::FuncImplStmt::returnType>(ref<VarType>)) +
+             option(lit<";">) + StmtListOf<&ast::FuncImplStmt::body> +
+             ikw<"End-Function">> {};
 
   struct VarDeclarator
-      : rule<create<ast::VarDeclarator>(
-            assign<&ast::VarDeclarator::name>(ref<VAR_ID>) +
-            option(lit<"="> + assign<&ast::VarDeclarator::init>(ref<Expr>)))> {
+      : rule<assign<&ast::VarDeclarator::name>(ref<VAR_ID>) +
+             option(lit<"="> + assign<&ast::VarDeclarator::init>(ref<Expr>))> {
   };
 
-  static constexpr auto OperatorWord = ikw<"And"> | ikw<"Or"> | ikw<"Not">;
+  static constexpr auto OperatorWord = ikw<"And", "Or", "Not">;
   // An operator's word is no type: `a And &b` declares nothing.
   struct VarDeclaration
-      : rule<create<ast::VarDeclStmt>(
-            assign<&ast::VarDeclStmt::scope>(ref<GENERIC_ID>) + !OperatorWord +
-            assign<&ast::VarDeclStmt::varType>(ref<VarType>) +
-            some(append<&ast::VarDeclStmt::declarators>(ref<VarDeclarator>),
-                 lit<",">))> {};
+      : rule<assign<&ast::VarDeclStmt::scope>(ref<GENERIC_ID>) + !OperatorWord +
+             assign<&ast::VarDeclStmt::varType>(ref<VarType>) +
+             some(append<&ast::VarDeclStmt::declarators>(ref<VarDeclarator>),
+                  lit<",">)> {};
 
   struct IfStmt
-      : rule<create<ast::IfStmt>(
-            ikw<"If"> + assign<&ast::IfStmt::cond>(ref<Expr>) + ikw<"Then"> +
-            option(lit<";">) + StmtListOf<&ast::IfStmt::thenBranch> +
-            option(ikw<"Else"> + option(lit<";">) +
-                   StmtListOf<&ast::IfStmt::elseBranch>) +
-            ikw<"End-If">)> {};
+      : rule<ikw<"If"> + assign<&ast::IfStmt::cond>(ref<Expr>) + ikw<"Then"> +
+             option(lit<";">) + StmtListOf<&ast::IfStmt::thenBranch> +
+             option(ikw<"Else"> + option(lit<";">) +
+                    StmtListOf<&ast::IfStmt::elseBranch>) +
+             ikw<"End-If">> {};
 
   struct ForStmt
-      : rule<create<ast::ForStmt>(
-            ikw<"For"> + assign<&ast::ForStmt::var>(ref<VAR_ID>) + lit<"="> +
-            assign<&ast::ForStmt::from>(ref<Expr>) + ikw<"To"> +
-            assign<&ast::ForStmt::to>(ref<Expr>) +
-            option(ikw<"Step"> + assign<&ast::ForStmt::step>(ref<Expr>)) +
-            option(lit<";">) + StmtListOf<&ast::ForStmt::body> +
-            ikw<"End-For">)> {};
+      : rule<ikw<"For"> + assign<&ast::ForStmt::var>(ref<VAR_ID>) + lit<"="> +
+             assign<&ast::ForStmt::from>(ref<Expr>) + ikw<"To"> +
+             assign<&ast::ForStmt::to>(ref<Expr>) +
+             option(ikw<"Step"> + assign<&ast::ForStmt::step>(ref<Expr>)) +
+             option(lit<";">) + StmtListOf<&ast::ForStmt::body> +
+             ikw<"End-For">> {};
 
   struct WhileStmt
-      : rule<create<ast::WhileStmt>(
-            ikw<"While"> + assign<&ast::WhileStmt::cond>(ref<Expr>) +
-            option(lit<";">) + StmtListOf<&ast::WhileStmt::body> +
-            ikw<"End-While">)> {};
+      : rule<ikw<"While"> + assign<&ast::WhileStmt::cond>(ref<Expr>) +
+             option(lit<";">) + StmtListOf<&ast::WhileStmt::body> +
+             ikw<"End-While">> {};
 
   struct WhenBranch
-      : rule<create<ast::WhenBranch>(
-            ikw<"When"> +
-            option(assign<&ast::WhenBranch::op>(as<std::string_view>(
-                option(ikw<"Not">) + (lit<"!="> | lit<"<>"> | lit<"<="> |
-                                      lit<">="> | lit<"="> | lit<"<"> |
-                                      lit<">">)))) +
-            assign<&ast::WhenBranch::value>(ref<Expr>) + option(lit<";">) +
-            StmtListOf<&ast::WhenBranch::body>)> {};
+      : rule<ikw<"When"> +
+             option(assign<&ast::WhenBranch::op>(as<std::string_view>(
+                 option(ikw<"Not">) + (lit<"!="> | lit<"<>"> | lit<"<="> |
+                                       lit<">="> | lit<"="> | lit<"<"> |
+                                       lit<">">)))) +
+             assign<&ast::WhenBranch::value>(ref<Expr>) + option(lit<";">) +
+             StmtListOf<&ast::WhenBranch::body>> {};
 
   struct EvaluateStmt
-      : rule<create<ast::EvaluateStmt>(
-            ikw<"Evaluate"> + assign<&ast::EvaluateStmt::value>(ref<Expr>) +
-            some(append<&ast::EvaluateStmt::branches>(ref<WhenBranch>)) +
-            option(flag<&ast::EvaluateStmt::hasOtherBranch>(ikw<"When-Other">) +
-                   StmtListOf<&ast::EvaluateStmt::otherBranch>) +
-            ikw<"End-Evaluate">)> {};
+      : rule<ikw<"Evaluate"> + assign<&ast::EvaluateStmt::value>(ref<Expr>) +
+             some(append<&ast::EvaluateStmt::branches>(ref<WhenBranch>)) +
+             option(
+                 flag<&ast::EvaluateStmt::hasOtherBranch>(ikw<"When-Other">) +
+                 StmtListOf<&ast::EvaluateStmt::otherBranch>) +
+             ikw<"End-Evaluate">> {};
 
   struct TryCatchStmt
-      : rule<create<ast::TryCatchStmt>(
-            ikw<"try"> + StmtListOf<&ast::TryCatchStmt::tryBody> +
-            ikw<"catch"> + ikw<"Exception"> +
-            assign<&ast::TryCatchStmt::exceptionVar>(ref<VAR_ID>) +
-            StmtListOf<&ast::TryCatchStmt::catchBody> + ikw<"end-try">)> {};
+      : rule<ikw<"try"> + StmtListOf<&ast::TryCatchStmt::tryBody> +
+             ikw<"catch"> + ikw<"Exception"> +
+             assign<&ast::TryCatchStmt::exceptionVar>(ref<VAR_ID>) +
+             StmtListOf<&ast::TryCatchStmt::catchBody> + ikw<"end-try">> {};
 
   struct CreateInvocation
-      : rule<create<ast::CreateExpr>(
-            ikw<"create"> +
-            assign<&ast::CreateExpr::className>(ref<AppClassPath> |
-                                                ref<GENERIC_ID>) +
-            lit<"("> +
-            many(append<&ast::CreateExpr::args>(ref<Expr>), lit<",">) +
-            lit<")">)> {};
+      : rule<ikw<"create"> +
+             assign<&ast::CreateExpr::className>(ref<AppClassPath> |
+                                                 ref<GENERIC_ID>) +
+             lit<"("> +
+             many(append<&ast::CreateExpr::args>(ref<Expr>), lit<",">) +
+             lit<")">> {};
 
   struct IntLit : rule<assign<&ast::IntLit::value>(ref<IntegerLiteral>)> {};
   struct DecimalLit
@@ -281,29 +258,26 @@ struct Peoplecode : cursiv::GrammarSpec {
 
   struct Atom
       : rule<(lit<"("> + ref<Expr> + lit<")">) |
-             create<ast::DynamicRefExpr>(
-                 lit<"@"> + assign<&ast::DynamicRefExpr::operand>(ref<Atom>)) |
+             (lit<"@"> + assign<&ast::DynamicRefExpr::operand>(ref<Atom>)) |
              ref<Literal> | ref<IdExpr> | ref<CreateInvocation>> {};
 
   struct Postfix
       : rule<ref<Atom> +
-             many(nest<ast::DotExpr, &ast::DotExpr::object>(
+             many(nest<&ast::DotExpr::object>(
                       lit<"."> + assign<&ast::DotExpr::name>(ref<Id_>)) |
-                  nest<ast::IndexExpr, &ast::IndexExpr::array>(
+                  nest<&ast::IndexExpr::array>(
                       lit<"["> +
                       some(append<&ast::IndexExpr::indices>(ref<Expr>),
                            lit<",">) +
                       lit<"]">) |
-                  nest<ast::CallExpr, &ast::CallExpr::callee>(
+                  nest<&ast::CallExpr::callee>(
                       lit<"("> +
                       many(append<&ast::CallExpr::args>(ref<Expr>), lit<",">) +
                       lit<")">))> {};
 
   struct Unary
-      : rule<create<ast::NegateExpr>(
-                 lit<"-"> + assign<&ast::NegateExpr::operand>(ref<Unary>)) |
-             create<ast::NotExpr>(ikw<"Not"> +
-                                  assign<&ast::NotExpr::operand>(ref<Unary>)) |
+      : rule<(lit<"-"> + assign<&ast::NegateExpr::operand>(ref<Unary>)) |
+             (ikw<"Not"> + assign<&ast::NotExpr::operand>(ref<Unary>)) |
              ref<Postfix>> {};
 
   static constexpr auto OpPower = as<ast::BinOp::power>(lit<"**">);
@@ -344,20 +318,14 @@ struct Peoplecode : cursiv::GrammarSpec {
              ref<EvaluateStmt> | ref<TryCatchStmt> |
              (create<ast::ExitStmt> + ikw<"Exit">) |
              (create<ast::BreakStmt> + ikw<"Break">) |
-             create<ast::ErrorStmt>(ikw<"Error"> +
-                                    assign<&ast::ErrorStmt::value>(ref<Expr>)) |
-             create<ast::WarningStmt>(
-                 ikw<"Warning"> + assign<&ast::WarningStmt::value>(ref<Expr>)) |
-             create<ast::ReturnStmt>(
-                 ikw<"Return"> +
-                 option(assign<&ast::ReturnStmt::value>(ref<Expr>))) |
-             create<ast::ThrowStmt>(ikw<"throw"> +
-                                    assign<&ast::ThrowStmt::value>(ref<Expr>)) |
-             create<ast::AssignStmt>(
-                 assign<&ast::AssignStmt::target>(ref<Postfix>) + lit<"="> +
-                 assign<&ast::AssignStmt::value>(ref<Expr>)) |
-             create<ast::ExprStmt>(assign<&ast::ExprStmt::value>(ref<Unary>))> {
-  };
+             (ikw<"Error"> + assign<&ast::ErrorStmt::value>(ref<Expr>)) |
+             (ikw<"Warning"> + assign<&ast::WarningStmt::value>(ref<Expr>)) |
+             (ikw<"Return"> +
+              option(assign<&ast::ReturnStmt::value>(ref<Expr>))) |
+             (ikw<"throw"> + assign<&ast::ThrowStmt::value>(ref<Expr>)) |
+             (assign<&ast::AssignStmt::target>(ref<Postfix>) + lit<"="> +
+              assign<&ast::AssignStmt::value>(ref<Expr>)) |
+             assign<&ast::ExprStmt::value>(ref<Unary>)> {};
 
   struct Program
       : rule<create<ast::Program>(StmtListOf<&ast::Program::statements>)> {};

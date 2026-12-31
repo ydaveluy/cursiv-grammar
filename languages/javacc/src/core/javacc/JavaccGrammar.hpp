@@ -249,18 +249,14 @@ struct Javacc : cursiv::GrammarSpec {
   struct LINE_COMMENT : terminal<lit<"//"> + many(cr<R"(^\r\n)">)> {};
 
   static constexpr auto ReservedKeyword =
-      kw<"abstract"> | kw<"assert"> | kw<"boolean"> | kw<"break"> | kw<"byte"> |
-      kw<"case"> | kw<"catch"> | kw<"char"> | kw<"class"> | kw<"const"> |
-      kw<"continue"> | kw<"default"> | kw<"do"> | kw<"double"> | kw<"else"> |
-      kw<"enum"> | kw<"extends"> | kw<"final"> | kw<"finally"> | kw<"float"> |
-      kw<"for"> | kw<"goto"> | kw<"if"> | kw<"implements"> | kw<"import"> |
-      kw<"instanceof"> | kw<"int"> | kw<"interface"> | kw<"long"> |
-      kw<"native"> | kw<"new"> | kw<"package"> | kw<"private"> |
-      kw<"protected"> | kw<"public"> | kw<"return"> | kw<"short"> |
-      kw<"static"> | kw<"strictfp"> | kw<"super"> | kw<"switch"> |
-      kw<"synchronized"> | kw<"this"> | kw<"throw"> | kw<"throws"> |
-      kw<"transient"> | kw<"try"> | kw<"void"> | kw<"volatile"> | kw<"while"> |
-      kw<"true"> | kw<"false"> | kw<"null">;
+      kw<"abstract", "assert", "boolean", "break", "byte", "case", "catch",
+         "char", "class", "const", "continue", "default", "do", "double",
+         "else", "enum", "extends", "final", "finally", "float", "for", "goto",
+         "if", "implements", "import", "instanceof", "int", "interface", "long",
+         "native", "new", "package", "private", "protected", "public", "return",
+         "short", "static", "strictfp", "super", "switch", "synchronized",
+         "this", "throw", "throws", "transient", "try", "void", "volatile",
+         "while", "true", "false", "null">;
 
   struct ID
       : terminal<!ReservedKeyword + JavaLetter + many(JavaLetterOrDigit)> {};
@@ -298,7 +294,7 @@ struct Javacc : cursiv::GrammarSpec {
              option(many(cr<"0-9a-fA-F"> | lit<"_">) + cr<"0-9a-fA-F">) +
              HexExponent + option(cr<"fFdD">))> {};
 
-  struct BOOL_LIT : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL_LIT : terminal<as<bool>(kw<"true", "false">)> {};
 
   static constexpr auto CharEscape =
       lit<"\\"> + (cr<R"(ntbrf\\'")">                                     //
@@ -326,17 +322,15 @@ struct Javacc : cursiv::GrammarSpec {
             lit<")">)> {};
 
   static constexpr auto JavaSoftKw =
-      kw<"LOOKAHEAD"> | kw<"IGNORE_CASE"> | kw<"PARSER_BEGIN"> |
-      kw<"PARSER_END"> | kw<"JAVACODE"> | kw<"CPPCODE"> | kw<"TOKEN"> |
-      kw<"SPECIAL_TOKEN"> | kw<"MORE"> | kw<"SKIP"> | kw<"TOKEN_MGR_DECLS"> |
-      kw<"EOF"> | kw<"template"> | kw<"options"> | kw<"DCL_PARSER_BEGIN"> |
-      kw<"DCL_PARSER_END"> | kw<"INC_PARSER_BEGIN"> | kw<"INC_PARSER_END"> |
-      kw<"DEF_PARSER_BEGIN"> | kw<"DEF_PARSER_END">;
+      kw<"LOOKAHEAD", "IGNORE_CASE", "PARSER_BEGIN", "PARSER_END", "JAVACODE",
+         "CPPCODE", "TOKEN", "SPECIAL_TOKEN", "MORE", "SKIP", "TOKEN_MGR_DECLS",
+         "EOF", "template", "options", "DCL_PARSER_BEGIN", "DCL_PARSER_END",
+         "INC_PARSER_BEGIN", "INC_PARSER_END", "DEF_PARSER_BEGIN",
+         "DEF_PARSER_END">;
   // A javaIdentifier: any of the JavaCC-reserved spellings above is also an
   // ordinary Java identifier wherever the state reads a name, spelled once.
   struct JavaIdentifier : rule<ref<ID> | JavaSoftKw> {};
-  struct Name
-      : rule<ref<JavaIdentifier> + many(lit<"."> + ref<JavaIdentifier>)> {};
+  struct Name : rule<some(ref<JavaIdentifier>, lit<".">)> {};
 
   struct IntLitValue : rule<as<parseIntLiteral>(ref<INTEGER_LITERAL>)> {};
   struct ExtraDims : rule<as<countBrackets>(some(lit<"["> + lit<"]">))> {};
@@ -349,109 +343,84 @@ struct Javacc : cursiv::GrammarSpec {
       lit<"<<="> | lit<">>="> | lit<">>>="> | lit<"&="> | lit<"^="> | lit<"|=">;
 
   static constexpr auto PrimitiveTypeKw =
-      kw<"boolean"> | kw<"char"> | kw<"byte"> | kw<"short"> | kw<"int"> |
-      kw<"long"> | kw<"float"> | kw<"double">;
+      kw<"boolean", "char", "byte", "short", "int", "long", "float", "double">;
 
   static constexpr auto ModifierKw =
-      kw<"public"> | kw<"static"> | kw<"protected"> | kw<"private"> |
-      kw<"final"> | kw<"abstract"> | kw<"synchronized"> | kw<"native"> |
-      kw<"transient"> | kw<"volatile"> | kw<"strictfp">;
+      kw<"public", "static", "protected", "private", "final", "abstract",
+         "synchronized", "native", "transient", "volatile", "strictfp">;
 
   // -- forward declarations --------------------------------------------
 
   struct Expression;
   struct ConditionalExpression;
-  struct LogicalExpression;
-  struct RelationalExpression;
   struct UnaryExpression;
-  struct PrimaryExpression;
-  struct AllocationExpression;
   struct Block;
-  struct Type;
-  struct Template;
-  struct ClassTypePart;
   struct TypeArgument;
-  struct ResultType;
   struct Modifiers;
   struct Annotation;
-  struct AnnotationArrayInit;
   struct Statement;
-  struct FormalParameters;
   struct TypeParameter;
   struct ClassBody;
   struct ClassOrInterfaceDeclaration;
   struct ClassOrInterfaceBodyDeclaration;
-  struct EnumDecl;
   struct AnnotationTypeDecl;
-  struct RegularExpression;
   struct RegexUnit;
-  struct ComplexRegexAlt;
   struct ExpansionChoices;
 
   // -- types ------------------------------------------------------------
 
   struct PrimitiveType
-      : rule<create<ast::PrimitiveType>(
-            assign<&ast::PrimitiveType::keyword>(PrimitiveTypeKw))> {};
+      : rule<assign<&ast::PrimitiveType::keyword>(PrimitiveTypeKw)> {};
 
-  struct TemplatePack : rule<kw<"class"> | kw<"typename">> {};
+  struct TemplatePack : rule<kw<"class", "typename">> {};
 
   struct TemplateBase
-      : rule<create<ast::TemplateBase>(
-            assign<&ast::TemplateBase::pack>(TemplatePack::body) +
-            option(flag<&ast::TemplateBase::variadic>(lit<"...">)) +
-            assign<&ast::TemplateBase::name>(ref<ID>))> {};
+      : rule<assign<&ast::TemplateBase::pack>(TemplatePack::body) +
+             option(flag<&ast::TemplateBase::variadic>(lit<"...">)) +
+             assign<&ast::TemplateBase::name>(ref<ID>)> {};
 
   struct Template
-      : rule<create<ast::Template>(
-            kw<"template"> + lit<"<"> +
-            some(append<&ast::Template::bases>(ref<TemplateBase>), lit<",">) +
-            lit<">">)> {};
+      : rule<kw<"template"> + lit<"<"> +
+             some(append<&ast::Template::bases>(ref<TemplateBase>), lit<",">) +
+             lit<">">> {};
 
   struct ClassTypePart
-      : rule<create<ast::ClassTypePart>(
-            assign<&ast::ClassTypePart::name>(ref<JavaIdentifier>) +
-            option(lit<"<"> +
-                   option(some(
-                       append<&ast::ClassTypePart::typeArgs>(ref<TypeArgument>),
-                       lit<",">)) +
-                   lit<">">))> {};
+      : rule<assign<&ast::ClassTypePart::name>(ref<JavaIdentifier>) +
+             option(
+                 lit<"<"> +
+                 many(append<&ast::ClassTypePart::typeArgs>(ref<TypeArgument>),
+                      lit<",">) +
+                 lit<">">)> {};
 
   static constexpr auto ClassOrInterfaceTypeBody =
       option(flag<&ast::ClassType::globalScope>(lit<"::">)) +
-      append<&ast::ClassType::parts>(ref<ClassTypePart>) +
-      many((lit<"."> |
-            lit<"::">)+append<&ast::ClassType::parts>(ref<ClassTypePart>));
+      some(append<&ast::ClassType::parts>(ref<ClassTypePart>),
+           (lit<"."> | lit<"::">));
 
-  struct ClassOrInterfaceType
-      : rule<create<ast::ClassType>(ClassOrInterfaceTypeBody)> {};
+  struct ClassOrInterfaceType : rule<ClassOrInterfaceTypeBody> {};
 
   struct ReferenceType
-      : rule<create<ast::ArrayType>(
-                 assign<&ast::ArrayType::element>(ref<PrimitiveType>) +
-                 assign<&ast::ArrayType::dims>(ref<ExtraDims>))  //
+      : rule<(assign<&ast::ArrayType::element>(ref<PrimitiveType>) +
+              assign<&ast::ArrayType::dims>(ref<ExtraDims>))  //
              | (create<ast::ClassType>(
                     option(assign<&ast::ClassType::tmpl>(ref<Template>)) +
                     ClassOrInterfaceTypeBody) +
-                option(nest<ast::ArrayType, &ast::ArrayType::element>(
+                option(nest<&ast::ArrayType::element>(
                     assign<&ast::ArrayType::dims>(ref<ExtraDims>))))> {};
 
   struct Type : rule<ref<ReferenceType> | ref<PrimitiveType>> {};
 
-  // Spliced directly into TypeArgument's own create<>: a helper that
-  // writes into the caller's node cannot be its own rule<> (a second head).
+  // Spliced directly into TypeArgument: a helper that writes into the caller's
+  // node cannot be its own rule<>.
   static constexpr auto WildcardBoundsBody =
-      assign<&ast::WildcardTypeArgument::boundKind>(kw<"extends"> |
-                                                    kw<"super">) +
+      assign<&ast::WildcardTypeArgument::boundKind>(kw<"extends", "super">) +
       assign<&ast::WildcardTypeArgument::bound>(ref<ReferenceType>);
 
   struct TypeArgument
-      : rule<create<ast::ConcreteTypeArgument>(
-                 assign<&ast::ConcreteTypeArgument::type>(ref<ReferenceType>) +
-                 option(flag<&ast::ConcreteTypeArgument::variadic>(
-                     lit<"...">)))  //
-             | create<ast::WildcardTypeArgument>(
-                   lit<"?"> + option(WildcardBoundsBody))> {};
+      : rule<(assign<&ast::ConcreteTypeArgument::type>(ref<ReferenceType>) +
+              option(
+                  flag<&ast::ConcreteTypeArgument::variadic>(lit<"...">)))  //
+             | (lit<"?"> + option(WildcardBoundsBody))> {};
 
   static constexpr auto TypeBoundBody =
       kw<"extends"> +
@@ -459,97 +428,81 @@ struct Javacc : cursiv::GrammarSpec {
            lit<"&">);
 
   struct TypeParameter
-      : rule<create<ast::TypeParameter>(
-            assign<&ast::TypeParameter::name>(ref<JavaIdentifier>) +
-            option(TypeBoundBody))> {};
+      : rule<assign<&ast::TypeParameter::name>(ref<JavaIdentifier>) +
+             option(TypeBoundBody)> {};
 
   struct ResultType
-      : rule<create<ast::ResultType>(
-            (flag<&ast::ResultType::isVoid>(kw<"void">) +
-             option(flag<&ast::ResultType::pointer>(lit<"*">)))  //
-            | (option(flag<&ast::ResultType::isConst>(kw<"const">)) +
-               assign<&ast::ResultType::type>(ref<Type>) +
-               option(flag<&ast::ResultType::pointer>(lit<"*">) |
-                      flag<&ast::ResultType::reference>(lit<"&">))))> {};
+      : rule<(flag<&ast::ResultType::isVoid>(kw<"void">) +
+              option(flag<&ast::ResultType::pointer>(lit<"*">)))  //
+             | (option(flag<&ast::ResultType::isConst>(kw<"const">)) +
+                assign<&ast::ResultType::type>(ref<Type>) +
+                option(flag<&ast::ResultType::pointer>(lit<"*">) |
+                       flag<&ast::ResultType::reference>(lit<"&">)))> {};
 
   // -- names, parameters --------------------------------------------------
 
   struct VariableDeclaratorId
-      : rule<create<ast::VariableDeclaratorId>(
-            assign<&ast::VariableDeclaratorId::name>(ref<JavaIdentifier>) +
-            option(assign<&ast::VariableDeclaratorId::extraDims>(
-                ref<ExtraDims>)))> {};
+      : rule<assign<&ast::VariableDeclaratorId::name>(ref<JavaIdentifier>) +
+             option(assign<&ast::VariableDeclaratorId::extraDims>(
+                 ref<ExtraDims>))> {};
 
   struct FormalParameter
-      : rule<create<ast::FormalParameter>(
-            assign<&ast::FormalParameter::mods>(ref<Modifiers>) +
-            assign<&ast::FormalParameter::type>(ref<Type>) +
-            option(assign<&ast::FormalParameter::marker>(lit<"&"> | lit<"*"> |
-                                                         lit<"...">)) +
-            assign<&ast::FormalParameter::id>(ref<VariableDeclaratorId>))> {};
+      : rule<assign<&ast::FormalParameter::mods>(ref<Modifiers>) +
+             assign<&ast::FormalParameter::type>(ref<Type>) +
+             option(assign<&ast::FormalParameter::marker>(lit<"&"> | lit<"*"> |
+                                                          lit<"...">)) +
+             assign<&ast::FormalParameter::id>(ref<VariableDeclaratorId>)> {};
 
   struct FormalParameters
-      : rule<create<ast::FormalParameters>(
-            lit<"("> +
-            option(some(
-                append<&ast::FormalParameters::params>(ref<FormalParameter>),
-                lit<",">)) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             many(append<&ast::FormalParameters::params>(ref<FormalParameter>),
+                  lit<",">) +
+             lit<")">> {};
 
   // -- annotations, modifiers ----------------------------------------------
 
   struct AnnotationArrayInit
-      : rule<create<ast::AnnotationArrayInit>(
-            lit<"{"> +
-            option(some(append<&ast::AnnotationArrayInit::items>(
-                            ref<Annotation> | ref<AnnotationArrayInit> |
-                            ref<ConditionalExpression>),
-                        lit<",">)) +
-            option(lit<",">) + lit<"}">)> {};
+      : rule<lit<"{"> +
+             many(append<&ast::AnnotationArrayInit::items>(
+                      ref<Annotation> | ref<AnnotationArrayInit> |
+                      ref<ConditionalExpression>),
+                  lit<",">) +
+             option(lit<",">) + lit<"}">> {};
 
   struct MemberValuePair
-      : rule<create<ast::MemberValuePair>(
-            assign<&ast::MemberValuePair::name>(ref<JavaIdentifier>) +
-            lit<"="> +
-            assign<&ast::MemberValuePair::value>(ref<Annotation> |
-                                                 ref<AnnotationArrayInit> |
-                                                 ref<ConditionalExpression>))> {
+      : rule<assign<&ast::MemberValuePair::name>(ref<JavaIdentifier>) +
+             lit<"="> +
+             assign<&ast::MemberValuePair::value>(ref<Annotation> |
+                                                  ref<AnnotationArrayInit> |
+                                                  ref<ConditionalExpression>)> {
   };
 
   struct Annotation
-      : rule<create<ast::NormalAnnotation>(
-                 lit<"@"> + assign<&ast::NormalAnnotation::name>(ref<Name>) +
-                 lit<"("> +
-                 option(some(append<&ast::NormalAnnotation::pairs>(
-                                 ref<MemberValuePair>),
-                             lit<",">)) +
-                 lit<")">)  //
-             | create<ast::SingleMemberAnnotation>(
-                   lit<"@"> +
-                   assign<&ast::SingleMemberAnnotation::name>(ref<Name>) +
-                   lit<"("> +
-                   assign<&ast::SingleMemberAnnotation::value>(
-                       ref<Annotation> | ref<AnnotationArrayInit> |
-                       ref<ConditionalExpression>) +
-                   lit<")">)  //
+      : rule<(lit<"@"> + assign<&ast::NormalAnnotation::name>(ref<Name>) +
+              lit<"("> +
+              many(append<&ast::NormalAnnotation::pairs>(ref<MemberValuePair>),
+                   lit<",">) +
+              lit<")">)  //
              |
-             create<ast::MarkerAnnotation>(
-                 lit<"@"> + assign<&ast::MarkerAnnotation::name>(ref<Name>))> {
-  };
+             (lit<"@"> + assign<&ast::SingleMemberAnnotation::name>(ref<Name>) +
+              lit<"("> +
+              assign<&ast::SingleMemberAnnotation::value>(
+                  ref<Annotation> | ref<AnnotationArrayInit> |
+                  ref<ConditionalExpression>) +
+              lit<")">)  //
+             | (lit<"@"> + assign<&ast::MarkerAnnotation::name>(ref<Name>))> {};
 
   struct Modifiers
-      : rule<create<ast::Modifiers>(
-            many(append<&ast::Modifiers::keywords>(ModifierKw) |
-                 append<&ast::Modifiers::annotations>(ref<Annotation>)))> {};
+      : rule<many(append<&ast::Modifiers::keywords>(ModifierKw) |
+                  append<&ast::Modifiers::annotations>(ref<Annotation>))> {};
 
   // -- expressions ----------------------------------------------------
 
-  struct ArrayInit : rule<create<ast::ArrayInit>(
-                         lit<"{"> +
-                         option(some(append<&ast::ArrayInit::items>(
-                                         ref<ArrayInit> | ref<Expression>),
-                                     lit<",">)) +
-                         option(lit<",">) + lit<"}">)> {};
+  struct ArrayInit : rule<lit<"{"> +
+                          many(append<&ast::ArrayInit::items>(ref<ArrayInit> |
+                                                              ref<Expression>),
+                               lit<",">) +
+                          option(lit<",">) + lit<"}">> {};
 
   static constexpr auto ArrayDimsAndInitsBody =
       (some(lit<"["> + append<&ast::NewArrayExpr::dims>(ref<Expression>) +
@@ -559,59 +512,46 @@ struct Javacc : cursiv::GrammarSpec {
          assign<&ast::NewArrayExpr::init>(ref<ArrayInit>));
 
   struct AllocationExpression
-      : rule<create<ast::NewArrayExpr>(
-                 kw<"new"> +
-                 assign<&ast::NewArrayExpr::elementType>(ref<PrimitiveType>) +
-                 ArrayDimsAndInitsBody)  //
-             |
-             create<ast::NewObjectExpr>(
-                 kw<"new"> +
-                 assign<&ast::NewObjectExpr::type>(ref<ClassOrInterfaceType>) +
-                 option(lit<"<"> +
-                        option(some(append<&ast::NewObjectExpr::typeArgs>(
-                                        ref<TypeArgument>),
-                                    lit<",">)) +
-                        lit<">">) +
-                 lit<"("> +
-                 option(some(append<&ast::NewObjectExpr::args>(ref<Expression>),
-                             lit<",">)) +
-                 lit<")"> +
-                 option(assign<&ast::NewObjectExpr::body>(ref<ClassBody>)))  //
-             |
-             create<ast::NewArrayExpr>(kw<"new"> +
-                                       assign<&ast::NewArrayExpr::elementType>(
-                                           ref<ClassOrInterfaceType>) +
-                                       ArrayDimsAndInitsBody)> {};
+      : rule<(kw<"new"> +
+              assign<&ast::NewArrayExpr::elementType>(ref<PrimitiveType>) +
+              ArrayDimsAndInitsBody)  //
+             | (kw<"new"> +
+                assign<&ast::NewObjectExpr::type>(ref<ClassOrInterfaceType>) +
+                option(lit<"<"> +
+                       many(append<&ast::NewObjectExpr::typeArgs>(
+                                ref<TypeArgument>),
+                            lit<",">) +
+                       lit<">">) +
+                lit<"("> +
+                many(append<&ast::NewObjectExpr::args>(ref<Expression>),
+                     lit<",">) +
+                lit<")"> +
+                option(assign<&ast::NewObjectExpr::body>(ref<ClassBody>)))  //
+             | (kw<"new"> +
+                assign<&ast::NewArrayExpr::elementType>(
+                    ref<ClassOrInterfaceType>) +
+                ArrayDimsAndInitsBody)> {};
 
   struct PrimaryPrefix
-      : rule<create<ast::IntLit>(
-                 assign<&ast::IntLit::text>(ref<INTEGER_LITERAL>))  //
-             | create<ast::FloatLit>(assign<&ast::FloatLit::text>(
-                   ref<FLOATING_POINT_LITERAL>))  //
-             | create<ast::CharLit>(
-                   assign<&ast::CharLit::text>(ref<CHARACTER_LITERAL>))  //
-             | create<ast::StringLit>(
-                   assign<&ast::StringLit::text>(ref<STRING_LITERAL>))  //
-             | create<ast::BoolLit>(
-                   assign<&ast::BoolLit::value>(ref<BOOL_LIT>))  //
-             | create<ast::NullLit>(kw<"null">)                  //
-             | create<ast::ThisExpr>(kw<"this">)                 //
-             | create<ast::SuperFieldExpr>(
-                   kw<"super"> + lit<"."> +
-                   assign<&ast::SuperFieldExpr::field>(ref<JavaIdentifier>))  //
-             | create<ast::ParenExpr>(
-                   lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-                   lit<")">)              //
+      : rule<assign<&ast::IntLit::text>(ref<INTEGER_LITERAL>)             //
+             | assign<&ast::FloatLit::text>(ref<FLOATING_POINT_LITERAL>)  //
+             | assign<&ast::CharLit::text>(ref<CHARACTER_LITERAL>)        //
+             | assign<&ast::StringLit::text>(ref<STRING_LITERAL>)         //
+             | assign<&ast::BoolLit::value>(ref<BOOL_LIT>)                //
+             | create<ast::NullLit>(kw<"null">)                           //
+             | create<ast::ThisExpr>(kw<"this">)                          //
+             | (kw<"super"> + lit<"."> +
+                assign<&ast::SuperFieldExpr::field>(ref<JavaIdentifier>))  //
+             | (lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
+                lit<")">)                 //
              | ref<AllocationExpression>  //
-             | create<ast::ClassLiteralExpr>(
-                   assign<&ast::ClassLiteralExpr::type>(ref<ResultType>) +
-                   lit<"."> + kw<"class">)  //
-             | create<ast::NameExpr>(assign<&ast::NameExpr::name>(ref<Name>))> {
-  };
+             | (assign<&ast::ClassLiteralExpr::type>(ref<ResultType>) +
+                lit<"."> + kw<"class">)  //
+             | assign<&ast::NameExpr::name>(ref<Name>)> {};
 
   struct PrimaryExpression
       : rule<ref<PrimaryPrefix> +
-             many(nest<ast::GenericMemberExpr, &ast::GenericMemberExpr::object>(
+             many(nest<&ast::GenericMemberExpr::object>(
                       lit<"."> + lit<"<"> +
                       some(append<&ast::GenericMemberExpr::typeArgs>(
                                ref<TypeArgument>),
@@ -619,52 +559,46 @@ struct Javacc : cursiv::GrammarSpec {
                       lit<">"> +
                       assign<&ast::GenericMemberExpr::field>(
                           ref<JavaIdentifier>)) |
-                  nest<ast::FieldAccessExpr, &ast::FieldAccessExpr::object>(
+                  nest<&ast::FieldAccessExpr::object>(
                       lit<"."> + assign<&ast::FieldAccessExpr::field>(
                                      ref<JavaIdentifier>))  //
-                  | nest<ast::ThisAccessExpr, &ast::ThisAccessExpr::object>(
-                        lit<"."> + kw<"this">)  //
-                  | nest<ast::AllocAccessExpr, &ast::AllocAccessExpr::object>(
+                  |
+                  nest<&ast::ThisAccessExpr::object>(lit<"."> + kw<"this">)  //
+                  | nest<&ast::AllocAccessExpr::object>(
                         lit<"."> + assign<&ast::AllocAccessExpr::alloc>(
                                        ref<AllocationExpression>))  //
-                  | nest<ast::IndexExpr, &ast::IndexExpr::array>(
+                  | nest<&ast::IndexExpr::array>(
                         lit<"["> +
                         assign<&ast::IndexExpr::index>(ref<Expression>) +
                         lit<"]">)  //
-                  |
-                  nest<ast::CallExpr, &ast::CallExpr::callee>(
-                      lit<"("> +
-                      option(some(append<&ast::CallExpr::args>(ref<Expression>),
-                                  lit<",">)) +
-                      lit<")">))> {};
+                  | nest<&ast::CallExpr::callee>(
+                        lit<"("> +
+                        many(append<&ast::CallExpr::args>(ref<Expression>),
+                             lit<",">) +
+                        lit<")">))> {};
 
   struct PostfixExpression
       : rule<ref<PrimaryExpression> +
-             option(nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
+             option(nest<&ast::PostfixExpr::operand>(
                  assign<&ast::PostfixExpr::op>(lit<"++"> | lit<"--">)))> {};
 
   struct CastExpression
-      : rule<create<ast::CastExpr>(
-            lit<"("> + assign<&ast::CastExpr::type>(ref<Type>) + lit<")"> +
-            assign<&ast::CastExpr::operand>(ref<UnaryExpression>))> {};
+      : rule<lit<"("> + assign<&ast::CastExpr::type>(ref<Type>) + lit<")"> +
+             assign<&ast::CastExpr::operand>(ref<UnaryExpression>)> {};
 
   struct UnaryExpressionNotPlusMinus
-      : rule<create<ast::PrefixExpr>(
-                 assign<&ast::PrefixExpr::op>(lit<"~"> | lit<"!">) +
-                 assign<&ast::PrefixExpr::operand>(ref<UnaryExpression>))  //
-             | ref<CastExpression>                                         //
+      : rule<(assign<&ast::PrefixExpr::op>(lit<"~"> | lit<"!">) +
+              assign<&ast::PrefixExpr::operand>(ref<UnaryExpression>))  //
+             | ref<CastExpression>                                      //
              | ref<PostfixExpression>> {};
 
   struct UnaryExpression
-      : rule<create<ast::PrefixExpr>(
-                 assign<&ast::PrefixExpr::op>(lit<"+"> | lit<"-">) +
-                 assign<&ast::PrefixExpr::operand>(ref<UnaryExpression>))  //
-             | create<ast::PrefixExpr>(assign<&ast::PrefixExpr::op>(lit<"++">) +
-                                       assign<&ast::PrefixExpr::operand>(
-                                           ref<PrimaryExpression>))  //
-             | create<ast::PrefixExpr>(assign<&ast::PrefixExpr::op>(lit<"--">) +
-                                       assign<&ast::PrefixExpr::operand>(
-                                           ref<PrimaryExpression>))  //
+      : rule<(assign<&ast::PrefixExpr::op>(lit<"+"> | lit<"-">) +
+              assign<&ast::PrefixExpr::operand>(ref<UnaryExpression>))  //
+             | (assign<&ast::PrefixExpr::op>(lit<"++">) +
+                assign<&ast::PrefixExpr::operand>(ref<PrimaryExpression>))  //
+             | (assign<&ast::PrefixExpr::op>(lit<"--">) +
+                assign<&ast::PrefixExpr::operand>(ref<PrimaryExpression>))  //
              | ref<UnaryExpressionNotPlusMinus>> {};
 
   struct RSignedShift
@@ -682,11 +616,9 @@ struct Javacc : cursiv::GrammarSpec {
                   left(lit<"<="> | lit<">="> | lit<"<"> | lit<">">))> {};
 
   struct InstanceOfExpression
-      : rule<create<ast::InstanceOfExpr>(
-                 assign<&ast::InstanceOfExpr::operand>(
-                     ref<RelationalExpression>) +
-                 kw<"instanceof"> +
-                 assign<&ast::InstanceOfExpr::type>(ref<Type>))  //
+      : rule<(assign<&ast::InstanceOfExpr::operand>(ref<RelationalExpression>) +
+              kw<"instanceof"> +
+              assign<&ast::InstanceOfExpr::type>(ref<Type>))  //
              | ref<RelationalExpression>> {};
 
   struct LogicalExpression : infix<InstanceOfExpression, ast::BinaryExpr,
@@ -698,166 +630,142 @@ struct Javacc : cursiv::GrammarSpec {
                                           left(lit<"||">))> {};
 
   struct ConditionalExpression
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<LogicalExpression>) +
-                 lit<"?"> + assign<&ast::CondExpr::thenValue>(ref<Expression>) +
-                 lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<Expression>))  //
+      : rule<(assign<&ast::CondExpr::cond>(ref<LogicalExpression>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<Expression>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<Expression>))  //
              | ref<LogicalExpression>> {};
 
   struct Expression
-      : rule<create<ast::AssignExpr>(
-                 assign<&ast::AssignExpr::target>(ref<ConditionalExpression>) +
-                 assign<&ast::AssignExpr::op>(AssignOp) +
-                 assign<&ast::AssignExpr::value>(ref<Expression>))  //
+      : rule<(assign<&ast::AssignExpr::target>(ref<ConditionalExpression>) +
+              assign<&ast::AssignExpr::op>(AssignOp) +
+              assign<&ast::AssignExpr::value>(ref<Expression>))  //
              | ref<ConditionalExpression>> {};
 
   // -- statements, declarations ----------------------------------------
 
   struct VariableDeclarator
-      : rule<create<ast::VariableDeclarator>(
-            assign<&ast::VariableDeclarator::id>(ref<VariableDeclaratorId>) +
-            option(lit<"="> + assign<&ast::VariableDeclarator::init>(
-                                  ref<ArrayInit> | ref<Expression>)))> {};
+      : rule<assign<&ast::VariableDeclarator::id>(ref<VariableDeclaratorId>) +
+             option(lit<"="> + assign<&ast::VariableDeclarator::init>(
+                                   ref<ArrayInit> | ref<Expression>))> {};
 
   struct LocalVarDecl
-      : rule<create<ast::VarDecl>(
-            assign<&ast::VarDecl::mods>(ref<Modifiers>) +
-            assign<&ast::VarDecl::type>(ref<Type>) +
-            some(append<&ast::VarDecl::decls>(ref<VariableDeclarator>),
-                 lit<",">))> {};
+      : rule<assign<&ast::VarDecl::mods>(ref<Modifiers>) +
+             assign<&ast::VarDecl::type>(ref<Type>) +
+             some(append<&ast::VarDecl::decls>(ref<VariableDeclarator>),
+                  lit<",">)> {};
 
-  struct ExprStmt : rule<create<ast::ExprStmt>(
-                        option(assign<&ast::ExprStmt::value>(ref<Expression>)) +
-                        lit<";">)> {};
+  struct ExprStmt
+      : rule<option(assign<&ast::ExprStmt::value>(ref<Expression>)) +
+             lit<";">> {};
 
   struct AssertStmt
-      : rule<create<ast::AssertStmt>(
-            kw<"assert"> + assign<&ast::AssertStmt::cond>(ref<Expression>) +
-            option(lit<":"> +
-                   assign<&ast::AssertStmt::message>(ref<Expression>)) +
-            lit<";">)> {};
+      : rule<kw<"assert"> + assign<&ast::AssertStmt::cond>(ref<Expression>) +
+             option(lit<":"> +
+                    assign<&ast::AssertStmt::message>(ref<Expression>)) +
+             lit<";">> {};
 
   struct IfStmt
-      : rule<create<ast::IfStmt>(
-            kw<"if"> + lit<"("> + assign<&ast::IfStmt::cond>(ref<Expression>) +
-            lit<")"> + assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
-            option(commit(kw<"else">,
-                          assign<&ast::IfStmt::elseBranch>(ref<Statement>))))> {
+      : rule<kw<"if"> + lit<"("> + assign<&ast::IfStmt::cond>(ref<Expression>) +
+             lit<")"> + assign<&ast::IfStmt::thenBranch>(ref<Statement>) +
+             option(commit(kw<"else">,
+                           assign<&ast::IfStmt::elseBranch>(ref<Statement>)))> {
   };
 
   struct WhileStmt
-      : rule<create<ast::WhileStmt>(
-            kw<"while"> + lit<"("> +
-            assign<&ast::WhileStmt::cond>(ref<Expression>) + lit<")"> +
-            assign<&ast::WhileStmt::body>(ref<Statement>))> {};
+      : rule<kw<"while"> + lit<"("> +
+             assign<&ast::WhileStmt::cond>(ref<Expression>) + lit<")"> +
+             assign<&ast::WhileStmt::body>(ref<Statement>)> {};
 
-  struct DoStmt : rule<create<ast::DoStmt>(
-                      kw<"do"> + assign<&ast::DoStmt::body>(ref<Statement>) +
-                      kw<"while"> + lit<"("> +
-                      assign<&ast::DoStmt::cond>(ref<Expression>) + lit<")"> +
-                      lit<";">)> {};
+  struct DoStmt : rule<kw<"do"> + assign<&ast::DoStmt::body>(ref<Statement>) +
+                       kw<"while"> + lit<"("> +
+                       assign<&ast::DoStmt::cond>(ref<Expression>) + lit<")"> +
+                       lit<";">> {};
 
   struct ExprList
-      : rule<create<ast::ExprList>(
-            some(append<&ast::ExprList::exprs>(ref<Expression>), lit<",">))> {};
+      : rule<some(append<&ast::ExprList::exprs>(ref<Expression>), lit<",">)> {};
 
   struct ForStmt
-      : rule<create<ast::ForEachStmt>(
-                 kw<"for"> + lit<"("> +
-                 assign<&ast::ForEachStmt::mods>(ref<Modifiers>) +
-                 assign<&ast::ForEachStmt::type>(ref<Type>) +
-                 assign<&ast::ForEachStmt::name>(ref<JavaIdentifier>) +
-                 lit<":"> +
-                 assign<&ast::ForEachStmt::iterable>(ref<Expression>) +
-                 lit<")"> + assign<&ast::ForEachStmt::body>(ref<Statement>))  //
-             | create<ast::ForStmt>(
-                   kw<"for"> + lit<"("> +
-                   option(assign<&ast::ForStmt::init>(ref<LocalVarDecl> |
-                                                      ref<ExprList>)) +
-                   lit<";">  //
-                   + option(assign<&ast::ForStmt::cond>(ref<Expression>)) +
-                   lit<";">  //
-                   + option(assign<&ast::ForStmt::update>(ref<ExprList>)) +
-                   lit<")"> + assign<&ast::ForStmt::body>(ref<Statement>))> {};
+      : rule<(kw<"for"> + lit<"("> +
+              assign<&ast::ForEachStmt::mods>(ref<Modifiers>) +
+              assign<&ast::ForEachStmt::type>(ref<Type>) +
+              assign<&ast::ForEachStmt::name>(ref<JavaIdentifier>) + lit<":"> +
+              assign<&ast::ForEachStmt::iterable>(ref<Expression>) + lit<")"> +
+              assign<&ast::ForEachStmt::body>(ref<Statement>))  //
+             | (kw<"for"> + lit<"("> +
+                option(assign<&ast::ForStmt::init>(ref<LocalVarDecl> |
+                                                   ref<ExprList>)) +
+                lit<";">  //
+                + option(assign<&ast::ForStmt::cond>(ref<Expression>)) +
+                lit<";">  //
+                + option(assign<&ast::ForStmt::update>(ref<ExprList>)) +
+                lit<")"> + assign<&ast::ForStmt::body>(ref<Statement>))> {};
 
   struct BreakStmt
-      : rule<create<ast::BreakStmt>(
-            kw<"break"> +
-            option(assign<&ast::BreakStmt::label>(ref<JavaIdentifier>)) +
-            lit<";">)> {};
+      : rule<kw<"break"> +
+             option(assign<&ast::BreakStmt::label>(ref<JavaIdentifier>)) +
+             lit<";">> {};
   struct ContinueStmt
-      : rule<create<ast::ContinueStmt>(
-            kw<"continue"> +
-            option(assign<&ast::ContinueStmt::label>(ref<JavaIdentifier>)) +
-            lit<";">)> {};
+      : rule<kw<"continue"> +
+             option(assign<&ast::ContinueStmt::label>(ref<JavaIdentifier>)) +
+             lit<";">> {};
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt>(
-            kw<"return"> +
-            option(assign<&ast::ReturnStmt::value>(ref<Expression>)) +
-            lit<";">)> {};
+      : rule<kw<"return"> +
+             option(assign<&ast::ReturnStmt::value>(ref<Expression>)) +
+             lit<";">> {};
   struct ThrowStmt
-      : rule<create<ast::ThrowStmt>(
-            kw<"throw"> + assign<&ast::ThrowStmt::value>(ref<Expression>) +
-            lit<";">)> {};
+      : rule<kw<"throw"> + assign<&ast::ThrowStmt::value>(ref<Expression>) +
+             lit<";">> {};
 
   struct SwitchLabel
-      : rule<create<ast::SwitchLabelStmt>(
-            ((kw<"case"> +
-              assign<&ast::SwitchLabelStmt::value>(ref<Expression>))  //
-             | flag<&ast::SwitchLabelStmt::isDefault>(kw<"default">)) +
-            lit<":">)> {};
+      : rule<((kw<"case"> +
+               assign<&ast::SwitchLabelStmt::value>(ref<Expression>))  //
+              | flag<&ast::SwitchLabelStmt::isDefault>(kw<"default">)) +
+             lit<":">> {};
 
   struct BlockItem;
 
   struct SwitchStmt
-      : rule<create<ast::SwitchStmt>(
-            kw<"switch"> + lit<"("> +
-            assign<&ast::SwitchStmt::value>(ref<Expression>) + lit<")"> +
-            lit<"{"> +
-            many(append<&ast::SwitchStmt::items>(ref<SwitchLabel>) +
-                 many(append<&ast::SwitchStmt::items>(ref<BlockItem>))) +
-            lit<"}">)> {};
+      : rule<kw<"switch"> + lit<"("> +
+             assign<&ast::SwitchStmt::value>(ref<Expression>) + lit<")"> +
+             lit<"{"> +
+             many(append<&ast::SwitchStmt::items>(ref<SwitchLabel>) +
+                  many(append<&ast::SwitchStmt::items>(ref<BlockItem>))) +
+             lit<"}">> {};
 
   struct SynchronizedStmt
-      : rule<create<ast::SynchronizedStmt>(
-            kw<"synchronized"> + lit<"("> +
-            assign<&ast::SynchronizedStmt::lock>(ref<Expression>) + lit<")"> +
-            assign<&ast::SynchronizedStmt::body>(ref<Block>))> {};
+      : rule<kw<"synchronized"> + lit<"("> +
+             assign<&ast::SynchronizedStmt::lock>(ref<Expression>) + lit<")"> +
+             assign<&ast::SynchronizedStmt::body>(ref<Block>)> {};
 
   struct LabeledStmt
-      : rule<create<ast::LabeledStmt>(
-            assign<&ast::LabeledStmt::label>(ref<JavaIdentifier>) + lit<":"> +
-            assign<&ast::LabeledStmt::body>(ref<Statement>))> {};
+      : rule<assign<&ast::LabeledStmt::label>(ref<JavaIdentifier>) + lit<":"> +
+             assign<&ast::LabeledStmt::body>(ref<Statement>)> {};
 
   struct ResourceDecl
-      : rule<create<ast::ResourceDecl>(
-            assign<&ast::ResourceDecl::type>(ref<Type>) +
-            assign<&ast::ResourceDecl::id>(ref<VariableDeclaratorId>) +
-            lit<"="> + assign<&ast::ResourceDecl::init>(ref<Expression>))> {};
+      : rule<assign<&ast::ResourceDecl::type>(ref<Type>) +
+             assign<&ast::ResourceDecl::id>(ref<VariableDeclaratorId>) +
+             lit<"="> + assign<&ast::ResourceDecl::init>(ref<Expression>)> {};
 
   struct CatchClause
-      : rule<create<ast::CatchClause>(
-            kw<"catch"> + lit<"("> +
-            assign<&ast::CatchClause::mods>(ref<Modifiers>) +
-            append<&ast::CatchClause::types>(ref<Type>) +
-            option(assign<&ast::CatchClause::marker>(lit<"&"> | lit<"*"> |
-                                                     lit<"...">)) +
-            many(lit<"|"> + append<&ast::CatchClause::types>(ref<Type>)) +
-            assign<&ast::CatchClause::id>(ref<VariableDeclaratorId>) +
-            lit<")"> + assign<&ast::CatchClause::body>(ref<Block>))> {};
+      : rule<kw<"catch"> + lit<"("> +
+             assign<&ast::CatchClause::mods>(ref<Modifiers>) +
+             append<&ast::CatchClause::types>(ref<Type>) +
+             option(assign<&ast::CatchClause::marker>(lit<"&"> | lit<"*"> |
+                                                      lit<"...">)) +
+             many(lit<"|"> + append<&ast::CatchClause::types>(ref<Type>)) +
+             assign<&ast::CatchClause::id>(ref<VariableDeclaratorId>) +
+             lit<")"> + assign<&ast::CatchClause::body>(ref<Block>)> {};
 
   struct TryStmt
-      : rule<create<ast::TryStmt>(
-            kw<"try"> +
-            option(lit<"("> +
-                   some(append<&ast::TryStmt::resources>(ref<ResourceDecl>),
-                        lit<";">) +
-                   option(lit<";">) + lit<")">) +
-            assign<&ast::TryStmt::body>(ref<Block>) +
-            many(append<&ast::TryStmt::catches>(ref<CatchClause>)) +
-            option(kw<"finally"> +
-                   assign<&ast::TryStmt::finallyBlock>(ref<Block>)))> {};
+      : rule<kw<"try"> +
+             option(lit<"("> +
+                    some(append<&ast::TryStmt::resources>(ref<ResourceDecl>),
+                         lit<";">, trailing) +
+                    lit<")">) +
+             assign<&ast::TryStmt::body>(ref<Block>) +
+             many(append<&ast::TryStmt::catches>(ref<CatchClause>)) +
+             option(kw<"finally"> +
+                    assign<&ast::TryStmt::finallyBlock>(ref<Block>))> {};
 
   struct Statement : rule<ref<LabeledStmt>         //
                           | ref<AssertStmt>        //
@@ -880,70 +788,64 @@ struct Javacc : cursiv::GrammarSpec {
                           | ref<ClassOrInterfaceDeclaration>> {};
 
   struct Block
-      : rule<create<ast::Block>(
-            lit<"{"> + many(append<&ast::Block::items>(ref<BlockItem>)) +
-            lit<"}">)> {};
+      : rule<lit<"{"> + many(append<&ast::Block::items>(ref<BlockItem>)) +
+             lit<"}">> {};
 
   struct ExplicitCtorInvocation
-      : rule<create<ast::ExplicitCtorInvocation>(
-                 kw<"this"> + lit<"("> +
-                 option(some(append<&ast::ExplicitCtorInvocation::args>(
-                                 ref<Expression>),
-                             lit<",">)) +
-                 lit<")"> + lit<";">)  //
-             | create<ast::ExplicitCtorInvocation>(
-                   option(assign<&ast::ExplicitCtorInvocation::qualifier>(
-                              ref<PrimaryExpression>) +
-                          lit<".">) +
-                   flag<&ast::ExplicitCtorInvocation::isSuper>(kw<"super">) +
-                   lit<"("> +
-                   option(some(append<&ast::ExplicitCtorInvocation::args>(
-                                   ref<Expression>),
-                               lit<",">)) +
-                   lit<")"> + lit<";">)> {};
+      : rule<(kw<"this"> + lit<"("> +
+              many(append<&ast::ExplicitCtorInvocation::args>(ref<Expression>),
+                   lit<",">) +
+              lit<")"> + lit<";">)  //
+             |
+             (option(assign<&ast::ExplicitCtorInvocation::qualifier>(
+                         ref<PrimaryExpression>) +
+                     lit<".">) +
+              flag<&ast::ExplicitCtorInvocation::isSuper>(kw<"super">) +
+              lit<"("> +
+              many(append<&ast::ExplicitCtorInvocation::args>(ref<Expression>),
+                   lit<",">) +
+              lit<")"> + lit<";">)> {};
 
   struct ConstructorDecl
-      : rule<create<ast::ConstructorDecl>(
-            assign<&ast::ConstructorDecl::mods>(ref<Modifiers>) +
-            option(lit<"<"> +
-                   some(append<&ast::ConstructorDecl::typeParams>(
-                            ref<TypeParameter>),
-                        lit<",">) +
-                   lit<">">) +
-            assign<&ast::ConstructorDecl::name>(ref<JavaIdentifier>) +
-            assign<&ast::ConstructorDecl::params>(ref<FormalParameters>) +
-            option(kw<"throws"> +
-                   some(append<&ast::ConstructorDecl::throwsList>(ref<Name>),
-                        lit<",">)) +
-            lit<"{"> +
-            option(assign<&ast::ConstructorDecl::eci>(
-                ref<ExplicitCtorInvocation>)) +
-            many(append<&ast::ConstructorDecl::body>(ref<BlockItem>)) +
-            lit<"}">)> {};
+      : rule<assign<&ast::ConstructorDecl::mods>(ref<Modifiers>) +
+             option(lit<"<"> +
+                    some(append<&ast::ConstructorDecl::typeParams>(
+                             ref<TypeParameter>),
+                         lit<",">) +
+                    lit<">">) +
+             assign<&ast::ConstructorDecl::name>(ref<JavaIdentifier>) +
+             assign<&ast::ConstructorDecl::params>(ref<FormalParameters>) +
+             option(kw<"throws"> +
+                    some(append<&ast::ConstructorDecl::throwsList>(ref<Name>),
+                         lit<",">)) +
+             lit<"{"> +
+             option(assign<&ast::ConstructorDecl::eci>(
+                 ref<ExplicitCtorInvocation>)) +
+             many(append<&ast::ConstructorDecl::body>(ref<BlockItem>)) +
+             lit<"}">> {};
 
   struct MethodDecl
-      : rule<create<ast::MethodDecl>(
-            assign<&ast::MethodDecl::mods>(ref<Modifiers>) +
-            option(
-                lit<"<"> +
-                some(append<&ast::MethodDecl::typeParams>(ref<TypeParameter>),
-                     lit<",">) +
-                lit<">">) +
-            assign<&ast::MethodDecl::resultType>(ref<ResultType>) +
-            assign<&ast::MethodDecl::name>(ref<JavaIdentifier>) +
-            assign<&ast::MethodDecl::params>(ref<FormalParameters>) +
-            option(assign<&ast::MethodDecl::extraDims>(ref<ExtraDims>)) +
-            option(kw<"throws"> +
-                   some(append<&ast::MethodDecl::throwsList>(ref<Name>),
-                        lit<",">)) +
-            (assign<&ast::MethodDecl::body>(ref<Block>) | lit<";">))> {};
+      : rule<assign<&ast::MethodDecl::mods>(ref<Modifiers>) +
+             option(
+                 lit<"<"> +
+                 some(append<&ast::MethodDecl::typeParams>(ref<TypeParameter>),
+                      lit<",">) +
+                 lit<">">) +
+             assign<&ast::MethodDecl::resultType>(ref<ResultType>) +
+             assign<&ast::MethodDecl::name>(ref<JavaIdentifier>) +
+             assign<&ast::MethodDecl::params>(ref<FormalParameters>) +
+             option(assign<&ast::MethodDecl::extraDims>(ref<ExtraDims>)) +
+             option(kw<"throws"> +
+                    some(append<&ast::MethodDecl::throwsList>(ref<Name>),
+                         lit<",">)) +
+             (assign<&ast::MethodDecl::body>(ref<Block>) | lit<";">)> {};
 
   struct ClassOrInterfaceDeclaration
       : rule<create<ast::ClassOrInterfaceDecl>(
             assign<&ast::ClassOrInterfaceDecl::mods>(ref<Modifiers>) +
             (flag<&ast::ClassOrInterfaceDecl::isInterface>(kw<"interface">) |
-             kw<"class">)+assign<&ast::ClassOrInterfaceDecl::
-                                     name>(ref<JavaIdentifier>) +
+             (kw<"class">)) +
+            assign<&ast::ClassOrInterfaceDecl::name>(ref<JavaIdentifier>) +
             option(lit<"<"> +
                    some(append<&ast::ClassOrInterfaceDecl::typeParams>(
                             ref<TypeParameter>),
@@ -960,43 +862,39 @@ struct Javacc : cursiv::GrammarSpec {
             assign<&ast::ClassOrInterfaceDecl::body>(ref<ClassBody>))> {};
 
   struct EnumConstant
-      : rule<create<ast::EnumConstant>(
-            assign<&ast::EnumConstant::mods>(ref<Modifiers>) +
-            assign<&ast::EnumConstant::name>(ref<JavaIdentifier>) +
-            option(
-                lit<"("> +
-                option(some(append<&ast::EnumConstant::args>(ref<Expression>),
-                            lit<",">)) +
-                lit<")">) +
-            option(assign<&ast::EnumConstant::body>(ref<ClassBody>)))> {};
+      : rule<assign<&ast::EnumConstant::mods>(ref<Modifiers>) +
+             assign<&ast::EnumConstant::name>(ref<JavaIdentifier>) +
+             option(lit<"("> +
+                    many(append<&ast::EnumConstant::args>(ref<Expression>),
+                         lit<",">) +
+                    lit<")">) +
+             option(assign<&ast::EnumConstant::body>(ref<ClassBody>))> {};
 
   struct EnumDecl
-      : rule<create<ast::EnumDecl>(
-            assign<&ast::EnumDecl::mods>(ref<Modifiers>) + kw<"enum"> +
-            assign<&ast::EnumDecl::name>(ref<JavaIdentifier>) +
-            option(kw<"implements"> +
-                   some(append<&ast::EnumDecl::implementsList>(
-                            ref<ClassOrInterfaceType>),
-                        lit<",">)) +
-            lit<"{"> +
-            option(some(append<&ast::EnumDecl::constants>(ref<EnumConstant>),
-                        lit<",">)) +
-            option(lit<",">) +
-            option(lit<";"> + many(append<&ast::EnumDecl::bodyDecls>(
-                                  ref<ClassOrInterfaceBodyDeclaration>))) +
-            lit<"}">)> {};
+      : rule<assign<&ast::EnumDecl::mods>(ref<Modifiers>) + kw<"enum"> +
+             assign<&ast::EnumDecl::name>(ref<JavaIdentifier>) +
+             option(kw<"implements"> +
+                    some(append<&ast::EnumDecl::implementsList>(
+                             ref<ClassOrInterfaceType>),
+                         lit<",">)) +
+             lit<"{"> +
+             many(append<&ast::EnumDecl::constants>(ref<EnumConstant>),
+                  lit<",">) +
+             option(lit<",">) +
+             option(lit<";"> + many(append<&ast::EnumDecl::bodyDecls>(
+                                   ref<ClassOrInterfaceBodyDeclaration>))) +
+             lit<"}">> {};
 
   struct AnnotationElement
-      : rule<create<ast::AnnotationElement>(
-            assign<&ast::AnnotationElement::mods>(ref<Modifiers>) +
-            assign<&ast::AnnotationElement::type>(ref<Type>) +
-            assign<&ast::AnnotationElement::name>(ref<JavaIdentifier>) +
-            lit<"("> + lit<")"> +
-            option(kw<"default"> + assign<&ast::AnnotationElement::defaultVal>(
-                                       ref<Annotation> |
-                                       ref<AnnotationArrayInit> |
-                                       ref<ConditionalExpression>)) +
-            lit<";">)> {};
+      : rule<assign<&ast::AnnotationElement::mods>(ref<Modifiers>) +
+             assign<&ast::AnnotationElement::type>(ref<Type>) +
+             assign<&ast::AnnotationElement::name>(ref<JavaIdentifier>) +
+             lit<"("> + lit<")"> +
+             option(kw<"default"> + assign<&ast::AnnotationElement::defaultVal>(
+                                        ref<Annotation> |
+                                        ref<AnnotationArrayInit> |
+                                        ref<ConditionalExpression>)) +
+             lit<";">> {};
 
   struct AnnotationTypeMemberDeclaration
       : rule<ref<AnnotationElement>              //
@@ -1007,31 +905,28 @@ struct Javacc : cursiv::GrammarSpec {
              | create<ast::EmptyDecl>(lit<";">)> {};
 
   struct AnnotationTypeDecl
-      : rule<create<ast::AnnotationTypeDecl>(
-            assign<&ast::AnnotationTypeDecl::mods>(ref<Modifiers>) + lit<"@"> +
-            kw<"interface"> +
-            assign<&ast::AnnotationTypeDecl::name>(ref<JavaIdentifier>) +
-            lit<"{"> +
-            many(append<&ast::AnnotationTypeDecl::members>(
-                ref<AnnotationTypeMemberDeclaration>)) +
-            lit<"}">)> {};
+      : rule<assign<&ast::AnnotationTypeDecl::mods>(ref<Modifiers>) + lit<"@"> +
+             kw<"interface"> +
+             assign<&ast::AnnotationTypeDecl::name>(ref<JavaIdentifier>) +
+             lit<"{"> +
+             many(append<&ast::AnnotationTypeDecl::members>(
+                 ref<AnnotationTypeMemberDeclaration>)) +
+             lit<"}">> {};
 
   struct ClassOrInterfaceBodyDeclaration
-      : rule<create<ast::InitializerBlock>(
-                 option(flag<&ast::InitializerBlock::isStatic>(kw<"static">)) +
-                 assign<&ast::InitializerBlock::body>(ref<Block>))  //
-             | ref<ClassOrInterfaceDeclaration>                     //
-             | ref<EnumDecl>                                        //
-             | ref<ConstructorDecl>                                 //
-             | (ref<LocalVarDecl> + lit<";">)                       //
-             | ref<MethodDecl>                                      //
+      : rule<(option(flag<&ast::InitializerBlock::isStatic>(kw<"static">)) +
+              assign<&ast::InitializerBlock::body>(ref<Block>))  //
+             | ref<ClassOrInterfaceDeclaration>                  //
+             | ref<EnumDecl>                                     //
+             | ref<ConstructorDecl>                              //
+             | (ref<LocalVarDecl> + lit<";">)                    //
+             | ref<MethodDecl>                                   //
              | create<ast::EmptyDecl>(lit<";">)> {};
 
-  struct ClassBody
-      : rule<create<ast::ClassBody>(lit<"{"> +
-                                    many(append<&ast::ClassBody::members>(
-                                        ref<ClassOrInterfaceBodyDeclaration>)) +
-                                    lit<"}">)> {};
+  struct ClassBody : rule<lit<"{"> +
+                          many(append<&ast::ClassBody::members>(
+                              ref<ClassOrInterfaceBodyDeclaration>)) +
+                          lit<"}">> {};
 
   struct TypeDeclaration : rule<ref<ClassOrInterfaceDeclaration>  //
                                 | ref<EnumDecl>                   //
@@ -1039,167 +934,146 @@ struct Javacc : cursiv::GrammarSpec {
                                 | create<ast::EmptyDecl>(lit<";">)> {};
 
   struct PackageDecl
-      : rule<create<ast::PackageDecl>(
-            assign<&ast::PackageDecl::mods>(ref<Modifiers>) + kw<"package"> +
-            assign<&ast::PackageDecl::name>(ref<Name>) + lit<";">)> {};
+      : rule<assign<&ast::PackageDecl::mods>(ref<Modifiers>) + kw<"package"> +
+             assign<&ast::PackageDecl::name>(ref<Name>) + lit<";">> {};
 
   struct ImportDecl
-      : rule<create<ast::ImportDecl>(
-            kw<"import"> +
-            option(flag<&ast::ImportDecl::isStatic>(kw<"static">)) +
-            assign<&ast::ImportDecl::name>(ref<Name>) +
-            option(lit<"."> + flag<&ast::ImportDecl::onDemand>(lit<"*">)) +
-            lit<";">)> {};
+      : rule<kw<"import"> +
+             option(flag<&ast::ImportDecl::isStatic>(kw<"static">)) +
+             assign<&ast::ImportDecl::name>(ref<Name>) +
+             option(lit<"."> + flag<&ast::ImportDecl::onDemand>(lit<"*">)) +
+             lit<";">> {};
 
   struct CompilationUnit
-      : rule<create<ast::CompilationUnit>(
-            option(assign<&ast::CompilationUnit::pkg>(ref<PackageDecl>)) +
-            many(append<&ast::CompilationUnit::imports>(ref<ImportDecl>)) +
-            many(append<&ast::CompilationUnit::types>(ref<TypeDeclaration>)))> {
+      : rule<option(assign<&ast::CompilationUnit::pkg>(ref<PackageDecl>)) +
+             many(append<&ast::CompilationUnit::imports>(ref<ImportDecl>)) +
+             many(append<&ast::CompilationUnit::types>(ref<TypeDeclaration>))> {
   };
 
   // -- javacc: node descriptors, regular expressions -----------------------
 
   struct NodeDescriptor
-      : rule<create<ast::NodeDescriptor>(
-            lit<"#"> +
-            assign<&ast::NodeDescriptor::name>(ref<ID> | kw<"void">) +
-            option(assign<&ast::NodeDescriptor::args>(ref<NODE_DESC_ARGS>)))> {
+      : rule<lit<"#"> +
+             assign<&ast::NodeDescriptor::name>(ref<ID> | kw<"void">) +
+             option(assign<&ast::NodeDescriptor::args>(ref<NODE_DESC_ARGS>))> {
   };
 
   struct CharDescriptor
-      : rule<create<ast::CharDescriptor>(
-            assign<&ast::CharDescriptor::from>(ref<StringValue>) +
-            option(flag<&ast::CharDescriptor::range>(lit<"-">) +
-                   assign<&ast::CharDescriptor::to>(ref<StringValue>)))> {};
+      : rule<assign<&ast::CharDescriptor::from>(ref<StringValue>) +
+             option(flag<&ast::CharDescriptor::range>(lit<"-">) +
+                    assign<&ast::CharDescriptor::to>(ref<StringValue>))> {};
 
   struct ComplexRegexAlt
-      : rule<create<ast::ComplexRegexAlt>(
-            some(append<&ast::ComplexRegexAlt::units>(ref<RegexUnit>)))> {};
+      : rule<some(append<&ast::ComplexRegexAlt::units>(ref<RegexUnit>))> {};
 
   struct RegexUnit
-      : rule<create<ast::RegexStringUnit>(
-                 assign<&ast::RegexStringUnit::text>(ref<STRING_LITERAL>))  //
-             | create<ast::RegexRefUnit>(
-                   lit<"<"> + assign<&ast::RegexRefUnit::name>(ref<ID>) +
-                   lit<">">)  //
-             | create<ast::CharListUnit>(
-                   option(flag<&ast::CharListUnit::negated>(lit<"~">)) +
-                   lit<"["> +
-                   option(some(
-                       append<&ast::CharListUnit::items>(ref<CharDescriptor>),
-                       lit<",">)) +
-                   lit<"]">)  //
-             | create<ast::RegexGroupUnit>(
-                   lit<"("> +
-                   some(append<&ast::RegexGroupUnit::choices>(
-                            ref<ComplexRegexAlt>),
-                        lit<"|">) +
-                   lit<")"> +
-                   option(
-                       assign<&ast::RegexGroupUnit::simpleSuffix>(
-                           lit<"+"> | lit<"*"> | lit<"?">)  //
-                       | (flag<&ast::RegexGroupUnit::hasCountSuffix>(lit<"{">) +
-                          assign<&ast::RegexGroupUnit::repeatMin>(
-                              ref<IntLitValue>) +
-                          option(flag<&ast::RegexGroupUnit::repeatHasComma>(
-                                     lit<",">) +
-                                 option(assign<&ast::RegexGroupUnit::repeatMax>(
-                                     ref<IntLitValue>))) +
-                          lit<"}">)))> {};
+      : rule<assign<&ast::RegexStringUnit::text>(ref<STRING_LITERAL>)  //
+             | (lit<"<"> + assign<&ast::RegexRefUnit::token>(ref<ID>) +
+                lit<">">)  //
+             | (option(flag<&ast::CharListUnit::negated>(lit<"~">)) + lit<"["> +
+                many(append<&ast::CharListUnit::items>(ref<CharDescriptor>),
+                     lit<",">) +
+                lit<"]">)  //
+             |
+             (lit<"("> +
+              some(append<&ast::RegexGroupUnit::choices>(ref<ComplexRegexAlt>),
+                   lit<"|">) +
+              lit<")"> +
+              option(
+                  assign<&ast::RegexGroupUnit::simpleSuffix>(
+                      lit<"+"> | lit<"*"> | lit<"?">)  //
+                  |
+                  (flag<&ast::RegexGroupUnit::hasCountSuffix>(lit<"{">) +
+                   assign<&ast::RegexGroupUnit::repeatMin>(ref<IntLitValue>) +
+                   option(flag<&ast::RegexGroupUnit::repeatHasComma>(lit<",">) +
+                          option(assign<&ast::RegexGroupUnit::repeatMax>(
+                              ref<IntLitValue>))) +
+                   lit<"}">)))> {};
 
   struct RegularExpression
-      : rule<create<ast::StringLiteralRegex>(
-                 assign<&ast::StringLiteralRegex::text>(
-                     ref<STRING_LITERAL>))  //
-             |
-             create<ast::ComplexRegex>(
-                 lit<"<"> +
-                 option(option(flag<&ast::ComplexRegex::isPrivate>(lit<"#">)) +
-                        assign<&ast::ComplexRegex::label>(ref<ID>) + lit<":">) +
-                 some(append<&ast::ComplexRegex::choices>(ref<ComplexRegexAlt>),
-                      lit<"|">) +
-                 lit<">">)  //
-             | create<ast::TokenRefRegex>(
-                   lit<"<"> + assign<&ast::TokenRefRegex::name>(ref<ID>) +
-                   lit<">">)  //
+      : rule<assign<&ast::StringLiteralRegex::text>(ref<STRING_LITERAL>)  //
+             | (lit<"<"> +
+                option(option(flag<&ast::ComplexRegex::isPrivate>(lit<"#">)) +
+                       assign<&ast::ComplexRegex::name>(ref<ID>) + lit<":">) +
+                some(append<&ast::ComplexRegex::choices>(ref<ComplexRegexAlt>),
+                     lit<"|">) +
+                lit<">">)  //
+             | (lit<"<"> + assign<&ast::TokenRefRegex::token>(ref<ID>) +
+                lit<">">)  //
              | create<ast::EofRegex>(lit<"<"> + kw<"EOF"> + lit<">">)> {};
 
   struct RegexprSpec
-      : rule<create<ast::RegexprSpec>(
-            assign<&ast::RegexprSpec::regex>(ref<RegularExpression>) +
-            option(assign<&ast::RegexprSpec::action>(ref<Block>)) +
-            option(lit<":"> +
-                   assign<&ast::RegexprSpec::lexicalStateAfter>(ref<ID>)))> {};
+      : rule<assign<&ast::RegexprSpec::regex>(ref<RegularExpression>) +
+             option(assign<&ast::RegexprSpec::action>(ref<Block>)) +
+             option(lit<":"> +
+                    assign<&ast::RegexprSpec::lexicalStateAfter>(ref<ID>))> {};
 
   struct RegularExprProduction
-      : rule<create<ast::RegularExprProduction>(
-            option((lit<"<"> +
-                    flag<&ast::RegularExprProduction::allStates>(lit<"*">) +
-                    lit<">">)  //
-                   | (lit<"<"> +
-                      some(append<&ast::RegularExprProduction::states>(ref<ID>),
-                           lit<",">) +
-                      lit<">">)) +
-            assign<&ast::RegularExprProduction::kind>(
-                kw<"TOKEN"> | kw<"SPECIAL_TOKEN"> | kw<"SKIP"> | kw<"MORE">) +
-            option(lit<"["> +
-                   flag<&ast::RegularExprProduction::ignoreCase>(
-                       kw<"IGNORE_CASE">) +
-                   lit<"]">) +
-            lit<":"> + lit<"{"> +
-            some(append<&ast::RegularExprProduction::specs>(ref<RegexprSpec>),
-                 lit<"|">) +
-            lit<"}">)> {};
+      : rule<option((lit<"<"> +
+                     flag<&ast::RegularExprProduction::allStates>(lit<"*">) +
+                     lit<">">)  //
+                    |
+                    (lit<"<"> +
+                     some(append<&ast::RegularExprProduction::states>(ref<ID>),
+                          lit<",">) +
+                     lit<">">)) +
+             assign<&ast::RegularExprProduction::kind>(
+                 kw<"TOKEN", "SPECIAL_TOKEN", "SKIP", "MORE">) +
+             option(lit<"["> +
+                    flag<&ast::RegularExprProduction::ignoreCase>(
+                        kw<"IGNORE_CASE">) +
+                    lit<"]">) +
+             lit<":"> + lit<"{"> +
+             some(append<&ast::RegularExprProduction::specs>(ref<RegexprSpec>),
+                  lit<"|">) +
+             lit<"}">> {};
 
   struct TokenManagerDecls
-      : rule<create<ast::TokenManagerDecls>(
-            kw<"TOKEN_MGR_DECLS"> + lit<":"> +
-            option(assign<&ast::TokenManagerDecls::body>(ref<ClassBody>)))> {};
+      : rule<kw<"TOKEN_MGR_DECLS"> + lit<":"> +
+             option(assign<&ast::TokenManagerDecls::body>(ref<ClassBody>))> {};
 
   struct JavaCodeProduction
-      : rule<create<ast::JavaCodeProduction>(
-            kw<"JAVACODE"> +
-            option(assign<&ast::JavaCodeProduction::accessModifier>(
-                kw<"public"> | kw<"protected"> | kw<"private">)) +
-            assign<&ast::JavaCodeProduction::resultType>(ref<ResultType>) +
-            assign<&ast::JavaCodeProduction::name>(ref<ID>) +
-            assign<&ast::JavaCodeProduction::params>(ref<FormalParameters>) +
-            option(kw<"throws"> +
-                   some(append<&ast::JavaCodeProduction::throwsList>(ref<Name>),
-                        lit<",">)) +
-            option(assign<&ast::JavaCodeProduction::nodeDesc>(
-                ref<NodeDescriptor>)) +
-            assign<&ast::JavaCodeProduction::body>(ref<Block>))> {};
+      : rule<kw<"JAVACODE"> +
+             option(assign<&ast::JavaCodeProduction::accessModifier>(
+                 kw<"public", "protected", "private">)) +
+             assign<&ast::JavaCodeProduction::resultType>(ref<ResultType>) +
+             assign<&ast::JavaCodeProduction::name>(ref<ID>) +
+             assign<&ast::JavaCodeProduction::params>(ref<FormalParameters>) +
+             option(
+                 kw<"throws"> +
+                 some(append<&ast::JavaCodeProduction::throwsList>(ref<Name>),
+                      lit<",">)) +
+             option(assign<&ast::JavaCodeProduction::nodeDesc>(
+                 ref<NodeDescriptor>)) +
+             assign<&ast::JavaCodeProduction::body>(ref<Block>)> {};
 
   struct CppCodeProduction
-      : rule<create<ast::CppCodeProduction>(
-            kw<"CPPCODE"> +
-            option(assign<&ast::CppCodeProduction::accessModifier>(
-                kw<"public"> | kw<"protected"> | kw<"private">)) +
-            assign<&ast::CppCodeProduction::resultType>(ref<ResultType>) +
-            assign<&ast::CppCodeProduction::name>(ref<ID>) +
-            assign<&ast::CppCodeProduction::params>(ref<FormalParameters>) +
-            option(kw<"throws"> +
-                   some(append<&ast::CppCodeProduction::throwsList>(ref<Name>),
-                        lit<",">)) +
-            assign<&ast::CppCodeProduction::body>(ref<Block>))> {};
+      : rule<kw<"CPPCODE"> +
+             option(assign<&ast::CppCodeProduction::accessModifier>(
+                 kw<"public", "protected", "private">)) +
+             assign<&ast::CppCodeProduction::resultType>(ref<ResultType>) +
+             assign<&ast::CppCodeProduction::name>(ref<ID>) +
+             assign<&ast::CppCodeProduction::params>(ref<FormalParameters>) +
+             option(kw<"throws"> +
+                    some(append<&ast::CppCodeProduction::throwsList>(ref<Name>),
+                         lit<",">)) +
+             assign<&ast::CppCodeProduction::body>(ref<Block>)> {};
 
   struct BnfProduction
-      : rule<create<ast::BnfProduction>(
-            option(assign<&ast::BnfProduction::accessModifier>(
-                kw<"public"> | kw<"protected"> | kw<"private">)) +
-            assign<&ast::BnfProduction::resultType>(ref<ResultType>) +
-            assign<&ast::BnfProduction::name>(ref<ID>) +
-            assign<&ast::BnfProduction::params>(ref<FormalParameters>) +
-            option(kw<"throws"> +
-                   some(append<&ast::BnfProduction::throwsList>(ref<Name>),
-                        lit<",">)) +
-            option(assign<&ast::BnfProduction::nodeDesc>(ref<NodeDescriptor>)) +
-            lit<":"> + assign<&ast::BnfProduction::localDecls>(ref<Block>) +
-            lit<"{"> +
-            assign<&ast::BnfProduction::body>(ref<ExpansionChoices>) +
-            lit<"}">)> {};
+      : rule<option(assign<&ast::BnfProduction::accessModifier>(
+                 kw<"public", "protected", "private">)) +
+             assign<&ast::BnfProduction::resultType>(ref<ResultType>) +
+             assign<&ast::BnfProduction::name>(ref<ID>) +
+             assign<&ast::BnfProduction::params>(ref<FormalParameters>) +
+             option(kw<"throws"> +
+                    some(append<&ast::BnfProduction::throwsList>(ref<Name>),
+                         lit<",">)) +
+             option(
+                 assign<&ast::BnfProduction::nodeDesc>(ref<NodeDescriptor>)) +
+             lit<":"> + assign<&ast::BnfProduction::localDecls>(ref<Block>) +
+             lit<"{"> +
+             assign<&ast::BnfProduction::body>(ref<ExpansionChoices>) +
+             lit<"}">> {};
 
   struct Production : rule<ref<JavaCodeProduction>       //
                            | ref<CppCodeProduction>      //
@@ -1222,103 +1096,90 @@ struct Javacc : cursiv::GrammarSpec {
                    lit<"}">))> {};
 
   struct ExpansionCatchClause
-      : rule<create<ast::ExpansionCatchClause>(
-            kw<"catch"> + lit<"("> +
-            option(assign<&ast::ExpansionCatchClause::typeName>(ref<Name>) +
-                   assign<&ast::ExpansionCatchClause::varName>(ref<ID>)) +
-            lit<")"> + assign<&ast::ExpansionCatchClause::body>(ref<Block>))> {
+      : rule<kw<"catch"> + lit<"("> +
+             option(assign<&ast::ExpansionCatchClause::typeName>(ref<Name>) +
+                    assign<&ast::ExpansionCatchClause::varName>(ref<ID>)) +
+             lit<")"> + assign<&ast::ExpansionCatchClause::body>(ref<Block>)> {
   };
 
   struct ExpansionUnit
-      : rule<create<ast::LookaheadUnit>(
-                 kw<"LOOKAHEAD"> + lit<"("> +
-                 assign<&ast::LookaheadUnit::lookahead>(ref<LocalLookahead>) +
-                 lit<")">)  //
-             | create<ast::ActionUnit>(
-                   assign<&ast::ActionUnit::action>(ref<Block>))  //
-             | create<ast::OptionalUnit>(
-                   lit<"["> +
-                   assign<&ast::OptionalUnit::choices>(ref<ExpansionChoices>) +
-                   lit<"]">)  //
-             | create<ast::TryExpansionUnit>(
-                   kw<"try"> + lit<"{"> +
-                   assign<&ast::TryExpansionUnit::body>(ref<ExpansionChoices>) +
-                   lit<"}"> +
-                   many(append<&ast::TryExpansionUnit::catches>(
-                       ref<ExpansionCatchClause>)) +
-                   option(kw<"finally"> +
-                          assign<&ast::TryExpansionUnit::finallyBlock>(
-                              ref<Block>)))  //
-             | create<ast::ExpansionCallUnit>(
-                   option(assign<&ast::ExpansionCallUnit::assignTarget>(
-                              ref<PrimaryExpression>) +
-                          lit<"=">) +
-                   assign<&ast::ExpansionCallUnit::name>(ref<ID>) +
-                   option(lit<"<"> +
-                          option(some(append<&ast::ExpansionCallUnit::typeArgs>(
-                                          ref<TypeArgument>),
-                                      lit<",">)) +
-                          lit<">">) +
-                   lit<"("> +
-                   option(some(
-                       append<&ast::ExpansionCallUnit::args>(ref<Expression>),
-                       lit<",">)) +
-                   lit<")">)  //
-             | create<ast::ExpansionRegexUnit>(
-                   option(assign<&ast::ExpansionRegexUnit::assignTarget>(
-                              ref<PrimaryExpression>) +
-                          lit<"=">) +
-                   assign<&ast::ExpansionRegexUnit::regex>(
-                       ref<RegularExpression>) +
-                   option(lit<"."> +
-                          assign<&ast::ExpansionRegexUnit::lexicalStateAfter>(
-                              ref<ID>)))  //
-             | create<ast::GroupUnit>(
-                   lit<"("> +
-                   assign<&ast::GroupUnit::choices>(ref<ExpansionChoices>) +
-                   lit<")"> +
-                   option(assign<&ast::GroupUnit::repeat>(lit<"+"> | lit<"*"> |
-                                                          lit<"?">)))> {};
+      : rule<(kw<"LOOKAHEAD"> + lit<"("> +
+              assign<&ast::LookaheadUnit::lookahead>(ref<LocalLookahead>) +
+              lit<")">)                                      //
+             | assign<&ast::ActionUnit::action>(ref<Block>)  //
+             | (lit<"["> +
+                assign<&ast::OptionalUnit::choices>(ref<ExpansionChoices>) +
+                lit<"]">)  //
+             | (kw<"try"> + lit<"{"> +
+                assign<&ast::TryExpansionUnit::body>(ref<ExpansionChoices>) +
+                lit<"}"> +
+                many(append<&ast::TryExpansionUnit::catches>(
+                    ref<ExpansionCatchClause>)) +
+                option(kw<"finally"> +
+                       assign<&ast::TryExpansionUnit::finallyBlock>(
+                           ref<Block>)))  //
+             | (option(assign<&ast::ExpansionCallUnit::assignTarget>(
+                           ref<PrimaryExpression>) +
+                       lit<"=">) +
+                assign<&ast::ExpansionCallUnit::callee>(ref<ID>) +
+                option(lit<"<"> +
+                       many(append<&ast::ExpansionCallUnit::typeArgs>(
+                                ref<TypeArgument>),
+                            lit<",">) +
+                       lit<">">) +
+                lit<"("> +
+                many(append<&ast::ExpansionCallUnit::args>(ref<Expression>),
+                     lit<",">) +
+                lit<")">)  //
+             |
+             (option(assign<&ast::ExpansionRegexUnit::assignTarget>(
+                         ref<PrimaryExpression>) +
+                     lit<"=">) +
+              assign<&ast::ExpansionRegexUnit::regex>(ref<RegularExpression>) +
+              option(lit<"."> +
+                     assign<&ast::ExpansionRegexUnit::lexicalStateAfter>(
+                         ref<ID>)))  //
+             | (lit<"("> +
+                assign<&ast::GroupUnit::choices>(ref<ExpansionChoices>) +
+                lit<")"> +
+                option(assign<&ast::GroupUnit::repeat>(lit<"+"> | lit<"*"> |
+                                                       lit<"?">)))> {};
 
   struct ExpansionItem
-      : rule<create<ast::ExpansionItem>(
-            assign<&ast::ExpansionItem::unit>(ref<ExpansionUnit>) +
-            option(
-                assign<&ast::ExpansionItem::nodeDesc>(ref<NodeDescriptor>)))> {
+      : rule<assign<&ast::ExpansionItem::unit>(ref<ExpansionUnit>) +
+             option(
+                 assign<&ast::ExpansionItem::nodeDesc>(ref<NodeDescriptor>))> {
   };
 
   // `LOOKAHEAD(` always opens the lookahead of the expansion. Without `(` it is
   // a name like any other.
   struct Expansion
-      : rule<create<ast::Expansion>(
-            option((kw<"LOOKAHEAD"> + lit<"("> +
-                    assign<&ast::Expansion::lookahead>(ref<LocalLookahead>) +
-                    lit<")"> +
-                    many(append<&ast::Expansion::items>(ref<ExpansionItem>))) |
-                   (!(kw<"LOOKAHEAD"> + lit<"(">)+some(
-                       append<&ast::Expansion::items>(ref<ExpansionItem>)))))> {
+      : rule<option((kw<"LOOKAHEAD"> + lit<"("> +
+                     assign<&ast::Expansion::lookahead>(ref<LocalLookahead>) +
+                     lit<")"> +
+                     many(append<&ast::Expansion::items>(ref<ExpansionItem>))) |
+                    (!(kw<"LOOKAHEAD"> + lit<"(">)+some(
+                        append<&ast::Expansion::items>(ref<ExpansionItem>))))> {
   };
 
   struct ExpansionChoices
-      : rule<create<ast::ExpansionChoices>(some(
-            append<&ast::ExpansionChoices::alts>(ref<Expansion>), lit<"|">))> {
-  };
+      : rule<some(append<&ast::ExpansionChoices::alts>(ref<Expansion>),
+                  lit<"|">)> {};
 
   struct StringList
-      : rule<create<ast::StringList>(
-            lit<"("> +
-            some(append<&ast::StringList::items>(ref<StringValue>), lit<",">) +
-            lit<")">)> {};
+      : rule<lit<"("> +
+             some(append<&ast::StringList::items>(ref<StringValue>), lit<",">) +
+             lit<")">> {};
 
-  struct OptionBinding : rule<create<ast::OptionBinding>(
-                             assign<&ast::OptionBinding::name>(
-                                 ref<ID> | kw<"LOOKAHEAD"> | kw<"IGNORE_CASE"> |
-                                 kw<"static"> | kw<"PARSER_BEGIN">) +
-                             lit<"="> +
-                             assign<&ast::OptionBinding::value>(
-                                 ref<IntLitValue> | ref<BOOL_LIT> |
-                                 ref<StringValue> | ref<StringList>) +
-                             lit<";">)> {};
+  struct OptionBinding
+      : rule<assign<&ast::OptionBinding::name>(
+                 ref<ID> |
+                 kw<"LOOKAHEAD", "IGNORE_CASE", "static", "PARSER_BEGIN">) +
+             lit<"="> +
+             assign<&ast::OptionBinding::value>(
+                 ref<IntLitValue> | ref<BOOL_LIT> | ref<StringValue> |
+                 ref<StringList>) +
+             lit<";">> {};
 
   struct JavaccInput
       : rule<option(

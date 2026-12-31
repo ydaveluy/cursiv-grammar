@@ -36,8 +36,9 @@ Generated files live under `build/src/generated-src/`; do not edit them.
 
 ## The sample
 
-A PBM file is a Netpbm plain (ASCII) bitmap: a magic number, the width and
-height, then one `0` or `1` per pixel.
+PBM streams can contain plain (P1) and binary (P4) bitmaps. Each image starts
+with its format, width and height. P1 stores one `0` or `1` per pixel. P4 packs
+eight pixels per byte and pads the last byte of each row.
 
 ```
 P1
@@ -55,8 +56,13 @@ P1
 0 0 0 0 0 0
 ```
 
-Whitespace between pixels is trivia, not a separator the grammar requires: a
-row may just as well be written `000010`.
+P1 accepts adjacent pixels, so the first row can also be written `000010`.
+
+For streams of multiple images, call
+`cursiv::parseDocumentText(services, uri, text, cursiv::kNoCancel)`. The PBM
+source translator uses the image dimensions to distinguish P4 pixel bytes
+from an embedded header. The CLI and language server use this service.
+Calling `parser->parse` directly bypasses it and can split an image early.
 
 ## The command line
 

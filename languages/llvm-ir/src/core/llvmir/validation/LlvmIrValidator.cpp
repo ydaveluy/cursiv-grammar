@@ -4,6 +4,7 @@
 #include <charconv>
 #include <functional>
 #include <memory>
+#include <string>
 #include <unordered_set>
 
 #include "cursiv/syntax-tree/AstReflection.hpp"
@@ -32,23 +33,35 @@ bool one_of(std::string_view word,
             std::initializer_list<std::string_view> set) {
   return std::find(set.begin(), set.end(), word) != set.end();
 }
-bool contains_nul(std::string_view text) {
-  for (std::size_t i = 0; i < text.size(); ++i) {
-    if (text[i] == '\0') return true;
-    if (text[i] != '\\' || i + 1 == text.size()) continue;
-    if (text[i + 1] == '\\') {
-      ++i;
-      continue;
+std::string decoded_name(std::string_view text) {
+  const auto escape = text.find('\\');
+  if (escape == text.npos) return std::string(text);
+  std::string result(text.substr(0, escape));
+  for (std::size_t i = escape; i < text.size(); ++i) {
+    char c = text[i];
+    if (c == '\\' && i + 1 < text.size()) {
+      if (text[i + 1] == '\\') {
+        ++i;
+      } else if (i + 2 < text.size()) {
+        const auto* end = text.data() + i + 3;
+        unsigned char byte;
+        const auto [ptr, ec] = std::from_chars(end - 2, end, byte, 16);
+        if (ec == std::errc{} && ptr == end) {
+          c = static_cast<char>(byte);
+          i += 2;
+        }
+      }
     }
-    if (i + 2 < text.size() && text[i + 1] == '0' && text[i + 2] == '0')
-      return true;
+    result += c;
   }
-  return false;
+  return result;
 }
 template <auto Member, class Owner>
 void check_name(const Owner& node, std::string_view name,
                 cursiv::ValidationAcceptor& accept) {
-  if (contains_nul(name))
+  if (name.find('\0') != name.npos ||
+      (name.find("\\00") != name.npos &&
+       decoded_name(name).find('\0') != std::string::npos))
     accept.error(node, "NUL character is not allowed in names")
         .template property<Member>()
         .code("llvmir.nul-name");
@@ -78,6 +91,13 @@ void LlvmIrValidator::checkType(const ast::Type& node,
     if (!length || *length == 0 || *length > 0xffffffffULL)
       accept.error(node, "vector length must be a non-zero uint32");
   } else if (const auto* n = cursiv::ast_cast<ast::PointerType>(&node)) {
+    const auto* pointer = cursiv::ast_cast<ast::PointerType>(n->pointee);
+    if ((pointer && !pointer->pointee) ||
+        cursiv::ast_cast<ast::VoidType>(n->pointee) ||
+        cursiv::ast_cast<ast::LabelType>(n->pointee) ||
+        cursiv::ast_cast<ast::MetadataType>(n->pointee) ||
+        cursiv::ast_cast<ast::TokenType>(n->pointee))
+      accept.error(node, "invalid pointer element type");
     if (n->addrSpace) {
       const auto space = unsigned_value(*n->addrSpace);
       if (!space || *space > 0xffffff)
@@ -96,6 +116,47 @@ void LlvmIrValidator::checkType(const ast::Type& node,
                      "target type parameters must precede integer parameters");
       }
     }
+  }
+}
+
+void LlvmIrValidator::checkParams(const ast::Params& params,
+                                  cursiv::ValidationAcceptor& accept) const {
+  const bool type = cursiv::ast_cast<ast::FunctionType>(params.parent);
+  std::uint64_t nextSlot = 0;
+  std::unordered_set<std::string> names;
+  for (const auto* param : params.params) {
+    if (cursiv::ast_cast<ast::VoidType>(param->type) ||
+        cursiv::ast_cast<ast::LabelType>(param->type) ||
+        cursiv::ast_cast<ast::FunctionType>(param->type))
+      accept.error(*param, "invalid type for function argument")
+          .property<&ast::Param::type>();
+    if (type && !param->attrs.empty())
+      accept.error(*param, "attributes are invalid in a function type")
+          .property<&ast::Param::attrs>();
+    if (!param->name) {
+      ++nextSlot;
+      continue;
+    }
+    check_name<&ast::Param::name>(*param, param->name, accept);
+    auto name = param->name->substr(1);
+    if (!name.empty() && name.front() >= '0' && name.front() <= '9') {
+      const auto slot = unsigned_value(name);
+      if (!slot || *slot > 0xffffffffULL)
+        accept.warning(*param, "argument number exceeds 32 bits")
+            .property<&ast::Param::name>();
+      else if (*slot < nextSlot)
+        accept.error(*param, "argument number precedes the next free slot")
+            .property<&ast::Param::name>();
+      else
+        nextSlot = *slot + 1;
+      continue;
+    }
+    if (name.starts_with('"')) name = name.substr(1, name.size() - 2);
+    if (name.empty()) continue;
+    if (type || !names.insert(decoded_name(name)).second)
+      accept.error(*param, type ? "argument name invalid in function type"
+                                : "duplicate argument name")
+          .property<&ast::Param::name>();
   }
 }
 
@@ -270,8 +331,6 @@ void LlvmIrValidator::checkModule(const ast::Module& node,
       check_name<&ast::NamedType::name>(*name, name->name, accept);
     if (const auto* name = cursiv::ast_cast<ast::ComdatDef>(&n))
       check_name<&ast::ComdatDef::name>(*name, name->name, accept);
-    if (const auto* name = cursiv::ast_cast<ast::Param>(&n))
-      check_name<&ast::Param::name>(*name, name->name, accept);
     if (const auto* name = cursiv::ast_cast<ast::BasicBlock>(&n))
       check_name<&ast::BasicBlock::label>(*name, name->label, accept);
     if (const auto* name = cursiv::ast_cast<ast::Label>(&n))
@@ -304,8 +363,9 @@ void register_validation_checks(LlvmIrCoreServices& services) {
   using V = LlvmIrValidator;
   services.validator = std::make_unique<const V>(services);
   services.validationRegistry
-      ->registerChecks<&V::checkType, &V::checkAttribute, &V::checkInstruction,
-                       &V::checkMetadata, &V::checkModule>(*services.validator);
+      ->registerChecks<&V::checkType, &V::checkParams, &V::checkAttribute,
+                       &V::checkInstruction, &V::checkMetadata, &V::checkModule>(
+          *services.validator);
 }
 
 }  // namespace llvmir

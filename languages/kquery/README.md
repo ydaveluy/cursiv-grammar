@@ -27,10 +27,11 @@ CMake generates the parser automatically, including when the grammar changes.
 | The grammar | `src/core/kquery/KqueryGrammar.hpp` |
 | The AST | `src/core/kquery/ast.hpp` |
 | Validation checks | `src/core/kquery/validation/` |
+| Which declaration a name links to | `src/core/kquery/references/` |
 | Services of your own | `src/core/kquery/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/kquery/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -46,11 +47,15 @@ array sample_pse[4] : w32 -> w8 = symbolic
        false)
 ```
 
+A name links to the last array of that name declared above it, or to a label
+written earlier in the same query. An unknown one is an error:
+`example/test1.kquery` reads three arrays that it never declares.
+
 ## The command line
 
 ```bash
-./build/src/kquery_cli example/test1.kquery
-./build/src/kquery_cli --dump example/test1.kquery   # the syntax tree
+./build/src/kquery_cli example/test6.kquery
+./build/src/kquery_cli --dump example/test6.kquery   # the syntax tree
 ```
 
 The exit code is the verdict: 0 clean, 1 the document carries an error, 2 the

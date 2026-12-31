@@ -64,9 +64,20 @@ inline void pdn_regressions(const pdn::PdnCoreServices& services) {
     }
     CHECK(result.nodes().size() == 14);
   }
+  for (const auto text : {"1. 01-09 99x10 *", "1. 1-10 1-1",
+                          "1. 32-28 1-0 1. 31-27 0-1"})
+    cursiv::test::expectCleanParse(*services.parser, text);
+  for (const auto text : {"1. 00-09 *", "1. 32x0 *", "1. 0-15 *",
+                          "1. 100x32 *", "1. 10-123 *", "[event \"X\"] *"}) {
+    const auto parsed = services.parser->parse(text, cursiv::kNoCancel);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
+  }
   for (const auto [text, code] :
        {std::pair{"", "pdn.empty"}, std::pair{"1. 32-28 () *", "pdn.variation"},
         std::pair{"1. 32-28 1-0 0-1", "pdn.results"},
+        std::pair{"1. 32-28 1-0 1-0", "pdn.results"},
+        std::pair{"1. 32-28 * *", "pdn.results"},
         std::pair{"1. 32-28 [Event \"second\"] 1. 18-23 *", "pdn.separator"}}) {
     cursiv::Document document(
         cursiv::TextDocument::create("memory:pdn", "pdn", 0, text));

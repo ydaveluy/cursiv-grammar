@@ -26,11 +26,14 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/bison/BisonGrammar.hpp` |
 | The AST | `src/core/bison/ast.hpp` |
+| What a symbol links to | `src/core/bison/references/` |
+| The predefined tokens | `src/core/bison/workspace/BisonWorkspaceManager.cpp` |
+| How a symbol is renamed | `src/lsp/bison/BisonRenameProvider.cpp` |
 | Validation checks | `src/core/bison/validation/` |
 | Services of your own | `src/core/bison/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/bison/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -55,6 +58,13 @@ exp
     ;
 %%
 ```
+
+A symbol links to its rule, or else to the `%token` or other list that declares
+it in the same file, or to a token that Bison predefines, such as `error`. A
+string links to the token that has it as an alias, and keeps its text when that
+token is renamed. As in Bison, an unknown name is an error in a rule body and in
+`%start`, and a warning elsewhere. Named references and the `$name` of actions
+are plain text: a rename does not reach them.
 
 ## The command line
 

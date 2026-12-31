@@ -7,6 +7,17 @@ target_compile_definitions(flatbuffers_grammar_test PRIVATE
     CURSIV_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME flatbuffers_grammar_test COMMAND flatbuffers_grammar_test)
 
+# How names link, and what the editor makes of it.
+if(TARGET flatbuffersLsp)
+  add_executable(flatbuffers_references_test references_test.cpp)
+  target_link_libraries(flatbuffers_references_test
+      PRIVATE flatbuffersLsp cursiv::test)
+  target_compile_definitions(flatbuffers_references_test PRIVATE
+      CURSIV_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/example")
+  add_test(NAME flatbuffers_references_test
+      COMMAND flatbuffers_references_test)
+endif()
+
 # ...and the command line reads one of the same examples.
 if(TARGET flatbuffers_cli)
   add_test(NAME flatbuffers_cli_test COMMAND flatbuffers_cli

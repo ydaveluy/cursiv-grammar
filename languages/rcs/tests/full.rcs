@@ -23,13 +23,20 @@ date	2003.03.15.09.30.00;
 author	mary;
 state	Exp;
 branches
-	1.1.1.1;
+	1.2.1.1;
 next	1.1;
 merge-source	CVS;
 
 1.1
 date	2003.01.01.00.00.00;
 author	joe;
+state	Exp;
+branches;
+next	;
+
+1.2.1.1
+date	2003.04.20.08.00.00;
+author	mary;
 state	Exp;
 branches;
 next	;
@@ -61,4 +68,10 @@ text
 @int main() {
   return 1;
 }
+@
+1.2.1.1
+log
+@Fix on the branch.@
+text
+@d2 1
 @

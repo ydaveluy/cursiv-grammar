@@ -22,7 +22,7 @@ bool nondeterministic(std::string_view text) {
 
 void PddlValidator::checkExpression(const ast::Expr& node,
                                     cursiv::ValidationAcceptor& accept) const {
-  if (!node.number.empty() || node.head || !node.variable.empty() ||
+  if (!node.number.empty() || node.head || !node.variable.refText.empty() ||
       node.isDuration || node.isTotalTime || !node.violatedName.empty())
     return;
   const auto count = node.operands.size();

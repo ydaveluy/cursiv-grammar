@@ -81,7 +81,7 @@ void the_examples_parse() {
     CHECK(g->name == "grammar");
     REQUIRE(type);
     CHECK(type->primitiveType == "string");
-    CHECK(type->typeRef.empty());
+    CHECK(type->typeRef.refText.empty());
     REQUIRE(condition);
     CHECK(condition->value);
   }

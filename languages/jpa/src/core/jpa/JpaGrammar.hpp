@@ -42,48 +42,7 @@ struct Jpa : cursiv::GrammarSpec {
   // -- forward declarations: statements, subqueries and the expression
   // ladder are mutually recursive (an expr can hold a subquery, a subquery
   // holds an expr). ----
-  struct PathExprRule;
-  struct PathExprMulti;
-  struct NumberLit;
-  struct StringLit;
-  struct BoolLit;
-  struct NullLit;
-  struct CharLit;
-  struct InputParam;
-  struct Literal;
-  struct InItem;
-  struct PatternValue;
-  struct AggregateExpr;
-  struct Func1Expr;
-  struct ModExpr;
-  struct ConcatExpr;
-  struct LocateExpr;
-  struct SubstringExpr;
-  struct TrimExpr;
-  struct CurrentValueExpr;
-  struct ObjectExpr;
-  struct ConstructorExpr;
-  struct Subquery;
-  struct SubqueryExpr;
-  struct AllAnyExpr;
-  struct ExistsExpr;
-  struct ExprBase;
-  struct ExprAdd;
-  struct ExprPredicate;
   struct Expression;
-  struct RangeVarDecl;
-  struct Join;
-  struct IdVarDecl;
-  struct AliasedPathDecl;
-  struct CollectionMemberDecl;
-  struct OrderByItem;
-  struct SelectExpression;
-  struct SimpleSelectExpression;
-  struct SelectStatement;
-  struct UpdateItem;
-  struct UpdateStatement;
-  struct DeleteStatement;
-  struct Document;
 
   struct WS : terminal<some(s)> {};
 
@@ -254,9 +213,9 @@ struct Jpa : cursiv::GrammarSpec {
       : rule<ikw<"NEW"> +
              assign<&ast::ConstructorExpr::className>(ref<PathExprRule>) +
              lit<"("> +
-             append<&ast::ConstructorExpr::args>(ref<SimpleSelectExpression>) +
-             many(lit<","> + append<&ast::ConstructorExpr::args>(
-                                 ref<SimpleSelectExpression>)) +
+             some(append<&ast::ConstructorExpr::args>(
+                      ref<SimpleSelectExpression>),
+                  lit<",">) +
              lit<")">> {};
   struct SelectExpression : rule<ref<PathExprRule> | ref<AggregateExpr> |
                                  ref<ObjectExpr> | ref<ConstructorExpr>> {};
@@ -266,12 +225,10 @@ struct Jpa : cursiv::GrammarSpec {
              option(flag<&ast::Subquery::distinct>(ikw<"DISTINCT">)) +
              assign<&ast::Subquery::column>(ref<SimpleSelectExpression>) +
              ikw<"FROM"> +
-             append<&ast::Subquery::from>(ref<IdVarDecl> |
-                                          ref<AliasedPathDecl> |
-                                          ref<CollectionMemberDecl>) +
-             many(lit<","> + append<&ast::Subquery::from>(
-                                 ref<IdVarDecl> | ref<AliasedPathDecl> |
-                                 ref<CollectionMemberDecl>)) +
+             some(append<&ast::Subquery::from>(ref<IdVarDecl> |
+                                               ref<AliasedPathDecl> |
+                                               ref<CollectionMemberDecl>),
+                  lit<",">) +
              option(ikw<"WHERE"> +
                     assign<&ast::Subquery::where>(ref<Expression>)) +
              option(ikw<"GROUP"> + ikw<"BY"> +
@@ -321,7 +278,7 @@ struct Jpa : cursiv::GrammarSpec {
   struct ExprPredicate
       : rule<ref<ExprAdd> +
              option(
-                 nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+                 nest<&ast::BinaryExpr::left>(
                      assign<&ast::BinaryExpr::op>(
                          as<ast::Operator::le>(lit<"<=">) |
                          as<ast::Operator::ge>(lit<">=">) |
@@ -331,34 +288,34 @@ struct Jpa : cursiv::GrammarSpec {
                          as<ast::Operator::eq>(lit<"=">)) +
                      assign<&ast::BinaryExpr::right>(ref<ExprAdd> |
                                                      ref<AllAnyExpr>)) |
-                 nest<ast::BetweenExpr, &ast::BetweenExpr::operand>(
+                 nest<&ast::BetweenExpr::operand>(
                      option(flag<&ast::BetweenExpr::negated>(ikw<"NOT">)) +
                      ikw<"BETWEEN"> +
                      assign<&ast::BetweenExpr::low>(ref<ExprAdd>) + ikw<"AND"> +
                      assign<&ast::BetweenExpr::high>(ref<ExprAdd>)) |
-                 nest<ast::LikeExpr, &ast::LikeExpr::operand>(
+                 nest<&ast::LikeExpr::operand>(
                      option(flag<&ast::LikeExpr::negated>(ikw<"NOT">)) +
                      ikw<"LIKE"> +
                      assign<&ast::LikeExpr::pattern>(ref<PatternValue>) +
                      option(ikw<"ESCAPE"> +
                             assign<&ast::LikeExpr::escape>(ref<CharLit> |
                                                            ref<InputParam>))) |
-                 nest<ast::InExpr, &ast::InExpr::operand>(
+                 nest<&ast::InExpr::operand>(
                      option(flag<&ast::InExpr::negated>(ikw<"NOT">)) +
                      ikw<"IN"> + lit<"("> +
                      ((some(append<&ast::InExpr::items>(ref<InItem>),
                             lit<",">)) |
                       assign<&ast::InExpr::subquery>(ref<Subquery>)) +
                      lit<")">) |
-                 nest<ast::IsNullExpr, &ast::IsNullExpr::operand>(
+                 nest<&ast::IsNullExpr::operand>(
                      ikw<"IS"> +
                      option(flag<&ast::IsNullExpr::negated>(ikw<"NOT">)) +
                      ikw<"NULL">) |
-                 nest<ast::IsEmptyExpr, &ast::IsEmptyExpr::operand>(
+                 nest<&ast::IsEmptyExpr::operand>(
                      ikw<"IS"> +
                      option(flag<&ast::IsEmptyExpr::negated>(ikw<"NOT">)) +
                      ikw<"EMPTY">) |
-                 nest<ast::MemberOfExpr, &ast::MemberOfExpr::entity>(
+                 nest<&ast::MemberOfExpr::entity>(
                      option(flag<&ast::MemberOfExpr::negated>(ikw<"NOT">)) +
                      ikw<"MEMBER"> + option(ikw<"OF">) +
                      assign<&ast::MemberOfExpr::collection>(
@@ -380,9 +337,8 @@ struct Jpa : cursiv::GrammarSpec {
   struct SelectStatement
       : rule<ikw<"SELECT"> +
              option(flag<&ast::SelectStatement::distinct>(ikw<"DISTINCT">)) +
-             append<&ast::SelectStatement::columns>(ref<SelectExpression>) +
-             many(lit<","> + append<&ast::SelectStatement::columns>(
-                                 ref<SelectExpression>)) +
+             some(append<&ast::SelectStatement::columns>(ref<SelectExpression>),
+                  lit<",">) +
              ikw<"FROM"> + append<&ast::SelectStatement::from>(ref<IdVarDecl>) +
              many(lit<","> +
                   (append<&ast::SelectStatement::from>(ref<IdVarDecl>) |
@@ -390,16 +346,16 @@ struct Jpa : cursiv::GrammarSpec {
                        ref<CollectionMemberDecl>))) +
              option(ikw<"WHERE"> +
                     assign<&ast::SelectStatement::where>(ref<Expression>)) +
-             option(ikw<"GROUP"> + ikw<"BY"> +
-                    append<&ast::SelectStatement::groupBy>(ref<PathExprRule>) +
-                    many(lit<","> + append<&ast::SelectStatement::groupBy>(
-                                        ref<PathExprRule>))) +
+             option(
+                 ikw<"GROUP"> + ikw<"BY"> +
+                 some(append<&ast::SelectStatement::groupBy>(ref<PathExprRule>),
+                      lit<",">)) +
              option(ikw<"HAVING"> +
                     assign<&ast::SelectStatement::having>(ref<Expression>)) +
-             option(ikw<"ORDER"> + ikw<"BY"> +
-                    append<&ast::SelectStatement::orderBy>(ref<OrderByItem>) +
-                    many(lit<","> + append<&ast::SelectStatement::orderBy>(
-                                        ref<OrderByItem>)))> {};
+             option(
+                 ikw<"ORDER"> + ikw<"BY"> +
+                 some(append<&ast::SelectStatement::orderBy>(ref<OrderByItem>),
+                      lit<",">))> {};
 
   struct UpdateItem
       : rule<assign<&ast::UpdateItem::target>(ref<PathExprRule>) + lit<"="> +

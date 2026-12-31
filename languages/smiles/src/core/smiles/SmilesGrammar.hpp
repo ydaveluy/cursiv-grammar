@@ -98,7 +98,7 @@ struct Smiles : cursiv::GrammarSpec {
 
   struct TERMINATOR : terminal<some(cr<R"( \t\r\n)">)> {};
 
-  struct SmilesRule : rule<create<ast::Smiles> + option(ref<TERMINATOR>) +
+  struct SmilesRule : rule<option(ref<TERMINATOR>) +
                            option(assign<&ast::Smiles::chain>(ref<Chain>) +
                                   option(flag<&ast::Smiles::hasTerminator>(
                                       ref<TERMINATOR>)))> {};

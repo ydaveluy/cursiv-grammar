@@ -58,8 +58,7 @@ struct Properties : cursiv::GrammarSpec {
                assign<&ast::Entry::value>(ref<Value>))) +
              row_end> {};
   struct Document
-      : rule<create<ast::Document> +
-             many(append<&ast::Document::rows>(ref<Entry> | ref<Comment>) |
+      : rule<many(append<&ast::Document::rows>(ref<Entry> | ref<Comment>) |
                   (option(ref<HWS>) + !ref<KEY> + option(ref<CONTINUED>) +
                    ref<NEWLINE>) |
                   (option(ref<HWS>) + !ref<KEY> + ref<CONTINUED> + eof)) +

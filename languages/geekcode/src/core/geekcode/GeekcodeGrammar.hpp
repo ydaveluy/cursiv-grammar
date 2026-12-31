@@ -34,10 +34,9 @@ struct Geekcode : cursiv::GrammarSpec {
   struct NOKNOWLEDGE : terminal<as<ast::Qualifier::no_knowledge>(lit<"?">)> {};
 
   struct Crossover
-      : rule<create<ast::Crossover>(
-            lit<"("> +
-            option(gap::none + assign<&ast::Crossover::run>(ref<SIZING>)) +
-            gap::none + lit<")">)> {};
+      : rule<lit<"("> +
+             option(gap::none + assign<&ast::Crossover::run>(ref<SIZING>)) +
+             gap::none + lit<")">> {};
   static constexpr auto Modifier =
       ref<SIZING> | ref<Crossover> | ref<NOTRIGID> |
       as<ast::Qualifier::wannabe>(lit<">">) |
@@ -47,29 +46,24 @@ struct Geekcode : cursiv::GrammarSpec {
   struct Unix : rule<assign<&ast::Unix::variants>(ref<UNIX_VARIANTS>)> {};
   static constexpr auto ShapeModifiers =
       many(gap::none + append<&ast::ShapeSegment::modifiers>(Modifier));
-  struct FirstShapeSegment
-      : rule<create<ast::ShapeSegment>(lit<"s"> + ShapeModifiers)> {};
-  struct NextShapeSegment
-      : rule<create<ast::ShapeSegment>(lit<":"> + ShapeModifiers)> {};
-  struct Shape : rule<create<ast::Shape>(
-                     append<&ast::Shape::segments>(ref<FirstShapeSegment>) +
-                     many(gap::none + append<&ast::Shape::segments>(
-                                          ref<NextShapeSegment>)))> {};
+  struct FirstShapeSegment : rule<lit<"s"> + ShapeModifiers> {};
+  struct NextShapeSegment : rule<lit<":"> + ShapeModifiers> {};
+  struct Shape : rule<append<&ast::Shape::segments>(ref<FirstShapeSegment>) +
+                      many(gap::none + append<&ast::Shape::segments>(
+                                           ref<NextShapeSegment>))> {};
   struct Tuple
-      : rule<create<ast::Tuple>(
-            option(flag<&ast::Tuple::refused>(lit<"!">) + gap::none) +
-            ((assign<&ast::Tuple::kind>(lit<"a">) + gap::none +
-              assign<&ast::Tuple::exactAge>(ref<AGE>)) |
-             assign<&ast::Tuple::kind>(ref<CATEGORY> | ref<Shape> |
-                                       ref<Unix>)) +
-            many(gap::none + append<&ast::Tuple::modifiers>(Modifier)))> {};
-  struct File : rule<create<ast::File>(
-                    option(lit<"-----BEGIN GEEK CODE BLOCK-----"> +
-                           option(lit<"Version:"> +
-                                  assign<&ast::File::version>(ref<VERSION>))) +
-                    assign<&ast::File::header>(ref<GCODE>) +
-                    many(append<&ast::File::tuples>(ref<Tuple>)) +
-                    option(lit<"------END GEEK CODE BLOCK------">))> {};
+      : rule<option(flag<&ast::Tuple::refused>(lit<"!">) + gap::none) +
+             ((assign<&ast::Tuple::kind>(lit<"a">) + gap::none +
+               assign<&ast::Tuple::exactAge>(ref<AGE>)) |
+              assign<&ast::Tuple::kind>(ref<CATEGORY> | ref<Shape> |
+                                        ref<Unix>)) +
+             many(gap::none + append<&ast::Tuple::modifiers>(Modifier))> {};
+  struct File : rule<option(lit<"-----BEGIN GEEK CODE BLOCK-----"> +
+                            option(lit<"Version:"> +
+                                   assign<&ast::File::version>(ref<VERSION>))) +
+                     assign<&ast::File::header>(ref<GCODE>) +
+                     many(append<&ast::File::tuples>(ref<Tuple>)) +
+                     option(lit<"------END GEEK CODE BLOCK------">)> {};
 
   using entry = File;
   using ignored = WS;

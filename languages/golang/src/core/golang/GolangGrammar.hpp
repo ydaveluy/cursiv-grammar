@@ -53,24 +53,20 @@ struct Golang : cursiv::GrammarSpec {
   struct ML_COMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
 
   static constexpr auto ReservedWords =
-      kw<"break"> | kw<"default"> | kw<"func"> | kw<"interface"> |
-      kw<"select"> | kw<"case"> | kw<"defer"> | kw<"go"> | kw<"map"> |
-      kw<"struct"> | kw<"chan"> | kw<"else"> | kw<"goto"> | kw<"package"> |
-      kw<"switch"> | kw<"const"> | kw<"fallthrough"> | kw<"if"> | kw<"range"> |
-      kw<"type"> | kw<"continue"> | kw<"for"> | kw<"import"> | kw<"return"> |
-      kw<"var">;
+      kw<"break", "default", "func", "interface", "select", "case", "defer",
+         "go", "map", "struct", "chan", "else", "goto", "package", "switch",
+         "const", "fallthrough", "if", "range", "type", "continue", "for",
+         "import", "return", "var">;
   struct ID : terminal<!ReservedWords +
                        (uc::L | cr<"_">)+many(uc::L | uc::Nd | cr<"_">)> {};
 
   // -- Literals ----
-  static constexpr auto Digits = many(option(lit<"_">) + cr<"0-9">);
+  static constexpr auto Digits = many(option(lit<"_">) + d);
   static constexpr auto HexDigits = many(option(lit<"_">) + cr<"0-9a-fA-F">);
   static constexpr auto OctDigits = many(option(lit<"_">) + cr<"0-7">);
   static constexpr auto BinDigits = many(option(lit<"_">) + cr<"01">);
-  static constexpr auto Exponent =
-      cr<"eE"> + option(cr<"+-">) + cr<"0-9"> + Digits;
-  static constexpr auto HexExponent =
-      cr<"pP"> + option(cr<"+-">) + cr<"0-9"> + Digits;
+  static constexpr auto Exponent = cr<"eE"> + option(cr<"+-">) + d + Digits;
+  static constexpr auto HexExponent = cr<"pP"> + option(cr<"+-">) + d + Digits;
 
   static constexpr auto IntBody =
       (((lit<"0"> + cr<"xX"> + option(lit<"_">) + cr<"0-9a-fA-F"> + HexDigits) |
@@ -86,17 +82,15 @@ struct Golang : cursiv::GrammarSpec {
        option(lit<"."> + option(cr<"0-9a-fA-F"> + HexDigits))) |
       (lit<"."> + cr<"0-9a-fA-F"> + HexDigits);
   static constexpr auto FloatBody =
-      (cr<"0-9"> + Digits + lit<"."> + option(cr<"0-9"> + Digits) +
-       option(Exponent)) |
-      (lit<"."> + cr<"0-9"> + Digits + option(Exponent)) |
-      (cr<"0-9"> + Digits + Exponent) |
+      (d + Digits + lit<"."> + option(d + Digits) + option(Exponent)) |
+      (lit<"."> + d + Digits + option(Exponent)) | (d + Digits + Exponent) |
       (lit<"0"> + cr<"xX"> + HexMantissa + HexExponent);
   struct FLOAT_LIT : terminal<FloatBody> {};
 
   // A decimal imaginary coefficient may start with zero and contain 8/9:
   // unlike an integer such as 089, 089i is a decimal imaginary literal.
   struct IMAGINARY_LIT
-      : terminal<(FloatBody | IntBody | (cr<"0-9"> + Digits)) + lit<"i">> {};
+      : terminal<(FloatBody | IntBody | (d + Digits)) + lit<"i">> {};
 
   static constexpr auto EscapedValue =
       lit<"\\"> + ((lit<"u"> + repeat<4>(cr<"0-9a-fA-F">)) |
@@ -160,113 +154,90 @@ struct Golang : cursiv::GrammarSpec {
   // ======================================================================
 
   static constexpr auto TypeArgsBody = option(
-      lit<"["> + some(append<&ast::NamedType::typeArgs>(ref<Type_>), lit<",">) +
-      option(lit<",">) + lit<"]">);
+      lit<"["> +
+      some(append<&ast::NamedType::typeArgs>(ref<Type_>), lit<",">, trailing) +
+      lit<"]">);
 
   struct QualifiedOrNamedType
-      : rule<create<ast::NamedType>(
-                 assign<&ast::NamedType::pkg>(ref<ID>) + lit<"."> +
-                 assign<&ast::NamedType::name>(ref<ID>) + TypeArgsBody)  //
-             | create<ast::NamedType>(assign<&ast::NamedType::name>(ref<ID>) +
-                                      TypeArgsBody)> {};
+      : rule<(assign<&ast::NamedType::pkg>(ref<ID>) + lit<"."> +
+              assign<&ast::NamedType::name>(ref<ID>) + TypeArgsBody)  //
+             | (assign<&ast::NamedType::name>(ref<ID>) + TypeArgsBody)> {};
 
   struct PointerType
-      : rule<create<ast::PointerType>(
-            lit<"*"> + assign<&ast::PointerType::base>(ref<Type_>))> {};
+      : rule<lit<"*"> + assign<&ast::PointerType::base>(ref<Type_>)> {};
 
   struct ArrayOrSliceType
-      : rule<create<ast::ArrayType>(
-                 lit<"["> + assign<&ast::ArrayType::length>(ref<Expression>) +
-                 lit<"]"> + assign<&ast::ArrayType::elem>(ref<Type_>))  //
-             | create<ast::SliceType>(
-                   lit<"["> + lit<"]"> +
-                   assign<&ast::SliceType::elem>(ref<Type_>))> {};
+      : rule<(lit<"["> + assign<&ast::ArrayType::length>(ref<Expression>) +
+              lit<"]"> + assign<&ast::ArrayType::elem>(ref<Type_>))  //
+             | (lit<"["> + lit<"]"> +
+                assign<&ast::SliceType::elem>(ref<Type_>))> {};
 
   struct MapType
-      : rule<create<ast::MapType>(
-            kw<"map"> + lit<"["> + assign<&ast::MapType::key>(ref<Type_>) +
-            lit<"]"> + assign<&ast::MapType::elem>(ref<Type_>))> {};
+      : rule<kw<"map"> + lit<"["> + assign<&ast::MapType::key>(ref<Type_>) +
+             lit<"]"> + assign<&ast::MapType::elem>(ref<Type_>)> {};
 
   // `chan<-` is tried before bare `chan`, so `<-` binds to the leftmost
   // `chan` -- the language spec's own tie-break for `chan<- chan T`.
   struct ChannelType
-      : rule<create<ast::ChannelType>(
-                 kw<"chan"> + flag<&ast::ChannelType::sendOnly>(lit<"<-">) +
-                 assign<&ast::ChannelType::elem>(ref<Type_>))  //
-             | create<ast::ChannelType>(
-                   kw<"chan"> + assign<&ast::ChannelType::elem>(ref<Type_>))  //
-             | create<ast::ChannelType>(
-                   flag<&ast::ChannelType::recvOnly>(lit<"<-">) + kw<"chan"> +
-                   assign<&ast::ChannelType::elem>(ref<Type_>))> {};
+      : rule<(kw<"chan"> + flag<&ast::ChannelType::sendOnly>(lit<"<-">) +
+              assign<&ast::ChannelType::elem>(ref<Type_>))                 //
+             | (kw<"chan"> + assign<&ast::ChannelType::elem>(ref<Type_>))  //
+             | (flag<&ast::ChannelType::recvOnly>(lit<"<-">) + kw<"chan"> +
+                assign<&ast::ChannelType::elem>(ref<Type_>))> {};
 
-  struct ParamDecl
-      : rule<create<ast::Param>(
-                 IdentListInto<&ast::Param::names> +
-                 option(flag<&ast::Param::variadic>(lit<"...">)) +
-                 assign<&ast::Param::type>(ref<Type_>))  //
-             | create<ast::Param>(
-                   option(flag<&ast::Param::variadic>(lit<"...">)) +
-                   assign<&ast::Param::type>(ref<Type_>))> {};
+  struct ParamDecl : rule<option(IdentListInto<&ast::Param::names>) +
+                          option(flag<&ast::Param::variadic>(lit<"...">)) +
+                          assign<&ast::Param::type>(ref<Type_>)> {};
 
   template <auto Ptr>
   static constexpr auto ParamsInto =
-      lit<"("> +
-      option(some(append<Ptr>(ref<ParamDecl>), lit<",">) + option(lit<",">)) +
+      lit<"("> + many(append<Ptr>(ref<ParamDecl>), lit<",">, trailing) +
       lit<")">;
 
   struct UnnamedResult : rule<assign<&ast::Param::type>(ref<Type_>)> {};
 
   struct Signature
-      : rule<create<ast::Signature>(
-            ParamsInto<&ast::Signature::params> +
-            option(SameLine +
-                   (ParamsInto<&ast::Signature::results>  //
-                    | append<&ast::Signature::results>(ref<UnnamedResult>))))> {
+      : rule<ParamsInto<&ast::Signature::params> +
+             option(SameLine +
+                    (ParamsInto<&ast::Signature::results>  //
+                     | append<&ast::Signature::results>(ref<UnnamedResult>)))> {
   };
 
   struct FuncType
-      : rule<create<ast::FuncType>(
-            kw<"func"> + assign<&ast::FuncType::sig>(ref<Signature>))> {};
+      : rule<kw<"func"> + assign<&ast::FuncType::sig>(ref<Signature>)> {};
 
-  struct MethodSpec : rule<create<ast::MethodSpec>(
-                          assign<&ast::MethodSpec::name>(ref<ID>) +
-                          assign<&ast::MethodSpec::sig>(ref<Signature>))> {};
+  struct MethodSpec : rule<assign<&ast::MethodSpec::name>(ref<ID>) +
+                           assign<&ast::MethodSpec::sig>(ref<Signature>)> {};
 
-  struct TypeTerm : rule<create<ast::TypeTerm>(
-                        option(flag<&ast::TypeTerm::underlying>(lit<"~">)) +
-                        assign<&ast::TypeTerm::type>(ref<Type_>))> {};
+  struct TypeTerm : rule<option(flag<&ast::TypeTerm::underlying>(lit<"~">)) +
+                         assign<&ast::TypeTerm::type>(ref<Type_>)> {};
 
   struct TypeElement
-      : rule<create<ast::TypeElement>(some(
-            append<&ast::TypeElement::terms>(ref<TypeTerm>), lit<"|">))> {};
+      : rule<some(append<&ast::TypeElement::terms>(ref<TypeTerm>), lit<"|">)> {
+  };
 
   struct InterfaceType
-      : rule<create<ast::InterfaceType>(
-            kw<"interface"> + lit<"{"> +
-            many((append<&ast::InterfaceType::methods>(ref<MethodSpec>)  //
-                  | append<&ast::InterfaceType::embeds>(ref<TypeElement>)) +
-                 Eos) +
-            lit<"}">)> {};
+      : rule<kw<"interface"> + lit<"{"> +
+             many((append<&ast::InterfaceType::methods>(ref<MethodSpec>)  //
+                   | append<&ast::InterfaceType::embeds>(ref<TypeElement>)) +
+                  Eos) +
+             lit<"}">> {};
 
   struct FieldDecl
-      : rule<create<ast::FieldDecl>(
-                 IdentListInto<&ast::FieldDecl::names> + SameLine +
-                 assign<&ast::FieldDecl::type>(ref<Type_>) +
-                 option(assign<&ast::FieldDecl::tag>(
-                     ref<RAW_STRING> | ref<INTERPRETED_STRING>)))  //
-             |
-             create<ast::FieldDecl>(
-                 option(flag<&ast::FieldDecl::embeddedPointer>(lit<"*">)) +
-                 flag<&ast::FieldDecl::embedded>(
-                     assign<&ast::FieldDecl::type>(ref<QualifiedOrNamedType>)) +
-                 option(assign<&ast::FieldDecl::tag>(
-                     ref<RAW_STRING> | ref<INTERPRETED_STRING>)))> {};
+      : rule<(IdentListInto<&ast::FieldDecl::names> + SameLine +
+              assign<&ast::FieldDecl::type>(ref<Type_>) +
+              option(assign<&ast::FieldDecl::tag>(ref<RAW_STRING> |
+                                                  ref<INTERPRETED_STRING>)))  //
+             | (option(flag<&ast::FieldDecl::embeddedPointer>(lit<"*">)) +
+                flag<&ast::FieldDecl::embedded>(
+                    assign<&ast::FieldDecl::type>(ref<QualifiedOrNamedType>)) +
+                option(assign<&ast::FieldDecl::tag>(
+                    ref<RAW_STRING> | ref<INTERPRETED_STRING>)))> {};
 
   struct StructType
-      : rule<create<ast::StructType>(
-            kw<"struct"> + lit<"{"> +
-            many(append<&ast::StructType::fields>(ref<FieldDecl>) + Eos) +
-            lit<"}">)> {};
+      : rule<kw<"struct"> + lit<"{"> +
+             many(append<&ast::StructType::fields>(ref<FieldDecl>) + Eos) +
+             lit<"}">> {};
 
   struct Type_ : rule<ref<QualifiedOrNamedType>  //
                       | ref<PointerType>         //
@@ -279,53 +250,45 @@ struct Golang : cursiv::GrammarSpec {
                       | (lit<"("> + ref<Type_> + lit<")">)> {};
 
   struct TypeParam
-      : rule<create<ast::TypeParam>(
-            IdentListInto<&ast::TypeParam::names> +
-            assign<&ast::TypeParam::constraint>(ref<TypeElement>))> {};
+      : rule<IdentListInto<&ast::TypeParam::names> +
+             assign<&ast::TypeParam::constraint>(ref<TypeElement>)> {};
 
   template <auto Ptr>
   static constexpr auto TypeParamsInto =
-      option(lit<"["> + some(append<Ptr>(ref<TypeParam>), lit<",">) +
-             option(lit<",">) + lit<"]">);
+      option(lit<"["> + some(append<Ptr>(ref<TypeParam>), lit<",">, trailing) +
+             lit<"]">);
 
   // ======================================================================
   // Expressions
   // ======================================================================
 
   struct BasicLit
-      : rule<create<ast::ImaginaryLit>(
-                 assign<&ast::ImaginaryLit::text>(ref<IMAGINARY_LIT>))        //
-             | create<ast::IntLit>(assign<&ast::IntLit::text>(ref<INT_LIT>))  //
-             | create<ast::RuneLit>(
-                   assign<&ast::RuneLit::text>(ref<RUNE_LIT>))  //
-             | create<ast::StringLit>(assign<&ast::StringLit::text>(
-                   ref<RAW_STRING> | ref<INTERPRETED_STRING>))  //
-             | create<ast::FloatLit>(
-                   assign<&ast::FloatLit::text>(ref<FLOAT_LIT>))> {};
+      : rule<assign<&ast::ImaginaryLit::text>(ref<IMAGINARY_LIT>)  //
+             | assign<&ast::IntLit::text>(ref<INT_LIT>)            //
+             | assign<&ast::RuneLit::text>(ref<RUNE_LIT>)          //
+             | assign<&ast::StringLit::text>(ref<RAW_STRING> |
+                                             ref<INTERPRETED_STRING>)  //
+             | assign<&ast::FloatLit::text>(ref<FLOAT_LIT>)> {};
 
   struct IdentExpr : rule<assign<&ast::Ident::name>(ref<ID>)> {};
 
-  struct FuncLit : rule<create<ast::FuncLit>(
-                       kw<"func"> + assign<&ast::FuncLit::sig>(ref<Signature>) +
-                       assign<&ast::FuncLit::body>(ref<Block>))> {};
+  struct FuncLit
+      : rule<kw<"func"> + assign<&ast::FuncLit::sig>(ref<Signature>) +
+             assign<&ast::FuncLit::body>(ref<Block>)> {};
 
   struct LiteralValue;
 
-  struct KeyedElement : rule<create<ast::KeyedElement>(
-                            option(assign<&ast::KeyedElement::key>(
-                                       ref<Expression> | ref<LiteralValue>) +
-                                   lit<":">) +
-                            assign<&ast::KeyedElement::value>(
-                                ref<Expression> | ref<LiteralValue>))> {};
+  struct KeyedElement : rule<option(assign<&ast::KeyedElement::key>(
+                                        ref<Expression> | ref<LiteralValue>) +
+                                    lit<":">) +
+                             assign<&ast::KeyedElement::value>(
+                                 ref<Expression> | ref<LiteralValue>)> {};
 
   struct LiteralValue
-      : rule<create<ast::LiteralValue>(
-            lit<"{"> +
-            option(append<&ast::LiteralValue::elements>(ref<KeyedElement>) +
-                   many(lit<","> + append<&ast::LiteralValue::elements>(
-                                       ref<KeyedElement>)) +
-                   option(lit<",">)) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many(append<&ast::LiteralValue::elements>(ref<KeyedElement>),
+                  lit<",">, trailing) +
+             lit<"}">> {};
 
   // A type literal's own head, for a composite literal: like `Type_` but
   // without the parenthesised form (never useful as a literal's type) and
@@ -341,30 +304,26 @@ struct Golang : cursiv::GrammarSpec {
   };
 
   struct CompositeLit
-      : rule<create<ast::CompositeLit>(
-            assign<&ast::CompositeLit::type>(ref<LiteralType>) +
-            assign<&ast::CompositeLit::value>(ref<LiteralValue>))> {};
+      : rule<assign<&ast::CompositeLit::type>(ref<LiteralType>) +
+             assign<&ast::CompositeLit::value>(ref<LiteralValue>)> {};
 
   // A named type followed by { starts the control statement's block at
   // header depth zero (Go1.24 Composite literals; parser.go exprLev < 0).
   // Nested (), [], call arguments, literal values and function bodies use
   // the ordinary expression rules, so named composites remain valid there.
   struct HeaderCompositeLit
-      : rule<create<ast::CompositeLit>(
-            assign<&ast::CompositeLit::type>(AnonymousLiteralType) +
-            assign<&ast::CompositeLit::value>(ref<LiteralValue>))> {};
+      : rule<assign<&ast::CompositeLit::type>(AnonymousLiteralType) +
+             assign<&ast::CompositeLit::value>(ref<LiteralValue>)> {};
 
   struct ParenExpr
-      : rule<create<ast::ParenExpr>(
-            lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
-            lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expression>) +
+             lit<")">> {};
 
   struct MethodExpr
-      : rule<create<ast::MethodExpr>(
-            assign<&ast::MethodExpr::type>(
-                ref<ArrayOrSliceType> | ref<StructType> | ref<FuncType> |
-                ref<InterfaceType> | ref<MapType> | ref<ChannelType>) +
-            lit<"."> + assign<&ast::MethodExpr::method>(ref<ID>))> {};
+      : rule<assign<&ast::MethodExpr::type>(
+                 ref<ArrayOrSliceType> | ref<StructType> | ref<FuncType> |
+                 ref<InterfaceType> | ref<MapType> | ref<ChannelType>) +
+             lit<"."> + assign<&ast::MethodExpr::method>(ref<ID>)> {};
 
   static constexpr auto NonCompositeOperand = ref<BasicLit> | ref<FuncLit> |
                                               ref<MethodExpr> | ref<ParenExpr> |
@@ -376,13 +335,12 @@ struct Golang : cursiv::GrammarSpec {
   // parenthesised type -- a plain named type is already a call once
   // `Operand` reads it.
   struct Conversion
-      : rule<create<ast::ConversionExpr>(
-            assign<&ast::ConversionExpr::type>(
-                ref<PointerType> | ref<ArrayOrSliceType> | ref<StructType> |
-                ref<FuncType> | ref<InterfaceType> | ref<MapType> |
-                ref<ChannelType> | (lit<"("> + ref<Type_> + lit<")">)) +
-            lit<"("> + assign<&ast::ConversionExpr::operand>(ref<Expression>) +
-            option(lit<",">) + lit<")">)> {};
+      : rule<assign<&ast::ConversionExpr::type>(
+                 ref<PointerType> | ref<ArrayOrSliceType> | ref<StructType> |
+                 ref<FuncType> | ref<InterfaceType> | ref<MapType> |
+                 ref<ChannelType> | (lit<"("> + ref<Type_> + lit<")">)) +
+             lit<"("> + assign<&ast::ConversionExpr::operand>(ref<Expression>) +
+             option(lit<",">) + lit<")">> {};
 
   // Go's parser represents types as expressions in call/type-argument
   // lists. Keep our distinct Type hierarchy behind an explicit wrapper;
@@ -392,23 +350,24 @@ struct Golang : cursiv::GrammarSpec {
   struct Argument : rule<ref<Expression> | ref<TypeExpr>> {};
 
   static constexpr auto PrimaryExprTail =
-      nest<ast::SelectorExpr, &ast::SelectorExpr::operand>(
+      nest<&ast::SelectorExpr::operand>(
           lit<"."> + assign<&ast::SelectorExpr::field>(ref<ID>)) |
-      nest<ast::IndexExpr, &ast::IndexExpr::operand>(
+      nest<&ast::IndexExpr::operand>(
           lit<"["> +
-          some(append<&ast::IndexExpr::indices>(ref<Argument>), lit<",">) +
-          option(lit<",">) + lit<"]">) |
-      nest<ast::SliceExpr, &ast::SliceExpr::operand>(
+          some(append<&ast::IndexExpr::indices>(ref<Argument>), lit<",">,
+               trailing) +
+          lit<"]">) |
+      nest<&ast::SliceExpr::operand>(
           lit<"["> + option(assign<&ast::SliceExpr::low>(ref<Expression>)) +
           lit<":"> +
           option(assign<&ast::SliceExpr::high>(ref<Expression>) +
                  option(lit<":"> +
                         assign<&ast::SliceExpr::max>(ref<Expression>))) +
           lit<"]">) |
-      nest<ast::TypeAssertExpr, &ast::TypeAssertExpr::operand>(
+      nest<&ast::TypeAssertExpr::operand>(
           lit<"."> + lit<"("> + assign<&ast::TypeAssertExpr::type>(ref<Type_>) +
           lit<")">) |
-      nest<ast::CallExpr, &ast::CallExpr::callee>(
+      nest<&ast::CallExpr::callee>(
           lit<"("> +
           option(some(append<&ast::CallExpr::args>(ref<Argument>), lit<",">) +
                  option(flag<&ast::CallExpr::ellipsis>(lit<"...">)) +
@@ -422,7 +381,6 @@ struct Golang : cursiv::GrammarSpec {
   struct HeaderPrimaryExpr : rule<PrimaryBody<HeaderOperand>> {};
 
   struct UnaryExpr;
-  struct HeaderUnaryExpr;
   template <class Self, class Primary>
   static constexpr auto UnaryBody =
       create<ast::UnaryExpr>(assign<&ast::UnaryExpr::op>(
@@ -483,9 +441,8 @@ struct Golang : cursiv::GrammarSpec {
                                 lit<"}">)> {};
 
   struct LabeledStmt
-      : rule<create<ast::LabeledStmt>(
-            assign<&ast::LabeledStmt::label>(ref<ID>) + lit<":"> +
-            option(assign<&ast::LabeledStmt::stmt>(ref<Statement>)))> {};
+      : rule<assign<&ast::LabeledStmt::label>(ref<ID>) + lit<":"> +
+             option(assign<&ast::LabeledStmt::stmt>(ref<Statement>))> {};
 
   struct ReturnStmt
       : rule<create<ast::ReturnStmt>(
@@ -493,40 +450,34 @@ struct Golang : cursiv::GrammarSpec {
             option(SameLine + ExprListInto<&ast::ReturnStmt::values>))> {};
 
   struct BreakStmt
-      : rule<create<ast::BreakStmt>(
-            kw<"break"> +
-            option(SameLine + assign<&ast::BreakStmt::label>(ref<ID>)))> {};
+      : rule<kw<"break"> +
+             option(SameLine + assign<&ast::BreakStmt::label>(ref<ID>))> {};
 
   struct ContinueStmt
-      : rule<create<ast::ContinueStmt>(
-            kw<"continue"> +
-            option(SameLine + assign<&ast::ContinueStmt::label>(ref<ID>)))> {};
+      : rule<kw<"continue"> +
+             option(SameLine + assign<&ast::ContinueStmt::label>(ref<ID>))> {};
 
-  struct GotoStmt : rule<create<ast::GotoStmt>(
-                        kw<"goto"> + assign<&ast::GotoStmt::label>(ref<ID>))> {
+  struct GotoStmt : rule<kw<"goto"> + assign<&ast::GotoStmt::label>(ref<ID>)> {
   };
 
   struct FallthroughStmt
       : rule<create<ast::FallthroughStmt>(kw<"fallthrough">)> {};
 
-  struct GoStmt : rule<create<ast::GoStmt>(
-                      kw<"go"> + assign<&ast::GoStmt::call>(ref<Expression>))> {
+  struct GoStmt : rule<kw<"go"> + assign<&ast::GoStmt::call>(ref<Expression>)> {
   };
 
   struct DeferStmt
-      : rule<create<ast::DeferStmt>(
-            kw<"defer"> + assign<&ast::DeferStmt::call>(ref<Expression>))> {};
+      : rule<kw<"defer"> + assign<&ast::DeferStmt::call>(ref<Expression>)> {};
 
   struct IfStmt
-      : rule<create<ast::IfStmt>(
-            kw<"if"> +
-            ((HeaderPart<assign<&ast::IfStmt::init>(ref<HeaderSimpleStmt>)> +
-              assign<&ast::IfStmt::cond>(ref<HeaderExpression>))  //
-             | assign<&ast::IfStmt::cond>(ref<HeaderExpression>)) +
-            SameLine + assign<&ast::IfStmt::then_>(ref<Block>) +
-            option(commit(
-                SameLine + kw<"else">,
-                assign<&ast::IfStmt::else_>(ref<IfStmt> | ref<Block>))))> {};
+      : rule<kw<"if"> +
+             ((HeaderPart<assign<&ast::IfStmt::init>(ref<HeaderSimpleStmt>)> +
+               assign<&ast::IfStmt::cond>(ref<HeaderExpression>))  //
+              | assign<&ast::IfStmt::cond>(ref<HeaderExpression>)) +
+             SameLine + assign<&ast::IfStmt::then_>(ref<Block>) +
+             option(commit(
+                 SameLine + kw<"else">,
+                 assign<&ast::IfStmt::else_>(ref<IfStmt> | ref<Block>)))> {};
 
   static constexpr auto ForClauseBody =
       HeaderPart<assign<&ast::ForStmt::init>(ref<HeaderSimpleStmt>)> +
@@ -541,24 +492,21 @@ struct Golang : cursiv::GrammarSpec {
       kw<"range"> + assign<&ast::RangeStmt::range>(ref<HeaderExpression>);
 
   struct ForStmt
-      : rule<create<ast::RangeStmt>(
-                 kw<"for"> + RangeClauseBody + SameLine +
-                 assign<&ast::RangeStmt::body>(ref<Block>))  //
-             | create<ast::ForStmt>(kw<"for"> + ForClauseBody +
-                                    assign<&ast::ForStmt::body>(ref<Block>))  //
-             | create<ast::ForStmt>(
-                   kw<"for"> +
-                   option(assign<&ast::ForStmt::cond>(ref<HeaderExpression>) +
-                          SameLine) +
-                   assign<&ast::ForStmt::body>(ref<Block>))> {};
+      : rule<(kw<"for"> + RangeClauseBody + SameLine +
+              assign<&ast::RangeStmt::body>(ref<Block>))  //
+             | (kw<"for"> + ForClauseBody +
+                assign<&ast::ForStmt::body>(ref<Block>))  //
+             | (kw<"for"> +
+                option(assign<&ast::ForStmt::cond>(ref<HeaderExpression>) +
+                       SameLine) +
+                assign<&ast::ForStmt::body>(ref<Block>))> {};
 
   struct ExprCaseClause
       : rule<create<ast::ExprCaseClause>(
                  kw<"case"> + ExprListInto<&ast::ExprCaseClause::values> +
                  lit<":"> + StatementsInto<&ast::ExprCaseClause::body>)  //
-             | create<ast::ExprCaseClause>(
-                   flag<&ast::ExprCaseClause::isDefault>(kw<"default">) +
-                   lit<":"> + StatementsInto<&ast::ExprCaseClause::body>)> {};
+             | (flag<&ast::ExprCaseClause::isDefault>(kw<"default">) +
+                lit<":"> + StatementsInto<&ast::ExprCaseClause::body>)> {};
 
   static constexpr auto TypeSwitchGuardBody =
       option(assign<&ast::TypeSwitchStmt::bindName>(ref<ID>) + lit<":=">) +
@@ -566,113 +514,96 @@ struct Golang : cursiv::GrammarSpec {
       lit<"("> + kw<"type"> + lit<")">;
 
   struct TypeCaseClause
-      : rule<create<ast::TypeCaseClause>(
-                 kw<"case"> +
-                 some(append<&ast::TypeCaseClause::types>(ref<Type_>),
-                      lit<",">) +
-                 lit<":"> + StatementsInto<&ast::TypeCaseClause::body>)  //
-             | create<ast::TypeCaseClause>(
-                   flag<&ast::TypeCaseClause::isDefault>(kw<"default">) +
-                   lit<":"> + StatementsInto<&ast::TypeCaseClause::body>)> {};
+      : rule<(kw<"case"> +
+              some(append<&ast::TypeCaseClause::types>(ref<Type_>),
+                   lit<",">) +
+              lit<":"> + StatementsInto<&ast::TypeCaseClause::body>)  //
+             | (flag<&ast::TypeCaseClause::isDefault>(kw<"default">) +
+                lit<":"> + StatementsInto<&ast::TypeCaseClause::body>)> {};
 
   struct SwitchStmt
-      : rule<
-            create<ast::TypeSwitchStmt>(
-                kw<"switch"> +
-                ((HeaderPart<assign<&ast::TypeSwitchStmt::init>(
-                      ref<HeaderSimpleStmt>)> +
-                  TypeSwitchGuardBody)  //
-                 | TypeSwitchGuardBody) +
-                SameLine + lit<"{"> +
-                many(append<&ast::TypeSwitchStmt::cases>(ref<TypeCaseClause>)) +
-                lit<"}">)  //
-            |
-            create<ast::ExprSwitchStmt>(
-                kw<"switch"> +
-                option(HeaderPart<assign<&ast::ExprSwitchStmt::init>(
-                           ref<HeaderSimpleStmt>)>) +
-                option(
-                    assign<&ast::ExprSwitchStmt::tag>(ref<HeaderExpression>) +
-                    SameLine) +
-                lit<"{"> +
-                many(append<&ast::ExprSwitchStmt::cases>(ref<ExprCaseClause>)) +
-                lit<"}">)> {};
+      : rule<(kw<"switch"> +
+              ((HeaderPart<assign<&ast::TypeSwitchStmt::init>(
+                    ref<HeaderSimpleStmt>)> +
+                TypeSwitchGuardBody)  //
+               | TypeSwitchGuardBody) +
+              SameLine + lit<"{"> +
+              many(append<&ast::TypeSwitchStmt::cases>(ref<TypeCaseClause>)) +
+              lit<"}">)  //
+             |
+             (kw<"switch"> +
+              option(HeaderPart<assign<&ast::ExprSwitchStmt::init>(
+                         ref<HeaderSimpleStmt>)>) +
+              option(assign<&ast::ExprSwitchStmt::tag>(ref<HeaderExpression>) +
+                     SameLine) +
+              lit<"{"> +
+              many(append<&ast::ExprSwitchStmt::cases>(ref<ExprCaseClause>)) +
+              lit<"}">)> {};
 
   struct SendStmtOnly
-      : rule<create<ast::SendStmt>(
-            assign<&ast::SendStmt::channel>(ref<Expression>) + lit<"<-"> +
-            assign<&ast::SendStmt::value>(ref<Expression>))> {};
+      : rule<assign<&ast::SendStmt::channel>(ref<Expression>) + lit<"<-"> +
+             assign<&ast::SendStmt::value>(ref<Expression>)> {};
 
   struct RecvStmt
-      : rule<create<ast::RecvStmt>(
-            option((ExprListInto<&ast::RecvStmt::lhs> + lit<"=">)  //
-                   | (IdentListInto<&ast::RecvStmt::declNames> + lit<":=">)) +
-            assign<&ast::RecvStmt::value>(ref<Expression>))> {};
+      : rule<option((ExprListInto<&ast::RecvStmt::lhs> + lit<"=">)  //
+                    | (IdentListInto<&ast::RecvStmt::declNames> + lit<":=">)) +
+             assign<&ast::RecvStmt::value>(ref<Expression>)> {};
 
   struct CommClause
-      : rule<create<ast::CommClause>(kw<"case"> +
-                                     assign<&ast::CommClause::comm>(
-                                         ref<SendStmtOnly> | ref<RecvStmt>) +
-                                     lit<":"> +
-                                     StatementsInto<&ast::CommClause::body>)  //
-             | create<ast::CommClause>(
-                   flag<&ast::CommClause::isDefault>(kw<"default">) + lit<":"> +
-                   StatementsInto<&ast::CommClause::body>)> {};
+      : rule<(kw<"case"> +
+              assign<&ast::CommClause::comm>(ref<SendStmtOnly> |
+                                             ref<RecvStmt>) +
+              lit<":"> + StatementsInto<&ast::CommClause::body>)  //
+             | (flag<&ast::CommClause::isDefault>(kw<"default">) + lit<":"> +
+                StatementsInto<&ast::CommClause::body>)> {};
 
   struct SelectStmt
-      : rule<create<ast::SelectStmt>(
-            kw<"select"> + lit<"{"> +
-            many(append<&ast::SelectStmt::cases>(ref<CommClause>)) +
-            lit<"}">)> {};
+      : rule<kw<"select"> + lit<"{"> +
+             many(append<&ast::SelectStmt::cases>(ref<CommClause>)) +
+             lit<"}">> {};
 
   // ======================================================================
   // Declarations
   // ======================================================================
 
   struct ConstSpec
-      : rule<create<ast::ConstSpec>(
-            IdentListInto<&ast::ConstSpec::names> +
-            option(SameLine +
-                   option(assign<&ast::ConstSpec::type>(ref<Type_>)) +
-                   lit<"="> + ExprListInto<&ast::ConstSpec::values>))> {};
+      : rule<IdentListInto<&ast::ConstSpec::names> +
+             option(SameLine +
+                    option(assign<&ast::ConstSpec::type>(ref<Type_>)) +
+                    lit<"="> + ExprListInto<&ast::ConstSpec::values>)> {};
 
   struct ConstDecl
-      : rule<create<ast::ConstDecl>(
-            kw<"const"> +
-            (append<&ast::ConstDecl::specs>(ref<ConstSpec>)  //
-             | (lit<"("> +
-                many(append<&ast::ConstDecl::specs>(ref<ConstSpec>) + Eos) +
-                lit<")">)))> {};
+      : rule<kw<"const"> +
+             (append<&ast::ConstDecl::specs>(ref<ConstSpec>)  //
+              | (lit<"("> +
+                 many(append<&ast::ConstDecl::specs>(ref<ConstSpec>) + Eos) +
+                 lit<")">))> {};
 
-  struct TypeSpec : rule<create<ast::TypeSpec>(
-                        assign<&ast::TypeSpec::name>(ref<ID>) +
-                        TypeParamsInto<&ast::TypeSpec::typeParams> +
-                        ((flag<&ast::TypeSpec::isAlias>(lit<"=">) +
-                          assign<&ast::TypeSpec::type>(ref<Type_>))  //
-                         | assign<&ast::TypeSpec::type>(ref<Type_>)))> {};
+  struct TypeSpec : rule<assign<&ast::TypeSpec::name>(ref<ID>) +
+                         TypeParamsInto<&ast::TypeSpec::typeParams> +
+                         ((flag<&ast::TypeSpec::isAlias>(lit<"=">) +
+                           assign<&ast::TypeSpec::type>(ref<Type_>))  //
+                          | assign<&ast::TypeSpec::type>(ref<Type_>))> {};
 
   struct TypeDecl
-      : rule<create<ast::TypeDecl>(
-            kw<"type"> +
-            (append<&ast::TypeDecl::specs>(ref<TypeSpec>)  //
-             | (lit<"("> +
-                many(append<&ast::TypeDecl::specs>(ref<TypeSpec>) + Eos) +
-                lit<")">)))> {};
+      : rule<kw<"type"> +
+             (append<&ast::TypeDecl::specs>(ref<TypeSpec>)  //
+              | (lit<"("> +
+                 many(append<&ast::TypeDecl::specs>(ref<TypeSpec>) + Eos) +
+                 lit<")">))> {};
 
   struct VarSpec
-      : rule<create<ast::VarSpec>(
-            IdentListInto<&ast::VarSpec::names> +
-            ((assign<&ast::VarSpec::type>(ref<Type_>) +
-              option(lit<"="> + ExprListInto<&ast::VarSpec::values>))  //
-             | (lit<"="> + ExprListInto<&ast::VarSpec::values>)))> {};
+      : rule<IdentListInto<&ast::VarSpec::names> +
+             ((assign<&ast::VarSpec::type>(ref<Type_>) +
+               option(lit<"="> + ExprListInto<&ast::VarSpec::values>))  //
+              | (lit<"="> + ExprListInto<&ast::VarSpec::values>))> {};
 
   struct VarDecl
-      : rule<create<ast::VarDecl>(
-            kw<"var"> +
-            (append<&ast::VarDecl::specs>(ref<VarSpec>)  //
-             | (lit<"("> +
-                many(append<&ast::VarDecl::specs>(ref<VarSpec>) + Eos) +
-                lit<")">)))> {};
+      : rule<kw<"var"> +
+             (append<&ast::VarDecl::specs>(ref<VarSpec>)  //
+              | (lit<"("> +
+                 many(append<&ast::VarDecl::specs>(ref<VarSpec>) + Eos) +
+                 lit<")">))> {};
 
   struct Declaration : rule<ref<ConstDecl> | ref<TypeDecl> | ref<VarDecl>> {};
 
@@ -700,29 +631,28 @@ struct Golang : cursiv::GrammarSpec {
   // Top level
   // ======================================================================
 
-  static constexpr auto ReceiverBody =
-      lit<"("> + option(append<&ast::MethodDecl::receiver>(ref<ParamDecl>)) +
-      lit<")">;
+  struct Receiver : rule<option(append<&ast::Param::names>(ref<ID>)) +
+                         assign<&ast::Param::type>(ref<Type_>)> {};
 
-  struct FunctionDecl : rule<create<ast::FuncDecl>(
-                            kw<"func"> + assign<&ast::FuncDecl::name>(ref<ID>) +
-                            TypeParamsInto<&ast::FuncDecl::typeParams> +
-                            assign<&ast::FuncDecl::sig>(ref<Signature>) +
-                            option(assign<&ast::FuncDecl::body>(ref<Block>)))> {
+  struct FunctionDecl
+      : rule<kw<"func"> + assign<&ast::FuncDecl::name>(ref<ID>) +
+             TypeParamsInto<&ast::FuncDecl::typeParams> +
+             assign<&ast::FuncDecl::sig>(ref<Signature>) +
+             option(assign<&ast::FuncDecl::body>(ref<Block>))> {};
+
+  struct MethodDecl : rule<kw<"func"> + lit<"("> +
+                           append<&ast::MethodDecl::receiver>(ref<Receiver>) +
+                           option(lit<",">) + lit<")"> +
+                           assign<&ast::MethodDecl::name>(ref<ID>) +
+                           assign<&ast::MethodDecl::sig>(ref<Signature>) +
+                           option(assign<&ast::MethodDecl::body>(ref<Block>))> {
   };
 
-  struct MethodDecl : rule<create<ast::MethodDecl>(
-                          kw<"func"> + ReceiverBody +
-                          assign<&ast::MethodDecl::name>(ref<ID>) +
-                          assign<&ast::MethodDecl::sig>(ref<Signature>) +
-                          option(assign<&ast::MethodDecl::body>(ref<Block>)))> {
-  };
-
-  struct ImportSpec : rule<create<ast::ImportSpec>(
-                          (flag<&ast::ImportSpec::dotImport>(lit<".">)  //
-                           | option(assign<&ast::ImportSpec::alias>(ref<ID>))) +
-                          assign<&ast::ImportSpec::path>(
-                              ref<RAW_STRING> | ref<INTERPRETED_STRING>))> {};
+  struct ImportSpec
+      : rule<(flag<&ast::ImportSpec::dotImport>(lit<".">)  //
+              | option(assign<&ast::ImportSpec::alias>(ref<ID>))) +
+             assign<&ast::ImportSpec::path>(ref<RAW_STRING> |
+                                            ref<INTERPRETED_STRING>)> {};
 
   static constexpr auto ImportDeclBody =
       kw<"import"> +
@@ -732,13 +662,12 @@ struct Golang : cursiv::GrammarSpec {
           lit<")">));
 
   struct SourceFile
-      : rule<create<ast::SourceFile>(
-            option(lit<"\xEF\xBB\xBF">) + kw<"package"> +
-            assign<&ast::SourceFile::packageName>(ref<ID>) + Eos +
-            many(ImportDeclBody + Eos) +
-            many(append<&ast::SourceFile::decls>(
-                     ref<FunctionDecl> | ref<MethodDecl> | ref<Declaration>) +
-                 Eos))> {};
+      : rule<option(lit<"\xEF\xBB\xBF">) + kw<"package"> +
+             assign<&ast::SourceFile::packageName>(ref<ID>) + Eos +
+             many(ImportDeclBody + Eos) +
+             many(append<&ast::SourceFile::decls>(
+                      ref<FunctionDecl> | ref<MethodDecl> | ref<Declaration>) +
+                  Eos)> {};
 
   using entry = SourceFile;
   using ignored = WS;

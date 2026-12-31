@@ -67,7 +67,7 @@ inline void rst_native_followup(
 
     REQUIRE(ref);
     REQUIRE(*ref);
-    CHECK((*ref)->name == "snake_case");
+    CHECK((*ref)->name.refText == "snake_case");
   }
   const std::string source = "See _`my place` here.\n";
   const auto r =

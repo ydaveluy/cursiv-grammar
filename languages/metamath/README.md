@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/metamath/MetamathGrammar.hpp` |
 | The AST | `src/core/metamath/ast.hpp` |
+| What a name can link to | `src/core/metamath/references/` |
 | Validation checks | `src/core/metamath/validation/` |
 | Services of your own | `src/core/metamath/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/metamath/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -51,6 +52,12 @@ wim $a wff ( P -> Q ) $.
 ax-1 $a |- ( P -> ( Q -> P ) ) $.
 thm1 $p |- ( P -> ( Q -> P ) ) $= ax-1 $.
 ```
+
+A math symbol links to its `$c` or `$v`, and a label in a proof to its
+statement or to the step that carries it, each declared above the use and, for
+`$v`, `$f` and `$e`, in a block that is still open. An unknown name is an error,
+except in a file with an include, or one that another file includes: the files
+an include brings in are not read.
 
 ## The command line
 

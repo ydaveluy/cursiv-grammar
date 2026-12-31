@@ -21,19 +21,16 @@ struct Tl : cursiv::GrammarSpec {
                                            &ast::TenseOp::operand>(tense))> {};
 
   // A tense operator right after `⌐`, which the operator levels do not reach.
-  struct NotTense : rule<create<ast::TenseOp>(
-                        assign<&ast::TenseOp::tense>(tense) +
-                        assign<&ast::TenseOp::operand>(ref<Proposition>))> {};
+  struct NotTense : rule<assign<&ast::TenseOp::tense>(tense) +
+                         assign<&ast::TenseOp::operand>(ref<Proposition>)> {};
 
   struct Operand
       : rule<create<ast::Bottom>(lit<"⊥">) |
-             create<ast::AtomicProp>(
-                 assign<&ast::AtomicProp::name>(ref<ATOMIC>)) |
-             create<ast::Group>(lit<"("> +
-                                assign<&ast::Group::inner>(ref<Proposition>) +
-                                lit<")">) |
-             create<ast::Not>(lit<"⌐"> + assign<&ast::Not::operand>(
-                                             ref<Operand> | ref<NotTense>)) |
+             assign<&ast::AtomicProp::name>(ref<ATOMIC>) |
+             (lit<"("> + assign<&ast::Group::inner>(ref<Proposition>) +
+              lit<")">) |
+             (lit<"⌐"> +
+              assign<&ast::Not::operand>(ref<Operand> | ref<NotTense>)) |
              create<ast::Missing>> {};
 
   struct File : rule<assign<&ast::Formula::value>(ref<Proposition>)> {};

@@ -35,7 +35,7 @@ struct AmazonStatesLanguageIntrinsicFunctions : cursiv::GrammarSpec {
             int_body + ((lit<"."> + some(d) + option(exp_body)) | exp_body))> {
   };
 
-  struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL : terminal<as<bool>(kw<"true", "false">)> {};
 
   // Quoted member names can themselves contain brackets. Their delimiters
   // must not participate in the surrounding path's bracket balance.
@@ -48,7 +48,7 @@ struct AmazonStatesLanguageIntrinsicFunctions : cursiv::GrammarSpec {
                  lit<"]">> {};
   static constexpr auto json_path_bracket = ref<JSON_PATH_BRACKET>;
   static constexpr auto json_path_body =
-      many(json_path_bracket | (lit<"."> + many(cr<"0-9a-zA-Z_">)));
+      many(json_path_bracket | (lit<"."> + many(w)));
 
   struct JSON_PATH_STRING : terminal<lit<"$"> + json_path_body> {};
   struct CONTEXT_PATH_STRING : terminal<lit<"$$"> + json_path_body> {};
@@ -78,19 +78,14 @@ struct AmazonStatesLanguageIntrinsicFunctions : cursiv::GrammarSpec {
   struct FuncCall;
 
   struct FuncArg
-      : rule<create<ast::StringArg>(
-                 assign<&ast::StringArg::value>(ref<STRING>))              //
-             | create<ast::IntArg>(assign<&ast::IntArg::value>(ref<INT>))  //
-             | create<ast::FloatArg>(
-                   assign<&ast::FloatArg::value>(ref<NUMBER>))                //
-             | create<ast::BoolArg>(assign<&ast::BoolArg::value>(ref<BOOL>))  //
-             | create<ast::NullArg>(kw<"null">)                               //
-             | create<ast::ContextPathArg>(assign<&ast::ContextPathArg::path>(
-                   ref<CONTEXT_PATH_STRING>))  //
-             | create<ast::JsonPathArg>(
-                   assign<&ast::JsonPathArg::path>(ref<JSON_PATH_STRING>))  //
-             | create<ast::VariableArg>(
-                   assign<&ast::VariableArg::expression>(ref<VARIABLE>))  //
+      : rule<assign<&ast::StringArg::value>(ref<STRING>)                     //
+             | assign<&ast::IntArg::value>(ref<INT>)                         //
+             | assign<&ast::FloatArg::value>(ref<NUMBER>)                    //
+             | assign<&ast::BoolArg::value>(ref<BOOL>)                       //
+             | create<ast::NullArg>(kw<"null">)                              //
+             | assign<&ast::ContextPathArg::path>(ref<CONTEXT_PATH_STRING>)  //
+             | assign<&ast::JsonPathArg::path>(ref<JSON_PATH_STRING>)        //
+             | assign<&ast::VariableArg::expression>(ref<VARIABLE>)          //
              | ref<FuncCall>> {};
 
   struct FuncCall

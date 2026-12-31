@@ -59,7 +59,7 @@ inline constexpr auto unescape = [](std::string_view text) -> std::string {
 
 struct Clf : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t)">)> {};
-  struct EOL : terminal<lit<"\r\n"> | cr<R"(\r\n)">> {};
+  struct EOL : terminal<eol> {};
   struct BLANK : terminal<some(cr<R"( \t)">) + &(cr<R"(\r\n)"> | eof)> {};
   static constexpr auto escape =
       lit<"\\"> +
@@ -84,7 +84,7 @@ struct Clf : cursiv::GrammarSpec {
              assign<&ast::Line::logname>(ref<WordValue>) + lit<" "> +
              assign<&ast::Line::username>(ref<UserValue>) + lit<" ["> +
              assign<&ast::Line::date>(ref<DATE>) + lit<":"> +
-             assign<&ast::Line::time>(ref<TIME>) + option(ref<WS>) +
+             assign<&ast::Line::time>(ref<TIME>) + ref<WS> +
              assign<&ast::Line::tz>(ref<TZ>) + lit<"] "> +
              assign<&ast::Line::request>(ref<LITERAL>) + lit<" "> +
              assign<&ast::Line::statuscode>(ref<WORD>) + lit<" "> +
@@ -92,10 +92,9 @@ struct Clf : cursiv::GrammarSpec {
              option(lit<" "> + assign<&ast::Line::referer>(ref<LITERAL>) +
                     lit<" "> + assign<&ast::Line::useragent>(ref<LITERAL>))> {};
 
-  static constexpr auto line = append<&ast::Log::lines>(ref<Line>);
-  struct Log
-      : rule<create<ast::Log> + many(option(line | ref<BLANK>) + ref<EOL>) +
-             option(line | ref<BLANK>)> {};
+  static constexpr auto record =
+      option(append<&ast::Log::lines>(ref<Line>) | ref<BLANK>);
+  struct Log : rule<many(record + ref<EOL>) + record> {};
 
   using entry = Log;
 };

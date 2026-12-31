@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "asn/validation/AsnValidator.hpp"
+#include "asn/workspace/AsnIndexManager.hpp"
 #include "cursiv/services/CoreServicesFor.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
 
@@ -13,7 +14,11 @@
 
 namespace asn {
 
-struct AsnSharedCoreServices : virtual cursiv::SharedCoreServices {};
+struct AsnSharedCoreServices : virtual cursiv::SharedCoreServices {
+  AsnSharedCoreServices() {
+    indexManager = std::make_unique<AsnIndexManager>(*this);
+  }
+};
 
 struct AsnCoreServices : cursiv::CoreServicesFor<AsnSharedCoreServices> {
   std::unique_ptr<const AsnValidator> validator;

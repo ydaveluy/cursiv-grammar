@@ -61,7 +61,6 @@ struct B : cursiv::GrammarSpec {
 
   struct Rvalue;
   struct Statement;
-  struct Ternary;
 
   struct Identifier : rule<assign<&ast::Ident::name>(ref<ID>)> {};
 
@@ -77,23 +76,19 @@ struct B : cursiv::GrammarSpec {
   struct PrimaryBase : rule<(lit<"("> + ref<Rvalue> + lit<")">) |
                             ref<Constant> | ref<Identifier>> {};
 
-  static constexpr auto IndexStep =
-      nest<ast::IndexExpr, &ast::IndexExpr::array>(
-          lit<"["> + assign<&ast::IndexExpr::index>(ref<Rvalue>) + lit<"]">);
-  static constexpr auto CallStep = nest<ast::CallExpr, &ast::CallExpr::callee>(
+  static constexpr auto IndexStep = nest<&ast::IndexExpr::array>(
+      lit<"["> + assign<&ast::IndexExpr::index>(ref<Rvalue>) + lit<"]">);
+  static constexpr auto CallStep = nest<&ast::CallExpr::callee>(
       lit<"("> + many(append<&ast::CallExpr::args>(ref<Assignment>), lit<",">) +
       lit<")">);
   static constexpr auto PostfixStep =
-      nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
-          assign<&ast::PostfixExpr::op>(IncDecOp));
+      nest<&ast::PostfixExpr::operand>(assign<&ast::PostfixExpr::op>(IncDecOp));
 
   // A primary reads its index and call steps, then its `++` and `--` steps.
   struct UnaryExpr
-      : rule<create<ast::PrefixExpr>(
-                 assign<&ast::PrefixExpr::op>(UnaryOp | IncDecOp) +
-                 assign<&ast::PrefixExpr::operand>(ref<UnaryExpr>)) |
-             create<ast::AddrExpr>(
-                 lit<"&"> + assign<&ast::AddrExpr::target>(ref<UnaryExpr>)) |
+      : rule<(assign<&ast::PrefixExpr::op>(UnaryOp | IncDecOp) +
+              assign<&ast::PrefixExpr::operand>(ref<UnaryExpr>)) |
+             (lit<"&"> + assign<&ast::AddrExpr::target>(ref<UnaryExpr>)) |
              (ref<PrimaryBase> + many(IndexStep | CallStep) +
               many(PostfixStep))> {};
 
@@ -103,10 +98,9 @@ struct B : cursiv::GrammarSpec {
                      left(EqOp), left(AndOp), left(OrOp))> {};
 
   struct Ternary
-      : rule<create<ast::CondExpr>(
-                 assign<&ast::CondExpr::cond>(ref<BinaryExpr>) + lit<"?"> +
-                 assign<&ast::CondExpr::thenValue>(ref<Rvalue>) + lit<":"> +
-                 assign<&ast::CondExpr::elseValue>(ref<Ternary>))  //
+      : rule<(assign<&ast::CondExpr::cond>(ref<BinaryExpr>) + lit<"?"> +
+              assign<&ast::CondExpr::thenValue>(ref<Rvalue>) + lit<":"> +
+              assign<&ast::CondExpr::elseValue>(ref<Ternary>))  //
              | ref<BinaryExpr>> {};
 
   static constexpr auto CompoundOp = lit<"*"> | lit<"%"> | lit<"/", !lit<"*">> |
@@ -172,12 +166,11 @@ struct B : cursiv::GrammarSpec {
              lit<";">> {};
 
   struct AutoVar
-      : rule<create<ast::AutoVar>(
-            assign<&ast::AutoVar::name>(ref<Identifier>) +
-            option((flag<&ast::AutoVar::bracketed>(lit<"[">) +
-                    option(assign<&ast::AutoVar::size>(ref<Constant>)) +
-                    lit<"]">) |
-                   assign<&ast::AutoVar::size>(ref<Constant>)))> {};
+      : rule<assign<&ast::AutoVar::name>(ref<Identifier>) +
+             option((flag<&ast::AutoVar::bracketed>(lit<"[">) +
+                     option(assign<&ast::AutoVar::size>(ref<Constant>)) +
+                     lit<"]">) |
+                    assign<&ast::AutoVar::size>(ref<Constant>))> {};
 
   struct AutoStmt
       : rule<kw<"auto"> +
@@ -198,19 +191,18 @@ struct B : cursiv::GrammarSpec {
                           | ref<NullStmt>> {};
 
   struct FunctionDef
-      : rule<create<ast::FunctionDef>(
-            assign<&ast::FunctionDef::name>(ref<Identifier>) + lit<"("> +
-            many(append<&ast::FunctionDef::params>(ref<Identifier>), lit<",">) +
-            lit<")"> + assign<&ast::FunctionDef::body>(ref<Statement>))> {};
+      : rule<assign<&ast::FunctionDef::name>(ref<Identifier>) + lit<"("> +
+             many(append<&ast::FunctionDef::params>(ref<Identifier>),
+                  lit<",">) +
+             lit<")"> + assign<&ast::FunctionDef::body>(ref<Statement>)> {};
 
   struct VarDef
-      : rule<create<ast::VarDef>(
-            assign<&ast::VarDef::name>(ref<Identifier>) +
-            option(flag<&ast::VarDef::bracketed>(lit<"[">) +
-                   option(assign<&ast::VarDef::size>(ref<Constant>)) +
-                   lit<"]">) +
-            many(append<&ast::VarDef::inits>(ref<Ival>) + option(lit<",">)) +
-            lit<";">)> {};
+      : rule<assign<&ast::VarDef::name>(ref<Identifier>) +
+             option(flag<&ast::VarDef::bracketed>(lit<"[">) +
+                    option(assign<&ast::VarDef::size>(ref<Constant>)) +
+                    lit<"]">) +
+             many(append<&ast::VarDef::inits>(ref<Ival>) + option(lit<",">)) +
+             lit<";">> {};
 
   struct Definition : rule<ref<FunctionDef> | ref<VarDef>> {};
 

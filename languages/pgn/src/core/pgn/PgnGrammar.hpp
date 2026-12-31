@@ -10,10 +10,10 @@ struct Pgn : cursiv::GrammarSpec {
   static constexpr auto word_boundary = cr<"a-zA-Z0-9_+#=:@-">;
   static constexpr auto Horizontal =
       cr<R"( \t\v\f\x1c-\x1f\u0085\u2028\u2029)"> | uc::Zs;
-  // Percent escapes consume a physical line only after a line ending.
-  // Treating inline '%' as a line comment silently discarded later moves.
+  // A percent escape must start in the first column of a physical line.
   static constexpr auto PercentBody = lit<"%"> + many(cr<R"(^\r\n)">);
-  struct WS : terminal<some(Horizontal | lit<"\xEF\xBB\xBF"> |
+  static constexpr auto Bom = lit<"\xEF\xBB\xBF">;
+  struct WS : terminal<some(Horizontal | Bom |
                             (eol + option(PercentBody)))> {};
   struct INITIAL_ESCAPE : terminal<PercentBody> {};
   struct REST_OF_LINE_COMMENT : terminal<lit<";"> + many(cr<R"(^\r\n)">)> {};
@@ -23,7 +23,8 @@ struct Pgn : cursiv::GrammarSpec {
     return text.substr(1, text.size() - 2);
   };
   struct STRING : terminal<as<unquote>(
-                      lit<"\""> + many((lit<"\\"> + any) | cr<R"(^\\"\r\n)">) +
+                      lit<"\""> +
+                      many((lit<"\\"> + cr<R"(^\r\n)">) | cr<R"(^\\"\r\n)">) +
                       lit<"\"">)> {};
   struct INTEGER : terminal<!(lit<"0000"> + !d) + some(d)> {};
   // DOTS takes every dot, and dots after a number belong to that number.
@@ -31,8 +32,8 @@ struct Pgn : cursiv::GrammarSpec {
   struct SYMBOL : terminal<cr<"a-zA-Z0-9"> + many(cr<"a-zA-Z0-9_+#=:-">)> {};
   // A word of digits only is an INTEGER, never a SAN.
   struct SAN : terminal<lit<"0000"> | lit<"--"> | lit<"@@@@"> |
-                        (!(some(d) + !cr<"a-zA-Z0-9_+#=:@-">)+cr<"a-zA-Z0-9"> +
-                         many(cr<"a-zA-Z0-9_+#=:@-">))> {};
+                        (!(some(d) + !word_boundary) + cr<"a-zA-Z0-9"> +
+                         many(word_boundary))> {};
   inline static constexpr auto nag_value =
       [](std::string_view text) -> std::string_view {
     if (text.starts_with('$')) return text.substr(1);
@@ -76,18 +77,16 @@ struct Pgn : cursiv::GrammarSpec {
       assign<&ast::Game::result>(game_termination));
   static constexpr auto top_element = element | ref<UnexpectedClose>;
   static constexpr auto body =
-      (append<&ast::Game::elements>(top_element) +
-       many(!BlankLine + append<&ast::Game::elements>(top_element)) +
+      (some(append<&ast::Game::elements>(top_element), !BlankLine) +
        ((!BlankLine + terminated) | BlankLine | &lit<"["> | eof)) |
       terminated;
   struct Game
-      : rule<create<ast::Game>(
-            (append<&ast::Game::tags>(ref<TagPair>) +
-             many(!HeaderBreak + append<&ast::Game::tags>(ref<TagPair>)) +
-             ((!HeaderBreak + body) | HeaderBreak | eof)) |
-            body)> {};
-  struct Database : rule<create<ast::Database> + many(ref<INITIAL_ESCAPE>) +
-                         many(append<&ast::Database::games>(ref<Game>))> {};
+      : rule<(some(append<&ast::Game::tags>(ref<TagPair>), !HeaderBreak) +
+              ((!HeaderBreak + body) | HeaderBreak | eof)) |
+             body> {};
+  struct Database
+      : rule<option((gap::none | gap::is(Bom)) + ref<INITIAL_ESCAPE>) +
+             many(append<&ast::Database::games>(ref<Game>))> {};
   using entry = Database;
   using ignored = list<WS, REST_OF_LINE_COMMENT>;
 };

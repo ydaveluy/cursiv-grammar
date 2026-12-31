@@ -53,8 +53,7 @@ struct Morsecode : cursiv::GrammarSpec {
       ref<Symbol<"........", '\b'>>;
 
   struct MorsecodeRule
-      : rule<append<&ast::Message::letters>(LetterValue) +
-             many(ref<SPACE> + append<&ast::Message::letters>(LetterValue))> {};
+      : rule<some(append<&ast::Message::letters>(LetterValue), ref<SPACE>)> {};
 
   using entry = MorsecodeRule;
   using ignored = WS;

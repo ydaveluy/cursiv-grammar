@@ -13,6 +13,46 @@ inline void run(const typescript::TypeScriptCoreServices& services) {
     const char* raw;
   };
   const Case cases[] = {
+      {"keyword-binding", "const function = 1;", false, "function"},
+      {"keyword-func-expr", "const f = function \\u0069f(){};", false,
+       "\\u0069f"},
+      {"keyword-class-expr", "const C = class \\u0069f{};", false, "\\u0069f"},
+      {"contextual-expression", "function f(){ return static; }", true,
+       "static"},
+      {"contextual-binding", "const {x: let} = obj;", true, "let"},
+      {"contextual-shorthand", "const o = {implements};", true, "implements"},
+      {"contextual-arrow", "const f = public => public;", true, "public"},
+      {"interface-expression", "interface++;", true, "interface"},
+      {"module-await", "export {}; await = 1;", false, "await"},
+      {"module-await-escaped", "export {}; \\u0061wait = 1;", false,
+       "\\u0061wait"},
+      {"module-await-field", "export {}; class C { x = await; }", true,
+       "await"},
+      {"module-await-field-key", "export {}; class C { [await] = 1; }", false,
+       "await"},
+      {"module-await-enum", "export {}; enum E { A = await }", true, "await"},
+      {"module-await-namespace", "export {}; namespace N { let x = await; }",
+       true, "await"},
+      {"await-binding", "async function f(){ const {await} = obj; }", true,
+       "await"},
+      {"await-name", "function f(){ return await; }", true, "await"},
+      {"await-shorthand", "const o = {await};", true, "await"},
+      {"generator-binding", "function* f(){const {yield} = obj;}", true,
+       "yield"},
+      {"generator-shorthand", "function* f(){return {yield};}", false, "yield"},
+      {"implements-class-name", "const C = class implements {};", true,
+       "implements"},
+      {"implements-class-export", "export default class implements {}", true,
+       "implements"},
+      {"async-shorthand", "async function f(){return {await};}", false,
+       "await"},
+      {"async-escaped", "async function f(){return {\\u0061wait};}", false,
+       "\\u0061wait"},
+      {"generator-escaped", "function* f(){return {\\u0079ield};}", false,
+       "\\u0079ield"},
+      {"await-nested", "async function f(){function g(){return await;}}", true,
+       "await"},
+      {"await-key", "async function f(){return {await: 1};}", true, "await"},
       {"binding-if-fixed", "const \\u0069f=1;", false, "\\u0069f"},
       {"binding-if-braced", "const \\u{69}f=1;", false, "\\u{69}f"},
       {"binding-class-partial", "const cl\\u0061ss=1;", false, "cl\\u0061ss"},
@@ -145,6 +185,17 @@ inline void run(const typescript::TypeScriptCoreServices& services) {
       });
     }
     CHECK(seen.size() == parsed.nodes().size() && !parsed.value->parent);
+  }
+  for (const char* source :
+       {"const {this: value} = obj;", "const {x: [value = this]} = obj;",
+        "type T = new () => C;", "type T = A.new;"}) {
+    const auto checked = cursiv::test::validationHelper(services, source);
+    CHECK(checked.diagnostics.empty());
+  }
+  for (const char* source : {"const {x: this} = obj;", "const [false] = obj;",
+                             "const {x: [y.z]} = obj;", "type T = new;"}) {
+    const auto checked = cursiv::test::validationHelper(services, source);
+    CHECK(!checked.diagnostics.empty());
   }
 }
 }  // namespace typescript_keyword_cases

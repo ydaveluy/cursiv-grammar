@@ -11,6 +11,8 @@ class HaskellValidator final : public cursiv::DefaultCoreService {
   using cursiv::DefaultCoreService::DefaultCoreService;
   void checkDo(const ast::DoExpr& node,
                cursiv::ValidationAcceptor& accept) const;
+  void checkFixity(const ast::FixityDecl& node,
+                   cursiv::ValidationAcceptor& accept) const;
   void checkRec(const ast::DoStmt& node,
                 cursiv::ValidationAcceptor& accept) const;
 };

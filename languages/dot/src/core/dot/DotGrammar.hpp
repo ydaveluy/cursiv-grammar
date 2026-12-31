@@ -46,14 +46,15 @@ struct Dot : cursiv::GrammarSpec {
   struct PREPROC : terminal<lit<"#"> + many(cr<R"(^\n)">)> {};
   // The native scanner skips a standalone BOM, but a BOM adjoining a
   // name is part of that name (the longer NAME token wins).
-  static constexpr auto NameContinue =
-      cr<"a-zA-Z_0-9"> | cr<R"(\u{80}-\u{10FFFF})">;
-  static constexpr auto StandaloneBom = lit<"\xEF\xBB\xBF"> + !NameContinue;
+  static constexpr auto word_boundary = w | cr<R"(\u{80}-\u{10FFFF})">;
+  static constexpr auto StandaloneBom = lit<"\xEF\xBB\xBF"> + !word_boundary;
   struct BOM : terminal<StandaloneBom> {};
 
-  struct ID : terminal<!StandaloneBom +
-                       (cr<"a-zA-Z_"> | cr<R"(\u{80}-\u{10FFFF})">)+many(
-                           cr<"a-zA-Z_0-9"> | cr<R"(\u{80}-\u{10FFFF})">)> {};
+  struct ID
+      : terminal<!StandaloneBom +
+                 !ikw<"strict", "graph", "digraph", "node", "edge", "subgraph"> +
+                 (cr<"a-zA-Z_"> | cr<R"(\u{80}-\u{10FFFF})">) +
+                 many(word_boundary)> {};
   struct NUMBER
       : terminal<option(lit<"-">) + ((lit<"."> + some(d)) |
                                      (some(d) + option(lit<"."> + many(d))))> {
@@ -95,11 +96,10 @@ struct Dot : cursiv::GrammarSpec {
   struct Subgraph;
   static constexpr auto Endpoint = ref<NodeGroup> | ref<Subgraph>;
   struct CompoundStmt
-      : rule<append<&ast::CompoundStmt::endpoints>(Endpoint) +
-             many(append<&ast::CompoundStmt::ops>(
+      : rule<some(append<&ast::CompoundStmt::endpoints>(Endpoint),
+                  append<&ast::CompoundStmt::ops>(
                       as<ast::EdgeOp::directed>(lit<"->">) |
-                      as<ast::EdgeOp::undirected>(lit<"--">)) +
-                  append<&ast::CompoundStmt::endpoints>(Endpoint)) +
+                      as<ast::EdgeOp::undirected>(lit<"--">))) +
              option(assign<&ast::CompoundStmt::attrs>(ref<AttrList>))> {};
   struct AttrStmt
       : rule<assign<&ast::AttrStmt::target>(

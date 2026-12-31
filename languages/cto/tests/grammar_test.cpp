@@ -76,7 +76,7 @@ void car() {
   CHECK(m->namespaceName == "org.sample.car");
   CHECK(m->imports.size() == 1);
   if (m->imports.size() == 1) {
-    CHECK(m->imports[0]->path == "org.sample.owner.Owner");
+    CHECK(m->imports[0]->definition.refText == "org.sample.owner.Owner");
     CHECK(!m->imports[0]->wildcard);
   }
   REQUIRE(m->declarations.size() == 3);
@@ -94,7 +94,7 @@ void car() {
 
   const auto* vehicle = as_class(m->declarations[1]);
   CHECK(vehicle != nullptr && vehicle->name == "Vehicle" &&
-        vehicle->identifiedBy == "id" && vehicle->extends.empty());
+        vehicle->identifiedBy == "id" && vehicle->extends.refText.empty());
   if (vehicle != nullptr) {
     CHECK(vehicle->properties.size() == 4);
     if (vehicle->properties.size() == 4) {
@@ -106,12 +106,13 @@ void car() {
             boolean(vehicle->properties[2]->defaultValue, false));
       CHECK(vehicle->properties[3]->name == "owner" &&
             vehicle->properties[3]->isReference &&
-            vehicle->properties[3]->typeName == "Owner");
+            vehicle->properties[3]->definition.refText == "Owner");
     }
   }
 
   const auto* car = as_class(m->declarations[2]);
-  CHECK(car != nullptr && car->name == "Car" && car->extends == "Vehicle");
+  CHECK(car != nullptr && car->name == "Car" &&
+        car->extends.refText == "Vehicle");
   if (car != nullptr && car->properties.size() == 3) {
     CHECK(car->properties[2]->name == "year");
     CHECK(car->properties[2]->rangeMin.has_value() &&
@@ -136,7 +137,7 @@ void owner() {
         address->isAbstract);
 
   const auto* suburb = as_class(m->declarations[1]);
-  CHECK(suburb != nullptr && suburb->extends == "Address");
+  CHECK(suburb != nullptr && suburb->extends.refText == "Address");
   if (suburb != nullptr) {
     CHECK(suburb->decorators.size() == 1);
     if (suburb->decorators.size() == 1) {
@@ -152,7 +153,7 @@ void owner() {
 
   const auto* owner = as_class(m->declarations[5]);
   CHECK(owner != nullptr && owner->name == "Owner" &&
-        owner->extends == "Person");
+        owner->extends.refText == "Person");
   if (owner != nullptr) {
     CHECK(owner->decorators.size() == 2);
     if (owner->decorators.size() == 2) {
@@ -359,7 +360,7 @@ abstract participant P {}
     CHECK(model->imports[0]->uri == "https://example.org/a.cto");
   const auto* asset = as_class(model->declarations[0]);
   CHECK(asset && asset->isAbstract && asset->identifiedBy == "id" &&
-        asset->extends == "Base" && asset->decorators.size() == 1 &&
+        asset->extends.refText == "Base" && asset->decorators.size() == 1 &&
         asset->decorators[0]->arguments.empty() &&
         asset->properties.size() == 4);
   if (asset && asset->properties.size() == 4) {
@@ -387,9 +388,9 @@ abstract participant P {}
   const auto* event =
       cursiv::ast_cast<ast::EventDeclaration>(model->declarations[1]);
   CHECK(event && event->isAbstract && event->identifiedBy == "id" &&
-        event->extends == "Base" && event->decorators.size() == 1);
+        event->extends.refText == "Base" && event->decorators.size() == 1);
   const auto* transaction = as_class(model->declarations[2]);
-  CHECK(transaction && transaction->extends == "Base");
+  CHECK(transaction && transaction->extends.refText == "Base");
   const auto* enumeration =
       cursiv::ast_cast<ast::EnumDeclaration>(model->declarations[4]);
   CHECK(enumeration && enumeration->decorators.size() == 1 &&
@@ -444,9 +445,10 @@ void concerto_three() {
           m->declarations.size() == 4);
   CHECK(m->concertoVersion == "^3.0.0");
   CHECK(m->namespaceName == "org.x@1.0.0");
-  CHECK(m->imports[0]->path == "org.y@2.0.0.Person");
+  CHECK(m->imports[0]->definition.refText == "org.y@2.0.0.Person");
   const auto& types = m->imports[1]->types;
-  CHECK(types.size() == 2 && types[1]->name == "B" && types[1]->alias == "C");
+  CHECK(types.size() == 2 && types[1]->definition.refText == "B" &&
+        types[1]->alias == "C");
   const auto* code =
       cursiv::ast_cast<ast::ScalarDeclaration>(m->declarations[0]);
   CHECK(code != nullptr && code->typeName == "String" &&
@@ -456,7 +458,8 @@ void concerto_three() {
   CHECK(n != nullptr && n->rangeMin == 0.0 && !n->rangeMax);
   const auto* dict = cursiv::ast_cast<ast::MapDeclaration>(m->declarations[2]);
   CHECK(dict != nullptr && dict->key->typeName == "String" &&
-        dict->value->isReference && dict->value->typeName == "Person");
+        dict->value->isReference &&
+        dict->value->definition.refText == "Person");
   const ast::ClassDeclaration* a = as_class(m->declarations[3]);
   CHECK(a != nullptr && a->isIdentified && a->identifiedBy.empty() &&
         a->properties.size() == 1 && !a->properties[0]->sizeMin &&
@@ -474,8 +477,8 @@ void concerto_three() {
           o->declarations.size() == 2);
   CHECK(o->concertoVersion == "3" &&
         o->namespaceName == "a@1.0.0-alpha.beta+b.c");
-  CHECK(o->imports[0]->path == "b@1.0.0-rc.x.C" && o->imports[1]->path == "c" &&
-        o->imports[1]->wildcard);
+  CHECK(o->imports[0]->definition.refText == "b@1.0.0-rc.x.C" &&
+        o->imports[1]->path == "c" && o->imports[1]->wildcard);
   const auto* flagged =
       cursiv::ast_cast<ast::ScalarDeclaration>(o->declarations[0]);
   CHECK(flagged != nullptr && flagged->regexFlags == "optional");

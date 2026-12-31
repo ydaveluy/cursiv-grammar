@@ -77,7 +77,7 @@ struct Json : cursiv::GrammarSpec {
   struct STRING : terminal<as<unquote>(lit<"\""> + many(escape | unescaped) +
                                        lit<"\"">)> {};
 
-  struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL : terminal<as<bool>(kw<"true", "false">)> {};
   struct NULLK : terminal<as<null_value>(kw<"null">)> {};
 
   struct Object;

@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/turtledoc/TurtleDocGrammar.hpp` |
 | The AST | `src/core/turtledoc/ast.hpp` |
+| How a prefix links to its declaration | `src/core/turtledoc/references/` |
 | Validation checks | `src/core/turtledoc/validation/` |
 | Services of your own | `src/core/turtledoc/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/turtledoc/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Rename | `src/lsp/turtledoc/TurtleDocRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -42,6 +44,10 @@ An independent RDF 1.1 Turtle parser, preserving declarations and triples in sou
 @prefix ex: <http://example.org/> .
 ex:Alice a ex:Person ; ex:name "Alice"@en . # a comment
 ```
+
+The prefix of a prefixed name, such as `ex:` or `:`, links to the last
+`@prefix` or `PREFIX` that declares it before, in the same file; an unknown one is
+an error. Renaming a prefix stops where it is declared again.
 
 ## The command line
 

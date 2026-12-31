@@ -21,7 +21,6 @@ bool identifier(std::string_view s) {
   return true;
 }
 std::optional<std::string_view> literalError(std::string_view s) {
-  if (s.starts_with("_(")) s = s.substr(2, s.size() - 3);
   if (s.empty() || (s.front() != '\'' && s.front() != '"')) return std::nullopt;
   const bool character = s.front() == '\'';
   std::size_t count = 0;
@@ -83,9 +82,8 @@ std::optional<unsigned> integer(std::string_view s) {
   return value;
 }
 template <auto Member, class Node>
-void checkText(const Node& n, cursiv::ValidationAcceptor& a,
-               bool name = false) {
-  auto text = n.*Member;
+void checkText(const Node& n, std::string_view text,
+               cursiv::ValidationAcceptor& a, bool name = false) {
   if (const auto error = literalError(text))
     a.error(n, *error).template property<Member>();
   else if (name && !text.empty() && text.front() != '\'' &&
@@ -100,17 +98,6 @@ void BisonValidator::checkAction(const ast::Action& n,
   if (!n.namedRef.empty() && !identifier(n.namedRef))
     a.error(n, "invalid named reference").property<&ast::Action::namedRef>();
 }
-void BisonValidator::checkCodeProps(const ast::CodePropsDecl& n,
-                                    cursiv::ValidationAcceptor& a) const {
-  for (auto item : n.items) {
-    if (auto error = literalError(item))
-      a.error(n, *error).property<&ast::CodePropsDecl::items>();
-    else if (!item.empty() && item.front() != '<' && item.front() != '\'' &&
-             item.front() != '"' && !identifier(item))
-      a.error(n, "invalid symbol identifier")
-          .property<&ast::CodePropsDecl::items>();
-  }
-}
 void BisonValidator::checkProduction(const ast::Production& n,
                                      cursiv::ValidationAcceptor& a) const {
   if (!identifier(n.name))
@@ -122,14 +109,14 @@ void BisonValidator::checkProduction(const ast::Production& n,
 }
 void BisonValidator::checkSymbol(const ast::SymbolRef& n,
                                  cursiv::ValidationAcceptor& a) const {
-  checkText<&ast::SymbolRef::name>(n, a, true);
+  checkText<&ast::SymbolRef::symbol>(n, n.symbol.refText, a, true);
   if (!n.namedRef.empty() && !identifier(n.namedRef))
     a.error(n, "invalid named reference").property<&ast::SymbolRef::namedRef>();
 }
 void BisonValidator::checkToken(const ast::TokenSymbol& n,
                                 cursiv::ValidationAcceptor& a) const {
-  checkText<&ast::TokenSymbol::name>(n, a, true);
-  checkText<&ast::TokenSymbol::alias>(n, a);
+  checkText<&ast::TokenSymbol::name>(n, n.name, a, true);
+  checkText<&ast::TokenSymbol::alias>(n, n.alias, a);
   if (!n.number.empty()) {
     const auto value = integer(n.number);
     if (!value)
@@ -181,7 +168,6 @@ void BisonValidator::checkAlternative(const ast::Alternative& n,
 }
 void BisonValidator::checkMisc(const ast::RhsMisc& n,
                                cursiv::ValidationAcceptor& a) const {
-  checkText<&ast::RhsMisc::text>(n, a, n.kind == "%prec");
   if (n.kind == "%dprec" || n.kind == "%expect" || n.kind == "%expect-rr" ||
       n.kind == "%expect_rr") {
     const auto value = integer(n.text);
@@ -209,8 +195,8 @@ void register_validation_checks(BisonCoreServices& services) {
   using V = BisonValidator;
   services.validator = std::make_unique<const V>(services);
   services.validationRegistry
-      ->registerChecks<&V::checkAction, &V::checkCodeProps, &V::checkProduction,
-                       &V::checkSymbol, &V::checkToken, &V::checkDeclaration,
+      ->registerChecks<&V::checkAction, &V::checkProduction, &V::checkSymbol,
+                       &V::checkToken, &V::checkDeclaration,
                        &V::checkAlternative, &V::checkMisc, &V::checkDirective>(
           *services.validator);
 }

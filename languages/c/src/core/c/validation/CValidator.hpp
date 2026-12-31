@@ -3,6 +3,7 @@
 
 #include "c/ast.hpp"
 #include "cursiv/services/DefaultCoreService.hpp"
+#include "cursiv/utils/Cancellation.hpp"
 #include "cursiv/validation/ValidationAcceptor.hpp"
 
 namespace c {
@@ -15,6 +16,8 @@ class CValidator final : public cursiv::DefaultCoreService {
                       cursiv::ValidationAcceptor& accept) const;
   void checkEnumBase(const ast::EnumType& type,
                      cursiv::ValidationAcceptor& accept) const;
+  void checkDocument(const cursiv::Document&, cursiv::ValidationAcceptor&,
+                     const cursiv::CancellationToken&) const;
 };
 
 struct CCoreServices;

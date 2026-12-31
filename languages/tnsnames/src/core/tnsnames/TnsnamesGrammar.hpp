@@ -100,18 +100,16 @@ struct Tnsnames : cursiv::GrammarSpec {
                                               as<true>(ikw<"TCPS">)) +
       lit<")">;
   struct TcpProtocol
-      : rule<create<ast::TcpProtocol> + AParams +
-             some((TcpHostParam | TcpPortParam | TcpProtocolMarker) +
-                  AParams)> {};
+      : rule<AParams + some((TcpHostParam | TcpPortParam | TcpProtocolMarker) +
+                            AParams)> {};
 
   static constexpr auto IpcKeyParam =
       lit<"("> + ikw<"KEY"> + lit<"="> +
       append<&ast::IpcProtocol::keys>(ref<ScalarValue>) + lit<")">;
   static constexpr auto IpcProtocolMarker =
       lit<"("> + ikw<"PROTOCOL"> + lit<"="> + ikw<"IPC"> + lit<")">;
-  struct IpcProtocol : rule<create<ast::IpcProtocol> + AParams +
-                            some((IpcKeyParam | IpcProtocolMarker) + AParams)> {
-  };
+  struct IpcProtocol
+      : rule<AParams + some((IpcKeyParam | IpcProtocolMarker) + AParams)> {};
 
   static constexpr auto SpxServiceParam =
       lit<"("> + ikw<"SERVICE"> + lit<"="> +
@@ -119,8 +117,8 @@ struct Tnsnames : cursiv::GrammarSpec {
   static constexpr auto SpxProtocolMarker =
       lit<"("> + ikw<"PROTOCOL"> + lit<"="> + ikw<"SPX"> + lit<")">;
   struct SpxProtocol
-      : rule<create<ast::SpxProtocol> + AParams +
-             some((SpxServiceParam | SpxProtocolMarker) + AParams)> {};
+      : rule<AParams + some((SpxServiceParam | SpxProtocolMarker) + AParams)> {
+  };
 
   static constexpr auto NmpServerParam =
       lit<"("> + ikw<"SERVER"> + lit<"="> +
@@ -130,10 +128,9 @@ struct Tnsnames : cursiv::GrammarSpec {
       append<&ast::NmpProtocol::pipes>(ref<ScalarValue>) + lit<")">;
   static constexpr auto NmpProtocolMarker =
       lit<"("> + ikw<"PROTOCOL"> + lit<"="> + ikw<"NMP"> + lit<")">;
-  struct NmpProtocol
-      : rule<create<ast::NmpProtocol> + AParams +
-             some((NmpServerParam | NmpPipeParam | NmpProtocolMarker) +
-                  AParams)> {};
+  struct NmpProtocol : rule<AParams + some((NmpServerParam | NmpPipeParam |
+                                            NmpProtocolMarker) +
+                                           AParams)> {};
 
   static constexpr auto BeqProgramParam =
       lit<"("> + ikw<"PROGRAM"> + lit<"="> +
@@ -156,10 +153,9 @@ struct Tnsnames : cursiv::GrammarSpec {
       some(BeqLocalParam | append<&ast::BeqProtocol::argsHasAddressValues>(
                                as<true>(BeqAddressMarker))) +
       lit<")"> + lit<"'"> + lit<")">;
-  struct BeqProtocol : rule<create<ast::BeqProtocol> + AParams +
-                            some((BeqProgramParam | BeqArgv0Param |
-                                  BeqArgsParam | BeqProtocolMarker) +
-                                 AParams)> {};
+  struct BeqProtocol : rule<AParams + some((BeqProgramParam | BeqArgv0Param |
+                                            BeqArgsParam | BeqProtocolMarker) +
+                                           AParams)> {};
 
   static constexpr auto ProtocolInfo = ref<TcpProtocol> | ref<IpcProtocol> |
                                        ref<SpxProtocol> | ref<NmpProtocol> |
@@ -172,20 +168,19 @@ struct Tnsnames : cursiv::GrammarSpec {
   static constexpr auto AlFailoverParam =
       lit<"("> + ikw<"FAILOVER"> + lit<"="> +
       append<&ast::AddressList::failoverValues>(
-          as<true>(ikw<"YES"> | ikw<"ON"> | ikw<"TRUE">) |
-          as<false>(ikw<"NO"> | ikw<"OFF"> | ikw<"FALSE">)) +
+          as<true>(ikw<"YES", "ON", "TRUE">) |
+          as<false>(ikw<"NO", "OFF", "FALSE">)) +
       lit<")">;
   static constexpr auto AlLoadBalanceParam =
       lit<"("> + ikw<"LOAD_BALANCE"> + lit<"="> +
       append<&ast::AddressList::loadBalanceValues>(
-          as<true>(ikw<"YES"> | ikw<"ON"> | ikw<"TRUE">) |
-          as<false>(ikw<"NO"> | ikw<"OFF"> | ikw<"FALSE">)) +
+          as<true>(ikw<"YES", "ON", "TRUE">) |
+          as<false>(ikw<"NO", "OFF", "FALSE">)) +
       lit<")">;
   static constexpr auto AlSourceRouteParam =
       lit<"("> + ikw<"SOURCE_ROUTE"> + lit<"="> +
       append<&ast::AddressList::sourceRouteValues>(
-          as<true>(ikw<"YES"> | ikw<"ON">) |
-          as<false>(ikw<"NO"> | ikw<"OFF">)) +
+          as<true>(ikw<"YES", "ON">) | as<false>(ikw<"NO", "OFF">)) +
       lit<")">;
   static constexpr auto AlParams =
       many(AlFailoverParam | AlLoadBalanceParam | AlSourceRouteParam);
@@ -268,20 +263,19 @@ struct Tnsnames : cursiv::GrammarSpec {
   static constexpr auto DFailoverParam =
       lit<"("> + ikw<"FAILOVER"> + lit<"="> +
       append<&ast::Description::failoverValues>(
-          as<true>(ikw<"YES"> | ikw<"ON"> | ikw<"TRUE">) |
-          as<false>(ikw<"NO"> | ikw<"OFF"> | ikw<"FALSE">)) +
+          as<true>(ikw<"YES", "ON", "TRUE">) |
+          as<false>(ikw<"NO", "OFF", "FALSE">)) +
       lit<")">;
   static constexpr auto DLoadBalanceParam =
       lit<"("> + ikw<"LOAD_BALANCE"> + lit<"="> +
       append<&ast::Description::loadBalanceValues>(
-          as<true>(ikw<"YES"> | ikw<"ON"> | ikw<"TRUE">) |
-          as<false>(ikw<"NO"> | ikw<"OFF"> | ikw<"FALSE">)) +
+          as<true>(ikw<"YES", "ON", "TRUE">) |
+          as<false>(ikw<"NO", "OFF", "FALSE">)) +
       lit<")">;
   static constexpr auto DSourceRouteParam =
       lit<"("> + ikw<"SOURCE_ROUTE"> + lit<"="> +
       append<&ast::Description::sourceRouteValues>(
-          as<true>(ikw<"YES"> | ikw<"ON">) |
-          as<false>(ikw<"NO"> | ikw<"OFF">)) +
+          as<true>(ikw<"YES", "ON">) | as<false>(ikw<"NO", "OFF">)) +
       lit<")">;
   static constexpr auto DHsParam =
       lit<"("> + ikw<"HS"> + lit<"="> +
@@ -340,20 +334,19 @@ struct Tnsnames : cursiv::GrammarSpec {
   static constexpr auto DlFailoverParam =
       lit<"("> + ikw<"FAILOVER"> + lit<"="> +
       append<&ast::DescriptionList::failoverValues>(
-          as<true>(ikw<"YES"> | ikw<"ON"> | ikw<"TRUE">) |
-          as<false>(ikw<"NO"> | ikw<"OFF"> | ikw<"FALSE">)) +
+          as<true>(ikw<"YES", "ON", "TRUE">) |
+          as<false>(ikw<"NO", "OFF", "FALSE">)) +
       lit<")">;
   static constexpr auto DlLoadBalanceParam =
       lit<"("> + ikw<"LOAD_BALANCE"> + lit<"="> +
       append<&ast::DescriptionList::loadBalanceValues>(
-          as<true>(ikw<"YES"> | ikw<"ON"> | ikw<"TRUE">) |
-          as<false>(ikw<"NO"> | ikw<"OFF"> | ikw<"FALSE">)) +
+          as<true>(ikw<"YES", "ON", "TRUE">) |
+          as<false>(ikw<"NO", "OFF", "FALSE">)) +
       lit<")">;
   static constexpr auto DlSourceRouteParam =
       lit<"("> + ikw<"SOURCE_ROUTE"> + lit<"="> +
       append<&ast::DescriptionList::sourceRouteValues>(
-          as<true>(ikw<"YES"> | ikw<"ON">) |
-          as<false>(ikw<"NO"> | ikw<"OFF">)) +
+          as<true>(ikw<"YES", "ON">) | as<false>(ikw<"NO", "OFF">)) +
       lit<")">;
   static constexpr auto DlParams =
       many(DlFailoverParam | DlLoadBalanceParam | DlSourceRouteParam);
@@ -381,8 +374,7 @@ struct Tnsnames : cursiv::GrammarSpec {
               assign<&ast::Entry::addressList>(ref<AddressList>) |
               some(append<&ast::Entry::addresses>(ref<Address>)))> {};
 
-  struct Document : rule<create<ast::Document> +
-                         many(append<&ast::Document::items>(ref<TnsEntry>) |
+  struct Document : rule<many(append<&ast::Document::items>(ref<TnsEntry>) |
                               append<&ast::Document::items>(ref<Ifile>) |
                               append<&ast::Document::items>(ref<LsnrEntry>))> {
   };

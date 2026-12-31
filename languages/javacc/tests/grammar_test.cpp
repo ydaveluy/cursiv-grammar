@@ -159,11 +159,11 @@ void the_examples_parse() {
          "unit A()\nlookahead LOOKAHEAD(2)\nunit B()\n"},
         {"LOOKAHEAD = A()", "", "unit LOOKAHEAD = A()\n"}};
     for (const Case& c : cases) {
-      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
-          *language.language.parser,
+      const std::string text =
           "PARSER_BEGIN(P) class P {} PARSER_END(P) void S() : {} { " +
-              std::string(c.expansion) + " }",
-          c.expansion);
+          std::string(c.expansion) + " }";
+      const cursiv::ParseResult result = cursiv::test::expectCleanParse(
+          *language.language.parser, text, c.expansion);
       const auto* const input = as<javacc::ast::JavaccInput>(result.value);
       REQUIRE(input != nullptr && input->productions.size() == 1);
       const auto* const production =

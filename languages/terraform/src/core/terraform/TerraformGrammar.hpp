@@ -75,57 +75,47 @@ struct Terraform : cursiv::GrammarSpec {
   struct FullEach;
   struct LegacyEach;
   struct BodyItem;
-  struct String;
-  struct UnaryExpr;
   static constexpr auto ForHead =
       ref<FOR> + some(append<&ast::ForLoop::variables>(Name), lit<",">) +
       ref<IN> + assign<&ast::ForLoop::collection>(ref<Expression>) + lit<":">;
   static constexpr auto ForTail =
       option(flag<&ast::ForLoop::grouping>(lit<"...">)) +
       option(ref<IF> + assign<&ast::ForLoop::condition>(ref<Expression>));
-  struct TupleFor : rule<create<ast::ForLoop>(
-                        lit<"["> + ForHead +
-                        assign<&ast::ForLoop::result>(ref<Expression>) +
-                        ForTail + lit<"]">)> {};
+  struct TupleFor : rule<lit<"["> + ForHead +
+                         assign<&ast::ForLoop::result>(ref<Expression>) +
+                         ForTail + lit<"]">> {};
   struct ObjectFor
-      : rule<create<ast::ForLoop>(
-            flag<&ast::ForLoop::object>(lit<"{">) + ForHead +
-            assign<&ast::ForLoop::key>(ref<Expression>) + lit<"=>"> +
-            assign<&ast::ForLoop::result>(ref<Expression>) + ForTail +
-            lit<"}">)> {};
+      : rule<flag<&ast::ForLoop::object>(lit<"{">) + ForHead +
+             assign<&ast::ForLoop::key>(ref<Expression>) + lit<"=>"> +
+             assign<&ast::ForLoop::result>(ref<Expression>) + ForTail +
+             lit<"}">> {};
   struct Number : rule<assign<&ast::NumberLit::text>(ref<NUMBER>)> {};
   struct FuncCall
-      : rule<create<ast::FuncCall>(
-            some(append<&ast::FuncCall::name>(Name), lit<"::">) + lit<"("> +
-            option(
-                some(append<&ast::FuncCall::args>(ref<Expression>), lit<",">) +
-                (flag<&ast::FuncCall::expandFinal>(lit<"...">) |
-                 option(lit<",">))) +
-            lit<")">)> {};
-  struct List
-      : rule<create<ast::List>(
-            lit<"["> + !ref<FOR> +
-            option(some(append<&ast::List::items>(ref<Expression>), lit<",">) +
-                   option(lit<",">)) +
-            lit<"]">)> {};
-  struct MapEntry : rule<create<ast::MapEntry>(
-                        assign<&ast::MapEntry::key>(ref<Expression>) +
-                        (lit<"="> | lit<":">)+assign<&ast::MapEntry::value>(
-                            ref<Expression>))> {};
-  struct Map : rule<create<ast::MapObj>(
-                   lit<"{"> + !ref<FOR> +
-                   many(append<&ast::MapObj::entries>(ref<MapEntry>) +
-                        option(lit<",">)) +
-                   lit<"}">)> {};
+      : rule<some(append<&ast::FuncCall::name>(Name), lit<"::">) + lit<"("> +
+             option(
+                 some(append<&ast::FuncCall::args>(ref<Expression>), lit<",">) +
+                 (flag<&ast::FuncCall::expandFinal>(lit<"...">) |
+                  option(lit<",">))) +
+             lit<")">> {};
+  struct List : rule<lit<"["> + !ref<FOR> +
+                     many(append<&ast::List::items>(ref<Expression>), lit<",">,
+                          trailing) +
+                     lit<"]">> {};
+  struct MapEntry : rule<assign<&ast::MapEntry::key>(ref<Expression>) +
+                         (lit<"="> | lit<":">)+assign<&ast::MapEntry::value>(
+                             ref<Expression>)> {};
+  struct Map : rule<lit<"{"> + !ref<FOR> +
+                    many(append<&ast::MapObj::entries>(ref<MapEntry>) +
+                         option(lit<",">)) +
+                    lit<"}">> {};
   struct Interpolation
-      : rule<create<ast::Interpolation>(
-            skip(ignore<WS>, hide<LINE_COMMENT, BLOCK_COMMENT>,
-                 assign<&ast::Interpolation::trimLeft>(ref<INTERP_OPEN>) +
-                     assign<&ast::Interpolation::value>(ref<Expression>) +
-                     option(flag<&ast::Interpolation::trimRight>(lit<"~">)) +
-                     lit<"}">))> {};
+      : rule<skip(ignore<WS>, hide<LINE_COMMENT, BLOCK_COMMENT>,
+                  assign<&ast::Interpolation::trimLeft>(ref<INTERP_OPEN>) +
+                      assign<&ast::Interpolation::value>(ref<Expression>) +
+                      option(flag<&ast::Interpolation::trimRight>(lit<"~">)) +
+                      lit<"}">)> {};
   struct Directive
-      : rule<create<ast::TemplateDirective>(skip(
+      : rule<skip(
             ignore<WS>, hide<LINE_COMMENT, BLOCK_COMMENT>,
             assign<&ast::TemplateDirective::trimLeft>(ref<DIRECTIVE_OPEN>) +
                 ((assign<&ast::TemplateDirective::name>(ref<FOR>) +
@@ -137,48 +127,44 @@ struct Terraform : cursiv::GrammarSpec {
                   assign<&ast::TemplateDirective::value>(ref<Expression>)) |
                  assign<&ast::TemplateDirective::name>(ref<ID>)) +
                 option(flag<&ast::TemplateDirective::trimRight>(lit<"~">)) +
-                lit<"}">))> {};
+                lit<"}">)> {};
   struct String
-      : rule<create<ast::StringLit>(
-            tight(lit<"\""> +
-                  many(append<&ast::StringLit::parts>(create<ast::TemplateText>(
-                           assign<&ast::TemplateText::raw>(ref<STRING_TEXT>))) |
-                       append<&ast::StringLit::parts>(ref<Interpolation> |
-                                                      ref<Directive>)) +
-                  lit<"\"">))> {};
+      : rule<tight(
+            lit<"\""> +
+            many(append<&ast::StringLit::parts>(create<ast::TemplateText>(
+                     assign<&ast::TemplateText::raw>(ref<STRING_TEXT>))) |
+                 append<&ast::StringLit::parts>(ref<Interpolation> |
+                                                ref<Directive>)) +
+            lit<"\"">)> {};
   struct Primary
-      : rule<create<ast::ParenthesizedExpr>(
-                 lit<"("> +
-                 assign<&ast::ParenthesizedExpr::value>(ref<Expression>) +
-                 lit<")">) |
+      : rule<(lit<"("> +
+              assign<&ast::ParenthesizedExpr::value>(ref<Expression>) +
+              lit<")">) |
              ref<TupleFor> | ref<ObjectFor> | ref<List> | ref<Map> |
              create<ast::NullLit>(ref<NULL_KW>) |
              create<ast::BoolLit>(flag<&ast::BoolLit::value>(ref<TRUE>) |
                                   ref<FALSE>) |
              ref<Number> | ref<String> |
-             create<ast::HeredocLit>(
-                 assign<&ast::HeredocLit::text>(ref<HEREDOC>)) |
-             ref<FuncCall> |
-             create<ast::Identifier>(assign<&ast::Identifier::name>(
-                 ref<ID> | ref<FOR> | ref<IN> | ref<IF>))> {};
+             assign<&ast::HeredocLit::text>(ref<HEREDOC>) | ref<FuncCall> |
+             assign<&ast::Identifier::name>(ref<ID> | ref<FOR> | ref<IN> |
+                                            ref<IF>)> {};
   struct LEGACY_INDEX : rule<as<decimal_index>(ref<NUMBER>)> {};
   struct LegacyIndexNumber
       : rule<assign<&ast::NumberLit::text>(ref<LEGACY_INDEX>)> {};
   static constexpr auto MemberStep =
-      nest<ast::MemberExpr, &ast::MemberExpr::object>(
-          lit<"."> + assign<&ast::MemberExpr::name>(Name)) |
-      nest<ast::IndexExpr, &ast::IndexExpr::object>(
+      nest<&ast::MemberExpr::object>(lit<"."> +
+                                     assign<&ast::MemberExpr::name>(Name)) |
+      nest<&ast::IndexExpr::object>(
           lit<"."> + assign<&ast::IndexExpr::index>(ref<LegacyIndexNumber>));
   static constexpr auto PostfixStep =
       MemberStep |
-      nest<ast::IndexExpr, &ast::IndexExpr::object>(
+      nest<&ast::IndexExpr::object>(
           lit<"["> + assign<&ast::IndexExpr::index>(ref<Expression>) +
           lit<"]">) |
-      nest<ast::SplatExpr, &ast::SplatExpr::source>(
+      nest<&ast::SplatExpr::source>(
           assign<&ast::SplatExpr::each>(ref<FullEach>)) |
-      nest<ast::SplatExpr, &ast::SplatExpr::source>(
-          flag<&ast::SplatExpr::legacy>(
-              assign<&ast::SplatExpr::each>(ref<LegacyEach>)));
+      nest<&ast::SplatExpr::source>(flag<&ast::SplatExpr::legacy>(
+          assign<&ast::SplatExpr::each>(ref<LegacyEach>)));
   // The native anonymous item owns the splat marker, not an empty position
   // after it (which could already be beyond a significant caller newline).
   struct FullSymbol
@@ -200,25 +186,22 @@ struct Terraform : cursiv::GrammarSpec {
                                    left(OpEq), left(OpAnd), left(OpOr))> {};
   struct Expression
       : rule<ref<BinaryExpr> +
-             option(nest<ast::TernaryExpr, &ast::TernaryExpr::cond>(
+             option(nest<&ast::TernaryExpr::cond>(
                  lit<"?"> +
                  assign<&ast::TernaryExpr::thenValue>(ref<Expression>) +
                  lit<":"> +
                  assign<&ast::TernaryExpr::elseValue>(ref<Expression>)))> {};
-  struct Argument : rule<create<ast::Argument>(
-                        assign<&ast::Argument::name>(Name) + lit<"="> +
-                        assign<&ast::Argument::value>(ref<Expression>))> {};
+  struct Argument : rule<assign<&ast::Argument::name>(Name) + lit<"="> +
+                         assign<&ast::Argument::value>(ref<Expression>)> {};
   struct Block
-      : rule<create<ast::Block>(
-            assign<&ast::Block::blockType>(Name) +
-            many(append<&ast::Block::labels>(
-                ref<String> | create<ast::Identifier>(
-                                  assign<&ast::Identifier::name>(Name)))) +
-            lit<"{"> + many(append<&ast::Block::body>(ref<BodyItem>)) +
-            lit<"}">)> {};
+      : rule<assign<&ast::Block::blockType>(Name) +
+             many(append<&ast::Block::labels>(
+                 ref<String> | create<ast::Identifier>(
+                                   assign<&ast::Identifier::name>(Name)))) +
+             lit<"{"> + many(append<&ast::Block::body>(ref<BodyItem>)) +
+             lit<"}">> {};
   struct BodyItem : rule<ref<Argument> | ref<Block>> {};
-  struct File : rule<create<ast::File>(
-                    many(append<&ast::File::items>(ref<BodyItem>)))> {};
+  struct File : rule<many(append<&ast::File::items>(ref<BodyItem>))> {};
   using entry = File;
   using ignored = WS;
   using hidden = list<LINE_COMMENT, BLOCK_COMMENT>;

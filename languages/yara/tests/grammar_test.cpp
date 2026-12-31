@@ -93,7 +93,9 @@ void the_examples_parse() {
   auto of = rr ? cursiv::ast_cast<yara::ast::OfExpr>(rr->condition) : nullptr;
   REQUIRE(of);
   REQUIRE(of->set.size() == 1);
-  CHECK(of->set[0] == "rr*");
+  auto pattern = cursiv::ast_cast<yara::ast::Literal>(of->set[0]);
+  REQUIRE(pattern);
+  CHECK(pattern->text == "rr*");
   auto coverage = cursiv::test::readFile(CURSIV_TEST_DIR "/coverage.yar");
   auto covered =
       cursiv::test::expectCleanParse(*language.language.parser, coverage);

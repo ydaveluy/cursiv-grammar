@@ -10,10 +10,10 @@
 
 namespace newick {
 inline std::optional<double> length_value(std::string_view text) {
-  constexpr std::string_view whitespace = " \t\r\n\f\v";
-  const auto begin = text.find_first_not_of(whitespace);
-  if (begin == std::string_view::npos) return std::nullopt;
-  text = text.substr(begin, text.find_last_not_of(whitespace) - begin + 1);
+  const auto space = [](char c) { return c == ' ' || (c >= '\t' && c <= '\r'); };
+  while (!text.empty() && space(text.front())) text.remove_prefix(1);
+  while (!text.empty() && space(text.back())) text.remove_suffix(1);
+  if (text.empty()) return std::nullopt;
   std::string normalized;
   if (text.find('_') != std::string_view::npos) {
     for (std::size_t i = 0; i < text.size(); ++i) {
@@ -25,14 +25,15 @@ inline std::optional<double> length_value(std::string_view text) {
     }
     text = normalized;
   }
-  if (text.starts_with('+')) text.remove_prefix(1);
-  if (text.empty()) return std::nullopt;
-  auto magnitude = text;
-  if (magnitude.starts_with('-')) magnitude.remove_prefix(1);
-  if (!magnitude.empty() &&
-      ((magnitude.front() >= 'a' && magnitude.front() <= 'z') ||
-       (magnitude.front() >= 'A' && magnitude.front() <= 'Z'))) {
-    std::string word(magnitude);
+  const bool negative = text.starts_with('-');
+  if (negative || text.starts_with('+')) {
+    text.remove_prefix(1);
+    if (text.empty() || text.starts_with('-') || text.starts_with('+'))
+      return std::nullopt;
+  }
+  if ((text.front() >= 'a' && text.front() <= 'z') ||
+      (text.front() >= 'A' && text.front() <= 'Z')) {
+    std::string word(text);
     for (char& c : word)
       if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
     if (word != "inf" && word != "infinity" && word != "nan")
@@ -48,10 +49,8 @@ inline std::optional<double> length_value(std::string_view text) {
     input >> value;
     if (value == std::numeric_limits<double>::max())
       value = std::numeric_limits<double>::infinity();
-    else if (value == -std::numeric_limits<double>::max())
-      value = -std::numeric_limits<double>::infinity();
   } else if (ec != std::errc{})
     return std::nullopt;
-  return value;
+  return negative ? -value : value;
 }
 }  // namespace newick

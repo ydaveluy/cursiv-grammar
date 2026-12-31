@@ -12,6 +12,8 @@ class RustValidator final : public cursiv::DefaultCoreService {
 
   void checkComparisonChain(const ast::BinaryExpr& expression,
                             cursiv::ValidationAcceptor& accept) const;
+  void checkParameters(const ast::Function& function,
+                       cursiv::ValidationAcceptor& accept) const;
 };
 
 struct RustCoreServices;

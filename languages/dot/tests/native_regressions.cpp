@@ -110,10 +110,10 @@ void the_examples_parse() {
        true,
        {"a", "b"}},
       {"keywords-as-names",
-       "graph G { graphx; node2; strict_x; }",
+       "graph G { graphx; node2; strict_x; graphé; \"edge\"; <node>; }",
        false,
        false,
-       {"graphx", "node2", "strict_x"}},
+       {"graphx", "node2", "strict_x", "graphé", "edge", "node"}},
       {"attributes",
        "graph G { a [label=one color=red][shape=box]; key=value; }",
        false,
@@ -154,6 +154,13 @@ void the_examples_parse() {
     CHECK(graph->strict_ == c.strict);
     CHECK(names == expected);
     CHECK(validation.diagnostics.empty());
+  }
+  for (const char* text : {"graph strict {}", "graph { a -- gRaPh }",
+                           "graph { DIGRAPH -- x }", "graph { a [NoDe=x] }",
+                           "graph { a:edge }", "graph { a [x=subgraph] }"}) {
+    const auto parsed = language.language.parser->parse(text, cursiv::kNoCancel);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
   }
   const auto groups = language.language.parser->parse(
       "digraph G { a:p,b:q -> c:r,d:s [label=x]; }", cursiv::kNoCancel);

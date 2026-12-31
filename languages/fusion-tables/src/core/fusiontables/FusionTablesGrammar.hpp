@@ -55,9 +55,9 @@ struct FusionTables : cursiv::GrammarSpec {
   // `'/*' .*? ('*/' | EOF)`: a comment never closed ends with the text.
   struct MULTILINE_COMMENT : terminal<through(lit<"/*">, lit<"*/"> | eof)> {};
 
-  struct NUMERIC_LITERAL
-      : terminal<as<to_number>(many(cr<"+-">) + some(cr<"0-9">) +
-                               option(lit<"."> + many(cr<"0-9">)))> {};
+  struct NUMERIC_LITERAL : terminal<as<to_number>(many(cr<"+-">) + some(d) +
+                                                  option(lit<"."> + many(d)))> {
+  };
 
   // Bare and quoted strings share one terminal and one converter.
   // A bareword starting with a digit run must carry a letter, underscore or
@@ -65,7 +65,7 @@ struct FusionTables : cursiv::GrammarSpec {
   struct STRING_LITERAL
       : terminal<as<unquote>(
             (cr<"a-zA-Z_-"> + many(cr<"a-zA-Z0-9_-">)) |
-            (some(cr<"0-9">) + some(cr<"a-zA-Z_-">) + many(cr<"a-zA-Z0-9_-">)) |
+            (some(d) + some(cr<"a-zA-Z_-">) + many(cr<"a-zA-Z0-9_-">)) |
             (lit<"'"> + many(lit<"''"> | cr<"^'">) + lit<"'">))> {};
 
   static constexpr auto CompareOp_ =
@@ -101,29 +101,25 @@ struct FusionTables : cursiv::GrammarSpec {
       as<ast::AggregateFunc::Minimum>(ikw<"MINIMUM">);
 
   struct QualifiedColumnName
-      : rule<create<ast::QualifiedColumnName>(
-            option(
-                assign<&ast::QualifiedColumnName::table>(ref<STRING_LITERAL>) +
-                lit<".">) +
-            assign<&ast::QualifiedColumnName::column>(ref<STRING_LITERAL>))> {};
+      : rule<option(
+                 assign<&ast::QualifiedColumnName::table>(ref<STRING_LITERAL>) +
+                 lit<".">) +
+             assign<&ast::QualifiedColumnName::column>(ref<STRING_LITERAL>)> {};
 
   struct Coordinate
-      : rule<create<ast::Coordinate>(
-            ikw<"LATLNG"> + lit<"("> +
-            assign<&ast::Coordinate::lat>(ref<NUMERIC_LITERAL>) + lit<","> +
-            assign<&ast::Coordinate::lng>(ref<NUMERIC_LITERAL>) + lit<")">)> {};
+      : rule<ikw<"LATLNG"> + lit<"("> +
+             assign<&ast::Coordinate::lat>(ref<NUMERIC_LITERAL>) + lit<","> +
+             assign<&ast::Coordinate::lng>(ref<NUMERIC_LITERAL>) + lit<")">> {};
 
   struct Circle
-      : rule<create<ast::Circle>(
-            ikw<"CIRCLE"> + lit<"("> +
-            assign<&ast::Circle::center>(ref<Coordinate>) + lit<","> +
-            assign<&ast::Circle::radius>(ref<NUMERIC_LITERAL>) + lit<")">)> {};
+      : rule<ikw<"CIRCLE"> + lit<"("> +
+             assign<&ast::Circle::center>(ref<Coordinate>) + lit<","> +
+             assign<&ast::Circle::radius>(ref<NUMERIC_LITERAL>) + lit<")">> {};
 
   struct Rectangle
-      : rule<create<ast::Rectangle>(
-            ikw<"RECTANGLE"> + lit<"("> +
-            assign<&ast::Rectangle::corner1>(ref<Coordinate>) + lit<","> +
-            assign<&ast::Rectangle::corner2>(ref<Coordinate>) + lit<")">)> {};
+      : rule<ikw<"RECTANGLE"> + lit<"("> +
+             assign<&ast::Rectangle::corner1>(ref<Coordinate>) + lit<","> +
+             assign<&ast::Rectangle::corner2>(ref<Coordinate>) + lit<")">> {};
 
   struct Geometry : rule<ref<Circle> | ref<Rectangle>> {};
 
@@ -134,50 +130,43 @@ struct FusionTables : cursiv::GrammarSpec {
   struct Literal : rule<ref<NumberLit> | ref<StringLit>> {};
 
   struct AggregateExp
-      : rule<create<ast::AggregateExp>(
-            assign<&ast::AggregateExp::func>(AggFn) + lit<"("> +
-            assign<&ast::AggregateExp::column>(ref<QualifiedColumnName>) +
-            lit<")">)> {};
+      : rule<assign<&ast::AggregateExp::func>(AggFn) + lit<"("> +
+             assign<&ast::AggregateExp::column>(ref<QualifiedColumnName>) +
+             lit<")">> {};
 
   struct ResultColumn
-      : rule<create<ast::ResultColumn>(
-            flag<&ast::ResultColumn::star>(lit<"*">) |
-            (assign<&ast::ResultColumn::tableStar>(ref<STRING_LITERAL>) +
-             lit<"."> + lit<"*">) |
-            assign<&ast::ResultColumn::column>(ref<QualifiedColumnName>) |
-            assign<&ast::ResultColumn::aggregate>(ref<AggregateExp>))> {};
+      : rule<flag<&ast::ResultColumn::star>(lit<"*">) |
+             (assign<&ast::ResultColumn::tableStar>(ref<STRING_LITERAL>) +
+              lit<"."> + lit<"*">) |
+             assign<&ast::ResultColumn::column>(ref<QualifiedColumnName>) |
+             assign<&ast::ResultColumn::aggregate>(ref<AggregateExp>)> {};
 
   struct CompareCond
-      : rule<create<ast::CompareCond>(
-            assign<&ast::CompareCond::column>(ref<QualifiedColumnName>) +
-            assign<&ast::CompareCond::op>(CompareOp_) +
-            assign<&ast::CompareCond::value>(ref<Literal>))> {};
+      : rule<assign<&ast::CompareCond::column>(ref<QualifiedColumnName>) +
+             assign<&ast::CompareCond::op>(CompareOp_) +
+             assign<&ast::CompareCond::value>(ref<Literal>)> {};
 
   struct TextCond
-      : rule<create<ast::TextCond>(
-            assign<&ast::TextCond::column>(ref<QualifiedColumnName>) +
-            assign<&ast::TextCond::op>(TextOp_) +
-            assign<&ast::TextCond::value>(ref<StringLit>))> {};
+      : rule<assign<&ast::TextCond::column>(ref<QualifiedColumnName>) +
+             assign<&ast::TextCond::op>(TextOp_) +
+             assign<&ast::TextCond::value>(ref<StringLit>)> {};
 
   struct InCond
-      : rule<create<ast::InCond>(
-            assign<&ast::InCond::column>(ref<QualifiedColumnName>) + ikw<"IN"> +
-            lit<"("> +
-            some(append<&ast::InCond::values>(ref<StringLit>), lit<",">) +
-            lit<")">)> {};
+      : rule<assign<&ast::InCond::column>(ref<QualifiedColumnName>) +
+             ikw<"IN"> + lit<"("> +
+             some(append<&ast::InCond::values>(ref<StringLit>), lit<",">) +
+             lit<")">> {};
 
   struct BetweenCond
-      : rule<create<ast::BetweenCond>(
-            assign<&ast::BetweenCond::column>(ref<QualifiedColumnName>) +
-            ikw<"BETWEEN"> + assign<&ast::BetweenCond::low>(ref<Literal>) +
-            ikw<"AND"> + assign<&ast::BetweenCond::high>(ref<Literal>))> {};
+      : rule<assign<&ast::BetweenCond::column>(ref<QualifiedColumnName>) +
+             ikw<"BETWEEN"> + assign<&ast::BetweenCond::low>(ref<Literal>) +
+             ikw<"AND"> + assign<&ast::BetweenCond::high>(ref<Literal>)> {};
 
   struct IntersectsCond
-      : rule<create<ast::IntersectsCond>(
-            ikw<"ST_INTERSECTS"> + lit<"("> +
-            assign<&ast::IntersectsCond::column>(ref<QualifiedColumnName>) +
-            lit<","> + assign<&ast::IntersectsCond::shape>(ref<Geometry>) +
-            lit<")">)> {};
+      : rule<ikw<"ST_INTERSECTS"> + lit<"("> +
+             assign<&ast::IntersectsCond::column>(ref<QualifiedColumnName>) +
+             lit<","> + assign<&ast::IntersectsCond::shape>(ref<Geometry>) +
+             lit<")">> {};
 
   struct Condition : rule<ref<CompareCond> | ref<TextCond> | ref<InCond> |
                           ref<BetweenCond> | ref<IntersectsCond>> {};
@@ -186,125 +175,114 @@ struct FusionTables : cursiv::GrammarSpec {
   // no parenthesized grouping for WHERE conditions at all.
   struct Expr : infix<Condition, ast::BinaryExpr, right(AndOrOp)> {};
 
-  struct TableItem : rule<create<ast::TableItem>(
-                         assign<&ast::TableItem::name>(ref<STRING_LITERAL>) +
-                         option(ikw<"AS"> + assign<&ast::TableItem::alias>(
-                                                ref<STRING_LITERAL>)))> {};
+  struct TableItem : rule<assign<&ast::TableItem::name>(ref<STRING_LITERAL>) +
+                          option(ikw<"AS"> + assign<&ast::TableItem::alias>(
+                                                 ref<STRING_LITERAL>))> {};
 
   struct JoinClause
-      : rule<create<ast::JoinClause>(
-            ikw<"LEFT"> + ikw<"OUTER"> + ikw<"JOIN"> +
-            assign<&ast::JoinClause::table>(ref<TableItem>) + ikw<"ON"> +
-            assign<&ast::JoinClause::left>(ref<QualifiedColumnName>) +
-            lit<"="> +
-            assign<&ast::JoinClause::right>(ref<QualifiedColumnName>))> {};
+      : rule<ikw<"LEFT"> + ikw<"OUTER"> + ikw<"JOIN"> +
+             assign<&ast::JoinClause::table>(ref<TableItem>) + ikw<"ON"> +
+             assign<&ast::JoinClause::left>(ref<QualifiedColumnName>) +
+             lit<"="> +
+             assign<&ast::JoinClause::right>(ref<QualifiedColumnName>)> {};
 
   struct OrderTerm
-      : rule<create<ast::OrderTerm>(
-            (assign<&ast::OrderTerm::column>(ref<QualifiedColumnName>) |
-             (ikw<"ST_DISTANCE"> + lit<"("> +
-              assign<&ast::OrderTerm::column>(ref<QualifiedColumnName>) +
-              lit<","> +
-              assign<&ast::OrderTerm::distanceFrom>(ref<Coordinate>) +
-              lit<")">)) +
-            option(flag<&ast::OrderTerm::descending>(ikw<"DESC">) |
-                   ikw<"ASC">))> {};
+      : rule<(assign<&ast::OrderTerm::column>(ref<QualifiedColumnName>) |
+              (ikw<"ST_DISTANCE"> + lit<"("> +
+               assign<&ast::OrderTerm::column>(ref<QualifiedColumnName>) +
+               lit<","> +
+               assign<&ast::OrderTerm::distanceFrom>(ref<Coordinate>) +
+               lit<")">)) +
+             option(flag<&ast::OrderTerm::descending>(ikw<"DESC">) |
+                    ikw<"ASC">)> {};
 
   struct ColumnAssignment
-      : rule<create<ast::ColumnAssignment>(
-            assign<&ast::ColumnAssignment::column>(ref<STRING_LITERAL>) +
-            lit<"="> + assign<&ast::ColumnAssignment::value>(ref<Literal>))> {};
+      : rule<assign<&ast::ColumnAssignment::column>(ref<STRING_LITERAL>) +
+             lit<"="> + assign<&ast::ColumnAssignment::value>(ref<Literal>)> {};
 
   struct SelectStmt
-      : rule<create<ast::SelectStmt>(
-            ikw<"SELECT"> +
-            some(append<&ast::SelectStmt::items>(ref<ResultColumn>), lit<",">) +
-            ikw<"FROM"> + assign<&ast::SelectStmt::from>(ref<TableItem>) +
-            many(append<&ast::SelectStmt::joins>(ref<JoinClause>)) +
-            option(ikw<"WHERE"> + assign<&ast::SelectStmt::where>(ref<Expr>)) +
-            option(ikw<"GROUP"> + ikw<"BY"> +
-                   some(append<&ast::SelectStmt::groupBy>(
-                            ref<QualifiedColumnName>),
-                        lit<",">)) +
-            option(ikw<"ORDER"> + ikw<"BY"> +
-                   some(append<&ast::SelectStmt::orderBy>(ref<OrderTerm>),
-                        lit<",">)) +
-            option(ikw<"OFFSET"> +
-                   assign<&ast::SelectStmt::offset>(ref<NUMERIC_LITERAL>)) +
-            option(ikw<"LIMIT"> +
-                   assign<&ast::SelectStmt::limit>(ref<NUMERIC_LITERAL>)))> {};
+      : rule<ikw<"SELECT"> +
+             some(append<&ast::SelectStmt::items>(ref<ResultColumn>),
+                  lit<",">) +
+             ikw<"FROM"> + assign<&ast::SelectStmt::from>(ref<TableItem>) +
+             many(append<&ast::SelectStmt::joins>(ref<JoinClause>)) +
+             option(ikw<"WHERE"> + assign<&ast::SelectStmt::where>(ref<Expr>)) +
+             option(ikw<"GROUP"> + ikw<"BY"> +
+                    some(append<&ast::SelectStmt::groupBy>(
+                             ref<QualifiedColumnName>),
+                         lit<",">)) +
+             option(ikw<"ORDER"> + ikw<"BY"> +
+                    some(append<&ast::SelectStmt::orderBy>(ref<OrderTerm>),
+                         lit<",">)) +
+             option(ikw<"OFFSET"> +
+                    assign<&ast::SelectStmt::offset>(ref<NUMERIC_LITERAL>)) +
+             option(ikw<"LIMIT"> +
+                    assign<&ast::SelectStmt::limit>(ref<NUMERIC_LITERAL>))> {};
 
   // WHERE sits before the join list here, unlike SelectStmt: Fusion Tables
   // SQL orders the two differently per statement.
   struct CreateViewStmt
-      : rule<create<ast::CreateViewStmt>(
-            ikw<"CREATE"> + ikw<"VIEW"> +
-            assign<&ast::CreateViewStmt::name>(ref<STRING_LITERAL>) +
-            ikw<"AS"> + lit<"("> + ikw<"SELECT"> +
-            some(append<&ast::CreateViewStmt::items>(ref<ResultColumn>),
-                 lit<",">) +
-            ikw<"FROM"> + assign<&ast::CreateViewStmt::from>(ref<TableItem>) +
-            option(ikw<"WHERE"> +
-                   assign<&ast::CreateViewStmt::where>(ref<Expr>)) +
-            many(append<&ast::CreateViewStmt::joins>(ref<JoinClause>)) +
-            lit<")">)> {};
+      : rule<ikw<"CREATE"> + ikw<"VIEW"> +
+             assign<&ast::CreateViewStmt::name>(ref<STRING_LITERAL>) +
+             ikw<"AS"> + lit<"("> + ikw<"SELECT"> +
+             some(append<&ast::CreateViewStmt::items>(ref<ResultColumn>),
+                  lit<",">) +
+             ikw<"FROM"> + assign<&ast::CreateViewStmt::from>(ref<TableItem>) +
+             option(ikw<"WHERE"> +
+                    assign<&ast::CreateViewStmt::where>(ref<Expr>)) +
+             many(append<&ast::CreateViewStmt::joins>(ref<JoinClause>)) +
+             lit<")">> {};
 
   struct CreateTableAsSelectStmt
-      : rule<create<ast::CreateTableAsSelectStmt>(
-            ikw<"CREATE"> + ikw<"TABLE"> +
-            assign<&ast::CreateTableAsSelectStmt::name>(ref<STRING_LITERAL>) +
-            ikw<"AS"> + ikw<"SELECT"> + lit<"*"> + ikw<"FROM"> +
-            assign<&ast::CreateTableAsSelectStmt::from>(ref<STRING_LITERAL>))> {
+      : rule<ikw<"CREATE"> + ikw<"TABLE"> +
+             assign<&ast::CreateTableAsSelectStmt::name>(ref<STRING_LITERAL>) +
+             ikw<"AS"> + ikw<"SELECT"> + lit<"*"> + ikw<"FROM"> +
+             assign<&ast::CreateTableAsSelectStmt::from>(ref<STRING_LITERAL>)> {
   };
 
   struct AlterTableStmt
-      : rule<create<ast::AlterTableStmt>(
-            ikw<"ALTER"> + ikw<"TABLE"> +
-            assign<&ast::AlterTableStmt::table>(ref<STRING_LITERAL>) +
-            ikw<"RENAME"> + ikw<"TO"> +
-            assign<&ast::AlterTableStmt::newName>(ref<STRING_LITERAL>))> {};
+      : rule<ikw<"ALTER"> + ikw<"TABLE"> +
+             assign<&ast::AlterTableStmt::table>(ref<STRING_LITERAL>) +
+             ikw<"RENAME"> + ikw<"TO"> +
+             assign<&ast::AlterTableStmt::newName>(ref<STRING_LITERAL>)> {};
 
   struct DropTableStmt
-      : rule<create<ast::DropTableStmt>(
-            ikw<"DROP"> + ikw<"TABLE"> +
-            assign<&ast::DropTableStmt::table>(ref<STRING_LITERAL>))> {};
+      : rule<ikw<"DROP"> + ikw<"TABLE"> +
+             assign<&ast::DropTableStmt::table>(ref<STRING_LITERAL>)> {};
 
-  struct DescribeStmt : rule<create<ast::DescribeStmt>(
-                            ikw<"DESCRIBE"> + assign<&ast::DescribeStmt::table>(
-                                                  ref<STRING_LITERAL>))> {};
+  struct DescribeStmt
+      : rule<ikw<"DESCRIBE"> +
+             assign<&ast::DescribeStmt::table>(ref<STRING_LITERAL>)> {};
 
   struct ShowTablesStmt
       : rule<create<ast::ShowTablesStmt> + ikw<"SHOW"> + ikw<"TABLES">> {};
 
   struct InsertStmt
-      : rule<create<ast::InsertStmt>(
-            ikw<"INSERT"> + ikw<"INTO"> +
-            assign<&ast::InsertStmt::table>(ref<STRING_LITERAL>) + lit<"("> +
-            some(append<&ast::InsertStmt::columns>(ref<STRING_LITERAL>),
-                 lit<",">) +
-            lit<")"> + ikw<"VALUES"> + lit<"("> +
-            some(append<&ast::InsertStmt::values>(ref<Literal>), lit<",">) +
-            lit<")">)> {};
+      : rule<ikw<"INSERT"> + ikw<"INTO"> +
+             assign<&ast::InsertStmt::table>(ref<STRING_LITERAL>) + lit<"("> +
+             some(append<&ast::InsertStmt::columns>(ref<STRING_LITERAL>),
+                  lit<",">) +
+             lit<")"> + ikw<"VALUES"> + lit<"("> +
+             some(append<&ast::InsertStmt::values>(ref<Literal>), lit<",">) +
+             lit<")">> {};
 
   struct UpdateStmt
-      : rule<create<ast::UpdateStmt>(
-            ikw<"UPDATE"> +
-            assign<&ast::UpdateStmt::table>(ref<STRING_LITERAL>) + ikw<"SET"> +
-            some(append<&ast::UpdateStmt::assignments>(ref<ColumnAssignment>),
-                 lit<",">) +
-            ikw<"WHERE"> +
-            assign<&ast::UpdateStmt::whereColumn>(ref<STRING_LITERAL>) +
-            lit<"="> + assign<&ast::UpdateStmt::whereValue>(ref<StringLit>))> {
+      : rule<ikw<"UPDATE"> +
+             assign<&ast::UpdateStmt::table>(ref<STRING_LITERAL>) + ikw<"SET"> +
+             some(append<&ast::UpdateStmt::assignments>(ref<ColumnAssignment>),
+                  lit<",">) +
+             ikw<"WHERE"> +
+             assign<&ast::UpdateStmt::whereColumn>(ref<STRING_LITERAL>) +
+             lit<"="> + assign<&ast::UpdateStmt::whereValue>(ref<StringLit>)> {
   };
 
   struct DeleteStmt
-      : rule<create<ast::DeleteStmt>(
-            ikw<"DELETE"> + ikw<"FROM"> +
-            assign<&ast::DeleteStmt::table>(ref<STRING_LITERAL>) +
-            option(ikw<"WHERE"> +
-                   assign<&ast::DeleteStmt::whereColumn>(ref<STRING_LITERAL>) +
-                   lit<"="> +
-                   assign<&ast::DeleteStmt::whereValue>(ref<Literal>)))> {};
+      : rule<ikw<"DELETE"> + ikw<"FROM"> +
+             assign<&ast::DeleteStmt::table>(ref<STRING_LITERAL>) +
+             option(ikw<"WHERE"> +
+                    assign<&ast::DeleteStmt::whereColumn>(ref<STRING_LITERAL>) +
+                    lit<"="> +
+                    assign<&ast::DeleteStmt::whereValue>(ref<Literal>))> {};
 
   struct SqlStmt
       : rule<(ref<AlterTableStmt> | ref<SelectStmt> | ref<CreateViewStmt> |
@@ -313,8 +291,7 @@ struct FusionTables : cursiv::GrammarSpec {
               ref<DescribeStmt> | ref<ShowTablesStmt>)+lit<";">> {};
 
   struct Document
-      : rule<create<ast::Document> +
-             many(append<&ast::Document::statements>(ref<SqlStmt>))> {};
+      : rule<many(append<&ast::Document::statements>(ref<SqlStmt>))> {};
 
   using entry = Document;
   using ignored = WHITESPACE;

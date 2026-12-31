@@ -7,6 +7,35 @@
 #include "cursiv/validation/ValidationRegistry.hpp"
 
 namespace asn {
+namespace {
+
+// A tag stops the search for an untagged CHOICE, but preserves a REAL value.
+const ast::Type* underlyingType(const ast::Type* type, bool unwrapTags) {
+  const auto next = [unwrapTags](const ast::Type* current) -> const ast::Type* {
+    if (const auto* ref = cursiv::ast_cast<ast::ReferencedType>(current)) {
+      const auto* target = ref->name.target();
+      if (const auto* decl = cursiv::ast_cast<ast::TypeAssignment>(target))
+        return decl->type;
+      if (const auto* decl =
+              cursiv::ast_cast<ast::ParameterizedAssignment>(target))
+        return decl->asType;
+    }
+    if (unwrapTags)
+      if (const auto* tag = cursiv::ast_cast<ast::TaggedType>(current))
+        return tag->inner;
+    return nullptr;
+  };
+  const auto* slow = type;
+  while (const auto* inner = next(type)) {
+    type = next(inner);
+    if (!type) return inner;
+    slow = next(slow);
+    if (slow == type) return nullptr;
+  }
+  return type;
+}
+
+}  // namespace
 
 void AsnValidator::checkTag(const ast::TaggedType& tag,
                             cursiv::ValidationAcceptor& accept) const {
@@ -16,7 +45,7 @@ void AsnValidator::checkTag(const ast::TaggedType& tag,
                "asn.universal-tag")
         .property<&ast::TaggedType::tagClass>();
   if (tag.mode == ast::TagMode::implicit_ &&
-      cursiv::ast_cast<ast::ChoiceType>(tag.inner))
+      cursiv::ast_cast<ast::ChoiceType>(underlyingType(tag.inner, false)))
     accept
         .error(tag, "An untagged CHOICE cannot be tagged IMPLICIT.",
                "asn.implicit-choice")
@@ -25,9 +54,8 @@ void AsnValidator::checkTag(const ast::TaggedType& tag,
 
 void AsnValidator::checkReal(const ast::Type* type, const ast::Value* value,
                              cursiv::ValidationAcceptor& accept) const {
-  while (const auto* tag = cursiv::ast_cast<ast::TaggedType>(type))
-    type = tag->inner;
-  if (!cursiv::ast_cast<ast::RealType>(type) || !value) return;
+  if (!value || !cursiv::ast_cast<ast::RealType>(underlyingType(type, true)))
+    return;
   if (const auto* composite =
           cursiv::ast_cast<ast::CompositeRealValue>(value)) {
     if (const auto* mantissa =

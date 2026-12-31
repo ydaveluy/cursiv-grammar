@@ -62,8 +62,6 @@ struct Idl : cursiv::GrammarSpec {
   // --- forward declarations ----------------------------------------------
   struct ConstExpr;
   struct ScopedName;
-  struct BaseTypeSpec;
-  struct NamedTypeRef;
   struct SequenceType;
   struct SetType;
   struct MapType;
@@ -75,9 +73,7 @@ struct Idl : cursiv::GrammarSpec {
   struct EnumDecl;
   struct BitsetDecl;
   struct BitmaskDecl;
-  struct Declarator;
   struct Export;
-  struct Param;
 
   // Reuse constant expressions for annotation arguments, preserving their AST.
   struct AnnotationArgument
@@ -96,28 +92,24 @@ struct Idl : cursiv::GrammarSpec {
   static constexpr auto annapps =
       many(append<&ast::Annotated::annotations>(annotation_appl));
 
-  struct ScopedName
-      : rule<option(lit<"::">) + ref<ID> + many(lit<"::"> + ref<ID>)> {};
+  struct ScopedName : rule<some(ref<ID>, lit<"::">, leading)> {};
 
   // --- constant expressions -----------------------------------------------
   struct ParenExpr
-      : rule<create<ast::ParenExpr>(
-            lit<"("> + assign<&ast::ParenExpr::inner>(ref<ConstExpr>) +
-            lit<")">)> {};
+      : rule<lit<"("> + assign<&ast::ParenExpr::inner>(ref<ConstExpr>) +
+             lit<")">> {};
   struct FloatLit : rule<assign<&ast::FloatLit::text>(ref<FLOAT_LIT>)> {};
   struct FixedLit : rule<assign<&ast::FixedLit::text>(ref<FIXED_LIT>)> {};
-  struct IntLit : rule<create<ast::IntLit>(assign<&ast::IntLit::text>(
-                      ref<DEC_LIT> | ref<OCT_LIT> | ref<HEX_LIT>))> {};
+  struct IntLit : rule<assign<&ast::IntLit::text>(ref<DEC_LIT> | ref<OCT_LIT> |
+                                                  ref<HEX_LIT>)> {};
   struct WCharLit : rule<assign<&ast::WCharLit::text>(ref<WCHAR_LIT>)> {};
   struct CharLit : rule<assign<&ast::CharLit::text>(ref<CHAR_LIT>)> {};
   struct WStringLit
-      : rule<create<ast::WStringLit>(
-            assign<&ast::WStringLit::text>(ref<WSTR_LIT>) +
-            many(append<&ast::WStringLit::continuations>(ref<WSTR_LIT>)))> {};
+      : rule<assign<&ast::WStringLit::text>(ref<WSTR_LIT>) +
+             many(append<&ast::WStringLit::continuations>(ref<WSTR_LIT>))> {};
   struct StringLit
-      : rule<create<ast::StringLit>(
-            assign<&ast::StringLit::text>(ref<STR_LIT>) +
-            many(append<&ast::StringLit::continuations>(ref<STR_LIT>)))> {};
+      : rule<assign<&ast::StringLit::text>(ref<STR_LIT>) +
+             many(append<&ast::StringLit::continuations>(ref<STR_LIT>))> {};
   struct BoolLit : rule<create<ast::BoolLit>(
                        flag<&ast::BoolLit::value>(kw<"TRUE">) | kw<"FALSE">)> {
   };
@@ -135,9 +127,8 @@ struct Idl : cursiv::GrammarSpec {
                             | ref<NameExpr>> {};
 
   struct UnaryExpr
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"-"> | lit<"+"> | lit<"~">) +
-                 assign<&ast::UnaryExpr::operand>(ref<PrimaryExpr>))  //
+      : rule<(assign<&ast::UnaryExpr::op>(lit<"-"> | lit<"+"> | lit<"~">) +
+              assign<&ast::UnaryExpr::operand>(ref<PrimaryExpr>))  //
              | ref<PrimaryExpr>> {};
 
   struct ConstExpr : infix<UnaryExpr, ast::BinaryExpr,
@@ -181,8 +172,7 @@ struct Idl : cursiv::GrammarSpec {
       as<ast::BaseType::fixed_>(kw<"fixed">) |  //
       as<ast::BaseType::void_>(kw<"void">);
 
-  struct BaseTypeSpec : rule<create<ast::BaseTypeRef>(
-                            assign<&ast::BaseTypeRef::kind>(base_type_kw))> {};
+  struct BaseTypeSpec : rule<assign<&ast::BaseTypeRef::kind>(base_type_kw)> {};
 
   struct NamedTypeRef
       : rule<assign<&ast::NamedTypeRef::name>(ref<ScopedName>)> {};
@@ -193,45 +183,40 @@ struct Idl : cursiv::GrammarSpec {
       ref<StringType> | ref<WStringType> | ref<FixedPtType> | ref<NamedTypeRef>;
 
   struct SequenceType
-      : rule<create<ast::SequenceTypeRef>(
-            kw<"sequence"> + lit<"<"> + annapps +
-            assign<&ast::SequenceTypeRef::element>(element_type_spec) +
-            option(lit<","> +
-                   assign<&ast::SequenceTypeRef::bound>(ref<ConstExpr>)) +
-            lit<">">)> {};
+      : rule<kw<"sequence"> + lit<"<"> + annapps +
+             assign<&ast::SequenceTypeRef::element>(element_type_spec) +
+             option(lit<","> +
+                    assign<&ast::SequenceTypeRef::bound>(ref<ConstExpr>)) +
+             lit<">">> {};
 
-  struct SetType
-      : rule<create<ast::SetTypeRef>(
-            kw<"set"> + lit<"<"> +
-            assign<&ast::SetTypeRef::element>(element_type_spec) +
-            option(lit<","> + assign<&ast::SetTypeRef::bound>(ref<ConstExpr>)) +
-            lit<">">)> {};
+  struct SetType : rule<kw<"set"> + lit<"<"> +
+                        assign<&ast::SetTypeRef::element>(element_type_spec) +
+                        option(lit<","> + assign<&ast::SetTypeRef::bound>(
+                                              ref<ConstExpr>)) +
+                        lit<">">> {};
 
   struct MapType
-      : rule<create<ast::MapTypeRef>(
-            kw<"map"> + lit<"<"> +
-            assign<&ast::MapTypeRef::keyType>(element_type_spec) + lit<","> +
-            assign<&ast::MapTypeRef::valueType>(element_type_spec) +
-            option(lit<","> + assign<&ast::MapTypeRef::bound>(ref<ConstExpr>)) +
-            lit<">">)> {};
+      : rule<kw<"map"> + lit<"<"> +
+             assign<&ast::MapTypeRef::keyType>(element_type_spec) + lit<","> +
+             assign<&ast::MapTypeRef::valueType>(element_type_spec) +
+             option(lit<","> +
+                    assign<&ast::MapTypeRef::bound>(ref<ConstExpr>)) +
+             lit<">">> {};
 
   struct StringType
-      : rule<create<ast::StringTypeRef>(
-            kw<"string"> +
-            option(lit<"<"> +
-                   assign<&ast::StringTypeRef::bound>(ref<ConstExpr>) +
-                   lit<">">))> {};
+      : rule<kw<"string"> +
+             option(lit<"<"> +
+                    assign<&ast::StringTypeRef::bound>(ref<ConstExpr>) +
+                    lit<">">)> {};
   struct WStringType
-      : rule<create<ast::WStringTypeRef>(
-            kw<"wstring"> +
-            option(lit<"<"> +
-                   assign<&ast::WStringTypeRef::bound>(ref<ConstExpr>) +
-                   lit<">">))> {};
+      : rule<kw<"wstring"> +
+             option(lit<"<"> +
+                    assign<&ast::WStringTypeRef::bound>(ref<ConstExpr>) +
+                    lit<">">)> {};
   struct FixedPtType
-      : rule<create<ast::FixedPtTypeRef>(
-            kw<"fixed"> + lit<"<"> +
-            assign<&ast::FixedPtTypeRef::digits>(ref<ConstExpr>) + lit<","> +
-            assign<&ast::FixedPtTypeRef::scale>(ref<ConstExpr>) + lit<">">)> {};
+      : rule<kw<"fixed"> + lit<"<"> +
+             assign<&ast::FixedPtTypeRef::digits>(ref<ConstExpr>) + lit<","> +
+             assign<&ast::FixedPtTypeRef::scale>(ref<ConstExpr>) + lit<">">> {};
 
   // simple_type_spec: a base type, a template type, or a named reference.
   static constexpr auto simple_type_spec = element_type_spec;
@@ -249,20 +234,15 @@ struct Idl : cursiv::GrammarSpec {
 
   // --- declarators and members ---------------------------------------------
   struct Declarator
-      : rule<annapps +
-             create<ast::Declarator>(
-                 assign<&ast::Declarator::name>(ref<ID>) +
-                 many(lit<"["> +
-                      append<&ast::Declarator::arraySizes>(ref<ConstExpr>) +
-                      lit<"]">))> {};
+      : rule<annapps + assign<&ast::Declarator::name>(ref<ID>) +
+             many(lit<"["> +
+                  append<&ast::Declarator::arraySizes>(ref<ConstExpr>) +
+                  lit<"]">)> {};
 
-  struct Member
-      : rule<annapps +
-             create<ast::Member>(
-                 assign<&ast::Member::type>(type_spec) +
-                 some(append<&ast::Member::declarators>(ref<Declarator>),
-                      lit<",">)) +
-             lit<";">> {};
+  struct Member : rule<annapps + assign<&ast::Member::type>(type_spec) +
+                       some(append<&ast::Member::declarators>(ref<Declarator>),
+                            lit<",">) +
+                       lit<";">> {};
 
   // --- struct/union/enum/bitset/bitmask ------------------------------------
   static constexpr auto struct_decl = create<ast::StructDecl>(
@@ -274,19 +254,15 @@ struct Idl : cursiv::GrammarSpec {
 
   struct CaseLabel
       : rule<annapps +
-             create<ast::CaseLabel>(
-                 (kw<"case"> + assign<&ast::CaseLabel::value>(ref<ConstExpr>) +
-                  lit<":">) |
-                 flag<&ast::CaseLabel::default_>(kw<"default"> + lit<":">))> {};
+             ((kw<"case"> + assign<&ast::CaseLabel::value>(ref<ConstExpr>) +
+               lit<":">) |
+              flag<&ast::CaseLabel::default_>(kw<"default"> + lit<":">))> {};
   struct ElementSpec
-      : rule<annapps +
-             create<ast::ElementSpec>(
-                 assign<&ast::ElementSpec::type>(type_spec) +
-                 assign<&ast::ElementSpec::declarator>(ref<Declarator>))> {};
+      : rule<annapps + assign<&ast::ElementSpec::type>(type_spec) +
+             assign<&ast::ElementSpec::declarator>(ref<Declarator>)> {};
   struct CaseStmt
-      : rule<create<ast::CaseStmt>(
-            some(append<&ast::CaseStmt::labels>(ref<CaseLabel>)) +
-            assign<&ast::CaseStmt::element>(ref<ElementSpec>) + lit<";">)> {};
+      : rule<some(append<&ast::CaseStmt::labels>(ref<CaseLabel>)) +
+             assign<&ast::CaseStmt::element>(ref<ElementSpec>) + lit<";">> {};
   static constexpr auto switch_type_spec =
       ref<BaseTypeSpec> | ref<EnumDecl> | ref<NamedTypeRef>;
   static constexpr auto union_decl = create<ast::UnionDecl>(
@@ -298,8 +274,7 @@ struct Idl : cursiv::GrammarSpec {
   struct UnionDecl : rule<union_decl> {};
 
   struct Enumerator
-      : rule<annapps + create<ast::EnumeratorDecl>(
-                           assign<&ast::EnumeratorDecl::name>(ref<ID>))> {};
+      : rule<annapps + assign<&ast::EnumeratorDecl::name>(ref<ID>)> {};
   static constexpr auto enum_decl = create<ast::EnumDecl>(
       kw<"enum"> + annapps + assign<&ast::EnumDecl::name>(ref<ID>) + lit<"{"> +
       some(append<&ast::EnumDecl::enumerators>(ref<Enumerator>), lit<",">) +
@@ -307,15 +282,14 @@ struct Idl : cursiv::GrammarSpec {
   struct EnumDecl : rule<enum_decl> {};
 
   struct BitfieldSpec
-      : rule<create<ast::BitfieldSpec>(
-            annapps + kw<"bitfield"> + lit<"<"> +
-            assign<&ast::BitfieldSpec::width>(ref<ConstExpr>) +
-            option(lit<","> + assign<&ast::BitfieldSpec::type>(base_type_kw)) +
-            lit<">"> +
-            option(annapps + append<&ast::BitfieldSpec::names>(ref<ID>) +
-                   many(option(lit<",">) + annapps +
-                        append<&ast::BitfieldSpec::names>(ref<ID>))) +
-            lit<";">)> {};
+      : rule<annapps + kw<"bitfield"> + lit<"<"> +
+             assign<&ast::BitfieldSpec::width>(ref<ConstExpr>) +
+             option(lit<","> + assign<&ast::BitfieldSpec::type>(base_type_kw)) +
+             lit<">"> +
+             option(annapps + append<&ast::BitfieldSpec::names>(ref<ID>) +
+                    many(option(lit<",">) + annapps +
+                         append<&ast::BitfieldSpec::names>(ref<ID>))) +
+             lit<";">> {};
   static constexpr auto bitset_decl = create<ast::BitsetDecl>(
       kw<"bitset"> + annapps + assign<&ast::BitsetDecl::name>(ref<ID>) +
       option(lit<":"> + assign<&ast::BitsetDecl::base>(ref<ScopedName>)) +
@@ -382,21 +356,19 @@ struct Idl : cursiv::GrammarSpec {
                   lit<")">)) |
           many(lit<","> + annapps + append<&ast::AttrDecl::names>(ref<ID>))));
 
-  struct Param : rule<annapps +
-                      create<ast::Param>(
-                          assign<&ast::Param::dir>(
-                              as<ast::ParamDir::in_>(kw<"in">) |
-                              as<ast::ParamDir::out_>(kw<"out">) |
-                              as<ast::ParamDir::inout_>(kw<"inout">)) +
-                          annapps + assign<&ast::Param::type>(param_type_spec) +
-                          annapps + assign<&ast::Param::name>(ref<ID>))> {};
+  struct Param
+      : rule<annapps +
+             assign<&ast::Param::dir>(as<ast::ParamDir::in_>(kw<"in">) |
+                                      as<ast::ParamDir::out_>(kw<"out">) |
+                                      as<ast::ParamDir::inout_>(kw<"inout">)) +
+             annapps + assign<&ast::Param::type>(param_type_spec) + annapps +
+             assign<&ast::Param::name>(ref<ID>)> {};
 
   static constexpr auto op_decl = create<ast::OpDecl>(
       option(flag<&ast::OpDecl::oneway_>(kw<"oneway">)) + annapps +
       assign<&ast::OpDecl::returnType>(param_type_spec) + annapps +
       assign<&ast::OpDecl::name>(ref<ID>) + lit<"("> +
-      option(some(append<&ast::OpDecl::params>(ref<Param>), lit<",">)) +
-      lit<")"> +
+      many(append<&ast::OpDecl::params>(ref<Param>), lit<",">) + lit<")"> +
       option(kw<"raises"> + lit<"("> +
              some(append<&ast::OpDecl::raises>(ref<ScopedName>), lit<",">) +
              lit<")">) +
@@ -423,12 +395,12 @@ struct Idl : cursiv::GrammarSpec {
   // --- annotation definitions
   // -------------------------------------------------
   struct AnnotationMember
-      : rule<create<ast::AnnotationMember>(
-            assign<&ast::AnnotationMember::type>(const_type_spec) +
-            assign<&ast::AnnotationMember::name>(ref<ID>) +
-            option(kw<"default"> + assign<&ast::AnnotationMember::defaultValue>(
-                                       ref<ConstExpr>)) +
-            lit<";">)> {};
+      : rule<assign<&ast::AnnotationMember::type>(const_type_spec) +
+             assign<&ast::AnnotationMember::name>(ref<ID>) +
+             option(
+                 kw<"default"> +
+                 assign<&ast::AnnotationMember::defaultValue>(ref<ConstExpr>)) +
+             lit<";">> {};
   static constexpr auto annotation_body_item = ref<AnnotationMember>          //
                                                | (ref<EnumDecl> + lit<";">)   //
                                                | (ref<ConstDecl> + lit<";">)  //
@@ -499,9 +471,8 @@ struct Idl : cursiv::GrammarSpec {
           option(lit<":"> +
                  option(flag<&ast::ValueAbsDecl::truncatable_>(
                      kw<"truncatable">)) +
-                 append<&ast::ValueAbsDecl::valueBases>(ref<ScopedName>) +
-                 many(lit<","> + append<&ast::ValueAbsDecl::valueBases>(
-                                     ref<ScopedName>))) +
+                 some(append<&ast::ValueAbsDecl::valueBases>(ref<ScopedName>),
+                      lit<",">)) +
           option(kw<"supports"> +
                  some(append<&ast::ValueAbsDecl::supports_>(ref<ScopedName>),
                       lit<",">)) +
@@ -510,25 +481,22 @@ struct Idl : cursiv::GrammarSpec {
 
   struct StateMember
       : rule<annapps +
-             create<ast::StateMember>(
-                 (flag<&ast::StateMember::public_>(kw<"public">) |
-                  kw<"private">)+annapps +
-                 assign<&ast::StateMember::type>(type_spec) +
-                 some(append<&ast::StateMember::declarators>(ref<Declarator>),
-                      lit<",">)) +
+             (flag<&ast::StateMember::public_>(kw<"public">) |
+              kw<"private">)+annapps +
+             assign<&ast::StateMember::type>(type_spec) +
+             some(append<&ast::StateMember::declarators>(ref<Declarator>),
+                  lit<",">) +
              lit<";">> {};
 
   struct InitDecl
-      : rule<annapps + kw<"factory"> +
-             create<ast::InitDecl>(
-                 annapps + assign<&ast::InitDecl::name>(ref<ID>) + lit<"("> +
-                 option(some(append<&ast::InitDecl::params>(ref<Param>),
-                             lit<",">)) +
-                 lit<")"> +
-                 option(kw<"raises"> + lit<"("> +
-                        some(append<&ast::InitDecl::raises>(ref<ScopedName>),
-                             lit<",">) +
-                        lit<")">)) +
+      : rule<annapps + kw<"factory"> + annapps +
+             assign<&ast::InitDecl::name>(ref<ID>) + lit<"("> +
+             many(append<&ast::InitDecl::params>(ref<Param>), lit<",">) +
+             lit<")"> +
+             option(kw<"raises"> + lit<"("> +
+                    some(append<&ast::InitDecl::raises>(ref<ScopedName>),
+                         lit<",">) +
+                    lit<")">) +
              lit<";">> {};
 
   static constexpr auto value_element =
@@ -560,9 +528,8 @@ struct Idl : cursiv::GrammarSpec {
           option(lit<":"> +
                  option(flag<&ast::EventAbsDecl::truncatable_>(
                      kw<"truncatable">)) +
-                 append<&ast::EventAbsDecl::valueBases>(ref<ScopedName>) +
-                 many(lit<","> + append<&ast::EventAbsDecl::valueBases>(
-                                     ref<ScopedName>))) +
+                 some(append<&ast::EventAbsDecl::valueBases>(ref<ScopedName>),
+                      lit<",">)) +
           option(kw<"supports"> +
                  some(append<&ast::EventAbsDecl::supports_>(ref<ScopedName>),
                       lit<",">)) +
@@ -630,30 +597,24 @@ struct Idl : cursiv::GrammarSpec {
   // --- home
   // ----------------------------------------------------------------------
   struct FactoryDecl
-      : rule<annapps + kw<"factory"> +
-             create<ast::FactoryDecl>(
-                 annapps + assign<&ast::FactoryDecl::name>(ref<ID>) + lit<"("> +
-                 option(some(append<&ast::FactoryDecl::params>(ref<Param>),
-                             lit<",">)) +
-                 lit<")"> +
-                 option(kw<"raises"> + lit<"("> +
-                        append<&ast::FactoryDecl::raises>(ref<ScopedName>) +
-                        many(lit<","> + append<&ast::FactoryDecl::raises>(
-                                            ref<ScopedName>)) +
-                        lit<")">)) +
+      : rule<annapps + kw<"factory"> + annapps +
+             assign<&ast::FactoryDecl::name>(ref<ID>) + lit<"("> +
+             many(append<&ast::FactoryDecl::params>(ref<Param>), lit<",">) +
+             lit<")"> +
+             option(kw<"raises"> + lit<"("> +
+                    some(append<&ast::FactoryDecl::raises>(ref<ScopedName>),
+                         lit<",">) +
+                    lit<")">) +
              lit<";">> {};
   struct FinderDecl
-      : rule<annapps + kw<"finder"> +
-             create<ast::FinderDecl>(
-                 annapps + assign<&ast::FinderDecl::name>(ref<ID>) + lit<"("> +
-                 option(some(append<&ast::FinderDecl::params>(ref<Param>),
-                             lit<",">)) +
-                 lit<")"> +
-                 option(kw<"raises"> + lit<"("> +
-                        append<&ast::FinderDecl::raises>(ref<ScopedName>) +
-                        many(lit<","> + append<&ast::FinderDecl::raises>(
-                                            ref<ScopedName>)) +
-                        lit<")">)) +
+      : rule<annapps + kw<"finder"> + annapps +
+             assign<&ast::FinderDecl::name>(ref<ID>) + lit<"("> +
+             many(append<&ast::FinderDecl::params>(ref<Param>), lit<",">) +
+             lit<")"> +
+             option(kw<"raises"> + lit<"("> +
+                    some(append<&ast::FinderDecl::raises>(ref<ScopedName>),
+                         lit<",">) +
+                    lit<")">) +
              lit<";">> {};
 
   static constexpr auto home_export =
@@ -685,14 +646,13 @@ struct Idl : cursiv::GrammarSpec {
   struct NonImportDefinition : rule<annapps + definition_body + lit<";">> {};
 
   struct Specification
-      : rule<create<ast::Specification>(
-            !eof +
-            many(append<&ast::Specification::imports>(ref<ImportDecl>) +
-                 lit<";">) +
-            option(append<&ast::Specification::definitions>(
-                       ref<NonImportDefinition>) +
-                   many(append<&ast::Specification::definitions>(
-                       ref<Definition>))))> {};
+      : rule<!eof +
+             many(append<&ast::Specification::imports>(ref<ImportDecl>) +
+                  lit<";">) +
+             option(append<&ast::Specification::definitions>(
+                        ref<NonImportDefinition>) +
+                    many(append<&ast::Specification::definitions>(
+                        ref<Definition>)))> {};
 
   using entry = Specification;
   using ignored = WS;

@@ -70,13 +70,13 @@ void the_examples_parse() {
 
       const auto* prefix = as<turtle::ast::PrefixDecl>(doc->statements[0]);
       REQUIRE(prefix != nullptr);
-      CHECK(prefix->prefix == "ex");
+      CHECK(prefix->name == "ex:");
       CHECK(prefix->iri == "http://example.org/");
 
       const auto* sparqlPrefix =
           as<turtle::ast::SparqlPrefixDecl>(doc->statements[3]);
       REQUIRE(sparqlPrefix != nullptr);
-      CHECK(sparqlPrefix->prefix == "foaf");
+      CHECK(sparqlPrefix->name == "foaf:");
 
       // `ex:Alice a foaf:Person ; ex:age 42 ; ex:balance -3.5 ; ...`
       const auto* alice = as<turtle::ast::Triples>(doc->statements[7]);
@@ -113,7 +113,8 @@ void the_examples_parse() {
       REQUIRE(idValue != nullptr);
       CHECK(idValue->value == "007");
       REQUIRE(idType != nullptr);
-      CHECK(idType->value == "ex:Code");
+      CHECK(idType->prefix.refText == "ex:");
+      CHECK(idType->local == "Code");
 
       const auto* favorites = alice->properties->items[7];
       const auto* collection =

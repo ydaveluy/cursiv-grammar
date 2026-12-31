@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <sstream>
 #include <unordered_set>
 
@@ -7,6 +8,7 @@
 #include "cursiv/ValidationHelper.hpp"
 #include "cursiv/ValidationResult.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
+#include "cursiv/validation/DocumentValidator.hpp"
 #include "native_projection.hpp"
 namespace native_regressions {
 inline void run(const auto& language) {
@@ -115,9 +117,13 @@ inline void run(const auto& language) {
     };
     if (root) visit(visit, *root);
     parents &= seen.size() == result.nodes().size();
+    // Most cases are fragments, which name undeclared files and operations.
+    const auto validation =
+        cursiv::test::validationHelper(language.language, source);
     CHECK(actual.str() == test.expected && parents &&
-          cursiv::test::validationHelper(language.language, source)
-              .diagnostics.empty());
+          std::ranges::all_of(validation.diagnostics, [](const auto& d) {
+            return cursiv::dataCode(d) == cursiv::kLinkingError;
+          }));
   }
   for (const auto& test :
        {std::pair{"(1) MULTIPLY QTY (A) BY 2 .", "flowmatic.arithmetic-result"},
@@ -142,7 +148,8 @@ inline void run(const auto& language) {
                            ? cursiv::ast_cast<flowmatic::ast::JumpToStmt>(
                                  program->lines[0]->statements[0])
                            : nullptr;
-    CHECK(jump && program->lines[0]->label == "0001" && jump->target == "0002");
+    CHECK(jump && program->lines[0]->name == "1" &&
+          jump->target.refText == "2");
   }
   for (const auto& text : {"(1) WRITE-ITEM B .", "(1) PUNCH-ITEM B ."}) {
     const auto result =

@@ -1,5 +1,4 @@
 #pragma once
-#include <array>
 #include <string_view>
 #include <vector>
 namespace pbm_native {
@@ -13,28 +12,6 @@ struct Case {
   const char* code;
   std::vector<Image> images;
 };
-// The grammar cannot count a raster (width * height) nor read a malformed
-// header: these cases need what a removed handwritten parser did.
-inline constexpr std::array<std::string_view, 19> gaps = {
-    "binary-magic.pbm",
-    "header-vtab.pbm",
-    "leading-space.pbm",
-    "missing-height.pbm",
-    "missing-separator.pbm",
-    "negative.pbm",
-    "pixel-comment-eof.pbm",
-    "pixel.pbm",
-    "pixel-vtab.pbm",
-    "sequence-binary.pbm",
-    "sequence-magic-raster.pbm",
-    "sequence-zero.pbm",
-    "short-magic.pbm",
-    "stride-boundaries.pbm",
-    "trailing-byte.pbm",
-    "trailing-comment.pbm",
-    "trailing-pixel.pbm",
-    "trailing-whitespace.pbm",
-    "width.pbm"};
 inline const std::vector<Case> cases = {
     {"plain.pbm",
      "",

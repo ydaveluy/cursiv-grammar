@@ -85,16 +85,13 @@ struct Redcode : cursiv::GrammarSpec {
                   left(as<ast::Op::logical_or>(lit<"||">)))> {};
 
   struct Term
-      : rule<create<ast::Paren>(
-                 lit<"("> + assign<&ast::Paren::inner>(ref<Expr>) + lit<")">) |
-             create<ast::Number>(
-                 option(flag<&ast::Number::negative>(lit<"-">) | lit<"+">) +
-                 assign<&ast::Number::magnitude>(ref<NUMBER>)) |
-             create<ast::Unary>(
-                 assign<&ast::Unary::op>(as<ast::Op::add>(lit<"+">) |
-                                         as<ast::Op::sub>(lit<"-">) |
-                                         as<ast::Op::logical_not>(lit<"!">)) +
-                 assign<&ast::Unary::operand>(ref<Term>))> {};
+      : rule<(lit<"("> + assign<&ast::Paren::inner>(ref<Expr>) + lit<")">) |
+             (option(flag<&ast::Number::negative>(lit<"-">) | lit<"+">) +
+              assign<&ast::Number::magnitude>(ref<NUMBER>)) |
+             (assign<&ast::Unary::op>(as<ast::Op::add>(lit<"+">) |
+                                      as<ast::Op::sub>(lit<"-">) |
+                                      as<ast::Op::logical_not>(lit<"!">)) +
+              assign<&ast::Unary::operand>(ref<Term>))> {};
 
   struct Field : rule<option(assign<&ast::Field::mode>(mmode)) +
                       assign<&ast::Field::value>(ref<Expr>)> {};
@@ -115,8 +112,7 @@ struct Redcode : cursiv::GrammarSpec {
              option(assign<&ast::Instruction::comment>(ref<Comment>))> {};
 
   struct File
-      : rule<create<ast::File> +
-             many(ref<EOL> |
+      : rule<many(ref<EOL> |
                   (append<&ast::File::lines>(ref<Instruction> | ref<Comment>) +
                    (ref<EOL> | eof)))> {};
 

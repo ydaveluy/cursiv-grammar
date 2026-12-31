@@ -266,7 +266,9 @@ inline void run(const mps::MpsCoreServices& services,
       else {
         actual.push_back({"column", card->name});
         for (const auto* e : card->entries)
-          actual.push_back({"entry", e->row, e->value});
+          actual.push_back(
+              {"entry", cursiv::ast_cast<mps::ast::RowEntry>(e)->row.refText,
+               e->value});
       }
     }
     for (const auto& cards : {&root->rhs, &root->ranges})
@@ -282,11 +284,14 @@ inline void run(const mps::MpsCoreServices& services,
       actual.push_back(std::move(fields));
     }
     for (const auto* section : root->quadratic) {
-      actual.push_back({"quadratic", section->kind, section->row.value_or("")});
+      actual.push_back({"quadratic", section->kind,
+                        section->row ? section->row->refText : ""});
       for (const auto* card : section->cards) {
         actual.push_back({"quadratic-card", card->name});
         for (const auto* e : card->entries)
-          actual.push_back({"quadratic-entry", e->row, e->value});
+          actual.push_back({"quadratic-entry",
+                            cursiv::ast_cast<mps::ast::ColumnEntry>(e)->column,
+                            e->value});
       }
     }
     CHECK(actual == test.fields);

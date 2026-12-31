@@ -21,12 +21,12 @@ struct Suokif : cursiv::GrammarSpec {
   struct Variable : rule<assign<&ast::Variable::name>(ref<VARIABLE>)> {};
   struct String : rule<assign<&ast::Str::literal>(ref<STRING>)> {};
   struct Number : rule<assign<&ast::Number::value>(ref<NUMBER>)> {};
-  struct List : rule<create<ast::List> + lit<"("> +
-                     many(append<&ast::List::items>(ref<Term>)) + lit<")">> {};
+  struct List
+      : rule<lit<"("> + many(append<&ast::List::items>(ref<Term>)) + lit<")">> {
+  };
   struct Term : rule<ref<List> | ref<String> | ref<Number> | ref<Variable> |
                      ref<Word>> {};
-  struct Doc : rule<create<ast::Document> +
-                    many(append<&ast::Document::sentences>(ref<Term>))> {};
+  struct Doc : rule<many(append<&ast::Document::sentences>(ref<Term>))> {};
   using entry = Doc;
   using ignored = list<WHITE, COMMENT>;
 };

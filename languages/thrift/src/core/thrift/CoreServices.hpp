@@ -6,6 +6,7 @@
 #include "cursiv/services/CoreServicesFor.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
 #include "thrift/validation/ThriftValidator.hpp"
+#include "thrift/workspace/ThriftIndexManager.hpp"
 
 // The shared services belong to the whole workspace, such as its documents.
 // The core services belong to this language. To add a service, declare it in
@@ -13,7 +14,11 @@
 
 namespace thrift {
 
-struct ThriftSharedCoreServices : virtual cursiv::SharedCoreServices {};
+struct ThriftSharedCoreServices : virtual cursiv::SharedCoreServices {
+  ThriftSharedCoreServices() {
+    indexManager = std::make_unique<ThriftIndexManager>(*this);
+  }
+};
 
 struct ThriftCoreServices : cursiv::CoreServicesFor<ThriftSharedCoreServices> {
   std::unique_ptr<const ThriftValidator> validator;

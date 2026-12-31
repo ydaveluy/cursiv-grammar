@@ -100,9 +100,8 @@ struct Stringtemplate : cursiv::GrammarSpec {
             (cr<R"(nt )"> | (lit<"u"> + repeat<4>(cr<"0-9a-fA-F">))) +
             lit<">">)> {};
 
-  static constexpr auto Reserved = kw<"if"> | kw<"elseif"> | kw<"else"> |
-                                   kw<"endif"> | kw<"super"> | kw<"true"> |
-                                   kw<"false">;
+  static constexpr auto Reserved =
+      kw<"if", "elseif", "else", "endif", "super", "true", "false">;
   static constexpr auto nameChar = cr<"a-zA-Z0-9_-">;
   static constexpr auto IdBody = some(nameChar);
   struct ID : terminal<!Reserved + IdBody> {};
@@ -116,32 +115,16 @@ struct Stringtemplate : cursiv::GrammarSpec {
 
   struct MapExpr;
   struct NoCommaExpr;
-  struct MapStage;
-  struct MemberExpr;
-  struct IncludeExpr;
-  struct Primary;
   struct CallExpr;
-  struct SuperCallExpr;
-  struct RegionRefExpr;
-  struct DynamicCallExpr;
-  struct ListExpr;
-  struct SubTemplateExpr;
-  struct NotCond;
   struct Conditional;
-  struct ArgList;
-  struct Arg;
-  struct BuiltinArg;
-  struct BuiltinArgs;
   template <bool Nested>
   struct Element;
-  struct ExprTag;
   template <bool Nested>
   struct IfBranch;
   template <bool Nested>
   struct IfStat;
   template <bool Nested>
   struct Region;
-  struct Option;
 
   // One argument: positional, named (`x=expr`), or the varargs marker
   // `...`, all one repeated element -- a strict superset that also allows
@@ -165,12 +148,11 @@ struct Stringtemplate : cursiv::GrammarSpec {
 
   struct ListElement : rule<ref<NoCommaExpr> | create<ast::NullExpr>> {};
 
-  struct ListExpr : rule<create<ast::ListExpr>(
-                        SP + lit<"["> +
-                        ((SP + lit<"]">) |
-                         (some(append<&ast::ListExpr::items>(ref<ListElement>),
-                               SP + lit<",">) +
-                          SP + lit<"]">)))> {};
+  struct ListExpr : rule<SP + lit<"["> +
+                         ((SP + lit<"]">) |
+                          (some(append<&ast::ListExpr::items>(ref<ListElement>),
+                                SP + lit<",">) +
+                           SP + lit<"]">))> {};
 
   struct SubTemplateExpr
       : rule<((SP + ref<PARAM_OPEN> +
@@ -189,9 +171,8 @@ struct Stringtemplate : cursiv::GrammarSpec {
              (SP + lit<")">)> {};
 
   struct Primary : rule<ref<DynamicCallExpr> |
-                        ((SP + lit<"(">)+create<ast::ParenExpr>(
-                             assign<&ast::ParenExpr::inner>(ref<Conditional> |
-                                                            ref<MapExpr>)) +
+                        ((SP + lit<"(">)+assign<&ast::ParenExpr::inner>(
+                             ref<Conditional> | ref<MapExpr>) +
                          (SP + lit<")">)) |
                         (SP + assign<&ast::NameExpr::name>(ref<ID>)) |
                         (SP + assign<&ast::StringExpr::value>(ref<STRING>)) |
@@ -253,17 +234,15 @@ struct Stringtemplate : cursiv::GrammarSpec {
 
   struct MemberExpr
       : rule<ref<IncludeExpr> +
-             many(nest<ast::FieldAccess, &ast::FieldAccess::object>(
-                      (SP + lit<".">)+(
-                          SP + assign<&ast::FieldAccess::field>(ref<ID>))) |
-                  nest<ast::IndexAccess, &ast::IndexAccess::object>(
+             many(nest<&ast::FieldAccess::object>((SP + lit<".">)+(
+                      SP + assign<&ast::FieldAccess::field>(ref<ID>))) |
+                  nest<&ast::IndexAccess::object>(
                       (SP + lit<".">)+(SP + lit<"(">)+assign<
                           &ast::IndexAccess::key>(ref<MapExpr>) +
                       (SP + lit<")">)))> {};
 
   struct NotCond
-      : rule<create<ast::NotExpr>(
-                 (SP + lit<"!">)+assign<&ast::NotExpr::operand>(ref<NotCond>)) |
+      : rule<((SP + lit<"!">)+assign<&ast::NotExpr::operand>(ref<NotCond>)) |
              ref<MemberExpr>> {};
 
   struct Conditional : infix<NotCond, ast::BoolBinExpr,
@@ -296,12 +275,11 @@ struct Stringtemplate : cursiv::GrammarSpec {
                        option((SP + lit<"=">)+assign<&ast::Option::value>(
                            ref<NoCommaExpr>))> {};
 
-  struct ExprTag
-      : rule<create<ast::ExprTag>(
-            lit<"<"> + assign<&ast::ExprTag::value>(ref<MapExpr>) +
-            option((SP + lit<";">)+some(
-                append<&ast::ExprTag::options>(ref<Option>), (SP + lit<",">))) +
-            (SP + lit<">">))> {};
+  struct ExprTag : rule<lit<"<"> + assign<&ast::ExprTag::value>(ref<MapExpr>) +
+                        option((SP + lit<";">)+some(
+                            append<&ast::ExprTag::options>(ref<Option>),
+                            (SP + lit<",">))) +
+                        (SP + lit<">">)> {};
 
   template <bool Nested>
   struct IfBranch
@@ -311,25 +289,23 @@ struct Stringtemplate : cursiv::GrammarSpec {
 
   template <bool Nested>
   struct IfStat
-      : rule<create<ast::IfStat>(
-            lit<"<"> +
-            (SP +
-             kw<"if">)+append<&ast::IfStat::branches>(ref<IfBranch<Nested>>) +
-            many(lit<"<"> + (SP + kw<"elseif">)+append<&ast::IfStat::branches>(
-                                ref<IfBranch<Nested>>)) +
-            option(lit<"<"> + flag<&ast::IfStat::hasElse>((SP + kw<"else">)) +
-                   (SP + lit<">">)+many(
-                       append<&ast::IfStat::elseBody>(ref<Element<Nested>>))) +
-            lit<"<"> + (SP + kw<"endif">)+(SP + lit<">">))> {};
+      : rule<lit<"<"> +
+             (SP +
+              kw<"if">)+append<&ast::IfStat::branches>(ref<IfBranch<Nested>>) +
+             many(lit<"<"> + (SP + kw<"elseif">)+append<&ast::IfStat::branches>(
+                                 ref<IfBranch<Nested>>)) +
+             option(lit<"<"> + flag<&ast::IfStat::hasElse>((SP + kw<"else">)) +
+                    (SP + lit<">">)+many(
+                        append<&ast::IfStat::elseBody>(ref<Element<Nested>>))) +
+             lit<"<"> + (SP + kw<"endif">)+(SP + lit<">">)> {};
 
   template <bool Nested>
   struct Region
-      : rule<create<ast::Region>(
-            lit<"<"> +
-            (SP + lit<"@">)+(SP + assign<&ast::Region::name>(ref<ID>)) +
-            (SP + lit<">">)+many(
-                append<&ast::Region::elements>(ref<Element<Nested>>)) +
-            lit<"<"> + (SP + lit<"@end">)+(SP + lit<">">))> {};
+      : rule<lit<"<"> +
+             (SP + lit<"@">)+(SP + assign<&ast::Region::name>(ref<ID>)) +
+             (SP + lit<">">)+many(
+                 append<&ast::Region::elements>(ref<Element<Nested>>)) +
+             lit<"<"> + (SP + lit<"@end">)+(SP + lit<">">)> {};
 
   template <bool Nested>
   struct Element
@@ -338,8 +314,7 @@ struct Stringtemplate : cursiv::GrammarSpec {
              ref<IfStat<Nested>> | ref<Region<Nested>>> {};
 
   struct Template
-      : rule<create<ast::Template>(
-            many(append<&ast::Template::elements>(ref<Element<false>>)))> {};
+      : rule<many(append<&ast::Template::elements>(ref<Element<false>>))> {};
 
   static constexpr auto word_boundary = nameChar;
   using entry = Template;

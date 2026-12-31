@@ -21,17 +21,16 @@ struct Rfc3080 : cursiv::GrammarSpec {
                                                      lit<"END\r\n"> + eof)> {};
 
   struct Frame
-      : rule<create<ast::Frame>(
-            assign<&ast::Frame::kind>(ref<MSG> | ref<RPY> | ref<ANS> |
-                                      ref<ERR> | ref<NUL>) +
-            ref<SP> + assign<&ast::Frame::channel>(ref<NUMBER>) + ref<SP> +
-            assign<&ast::Frame::msgno>(ref<NUMBER>) + ref<SP> +
-            assign<&ast::Frame::more>(as<false>(lit<".">) |
-                                      as<true>(lit<"*">)) +
-            ref<SP> + assign<&ast::Frame::seqno>(ref<NUMBER>) + ref<SP> +
-            assign<&ast::Frame::size>(ref<NUMBER>) +
-            option(ref<SP> + assign<&ast::Frame::ansno>(ref<NUMBER>)) +
-            assign<&ast::Frame::payload>(ref<PAYLOAD_TRAILER>))> {};
+      : rule<assign<&ast::Frame::kind>(ref<MSG> | ref<RPY> | ref<ANS> |
+                                       ref<ERR> | ref<NUL>) +
+             ref<SP> + assign<&ast::Frame::channel>(ref<NUMBER>) + ref<SP> +
+             assign<&ast::Frame::msgno>(ref<NUMBER>) + ref<SP> +
+             assign<&ast::Frame::more>(as<false>(lit<".">) |
+                                       as<true>(lit<"*">)) +
+             ref<SP> + assign<&ast::Frame::seqno>(ref<NUMBER>) + ref<SP> +
+             assign<&ast::Frame::size>(ref<NUMBER>) +
+             option(ref<SP> + assign<&ast::Frame::ansno>(ref<NUMBER>)) +
+             assign<&ast::Frame::payload>(ref<PAYLOAD_TRAILER>)> {};
 
   using entry = Frame;
 };

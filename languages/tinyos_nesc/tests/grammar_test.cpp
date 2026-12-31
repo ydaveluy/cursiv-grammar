@@ -171,6 +171,16 @@ void the_examples_parse() {
     REQUIRE(deref.body.size() == 1);
     CHECK(deref.body[0]->type == &cursiv::kAstTypeTag<ast::FuncStat>);
   }
+
+  // A trailing comma follows an enumerator.
+  const auto errors = [&](const std::string& items) {
+    const std::string text =
+        "module M {} implementation { enum {" + items + "}; }";
+    return language.language.parser->parse(text, cursiv::kNoCancel)
+        .diagnostics.size();
+  };
+  CHECK(errors("A,") == 0);
+  CHECK(errors(",") != 0);
 }
 
 }  // namespace

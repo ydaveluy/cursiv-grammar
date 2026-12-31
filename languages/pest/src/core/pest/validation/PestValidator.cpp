@@ -8,12 +8,12 @@
 #include <string_view>
 #include <type_traits>
 #include <unordered_set>
-#include <vector>
 
 #include "cursiv/utils/Utf8.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
+#include "cursiv/workspace/Document.hpp"
 #include "pest/CoreServices.hpp"
-#include "pest/validation/BuiltinNames.hpp"
+#include "pest/workspace/PestWorkspaceManager.hpp"
 
 namespace pest {
 namespace {
@@ -88,8 +88,8 @@ void count(const cursiv::AstNode& node, std::string_view text, bool positive,
 
 void PestValidator::checkDocument(const ast::Document& n,
                                   cursiv::ValidationAcceptor& a) const {
+  if (n.getDocument()->uri == kLibraryUri) return;
   std::unordered_set<std::string_view> names;
-  std::vector<const ast::Expression*> pending;
   constexpr std::string_view reserved[] = {
       "_",        "ANY", "DROP",    "EOI",  "PEEK",
       "PEEK_ALL", "POP", "POP_ALL", "PUSH", "SOI"};
@@ -103,32 +103,6 @@ void PestValidator::checkDocument(const ast::Document& n,
     if (!names.insert(rule->name).second)
       a.error(*rule, "This rule is already defined.")
           .property<&ast::RuleDecl::name>();
-    if (rule->expression) pending.push_back(rule->expression);
-  }
-  while (!pending.empty()) {
-    const auto* expression = pending.back();
-    pending.pop_back();
-    for (const auto* sequence : expression->alternatives) {
-      if (!sequence) continue;
-      for (const auto* term : sequence->terms) {
-        if (!term || !term->item) continue;
-        if (const auto* group = cursiv::ast_cast<ast::Expression>(term->item))
-          pending.push_back(group);
-        else if (const auto* push = cursiv::ast_cast<ast::Push>(term->item)) {
-          if (push->expr) pending.push_back(push->expr);
-        } else if (const auto* ref =
-                       cursiv::ast_cast<ast::RuleRef>(term->item)) {
-          if (ref->name.starts_with("PUSH"))
-            a.error(*ref, "Rule references cannot start with PUSH.")
-                .property<&ast::RuleRef::name>();
-          else if (!names.contains(ref->name) &&
-                   !std::binary_search(std::begin(builtin_names),
-                                       std::end(builtin_names), ref->name))
-            a.error(*ref, "This rule is not defined.")
-                .property<&ast::RuleRef::name>();
-        }
-      }
-    }
   }
 }
 

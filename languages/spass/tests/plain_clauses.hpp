@@ -106,12 +106,12 @@ inline void check_plain_clauses(const auto& language) {
               ? cursiv::ast_cast<spass::ast::AppTerm>(first->args[0])
               : nullptr;
       REQUIRE(negation);
-      CHECK(negation->symbol == "not");
+      CHECK(negation->connective == "not");
       REQUIRE(negation->args.size() == 1);
       REQUIRE(first);
-      CHECK(first->symbol == "p");
+      CHECK(first->symbol.refText == "p");
       REQUIRE(function);
-      CHECK(function->symbol == "f");
+      CHECK(function->symbol.refText == "f");
       CHECK(function->parent == first);
     }
   }

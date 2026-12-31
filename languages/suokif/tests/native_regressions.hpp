@@ -67,7 +67,9 @@ inline void run() {
   }
   for (const char* text :
        {source.c_str(), "(equal (FooFn A) 1e99999999999999999999)",
-        "(?pred @args)", "(P 1abc)", "(P \"line\nnext\")"}) {
+        "(equal (price SingleTicket Adult) (MeasureFn 1.90 EuroDollar))",
+        "(equal (P A) (Q B))", "(?pred @args)", "(P 1abc)",
+        "(P \"line\nnext\")"}) {
     const auto validation =
         cursiv::test::validationHelper(language.language, text);
     CHECK(validation.diagnostics.empty());
@@ -77,6 +79,9 @@ inline void run() {
         std::pair{"(forall () (P A))", "suokif.arguments"},
         std::pair{"(forall (A) (P A))", "suokif.variable"},
         std::pair{"(P and)", "suokif.term"},
+        std::pair{"(equal A and)", "suokif.term"},
+        std::pair{"(equal (not A) B)", "suokif.sentence"},
+        std::pair{"(equal A B C)", "suokif.arguments"},
         std::pair{"(FooFn A)", "suokif.sentence"},
         std::pair{"Atom", "suokif.sentence"}}) {
     cursiv::test::expectCleanParse(*language.language.parser, text, text);

@@ -37,10 +37,8 @@ struct WktCrsV1 : cursiv::GrammarSpec {
   struct Definition : rule<assign<&ast::Definition::wkt>(ref<Clause>) +
                            option(lit<","> + assign<&ast::Definition::vertical>(
                                                  ref<Clause>))> {};
-  struct PropsFile : rule<create<ast::PropsFile> +
-                          many(append<&ast::PropsFile::rows>(
-                              ref<Comment> | ref<EpsgDef> | ref<Definition>))> {
-  };
+  struct PropsFile : rule<many(append<&ast::PropsFile::rows>(
+                         ref<Comment> | ref<EpsgDef> | ref<Definition>))> {};
   using entry = PropsFile;
   using ignored = WS;
 };

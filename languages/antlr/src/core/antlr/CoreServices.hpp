@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "antlr/validation/AntlrValidator.hpp"
+#include "antlr/workspace/AntlrWorkspaceManager.hpp"
 #include "cursiv/services/CoreServicesFor.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
 
@@ -13,7 +14,11 @@
 
 namespace antlr {
 
-struct AntlrSharedCoreServices : virtual cursiv::SharedCoreServices {};
+struct AntlrSharedCoreServices : virtual cursiv::SharedCoreServices {
+  AntlrSharedCoreServices() {
+    workspaceManager = std::make_unique<AntlrWorkspaceManager>(*this);
+  }
+};
 
 struct AntlrCoreServices : cursiv::CoreServicesFor<AntlrSharedCoreServices> {
   std::unique_ptr<const AntlrValidator> validator;

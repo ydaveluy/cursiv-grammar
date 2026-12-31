@@ -24,7 +24,7 @@ inline constexpr auto undouble = [](std::string_view t) -> std::string {
 };
 
 struct Csv : cursiv::GrammarSpec {
-  struct EOL : terminal<lit<"\r\n"> | cr<R"(\r\n)">> {};
+  struct EOL : terminal<eol> {};
   struct TEXT : terminal<some(cr<R"(^,"\n\r)">)> {};
 
   struct STRING
@@ -36,9 +36,8 @@ struct Csv : cursiv::GrammarSpec {
 
   struct Row : rule<some(append<&ast::Row::fields>(ref<Field>), lit<",">)> {};
 
-  struct Doc : rule<create<ast::Doc> +
-                    many(append<&ast::Doc::rows>(ref<Row>) + ref<EOL>) +
-                    option(!eof + append<&ast::Doc::rows>(ref<Row>))> {};
+  struct Doc : rule<many(!eof + append<&ast::Doc::rows>(ref<Row>), ref<EOL>,
+                         trailing)> {};
 
   using entry = Doc;
 };

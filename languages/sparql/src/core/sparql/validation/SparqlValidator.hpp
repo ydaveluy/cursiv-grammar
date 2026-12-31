@@ -12,8 +12,9 @@ class SparqlValidator final : public cursiv::DefaultCoreService {
 
   void checkBuiltInCall(const ast::BuiltInCall&,
                         cursiv::ValidationAcceptor&) const;
-  void checkPrefixesDeclared(const ast::Query& query,
-                             cursiv::ValidationAcceptor& accept) const;
+  void checkPrefixesUnique(const ast::Prologue& prologue,
+                           cursiv::ValidationAcceptor& accept) const;
+  void checkBlankNodeScopes(const ast::Query&, cursiv::ValidationAcceptor&) const;
 };
 
 struct SparqlCoreServices;

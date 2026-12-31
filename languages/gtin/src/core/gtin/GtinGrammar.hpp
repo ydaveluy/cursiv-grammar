@@ -4,9 +4,7 @@
 namespace gtin {
 struct Gtin : cursiv::GrammarSpec {
   struct CODE : terminal<some(any)> {};
-  struct GtinRule
-      : rule<create<ast::Gtin> + option(assign<&ast::Gtin::text>(ref<CODE>))> {
-  };
+  struct GtinRule : rule<option(assign<&ast::Gtin::text>(ref<CODE>))> {};
   using entry = GtinRule;
 };
 }  // namespace gtin

@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 #include "cursiv/utils/JsonValue.hpp"
 #include "gff3/Value.hpp"
@@ -17,14 +18,25 @@ inline J coordinate(std::string_view raw) {
   if (i == raw.npos) return "0";
   return (negative ? "-" : "") + std::string(raw.substr(i));
 }
+// The values of an attribute as written.
+inline std::vector<std::string_view> raw_values(const gff3::ast::Attribute& a) {
+  std::vector<std::string_view> raws;
+  if (const auto* id = cursiv::ast_cast<gff3::ast::FeatureId>(&a);
+      id && a.hasEquals)
+    raws.push_back(id->name);
+  raws.insert(raws.end(), a.values.begin(), a.values.end());
+  for (const auto& parent : a.parents) raws.push_back(parent.refText);
+  return raws;
+}
 inline J feature_view(const gff3::ast::Feature& f) {
   J::Object attributes;
   if (f.attributesMissing) attributes["."] = J::Array{};
   for (auto* a : f.attributes) {
     auto& values = attributes[a->key];
     if (!values.isArray()) values = J::Array{};
-    if (!(a->values.size() == 1 && a->values[0].empty()))
-      for (auto raw : a->values) values.array().emplace_back(unquote(raw));
+    const auto raws = raw_values(*a);
+    if (!(raws.size() == 1 && raws[0].empty()))
+      for (auto raw : raws) values.array().emplace_back(unquote(raw));
   }
   J::Array extra;
   for (auto x : f.extra) extra.emplace_back(x);

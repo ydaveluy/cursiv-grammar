@@ -61,6 +61,10 @@ inline void run() {
   }
   CHECK(!yini::valid_number(std::string(10000, '9')));
   CHECK(!yini::valid_number("0z" + std::string(10000, 'B')));
+  CHECK(yini::valid_number("-hex:_AA_FF"));
+  CHECK(!yini::valid_number("0o77__1"));
+  CHECK(!yini::valid_number("0x" + std::string(512, 'F')));
+  CHECK(noErrors("x={a:1,nested:{a:2,a:3}}\n"));
   struct StringCase {
     const char* literal;
     std::string value;
@@ -134,6 +138,7 @@ inline void run() {
         {"a=1\n/END\nb=2\n", "yini.end"},
         {"@yini strict\n^ A\nx=[1,]\n/END\n", "yini.trailing-comma"},
         {"@yini strict\n^ A\nx={a=1}\n/END\n", "yini.object-separator"},
+        {"@yini strict\n^ A\nx={a:1,nested:{a:2,a:3}}\n/END\n", "yini.duplicate"},
         {"@yini strict\n^ A\nx=\"a\"+1\n/END\n", "yini.concat"}}) {
     cursiv::test::expectCleanParse(*language.language.parser, text, text);
 

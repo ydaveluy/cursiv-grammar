@@ -13,12 +13,8 @@ struct Sgf : cursiv::GrammarSpec {
 
   inline static constexpr auto identifier =
       [](std::string_view text) -> std::string {
-    if (text.find_first_of("abcdefghijklmnopqrstuvwxyz") == text.npos)
-      return std::string(text);
-    std::string out;
-    out.reserve(text.size());
-    for (char c : text)
-      if (c >= 'A' && c <= 'Z') out += c;
+    std::string out(text);
+    std::erase_if(out, [](char c) { return c >= 'a' && c <= 'z'; });
     return out;
   };
   struct IDENTIFIER : terminal<as<identifier>(some(cr<"A-Za-z">))> {};

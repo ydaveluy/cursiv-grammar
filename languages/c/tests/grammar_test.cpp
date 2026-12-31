@@ -11,6 +11,7 @@
 #include "c/ast.hpp"
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstNode.hpp"
@@ -26,10 +27,87 @@ void the_examples_parse() {
   c_attribute_tokens::run(*language.language.parser);
 
   c_attribute_cases::run(*language.language.parser);
-  for (const auto source : {"double x = 0x1p0f;", "_Decimal32 x = 1.0df;"}) {
+  for (const auto* source :
+       {"void f(int a[static 4]);", "void f(int [static const 4]);",
+        "void f(int a[const volatile static 4][2]);",
+        "void f(int a[static const volatile 4]);",
+        "void f(int a[const *]);", "void f(int (*a)[*]);",
+        "void f(int a[2][*]);", "void f(int *a[restrict 4]) {}",
+        "void f(int (*a)[]);", "void f(int *p, int a[static *p]);",
+        "void f(int (a)[static 4]);", "void f(int (a[static 4]));",
+        "void f(int (*a[static 4])[3]);", "void f(int (*a[2])[]);",
+        "void f(void (*g)(int a[*])) {}",
+        "int (*f(void))(int a[*]) { return 0; }",
+        "int f(a) int a[static 3]; { return a[0]; }"}) {
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
+  }
+  for (const auto* source :
+       {"#ifdef FEATURE\nvoid f(int a[static *]);\n#endif\n",
+        "#if defined(FEATURE)\nvoid f(int a[2][const 4]);\n#endif\n",
+        "%:ifdef FEATURE\nvoid f(int a[*]) {}\n%:endif\n"}) {
+    const auto checked =
+        cursiv::test::validationHelper(language.language, source);
+    REQUIRE(checked.diagnostics.size() == 1);
+    CHECK(checked.diagnostics.front().severity ==
+          cursiv::DiagnosticSeverity::Warning);
+  }
+  for (const auto* source :
+       {"void f(int a[static]);", "void f(int [static const]);",
+        "void f(int a[const static]);",
+        "void f(int a[const /* q */ static volatile 4]);",
+        "extern int a[const 4];", "extern int a[static 4];",
+        "extern int a[*];", "void f(int a[2][]);"}) {
+    CHECK(!cursiv::test::validationHelper(language.language, source)
+               .diagnostics.empty());
+  }
+  struct ArrayError {
+    const char* text;
+    const char* code;
+  };
+  for (const auto& test : {
+           ArrayError{"void f(int a[static *]);", "c.array-static"},
+           ArrayError{"void f(int [static const *]);", "c.array-static"},
+           ArrayError{"void f(int a[const static *]);", "c.array-static"},
+           ArrayError{"void f(int a[2][const 4]);", "c.array-qualifier"},
+           ArrayError{"void f(int (*a)[static 4]);", "c.array-qualifier"},
+           ArrayError{"void f(int (*)[restrict 4]);", "c.array-qualifier"},
+           ArrayError{"void f(int (a[2])[const *]);", "c.array-qualifier"},
+           ArrayError{"void f(int (a[2])[]);", "c.array-bound"},
+           ArrayError{"void f(int a[const *]) {}", "c.array-bound"},
+           ArrayError{"void f(int (*a)[*]) {}", "c.array-bound"},
+           ArrayError{"void f(int a[2][*]) {}", "c.array-bound"},
+           ArrayError{"int (*f(int a[*]))(void) {return 0;}", "c.array-bound"},
+           ArrayError{"int f(a) int a[*]; { return 0; }", "c.array-bound"},
+       }) {
+    const auto checked =
+        cursiv::test::validationHelper(language.language, test.text);
+    CHECK(checked.diagnostics.size() == 1 &&
+          checked.diagnostics.front().code == test.code);
+  }
+  for (const std::string prefix :
+       {"# ifdef A\n#if B\n#endif\nvoid g(int a[static *]);\n# endif\n",
+        "/* #if HIDE */\n// #if HIDE\nconst char *s = \"#if HIDE\";\n",
+        "#define S \"#if HIDE\"\n",
+        "#define JOIN(s) \\\n #s\n",
+        "#ifndef OFF\nint i;\n#else\nvoid g(int a[*]) {}\n#endif\n"}) {
+    const auto checked = cursiv::test::validationHelper(
+        language.language, prefix + "void f(int a[static *]);");
+    unsigned errors = 0;
+    for (const auto& diagnostic : checked.diagnostics) {
+      if (diagnostic.severity != cursiv::DiagnosticSeverity::Error) continue;
+      ++errors;
+      CHECK(diagnostic.code == "c.array-static" &&
+            diagnostic.range.begin > prefix.size());
+    }
+    CHECK(errors == 1);
+  }
+  for (const auto source : {"double x = 0x1p0f;", "_Decimal32 x = 1.0df;",
+                            "int a[] = {};", "int a[] = {1, 2,};"}) {
     cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
-  for (const auto source : {"double x = 0x1p0df;", "double x = 0x.1p0DL;"}) {
+  for (const auto source :
+       {"double x = 0x1p0df;", "double x = 0x.1p0DL;", "int a[] = {,};"}) {
     const auto parsed =
         language.language.parser->parse(source, cursiv::kNoCancel);
     CHECK(!parsed.accepted || parsed.cst().recovered() ||

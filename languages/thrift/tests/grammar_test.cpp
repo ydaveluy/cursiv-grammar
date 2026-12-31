@@ -4,9 +4,12 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "cursiv/Check.hpp"
 #include "cursiv/ParseHelper.hpp"
+#include "cursiv/ValidationHelper.hpp"
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "thrift/CoreServices.hpp"
@@ -14,12 +17,60 @@
 
 namespace {
 
+const auto language = cursiv::createLanguage<thrift::ThriftCoreServices,
+                                             thrift::ThriftSharedCoreServices,
+                                             thrift::install_core_module>();
+
+void fields_and_oneway_methods_are_checked() {
+  for (const auto* text :
+       {"struct S { i32 a, string b }", "struct S { 1: i32 a, 2: i32 A }",
+        "struct S { 3: i32 a, 1: i32 b, 2: i32 c }",
+        "exception E {} service S { void f(1:i32 a) throws (1:E a) }",
+        "service S { oneway void f() async void g() }"})
+    CHECK(cursiv::test::validationHelper(language.language, text)
+              .diagnostics.empty());
+  for (const auto& [text, expected] :
+       {std::pair{"struct S { 1: i32 a, 1: string b }", "thrift.field-id"},
+        std::pair{"struct S { 3: i32 a, 1: i32 b, 3: i32 c }",
+                  "thrift.field-id"},
+        std::pair{"union U { 1: i32 a, 2: i32 a }", "thrift.field-name"},
+        std::pair{"exception E { string a, i32 a }", "thrift.field-name"},
+        std::pair{"struct S { i32 x xsd_attrs { i32 y, i32 y } }",
+                  "thrift.field-name"},
+        std::pair{"service S { void f(1:i32 a, 1:i64 b) }", "thrift.field-id"},
+        std::pair{"exception E {} service S { void f() throws (1:E a,2:E a) }",
+                  "thrift.field-name"},
+        std::pair{"exception E {} service S { oneway void f() throws (1:E e) }",
+                  "thrift.oneway-throws"},
+        std::pair{"service S { async i32 f() }", "thrift.oneway-return"}}) {
+    const auto result = cursiv::test::validationHelper(language.language, text);
+    REQUIRE(result.diagnostics.size() == 1);
+    const auto& diagnostic = result.diagnostics.front();
+    CHECK(diagnostic.code && diagnostic.code->isString()
+          && diagnostic.code->string() == expected);
+    CHECK(diagnostic.severity
+          == (std::string_view(expected) == "thrift.oneway-return"
+                  ? cursiv::DiagnosticSeverity::Warning
+                  : cursiv::DiagnosticSeverity::Error));
+  }
+  {
+    std::string fields = "struct Wide {";
+    for (int i = 1; i <= 256; ++i)
+      fields += std::to_string(i) + ": i32 item" + std::to_string(i) + ",";
+    CHECK(cursiv::test::validationHelper(language.language, fields + "}")
+              .diagnostics.empty());
+    const auto duplicate = cursiv::test::validationHelper(
+        language.language, fields + "257: string item17}");
+    REQUIRE(duplicate.diagnostics.size() == 1);
+    const auto& diagnostic = duplicate.diagnostics.front();
+    CHECK(diagnostic.code && *diagnostic.code == "thrift.field-name");
+    CHECK(diagnostic.range.begin ==
+          fields.size() + std::string_view("257: string ").size());
+  }
+}
+
 void the_examples_parse() {
   namespace fs = std::filesystem;
-
-  const auto language = cursiv::createLanguage<thrift::ThriftCoreServices,
-                                               thrift::ThriftSharedCoreServices,
-                                               thrift::install_core_module>();
 
   for (const char* source :
        {"const i32 missing", "const i32 missing;", "const string missing ="}) {
@@ -62,6 +113,7 @@ void the_examples_parse() {
 int main() {
   cursiv::test::countExpectations();
   audit_regressions::run();
+  fields_and_oneway_methods_are_checked();
   the_examples_parse();
   return cursiv::test::report("thrift_grammar_test");
 }

@@ -13,13 +13,10 @@ inline constexpr auto null_value = [](std::string_view) {
 struct Rego : cursiv::GrammarSpec {
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
   struct COMMENT : terminal<lit<"#"> + many(cr<R"(^\n)">)> {};
-  static constexpr auto reserved = kw<"package"> | kw<"import"> | kw<"as"> |
-                                   kw<"default"> | kw<"else"> | kw<"not"> |
-                                   kw<"some"> | kw<"with"> | kw<"true"> |
-                                   kw<"false"> | kw<"null">;
-  struct NAME
-      : terminal<!reserved + cr<"a-zA-Z_"> + many(cr<"a-zA-Z0-9_"> | uc::Nd)> {
-  };
+  static constexpr auto reserved =
+      kw<"package", "import", "as", "default", "else", "not", "some", "with",
+         "true", "false", "null">;
+  struct NAME : terminal<!reserved + cr<"a-zA-Z_"> + many(w | uc::Nd)> {};
   struct NUMBER : terminal<((some(d) + option(lit<"."> + some(d))) |
                             (lit<"."> + some(d))) +
                            option(cr<"eE"> + option(cr<"+-">) + some(d))> {};
@@ -30,7 +27,7 @@ struct Rego : cursiv::GrammarSpec {
       : terminal<as<unescape_string>(
             (lit<"\""> + many(Escape | cr<R"(^"\\\x00-\x1f)">) + lit<"\"">) |
             (lit<"`"> + many(cr<"^`">) + lit<"`">))> {};
-  struct BOOL : terminal<as<bool>(kw<"true"> | kw<"false">)> {};
+  struct BOOL : terminal<as<bool>(kw<"true", "false">)> {};
   struct NULLK : terminal<as<null_value>(kw<"null">)> {};
   struct EQOPER : terminal<lit<":="> | lit<"=">> {};
   struct RELOP : terminal<lit<"=="> | lit<"!="> | lit<"<="> | lit<">="> |
@@ -38,8 +35,6 @@ struct Rego : cursiv::GrammarSpec {
   struct FACTOROP : terminal<lit<"*"> | lit<"/"> | lit<"%">> {};
   struct ARITHOP : terminal<lit<"+"> | lit<"-">> {};
 
-  struct Expression;
-  struct Relation;
   struct Atom;
   struct Primary;
   struct Ref;
@@ -47,17 +42,13 @@ struct Rego : cursiv::GrammarSpec {
   struct SetCompr;
   struct ObjectCompr;
   struct Object;
-  struct ObjectItem;
   struct Array;
   struct Set;
   struct Query;
-  struct QueryItem;
-  struct LiteralExpr;
   struct RuleBody;
   struct Rule;
   struct FullExpression;
-  static constexpr auto Name =
-      ref<NAME> | kw<"if"> | kw<"contains"> | kw<"in"> | kw<"every">;
+  static constexpr auto Name = ref<NAME> | kw<"if", "contains", "in", "every">;
   static constexpr auto PathName = Name | reserved;
   static constexpr auto HeadName =
       Name | (reserved + gap::none + &(lit<"."> | lit<"[">));
@@ -83,15 +74,12 @@ struct Rego : cursiv::GrammarSpec {
                     many(gap::none + part<&ast::Ref::parts>)> {};
   static constexpr auto callSuffix =
       lit<"("> +
-      option(append<&ast::Call::args>(ref<Expression>) +
-             many(lit<","> + append<&ast::Call::args>(ref<Expression>)) +
-             option(lit<",">)) +
+      many(append<&ast::Call::args>(ref<Expression>), lit<",">, trailing) +
       lit<")">;
-  struct Atom
-      : rule<ref<Primary> +
-             many(nest<ast::Call, &ast::Call::target>(gap::none + callSuffix) |
-                  nest<ast::AccessExpr, &ast::AccessExpr::target>(
-                      gap::none + part<&ast::AccessExpr::parts>))> {};
+  struct Atom : rule<ref<Primary> +
+                     many(nest<&ast::Call::target>(gap::none + callSuffix) |
+                          nest<&ast::AccessExpr::target>(
+                              gap::none + part<&ast::AccessExpr::parts>))> {};
   struct Primary
       : rule<(lit<"("> + ref<FullExpression> + lit<")">) | ref<ArrayCompr> |
              ref<ObjectCompr> | ref<SetCompr> | ref<Object> | ref<Array> |
@@ -111,27 +99,22 @@ struct Rego : cursiv::GrammarSpec {
       : rule<assign<&ast::ObjectItem::key>(ref<Expression>) + lit<":"> +
              assign<&ast::ObjectItem::value>(ref<Expression>)> {};
   struct Object : rule<lit<"{"> +
-                       option(append<&ast::ObjectLit::items>(ref<ObjectItem>) +
-                              many(lit<","> + append<&ast::ObjectLit::items>(
-                                                  ref<ObjectItem>)) +
-                              option(lit<",">)) +
+                       many(append<&ast::ObjectLit::items>(ref<ObjectItem>),
+                            lit<",">, trailing) +
                        lit<"}">> {};
   struct Array : rule<lit<"["> +
-                      option(option(lit<",">) +
-                             append<&ast::ArrayLit::items>(ref<Expression>) +
-                             many(lit<","> + append<&ast::ArrayLit::items>(
-                                                 ref<Expression>)) +
-                             option(lit<",">)) +
+                      many(append<&ast::ArrayLit::items>(ref<Expression>),
+                           lit<",">, leading, trailing) +
                       lit<"]">> {};
-  struct Set
-      : rule<(lit<"set("> + create<ast::SetLit> + lit<")">) |
-             (lit<"{"> + append<&ast::SetLit::items>(ref<Expression>) +
-              many(lit<","> + append<&ast::SetLit::items>(ref<Expression>)) +
-              option(lit<",">) + lit<"}">)> {};
+  struct Set : rule<(lit<"set("> + create<ast::SetLit> + lit<")">) |
+                    (lit<"{"> +
+                     some(append<&ast::SetLit::items>(ref<Expression>),
+                          lit<",">, trailing) +
+                     lit<"}">)> {};
 
   struct FullExpression
       : rule<ref<Expression> +
-             option(nest<ast::MembershipExpr, &ast::MembershipExpr::key>(
+             option(nest<&ast::MembershipExpr::key>(
                  lit<","> + assign<&ast::MembershipExpr::value>(ref<Relation>) +
                  kw<"in"> +
                  assign<&ast::MembershipExpr::collection>(ref<Relation>)))> {};
@@ -146,12 +129,12 @@ struct Rego : cursiv::GrammarSpec {
   static constexpr auto LiteralBody =
       assign<&ast::Literal::expr>(ref<LiteralExpr>);
   static constexpr auto SomeBody =
-      kw<"some"> + append<&ast::SomeDecl::symbols>(ref<Relation>) +
-      many(lit<","> + append<&ast::SomeDecl::symbols>(ref<Relation>)) +
+      kw<"some"> +
+      some(append<&ast::SomeDecl::symbols>(ref<Relation>), lit<",">) +
       option(kw<"in"> + assign<&ast::SomeDecl::collection>(ref<Expression>));
   static constexpr auto EveryBody =
-      kw<"every"> + append<&ast::Every::symbols>(ref<Relation>) +
-      many(lit<","> + append<&ast::Every::symbols>(ref<Relation>)) + kw<"in"> +
+      kw<"every"> +
+      some(append<&ast::Every::symbols>(ref<Relation>), lit<",">) + kw<"in"> +
       assign<&ast::Every::collection>(ref<Expression>) + lit<"{"> +
       assign<&ast::Every::body>(ref<Query>) + lit<"}">;
   struct QueryItem
@@ -159,13 +142,10 @@ struct Rego : cursiv::GrammarSpec {
              (create<ast::SomeDecl>(SomeBody) | create<ast::Every>(EveryBody) |
               create<ast::Literal>(LiteralBody)) +
              many(append<&ast::QueryItem::withs>(ref<WithMod>))> {};
-  struct Query : rule<create<ast::Query> +
-                      append<&ast::Query::literals>(ref<QueryItem>) +
-                      many((lit<";"> | gap::line) +
-                           append<&ast::Query::literals>(ref<QueryItem>))> {};
+  struct Query : rule<some(append<&ast::Query::literals>(ref<QueryItem>),
+                           (lit<";"> | gap::line))> {};
   struct TopQuery
-      : rule<append<&ast::Query::literals>(ref<QueryItem>) +
-             many(lit<";"> + append<&ast::Query::literals>(ref<QueryItem>))> {};
+      : rule<some(append<&ast::Query::literals>(ref<QueryItem>), lit<";">)> {};
 
   static constexpr auto bracedBody =
       lit<"{"> + assign<&ast::RuleBody::body>(ref<Query>) + lit<"}">;
@@ -182,14 +162,11 @@ struct Rego : cursiv::GrammarSpec {
               (ifBody | bracedBody | gap::line | !lit<"{">))> {};
   static constexpr auto headArguments = flag<&ast::Rule::hasParams>(
       lit<"("> +
-      option(append<&ast::Rule::params>(ref<Expression>) +
-             many(lit<","> + append<&ast::Rule::params>(ref<Expression>)) +
-             option(lit<",">)) +
+      many(append<&ast::Rule::params>(ref<Expression>), lit<",">, trailing) +
       lit<")">);
   static constexpr auto headLoose =
       assign<&ast::Rule::name>(HeadName) +
-      option((part<&ast::Rule::parts> +
-              many(gap::none + part<&ast::Rule::parts>) +
+      option((some(part<&ast::Rule::parts>, gap::none) +
               option(gap::none + headArguments)) |
              headArguments);
   static constexpr auto headTight = assign<&ast::Rule::name>(HeadName) +
@@ -210,24 +187,22 @@ struct Rego : cursiv::GrammarSpec {
                some(append<&ast::Rule::bodies>(ref<RuleBody>))))> {};
   struct HeadTightFact : rule<headTight + option(assignedHead)> {};
   struct Rule : rule<ref<HeadLooseWithBody> | ref<HeadTightFact>> {};
+  // An inline if-body belongs to its head and cannot follow a default.
   struct DefaultRule
-      : rule<create<ast::DefaultRule>(kw<"default"> + ruleHead)> {};
+      : rule<create<ast::DefaultRule>(kw<"default"> + ruleHead) +
+             (gap::line | !(kw<"if"> + lit<"{">))> {};
   struct PackageDecl
       : rule<kw<"package"> + assign<&ast::PackageDecl::path>(ref<Ref>)> {};
   struct ImportDecl
       : rule<kw<"import"> + assign<&ast::ImportDecl::path>(ref<Ref>) +
              option(kw<"as"> + assign<&ast::ImportDecl::alias>(ref<Ref>))> {};
   struct QueryStmt
-      : rule<create<ast::QueryStmt>(
-            (lit<"{"> + assign<&ast::QueryStmt::body>(ref<Query>) + lit<"}">) |
-            assign<&ast::QueryStmt::body>(ref<TopQuery>))> {};
+      : rule<(lit<"{"> + assign<&ast::QueryStmt::body>(ref<Query>) + lit<"}">) |
+             assign<&ast::QueryStmt::body>(ref<TopQuery>)> {};
   struct Stmt : rule<ref<PackageDecl> | ref<ImportDecl> | ref<DefaultRule> |
                      ref<Rule> | ref<QueryStmt>> {};
-  struct Document : rule<create<ast::Document> +
-                         option(append<&ast::Document::statements>(ref<Stmt>) +
-                                many((gap::line | !cr<"{[+-">)+append<
-                                     &ast::Document::statements>(ref<Stmt>)))> {
-  };
+  struct Document : rule<many(append<&ast::Document::statements>(ref<Stmt>),
+                              (gap::line | !cr<"{[+-">))> {};
   using entry = Document;
   using ignored = WS;
   using hidden = list<COMMENT>;

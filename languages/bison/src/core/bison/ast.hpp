@@ -17,10 +17,13 @@ struct Action : cursiv::Extends<cursiv::AstNode> {
   string_view namedRef;  // a trailing `[name]`, if any
 };
 
-// A grammar symbol used inside a rule body, with its optional named
-// reference (`exp[e1]`).
+struct Production;
+struct TokenSymbol;
+
+// The use of a grammar symbol, by its name or by the string alias of a token.
+// In a rule body, it may have a named reference (`exp[e1]`).
 struct SymbolRef : cursiv::Extends<cursiv::AstNode> {
-  string_view name;
+  reference<Production, TokenSymbol> symbol;
   string_view namedRef;
 };
 
@@ -28,7 +31,8 @@ struct SymbolRef : cursiv::Extends<cursiv::AstNode> {
 // action: `%prec`, `%dprec`, `%merge`, `%expect`, `%expect-rr`, `%empty`.
 struct RhsMisc : cursiv::Extends<cursiv::AstNode> {
   string_view kind;
-  string_view text;
+  SymbolRef* symbol = nullptr;  // the token of `%prec`
+  string_view text;             // the argument of any other
 };
 
 // A GLR semantic predicate, `%?{ ... }`.
@@ -49,13 +53,13 @@ struct Production : cursiv::Extends<cursiv::AstNode> {
   vector<Alternative*> alternatives;
 };
 
-// One symbol of a `%token`/`%nterm`/`%type`/`%left`/`%right`/`%nonassoc`/
-// `%binary`/`%precedence` list.
+// One symbol that a `%token`/`%nterm`/`%left`/`%right`/`%nonassoc`/`%binary`/
+// `%precedence` list declares.
 struct TokenSymbol : cursiv::Extends<cursiv::AstNode> {
   string_view name;
   string_view number;   // %token's optional INT
   string_view refType;  // the Ruby extension's `id ( id )`, raw, if any
-  string_view alias;    // a trailing quoted alias
+  string_view alias;    // a trailing string, without the `_( )` around it
 };
 
 // A `<tag>`-delimited run of a `%token`/`%nterm`/`%type`/precedence-declarator
@@ -63,6 +67,7 @@ struct TokenSymbol : cursiv::Extends<cursiv::AstNode> {
 struct TokenGroup : cursiv::Extends<cursiv::AstNode> {
   string_view tag;
   vector<TokenSymbol*> symbols;
+  vector<SymbolRef*> uses;  // the symbols of `%type`, the strings of `%left`
 };
 
 struct SymbolDecl : cursiv::Extends<cursiv::AstNode> {
@@ -74,15 +79,17 @@ struct SymbolDecl : cursiv::Extends<cursiv::AstNode> {
 struct CodePropsDecl : cursiv::Extends<cursiv::AstNode> {
   string_view kind;
   Action* action = nullptr;
-  vector<string_view> items;
+  vector<SymbolRef*> symbols;
+  vector<string_view> tags;
 };
 
 // Every other declaration, prologue-only or grammar-section: `%debug`,
 // `%define`, `%code [ID] { ... }`, `%start`, `%union { ... }`, and so on.
-// The long tail shares one shape: a keyword, its plain-text arguments, and
-// the action blocks it carries.
+// The long tail shares one shape: a keyword, the symbols or plain-text
+// arguments after it, and the action blocks it carries.
 struct Directive : cursiv::Extends<cursiv::AstNode> {
   string_view kind;
+  vector<SymbolRef*> symbols;  // the rules of `%start`
   vector<string_view> args;
   vector<Action*> actions;
 };

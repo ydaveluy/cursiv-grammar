@@ -13,6 +13,8 @@ namespace basic::ast {
 struct Expr : cursiv::Extends<cursiv::AstNode> {};
 struct Stmt : cursiv::Extends<cursiv::AstNode> {};
 
+struct Line;
+
 enum class VarSuffix : std::uint8_t { none, dollar, percent };
 
 struct Subscript : cursiv::Extends<cursiv::AstNode> {
@@ -231,25 +233,27 @@ struct DefStmt : cursiv::Extends<Stmt> {
 };
 
 struct OnErrStmt : cursiv::Extends<Stmt> {
-  int64 target;
+  multi_reference<Line> target;
 };
 
 struct GotoStmt : cursiv::Extends<Stmt> {
-  int64 target;
+  multi_reference<Line> target;
 };
 
+// A written line number in `line`, or else a computed one in `target`.
 struct GosubStmt : cursiv::Extends<Stmt> {
+  multi_reference<Line> line;
   Expr* target;
 };
 
 struct OnGotoStmt : cursiv::Extends<Stmt> {
   Expr* selector;
-  vector<int64> targets;
+  vector<multi_reference<Line>> targets;
 };
 
 struct OnGosubStmt : cursiv::Extends<Stmt> {
   Expr* selector;
-  vector<int64> targets;
+  vector<multi_reference<Line>> targets;
 };
 
 // A FOR's optional trailing `statement NEXT var?` already covers every
@@ -270,7 +274,7 @@ struct NextStmt : cursiv::Extends<Stmt> {
 struct IfStmt : cursiv::Extends<Stmt> {
   Expr* cond;
   Stmt* thenStmt;
-  optional<int64> thenLine;
+  multi_reference<Line> thenLine;
 };
 
 struct StmtItem : cursiv::Extends<cursiv::AstNode> {
@@ -279,7 +283,7 @@ struct StmtItem : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Line : cursiv::Extends<cursiv::AstNode> {
-  int64 number;
+  string_view name;  // the number, without leading zeros
   vector<StmtItem*> items;
 };
 

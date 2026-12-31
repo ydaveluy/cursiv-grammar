@@ -25,7 +25,7 @@ namespace ast = basic::ast;
 void check_hello_values(const ast::Program& program) {
   REQUIRE(program.lines.size() == 1);
   const ast::Line& line = *program.lines[0];
-  CHECK(line.number == 100);
+  CHECK(line.name == "100");
   REQUIRE(line.items.size() == 1);
   const ast::Stmt* const stmt = line.items[0]->stmt;
   REQUIRE(stmt != nullptr);
@@ -176,6 +176,43 @@ void the_examples_parse() {
   check_plot_to(*language.language.parser);
   check_adjoined_items(*language.language.parser);
   check_words_in_names(*language.language.parser);
+
+  {
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "10 REM note\n20 PRINT 2:REM rest\n30 REM\n");
+    const auto& lines = r.valueAs<ast::Program>()->lines;
+    REQUIRE(lines.size() == 3);
+    REQUIRE(lines[0]->items.size() == 1);
+    REQUIRE(lines[1]->items.size() == 2);
+    REQUIRE(lines[2]->items.size() == 1);
+    const auto* first =
+        cursiv::ast_cast<ast::Comment>(lines[0]->items[0]->stmt);
+    const auto* last = cursiv::ast_cast<ast::Comment>(lines[1]->items[1]->stmt);
+    CHECK((first && first->text == " note"));
+    CHECK((last && last->text == " rest"));
+    CHECK(cursiv::ast_cast<ast::Comment>(lines[2]->items[0]->stmt));
+  }
+
+  {
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "0010 DATA 0007,2E2,.25,-3,19\n0020 READ X\n");
+    const auto& lines = r.valueAs<ast::Program>()->lines;
+    REQUIRE(lines.size() == 2);
+    CHECK(lines[0]->name == "10" && lines[1]->name == "20");
+    REQUIRE(lines[0]->items.size() == 1);
+    const auto* data =
+        cursiv::ast_cast<ast::DataStmt>(lines[0]->items[0]->stmt);
+    REQUIRE(data && data->values.size() == 5);
+    const double values[] = {7, 200, 0.25, 3, 19};
+    for (std::size_t i = 0; i < data->values.size(); ++i) {
+      const auto* number = cursiv::ast_cast<ast::NumberLit>(data->values[i]);
+      REQUIRE(number);
+      CHECK(number->value == values[i]);
+      CHECK(number->negative == (i == 3));
+    }
+  }
 
   // jvmBASIC relationalExpression permits one comparison. Parentheses
   // start a fresh expression, while an unparenthesized chain is invalid.

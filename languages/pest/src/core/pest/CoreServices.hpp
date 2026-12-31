@@ -6,6 +6,7 @@
 #include "cursiv/services/CoreServicesFor.hpp"
 #include "cursiv/services/SharedCoreServices.hpp"
 #include "pest/validation/PestValidator.hpp"
+#include "pest/workspace/PestWorkspaceManager.hpp"
 
 // The shared services belong to the whole workspace, such as its documents.
 // The core services belong to this language. To add a service, declare it in
@@ -13,7 +14,11 @@
 
 namespace pest {
 
-struct PestSharedCoreServices : virtual cursiv::SharedCoreServices {};
+struct PestSharedCoreServices : virtual cursiv::SharedCoreServices {
+  PestSharedCoreServices() {
+    workspaceManager = std::make_unique<PestWorkspaceManager>(*this);
+  }
+};
 
 struct PestCoreServices : cursiv::CoreServicesFor<PestSharedCoreServices> {
   std::unique_ptr<const PestValidator> validator;

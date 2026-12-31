@@ -58,6 +58,7 @@ inline void clf_regressions() {
   }
   for (const auto [field, code] :
        {std::pair{"29/Feb/2023:13:55:36 -0700", "clf.date"},
+        std::pair{"10/Oct/02000:13:55:36 -0700", "clf.date"},
         std::pair{"10/Oct/2000:24:55:36 -0700", "clf.time"},
         std::pair{"10/Oct/2000:13:55:36 +2400", "clf.timezone"},
         std::pair{"10/Oct/2000:13:55:36 +0060", "clf.timezone"},

@@ -92,7 +92,7 @@ void named_and_bare_are_one_class() {
   ast::QueryCommand* const q2 =
       as<ast::QueryCommand>(bare.valueAs<ast::Document>()->units[0]);
   CHECK(q2 != nullptr && as<ast::VarRef>(q2->query) != nullptr &&
-        as<ast::VarRef>(q2->query)->name == "N0");
+        as<ast::VarRef>(q2->query)->name.refText == "N0");
 }
 
 void array_declarations() {
@@ -117,14 +117,13 @@ void update_chain() {
   ast::ReadExpr* const read =
       q != nullptr ? as<ast::ReadExpr>(q->query) : nullptr;
   CHECK(read != nullptr && read->op == "Read" && read->width == "w8");
-  ast::NamedExpr* const named =
-      read != nullptr ? as<ast::NamedExpr>(read->array) : nullptr;
+  ast::NamedVersion* const named =
+      read != nullptr ? as<ast::NamedVersion>(read->array) : nullptr;
   CHECK(named != nullptr && named->name == "U0");
-  ast::UpdateExpr* const upd =
-      named != nullptr ? as<ast::UpdateExpr>(named->value) : nullptr;
+  ast::UpdateExpr* const upd = named != nullptr ? named->value : nullptr;
   CHECK(upd != nullptr && upd->updates.size() == 2);
-  CHECK(upd != nullptr && as<ast::VarRef>(upd->base) != nullptr &&
-        as<ast::VarRef>(upd->base)->name == "base");
+  CHECK(upd != nullptr && as<ast::VersionRef>(upd->base) != nullptr &&
+        as<ast::VersionRef>(upd->base)->name.refText == "base");
   // An empty update list is legal, and it carries no wrapping parentheses of
   // its own -- `expression`'s other bracketed forms all open on `(`.
   CHECK(accepts("(query [] [] @ base)"));
@@ -172,8 +171,8 @@ void corpus() {
   CHECK(read0 != nullptr && read0->op == "ReadLSB" && read0->width == "w32");
   ast::NumberLit* const off0 = as<ast::NumberLit>(read0->index);
   CHECK(off0 != nullptr && off0->text == "0");
-  ast::VarRef* const arr0 = as<ast::VarRef>(read0->array);
-  CHECK(arr0 != nullptr && arr0->name == "sample1_pse");
+  ast::VersionRef* const arr0 = as<ast::VersionRef>(read0->array);
+  CHECK(arr0 != nullptr && arr0->name.refText == "sample1_pse");
   ast::NumberLit* const bound = as<ast::NumberLit>(ule0->right);
   CHECK(bound != nullptr && bound->text == "4294967295");
 
@@ -201,8 +200,8 @@ void operator_fixture() {
   REQUIRE(q != nullptr);
   CHECK(q->constraints.size() == 25);
   CHECK(q->evalExprs.size() == 1);
-  CHECK(q->evalArrayNames.size() == 2 && q->evalArrayNames[0] == "x" &&
-        q->evalArrayNames[1] == "y");
+  CHECK(q->evalArrayNames.size() == 2 && q->evalArrayNames[0].refText == "x" &&
+        q->evalArrayNames[1].refText == "y");
 
   // Every "(Eq false (OP ...))" constraint's inner operator, in the order
   // written.

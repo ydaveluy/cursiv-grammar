@@ -140,17 +140,15 @@ struct Flatbuffers : cursiv::GrammarSpec {
   // A base type is never a name (it is not in `Identifier` above):
   // reserved wherever a type is read.
   static constexpr auto BaseType =
-      kw<"bool"> | kw<"byte"> | kw<"ubyte"> | kw<"short"> | kw<"ushort"> |
-      kw<"int"> | kw<"uint"> | kw<"float"> | kw<"long"> | kw<"ulong"> |
-      kw<"double"> | kw<"int8"> | kw<"uint8"> | kw<"int16"> | kw<"uint16"> |
-      kw<"int32"> | kw<"uint32"> | kw<"int64"> | kw<"uint64"> | kw<"float32"> |
-      kw<"float64"> | kw<"string">;
+      kw<"bool", "byte", "ubyte", "short", "ushort", "int", "uint", "float",
+         "long", "ulong", "double", "int8", "uint8", "int16", "uint16", "int32",
+         "uint32", "int64", "uint64", "float32", "float64", "string">;
 
   // `true`/`false` are read here, not as names: `Identifier` never lists
   // them, so the tie between a keyword and the general word terminal
   // resolves the same way it does for a base type.
   struct INTEGER_CONSTANT
-      : terminal<(option(cr<"+-">) + some(d)) | kw<"true"> | kw<"false">> {};
+      : terminal<(option(cr<"+-">) + some(d)) | kw<"true", "false">> {};
   struct HEX_INTEGER_CONSTANT : terminal<option(cr<"+-">) + lit<"0"> +
                                          cr<"xX"> + some(cr<"0-9a-fA-F">)> {};
 
@@ -164,8 +162,7 @@ struct Flatbuffers : cursiv::GrammarSpec {
   static constexpr auto FloatLit =
       HexFloat | (some(d) + lit<"."> + option(some(d)) + option(Exponent)) |
       (some(d) + Exponent) | (lit<"."> + some(d) + option(Exponent)) |
-      kw<"inf"> | kw<"infinity"> | kw<"nan"> | kw<"INF"> | kw<"INFINITY"> |
-      kw<"NAN">;
+      kw<"inf", "infinity", "nan", "INF", "INFINITY", "NAN">;
   struct FLOAT_CONSTANT : terminal<option(cr<"+-">) + FloatLit> {};
 
   static constexpr auto SimpleEscape = lit<"\\"> + cr<R"("'bfnrt\\/)">;
@@ -200,14 +197,14 @@ struct Flatbuffers : cursiv::GrammarSpec {
   static constexpr auto MetadataInto = option(
       lit<"("> + some(append<Member>(ref<MetadataItem>), lit<",">) + lit<")">);
 
-  struct Type;
   struct NsIdent : rule<some(Identifier, lit<".">)> {};
 
   struct Type
       : rule<(lit<"["> + assign<&ast::Type::element>(ref<Type>) +
               option(lit<":"> + assign<&ast::Type::length>(IntegerConst)) +
               lit<"]">) |
-             assign<&ast::Type::name>(BaseType | ref<NsIdent>)> {};
+             assign<&ast::Type::name>(BaseType) |
+             assign<&ast::Type::definition>(ref<NsIdent>)> {};
 
   struct Field : rule<assign<&ast::Field::name>(Identifier) + lit<":"> +
                       assign<&ast::Field::type>(ref<Type>) +
@@ -230,12 +227,15 @@ struct Flatbuffers : cursiv::GrammarSpec {
       : rule<ref<ENUM> + assign<&ast::EnumDecl::name>(Identifier) + lit<":"> +
              assign<&ast::EnumDecl::baseType>(ref<Type>) +
              MetadataInto<&ast::EnumDecl::metadata> + lit<"{"> +
-             many(append<&ast::EnumDecl::values>(ref<EnumVal>), lit<",">) +
-             option(lit<",">) + lit<"}">> {};
+             many(append<&ast::EnumDecl::values>(ref<EnumVal>), lit<",">,
+                  trailing) +
+             lit<"}">> {};
 
   struct UnionVal
-      : rule<assign<&ast::UnionVal::name>(ref<NsIdent>) +
-             option(lit<":"> + assign<&ast::UnionVal::type>(ref<NsIdent>)) +
+      : rule<((assign<&ast::UnionVal::name>(ref<NsIdent>) + lit<":"> +
+               (assign<&ast::UnionVal::keyword>(kw<"string">) |
+                assign<&ast::UnionVal::definition>(ref<NsIdent>))) |
+              assign<&ast::UnionVal::definition>(ref<NsIdent>)) +
              option(lit<"="> + assign<&ast::UnionVal::value>(IntegerConst)) +
              MetadataInto<&ast::UnionVal::metadata>> {};
 
@@ -243,8 +243,9 @@ struct Flatbuffers : cursiv::GrammarSpec {
       : rule<ref<UNION> + assign<&ast::UnionDecl::name>(Identifier) +
              option(lit<":"> + assign<&ast::UnionDecl::baseType>(ref<Type>)) +
              MetadataInto<&ast::UnionDecl::metadata> + lit<"{"> +
-             many(append<&ast::UnionDecl::values>(ref<UnionVal>), lit<",">) +
-             option(lit<",">) + lit<"}">> {};
+             many(append<&ast::UnionDecl::values>(ref<UnionVal>), lit<",">,
+                  trailing) +
+             lit<"}">> {};
 
   struct RpcMethod
       : rule<assign<&ast::RpcMethod::name>(Identifier) + lit<"("> +
@@ -268,7 +269,7 @@ struct Flatbuffers : cursiv::GrammarSpec {
              lit<";">> {};
 
   struct RootDecl : rule<ref<ROOT_TYPE> +
-                         assign<&ast::Root::name>(ref<NsIdent>) + lit<";">> {};
+                         assign<&ast::Root::table>(ref<NsIdent>) + lit<";">> {};
 
   struct FileExtensionDecl
       : rule<ref<FILE_EXTENSION> +
@@ -285,7 +286,6 @@ struct Flatbuffers : cursiv::GrammarSpec {
               ref<INCLUDE>)+assign<&ast::Include::path>(ref<STRING_CONSTANT>) +
              lit<";">> {};
 
-  struct KeyValue;
   struct Object;
   struct Array;
   static constexpr auto value = single_value | ref<Object> | ref<Array>;
@@ -294,23 +294,24 @@ struct Flatbuffers : cursiv::GrammarSpec {
       : rule<assign<&ast::KeyValue::name>(Identifier | ref<STRING_CONSTANT>) +
              lit<":"> + assign<&ast::KeyValue::value>(value)> {};
 
-  struct Object
-      : rule<lit<"{"> +
-             many(append<&ast::Object::members>(ref<KeyValue>), lit<",">) +
-             option(lit<",">) + lit<"}">> {};
+  struct Object : rule<lit<"{"> +
+                       many(append<&ast::Object::members>(ref<KeyValue>),
+                            lit<",">, trailing) +
+                       lit<"}">> {};
 
   struct Array
-      : rule<lit<"["> + many(append<&ast::ArrayVal::items>(value), lit<",">) +
-             option(lit<",">) + lit<"]">> {};
+      : rule<lit<"["> +
+             many(append<&ast::ArrayVal::items>(value), lit<",">, trailing) +
+             lit<"]">> {};
 
-  struct Schema : rule<create<ast::Schema> +
-                       many(append<&ast::Schema::includes>(ref<Include>)) +
-                       many(append<&ast::Schema::declarations>(
-                           ref<NamespaceDecl> | ref<TypeDecl> | ref<EnumDecl> |
-                           ref<UnionDecl> | ref<RootDecl> |
-                           ref<FileExtensionDecl> | ref<FileIdentifierDecl> |
-                           ref<AttributeDecl> | ref<RpcDecl> | ref<Object>))> {
-  };
+  struct Schema
+      : rule<many(append<&ast::Schema::includes>(ref<Include>)) +
+             many(append<&ast::Schema::namespaces>(ref<NamespaceDecl>) |
+                  append<&ast::Schema::declarations>(
+                      ref<TypeDecl> | ref<EnumDecl> | ref<UnionDecl> |
+                      ref<RootDecl> | ref<FileExtensionDecl> |
+                      ref<FileIdentifierDecl> | ref<AttributeDecl> |
+                      ref<RpcDecl> | ref<Object>))> {};
 
   using entry = Schema;
   struct BOM : terminal<lit<"\xEF\xBB\xBF">> {};

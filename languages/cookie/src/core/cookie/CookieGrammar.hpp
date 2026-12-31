@@ -30,11 +30,9 @@ struct Cookie : cursiv::GrammarSpec {
                                 assign<&ast::Pair::value>(ref<QUOTED_VALUE>)) |
                             assign<&ast::Pair::value>(ref<VALUE>))> {};
 
-  struct Doc
-      : rule<create<ast::Document> +
-             option(some(append<&ast::Document::pairs>(ref<Pair>), lit<";">) +
-                    option(lit<";">)) +
-             eof> {};
+  struct Doc : rule<many(append<&ast::Document::pairs>(ref<Pair>), lit<";">,
+                         trailing) +
+                    eof> {};
 
   using entry = Doc;
   using ignored = WS;

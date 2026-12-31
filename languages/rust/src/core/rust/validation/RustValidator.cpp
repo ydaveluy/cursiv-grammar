@@ -38,11 +38,22 @@ void RustValidator::checkComparisonChain(
         .property<&ast::BinaryExpr::op>();
 }
 
+void RustValidator::checkParameters(const ast::Function& function,
+                                    cursiv::ValidationAcceptor& accept) const {
+  // Rust 2015 allows anonymous parameters in trait methods.
+  if (cursiv::ast_cast<ast::Trait>(function.parent)) return;
+  for (const auto* param : function.params)
+    if (param->type && !param->pattern)
+      accept.error(*param, "A parameter needs a pattern before its type.",
+                   "rust.anonymous-parameter");
+}
+
 void register_validation_checks(RustCoreServices& services) {
   using V = RustValidator;
   services.validator = std::make_unique<const V>(services);
-  services.validationRegistry->registerChecks<&V::checkComparisonChain>(
-      *services.validator);
+  services.validationRegistry
+      ->registerChecks<&V::checkComparisonChain, &V::checkParameters>(
+          *services.validator);
 }
 
 }  // namespace rust

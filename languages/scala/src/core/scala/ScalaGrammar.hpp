@@ -34,7 +34,7 @@ struct Scala : cursiv::GrammarSpec {
   static constexpr auto IdContinue =
       Letter | uc::Nd | uc::Mn | uc::Mc | uc::Pc | uc::Cf |
       cr<R"(\u0000-\u0008\u000E-\u0019\u001B\u007F-\u009F)">;
-  static constexpr auto DecDigit = cr<"0-9">;
+  static constexpr auto DecDigit = d;
 
   static constexpr auto HexDigit = cr<"0-9a-fA-F">;
   // All other Unicode escapes have already been substituted. Retain only
@@ -67,9 +67,9 @@ struct Scala : cursiv::GrammarSpec {
       lit<"}"> | lit<"=", !OpCharacter> | lit<":", !OpCharacter> |
       lit<"=>", !OpCharacter> | lit<"<-", !OpCharacter> |
       lit<"<:", !OpCharacter> | lit<">:", !OpCharacter> |
-      lit<"<%", !OpCharacter> | lit<"#", !OpCharacter> | kw<"else"> |
-      kw<"catch"> | kw<"finally"> | kw<"extends"> | kw<"with"> | kw<"match"> |
-      kw<"yield"> | kw<"forSome">;
+      lit<"<%", !OpCharacter> | lit<"#", !OpCharacter> |
+      kw<"else", "catch", "finally", "extends", "with", "match", "yield",
+         "forSome">;
   struct NEWLINE : terminal<(eol | lit<"\f">)+!(LineSkip + (GoesOn | eof)) +
                             !(many(cr<R"( \t)">) + lit<"{">)> {};
   static constexpr auto ReservedOp =
@@ -79,14 +79,12 @@ struct Scala : cursiv::GrammarSpec {
   static constexpr auto LeftArrow = lit<"<-", !Opchar> | lit<"←">;
   static constexpr auto OpName = !(lit<"⇒"> | lit<"←">)+!ReservedOp + Op;
   static constexpr auto ReservedWord =
-      kw<"abstract"> | kw<"case"> | kw<"catch"> | kw<"class"> | kw<"def"> |
-      kw<"do"> | kw<"else"> | kw<"extends"> | kw<"false"> | kw<"final"> |
-      kw<"finally"> | kw<"for"> | kw<"forSome"> | kw<"if"> | kw<"implicit"> |
-      kw<"import"> | kw<"lazy"> | kw<"match"> | kw<"new"> | kw<"null"> |
-      kw<"object"> | kw<"override"> | kw<"package"> | kw<"private"> |
-      kw<"protected"> | kw<"return"> | kw<"sealed"> | kw<"super"> | kw<"this"> |
-      kw<"throw"> | kw<"trait"> | kw<"true"> | kw<"try"> | kw<"type"> |
-      kw<"val"> | kw<"var"> | kw<"while"> | kw<"with"> | kw<"yield">;
+      kw<"abstract", "case", "catch", "class", "def", "do", "else", "extends",
+         "false", "final", "finally", "for", "forSome", "if", "implicit",
+         "import", "lazy", "match", "new", "null", "object", "override",
+         "package", "private", "protected", "return", "sealed", "super", "this",
+         "throw", "trait", "true", "try", "type", "val", "var", "while", "with",
+         "yield">;
   // An identifier is an ID when it starts with a lower case letter or `_`, else
   // a STABLE_ID. Alone in a pattern, only an ID names a variable.
   static constexpr auto LowerStart = uc::Ll | cr<"_">;
@@ -107,7 +105,7 @@ struct Scala : cursiv::GrammarSpec {
 
   static constexpr auto NonZeroDigit = cr<"1-9">;
   static constexpr auto DecimalNumeral =
-      lit<"0", !DecDigit> | (NonZeroDigit + many(DecDigit));
+      lit<"0"> | (NonZeroDigit + many(DecDigit));
   static constexpr auto HexNumeral = lit<"0"> + cr<"xX"> + some(HexDigit);
   struct INT_LIT : terminal<(DecimalNumeral | HexNumeral) + option(cr<"Ll">) +
                             !IdContinue> {};
@@ -141,23 +139,19 @@ struct Scala : cursiv::GrammarSpec {
   struct MINUS : terminal<cr<"-">> {};
 
   struct Literal
-      : rule<create<ast::IntLit>(
-                 option(flag<&ast::IntLit::negative>(ref<MINUS>)) +
-                 assign<&ast::IntLit::text>(ref<INT_LIT>))  //
-             | create<ast::FloatLit>(
-                   option(flag<&ast::FloatLit::negative>(ref<MINUS>)) +
-                   assign<&ast::FloatLit::text>(ref<FLOAT_LIT>))  //
+      : rule<(option(flag<&ast::IntLit::negative>(ref<MINUS>)) +
+              assign<&ast::IntLit::text>(ref<INT_LIT>))  //
+             | (option(flag<&ast::FloatLit::negative>(ref<MINUS>)) +
+                assign<&ast::FloatLit::text>(ref<FLOAT_LIT>))  //
              | create<ast::BoolLit>((flag<&ast::BoolLit::value>(kw<"true">)) |
-                                    kw<"false">)  //
-             | create<ast::CharLit>(
-                   assign<&ast::CharLit::text>(ref<CHAR_LIT>))  //
+                                    kw<"false">)           //
+             | assign<&ast::CharLit::text>(ref<CHAR_LIT>)  //
              |
              create<ast::StringLit>(
                  flag<&ast::StringLit::multiline>(
                      assign<&ast::StringLit::text>(ref<MULTILINE_STRING_LIT>)) |
                  assign<&ast::StringLit::text>(ref<STRING_LIT>))  //
-             | create<ast::SymbolLit>(
-                   assign<&ast::SymbolLit::text>(ref<SYMBOL_LIT>))  //
+             | assign<&ast::SymbolLit::text>(ref<SYMBOL_LIT>)     //
              | create<ast::NullLit>(kw<"null">)> {};
 
   static constexpr auto CloseParen = option(lit<",">) + lit<")">;
@@ -190,79 +184,34 @@ struct Scala : cursiv::GrammarSpec {
   static constexpr auto AnyId = ref<QualifiedId> | ref<NameId>;
   struct StableId : rule<AnyId> {};
 
-  // Every grammar rule below may be mutually recursive with rules defined
-  // later in the file; forward-declaring them all here (as the c example
-  // does for its own recursive core) lets each `ref<...>` resolve
-  // regardless of definition order.
+  // Forward declarations: the rules below are mutually recursive.
   struct Type_;
-  struct InfixType;
-  struct WithChain;
-  struct AnnotType;
-  struct CompoundType;
   struct RefineStat;
   struct ParamType;
-  struct TypeParam;
-  struct Param;
-  struct ParamClause;
-  struct ClassParam;
-  struct ClassParamClause;
-  struct Binding;
   struct Annotation;
   struct Expr_;
   struct Expr1;
-  struct PostfixExpr;
-  struct InfixExpr;
-  struct PrefixExpr;
-  struct PathExpr_;
-  struct SimpleExprChain;
-  struct SimplePostfixChain;
-  struct Block_;
-  struct BlockContent_;
   struct BlockBody_;
   struct BlockLambda_;
   struct BlockExprAtom_;
-  struct Guard_;
   struct Generator_;
   struct CaseClause_;
   struct Pattern_;
   struct Pattern1_;
-  struct Pattern2_;
-  struct Pattern3_;
-  struct SimplePattern_;
-  struct Dcl;
   struct ValDcl;
-  struct VarDcl;
-  struct DefDcl;
   struct TypeDcl;
   struct PatVarDef_;
   struct DefDef_;
   struct SecondaryCtorDef_;
   struct TypeDef_;
-  struct TmplDef_;
   struct ClassDef_;
   struct TraitDef_;
   struct ObjectDef_;
-  struct SelfType_;
   struct TemplateBody_;
   struct TemplateStat_;
   struct Import_;
-  struct ImportExpr_;
-  struct ImportSelector_;
-  struct ClassTemplateOpt_;
-  struct TraitTemplateOpt_;
   struct ClassTemplate_;
-  struct TraitTemplate_;
-  struct Constr_;
-  struct EarlyDefs_;
-  struct EarlyDef_;
-  struct ConstrExpr_;
-  struct ConstrBlock_;
-  struct SelfInvocation_;
-  struct TopStatSeq_;
-  struct TopStat_;
   struct Packaging_;
-  struct PackageObject_;
-  struct CompilationUnit_;
 
   // Line ends are blanks between `( )` and `[ ]`, and count again inside
   // `{ }` (SLS 1.2).
@@ -304,10 +253,9 @@ struct Scala : cursiv::GrammarSpec {
   // Braces are the caller's: `caseClause`'s block has none of its own. A
   // block may be empty.
   struct BlockContent_
-      : rule<create<ast::Block>(
-            Semis + option((BlockStatOnce + many(Sep + BlockStatOnce) +
-                            (LambdaResult | option(Sep))) |
-                           assign<&ast::Block::result>(ref<BlockLambda_>)))> {};
+      : rule<Semis + option((BlockStatOnce + many(Sep + BlockStatOnce) +
+                             (LambdaResult | option(Sep))) |
+                            assign<&ast::Block::result>(ref<BlockLambda_>))> {};
 
   static constexpr auto BareBlock = ref<BlockContent_>;
 
@@ -339,28 +287,26 @@ struct Scala : cursiv::GrammarSpec {
             repeat<3, cursiv::GrammarSpec::kUnbounded>(lit<"\"">))> {};
 
   struct StringShortHole
-      : rule<create<ast::InterpolationPart>(
-            assign<&ast::InterpolationPart::expression>(create<ast::PathExpr>(
-                assign<&ast::PathExpr::path>(create<ast::StableId>(
-                    flag<&ast::StableId::hasThis>(ref<StringThis>) |
-                    assign<&ast::StableId::root>(ref<StringRef>))))))> {};
+      : rule<assign<&ast::InterpolationPart::expression>(create<ast::PathExpr>(
+            assign<&ast::PathExpr::path>(create<ast::StableId>(
+                flag<&ast::StableId::hasThis>(ref<StringThis>) |
+                assign<&ast::StableId::root>(ref<StringRef>)))))> {};
   struct PatternShortHole
-      : rule<create<ast::InterpolationPart>(
-            assign<&ast::InterpolationPart::pattern>(create<ast::StablePattern>(
+      : rule<assign<&ast::InterpolationPart::pattern>(
+            create<ast::StablePattern>(
                 assign<&ast::StablePattern::path>(create<ast::StableId>(
-                    assign<&ast::StableId::root>(ref<StringRef>))))))> {};
+                    assign<&ast::StableId::root>(ref<StringRef>)))))> {};
   struct StringLongHole
-      : rule<create<ast::InterpolationPart>(skip(
+      : rule<skip(
             ignore<WS, NL_TRIVIA>, hide<SL_COMMENT, ML_COMMENT>,
             lit<"${"> +
                 assign<&ast::InterpolationPart::expression>(ref<BlockBody_>) +
-                CloseBrace))> {};
+                CloseBrace)> {};
   struct PatternLongHole
-      : rule<create<ast::InterpolationPart>(
-            skip(ignore<WS, NL_TRIVIA>, hide<SL_COMMENT, ML_COMMENT>,
-                 lit<"${"> +
-                     assign<&ast::InterpolationPart::pattern>(ref<Pattern_>) +
-                     CloseBrace))> {};
+      : rule<skip(ignore<WS, NL_TRIVIA>, hide<SL_COMMENT, ML_COMMENT>,
+                  lit<"${"> +
+                      assign<&ast::InterpolationPart::pattern>(ref<Pattern_>) +
+                      CloseBrace)> {};
 
   template <auto PrefixPtr, auto MultilinePtr, auto PartsPtr, class ShortHole,
             class LongHole>
@@ -396,36 +342,34 @@ struct Scala : cursiv::GrammarSpec {
   struct NamedType_
       : rule<assign<&ast::NamedType::path>(ref<StableId>) |
              (AnyId + lit<"."> +
-              nest<ast::NamedType, &ast::NamedType::path>(
+              nest<&ast::NamedType::path>(
                   flag<&ast::NamedType::isSingleton>(kw<"type">)))> {};
 
   // `stableId ('.' 'type')?` then the postfix `[args]` / `#Id` chain; `_`
   // with its bounds is a wildcard argument.
   struct SimpleType
-      : rule<create<ast::TupleType>(
-                 lit<"("> +
-                 many(append<&ast::TupleType::items>(ref<Type_>),
-                      lit<",">) +
-                 CloseParen)  //
-             | create<ast::WildcardType>(
-                   lit<"_", !Opchar> +
-                   option(lit<">:"> +
-                          assign<&ast::WildcardType::lowerBound>(ref<Type_>)) +
-                   option(lit<"<:"> + assign<&ast::WildcardType::upperBound>(
-                                          ref<Type_>)))  //
+      : rule<(lit<"("> +
+              many(append<&ast::TupleType::items>(ref<Type_>),
+                   lit<",">) +
+              CloseParen)  //
+             | (lit<"_", !Opchar> +
+                option(lit<">:"> +
+                       assign<&ast::WildcardType::lowerBound>(ref<Type_>)) +
+                option(lit<"<:"> +
+                       assign<&ast::WildcardType::upperBound>(ref<Type_>)))  //
              | (ref<NamedType_> +
-                many(nest<ast::AppliedType, &ast::AppliedType::base>(
+                many(nest<&ast::AppliedType::base>(
                          lit<"["> +
                          some(append<&ast::AppliedType::args>(ref<Type_>),
                               lit<",">) +
                          CloseBracket)  //
-                     | nest<ast::TypeProjection, &ast::TypeProjection::base>(
+                     | nest<&ast::TypeProjection::base>(
                            lit<"#"> +
                            assign<&ast::TypeProjection::member>(Name))))> {};
 
   struct AnnotType
       : rule<ref<SimpleType> +
-             option(nest<ast::AnnotatedType, &ast::AnnotatedType::base>(some(
+             option(nest<&ast::AnnotatedType::base>(some(
                  append<&ast::AnnotatedType::annotations>(ref<Annotation>))))> {
   };
 
@@ -441,9 +385,8 @@ struct Scala : cursiv::GrammarSpec {
   // `annotType ('with' annotType)* refinement?` or a bare `refinement`.
   struct CompoundType
       : rule<(ref<WithChain> +
-              option(nest<ast::RefinedType, &ast::RefinedType::base>(
-                  RefinementTail)))  //
-             | create<ast::RefinedType>(RefinementTail)> {};
+              option(nest<&ast::RefinedType::base>(RefinementTail)))  //
+             | RefinementTail> {};
 
   struct InfixType : infix<CompoundType, ast::BinaryType, left(Name)> {};
 
@@ -458,139 +401,118 @@ struct Scala : cursiv::GrammarSpec {
   // (both `'(' T,... ')'`): the two only differ in whether `=>` follows the
   // `)`, which one token of lookahead resolves.
   struct Type_
-      : rule<create<ast::FunctionType>(
-                 lit<"("> +
-                 many(append<&ast::FunctionType::params>(ref<ParamType>),
-                      lit<",">) +
-                 CloseParen + Arrow +
-                 assign<&ast::FunctionType::result>(ref<Type_>))  //
-             | create<ast::FunctionType>(
-                   append<&ast::FunctionType::params>(create<ast::ParamType>(
-                       assign<&ast::ParamType::type>(ref<InfixType>))) +
-                   Arrow + assign<&ast::FunctionType::result>(ref<Type_>))  //
+      : rule<(lit<"("> +
+              many(append<&ast::FunctionType::params>(ref<ParamType>),
+                   lit<",">) +
+              CloseParen + Arrow +
+              assign<&ast::FunctionType::result>(ref<Type_>))  //
+             | (append<&ast::FunctionType::params>(create<ast::ParamType>(
+                    assign<&ast::ParamType::type>(ref<InfixType>))) +
+                Arrow + assign<&ast::FunctionType::result>(ref<Type_>))  //
              | (ref<InfixType> +
-                option(nest<ast::ExistentialType, &ast::ExistentialType::base>(
-                    ExistentialDecls)))> {};
+                option(nest<&ast::ExistentialType::base>(ExistentialDecls)))> {
+  };
 
   // `type_ | '=>' type_ | type_ '*'`.
   struct ParamType
-      : rule<create<ast::ParamType>(
-            (flag<&ast::ParamType::byName>(Arrow) +
-             assign<&ast::ParamType::type>(ref<Type_>))  //
-            | (assign<&ast::ParamType::type>(ref<Type_>) +
-               option(flag<&ast::ParamType::repeated>(StarName))))> {};
+      : rule<(flag<&ast::ParamType::byName>(Arrow) +
+              assign<&ast::ParamType::type>(ref<Type_>))  //
+             | (assign<&ast::ParamType::type>(ref<Type_>) +
+                option(flag<&ast::ParamType::repeated>(StarName)))> {};
 
   // ==== Type parameters ======================================================
 
   struct TypeParam
-      : rule<create<ast::TypeParam>(
-            many(append<&ast::TypeParam::annotations>(ref<Annotation>)) +
-            option(assign<&ast::TypeParam::variance>(lit<"+", !Opchar> |
-                                                     lit<"-", !Opchar>)) +
-            (flag<&ast::TypeParam::isUnderscore>(lit<"_">) |
-             assign<&ast::TypeParam::name>(Name)) +
-            option(lit<"["> +
-                   append<&ast::TypeParam::nestedParams>(ref<TypeParam>) +
-                   many(lit<","> +
-                        append<&ast::TypeParam::nestedParams>(ref<TypeParam>)) +
-                   CloseBracket) +
-            option(lit<">:"> +
-                   assign<&ast::TypeParam::lowerBound>(ref<Type_>)) +
-            option(lit<"<:"> +
-                   assign<&ast::TypeParam::upperBound>(ref<Type_>)) +
-            many(lit<"<%"> + append<&ast::TypeParam::viewBounds>(ref<Type_>)) +
-            many(lit<":", !Opchar> +
-                 append<&ast::TypeParam::contextBounds>(ref<Type_>)))> {};
+      : rule<many(append<&ast::TypeParam::annotations>(ref<Annotation>)) +
+             option(assign<&ast::TypeParam::variance>(lit<"+", !Opchar> |
+                                                      lit<"-", !Opchar>)) +
+             (flag<&ast::TypeParam::isUnderscore>(lit<"_">) |
+              assign<&ast::TypeParam::name>(Name)) +
+             option(lit<"["> +
+                    some(append<&ast::TypeParam::nestedParams>(ref<TypeParam>),
+                         lit<",">) +
+                    CloseBracket) +
+             option(lit<">:"> +
+                    assign<&ast::TypeParam::lowerBound>(ref<Type_>)) +
+             option(lit<"<:"> +
+                    assign<&ast::TypeParam::upperBound>(ref<Type_>)) +
+             many(lit<"<%"> + append<&ast::TypeParam::viewBounds>(ref<Type_>)) +
+             many(lit<":", !Opchar> +
+                  append<&ast::TypeParam::contextBounds>(ref<Type_>))> {};
 
   template <auto Member>
   static constexpr auto typeParamClauseInto =
-      lit<"["> + append<Member>(ref<TypeParam>) +
-      many(lit<","> + append<Member>(ref<TypeParam>)) + CloseBracket;
+      lit<"["> + some(append<Member>(ref<TypeParam>), lit<",">) + CloseBracket;
 
   // ==== Params, bindings =====================================================
 
   struct Param
-      : rule<create<ast::Param>(
-            many(append<&ast::Param::annotations>(ref<Annotation>)) +
-            assign<&ast::Param::name>(Name) +
-            option(lit<":"> + assign<&ast::Param::type>(ref<ParamType>)) +
-            option(lit<"="> + assign<&ast::Param::defaultValue>(ref<Expr_>)))> {
+      : rule<many(append<&ast::Param::annotations>(ref<Annotation>)) +
+             assign<&ast::Param::name>(Name) +
+             option(lit<":"> + assign<&ast::Param::type>(ref<ParamType>)) +
+             option(lit<"="> + assign<&ast::Param::defaultValue>(ref<Expr_>))> {
   };
 
   struct ParamClause
-      : rule<create<ast::ParamClause>(
-            NL + lit<"("> +
-            option(append<&ast::ParamClause::params>(ref<Param>) +
-                   many(lit<","> +
-                        append<&ast::ParamClause::params>(ref<Param>))) +
-            CloseParen)> {};
+      : rule<NL + lit<"("> +
+             many(append<&ast::ParamClause::params>(ref<Param>), lit<",">) +
+             CloseParen> {};
 
   template <auto ClausesMember, auto ImplicitMember>
   static constexpr auto paramClausesInto =
       many(append<ClausesMember>(ref<ParamClause>)) +
       option(NL + lit<"("> + kw<"implicit"> +
-             append<ImplicitMember>(ref<Param>) +
-             many(lit<","> + append<ImplicitMember>(ref<Param>)) + CloseParen);
+             some(append<ImplicitMember>(ref<Param>), lit<",">) + CloseParen);
 
   struct ClassParam
-      : rule<create<ast::ClassParam>(
-            many(append<&ast::ClassParam::annotations>(ref<Annotation>)) +
-            many(append<&ast::ClassParam::modifiers>(
-                     kw<"override"> | kw<"abstract"> | kw<"final"> |
-                     kw<"sealed"> | kw<"implicit"> | kw<"lazy">)  //
-                 | (append<&ast::ClassParam::modifiers>(kw<"private"> |
-                                                        kw<"protected">) +
-                    option(
-                        lit<"["> +
-                        append<&ast::ClassParam::modifiers>(Name | kw<"this">) +
-                        CloseBracket))) +
-            option((flag<&ast::ClassParam::isVal>(kw<"val">)) |
-                   (flag<&ast::ClassParam::isVar>(kw<"var">))) +
-            assign<&ast::ClassParam::name>(Name) + lit<":"> +
-            assign<&ast::ClassParam::type>(ref<ParamType>) +
-            option(lit<"="> +
-                   assign<&ast::ClassParam::defaultValue>(ref<Expr_>)))> {};
+      : rule<many(append<&ast::ClassParam::annotations>(ref<Annotation>)) +
+             many(append<&ast::ClassParam::modifiers>(
+                      kw<"override", "abstract", "final", "sealed", "implicit",
+                         "lazy">)  //
+                  | (append<&ast::ClassParam::modifiers>(
+                         kw<"private", "protected">) +
+                     option(lit<"["> +
+                            append<&ast::ClassParam::modifiers>(Name |
+                                                                kw<"this">) +
+                            CloseBracket))) +
+             option((flag<&ast::ClassParam::isVal>(kw<"val">)) |
+                    (flag<&ast::ClassParam::isVar>(kw<"var">))) +
+             assign<&ast::ClassParam::name>(Name) + lit<":"> +
+             assign<&ast::ClassParam::type>(ref<ParamType>) +
+             option(lit<"="> +
+                    assign<&ast::ClassParam::defaultValue>(ref<Expr_>))> {};
 
   struct ClassParamClause
-      : rule<create<ast::ClassParamClause>(
-            NL + lit<"("> +
-            option(append<&ast::ClassParamClause::params>(ref<ClassParam>) +
-                   many(lit<","> + append<&ast::ClassParamClause::params>(
-                                       ref<ClassParam>))) +
-            CloseParen)> {};
+      : rule<NL + lit<"("> +
+             many(append<&ast::ClassParamClause::params>(ref<ClassParam>),
+                  lit<",">) +
+             CloseParen> {};
 
   template <auto ClausesMember, auto ImplicitMember>
   static constexpr auto classParamClausesInto =
       many(append<ClausesMember>(ref<ClassParamClause>)) +
       option(NL + lit<"("> + kw<"implicit"> +
-             append<ImplicitMember>(ref<ClassParam>) +
-             many(lit<","> + append<ImplicitMember>(ref<ClassParam>)) +
+             some(append<ImplicitMember>(ref<ClassParam>), lit<",">) +
              CloseParen);
 
   struct Binding
-      : rule<create<ast::Binding>(
-            (flag<&ast::Binding::isUnderscore>(lit<"_">) |
-             assign<&ast::Binding::name>(Name)) +
-            option(lit<":"> + assign<&ast::Binding::type>(ref<Type_>)))> {};
+      : rule<(flag<&ast::Binding::isUnderscore>(lit<"_">) |
+              assign<&ast::Binding::name>(Name)) +
+             option(lit<":"> + assign<&ast::Binding::type>(ref<Type_>))> {};
 
   static constexpr auto Bindings =
-      lit<"("> +
-      option(append<&ast::Lambda::params>(ref<Binding>) +
-             many(lit<","> + append<&ast::Lambda::params>(ref<Binding>))) +
+      lit<"("> + many(append<&ast::Lambda::params>(ref<Binding>), lit<",">) +
       CloseParen;
 
   // ==== Annotations ==========================================================
 
   static constexpr auto ArgListOnce = create<ast::ArgList>(
-      lit<"("> +
-      option(append<&ast::ArgList::args>(ref<Expr_>) +
-             many(lit<","> + append<&ast::ArgList::args>(ref<Expr_>))) +
+      lit<"("> + many(append<&ast::ArgList::args>(ref<Expr_>), lit<",">) +
       CloseParen);
 
   struct Annotation
-      : rule<create<ast::Annotation>(
-            lit<"@"> + assign<&ast::Annotation::type>(ref<SimpleType>) +
-            many(append<&ast::Annotation::argLists>(ArgListOnce)))> {};
+      : rule<lit<"@"> + assign<&ast::Annotation::type>(ref<SimpleType>) +
+             many(append<&ast::Annotation::argLists>(ArgListOnce))> {};
 
   // ==== Expressions ==========================================================
 
@@ -604,9 +526,7 @@ struct Scala : cursiv::GrammarSpec {
   // scalac. A second suffix here would admit two ascriptions.
   template <auto ArgsMember>
   static constexpr auto callArgsInto =
-      (lit<"("> +
-       option(append<ArgsMember>(ref<Expr_>) +
-              many(lit<","> + append<ArgsMember>(ref<Expr_>))) +
+      (lit<"("> + many(append<ArgsMember>(ref<Expr_>), lit<",">) +
        CloseParen)  //
       |
       (lit<"{"> + append<ArgsMember>(create<ast::MatchBlock>(CaseClausesBody)) +
@@ -628,47 +548,39 @@ struct Scala : cursiv::GrammarSpec {
 
   // The other atoms of `simpleExpr`/`simpleExpr1`.
   struct SimpleExprChain
-      : rule<create<ast::NewExpr>(kw<"new"> +
-                                  ((assign<&ast::NewExpr::classTemplate>(
-                                       ref<ClassTemplate_>))  //
-                                   | (assign<&ast::NewExpr::templateBody>(
-                                         ref<TemplateBody_>))))  //
-             | ref<BlockExprAtom_>                               //
-             | ref<InterpolatedString> | ref<Literal>            //
-             | create<ast::UnderscoreExpr>(lit<"_">)             //
-             | create<ast::ParenExpr>(
-                   lit<"("> +
-                   option(append<&ast::ParenExpr::items>(ref<Expr_>) +
-                          many(lit<","> +
-                               append<&ast::ParenExpr::items>(ref<Expr_>))) +
-                   CloseParen +
-                   // A `)` followed by `=>` is a lambda header, never a tuple:
-                   // unguarded, the two readings fork on every multi-argument
-                   // lambda.
-                   !Arrow)> {};
+      : rule<(kw<"new"> +
+              ((assign<&ast::NewExpr::classTemplate>(ref<ClassTemplate_>))    //
+               | (assign<&ast::NewExpr::templateBody>(ref<TemplateBody_>))))  //
+             | ref<BlockExprAtom_>                                            //
+             | ref<InterpolatedString> | ref<Literal>                         //
+             | create<ast::UnderscoreExpr>(lit<"_">)                          //
+             | (lit<"("> +
+                many(append<&ast::ParenExpr::items>(ref<Expr_>), lit<",">) +
+                CloseParen +
+                // A `)` followed by `=>` is a lambda header, never a tuple:
+                // unguarded, the two readings fork on every multi-argument
+                // lambda.
+                !Arrow)> {};
 
-  static constexpr auto MemberStep =
-      nest<ast::MemberExpr, &ast::MemberExpr::object>(
-          lit<"."> + assign<&ast::MemberExpr::field>(Name));
+  static constexpr auto MemberStep = nest<&ast::MemberExpr::object>(
+      lit<"."> + assign<&ast::MemberExpr::field>(Name));
   static constexpr auto ArgsStep =
-      nest<ast::TypeApplyExpr, &ast::TypeApplyExpr::callee>(
-          lit<"["> + append<&ast::TypeApplyExpr::typeArgs>(ref<Type_>) +
-          many(lit<","> + append<&ast::TypeApplyExpr::typeArgs>(ref<Type_>)) +
+      nest<&ast::TypeApplyExpr::callee>(
+          lit<"["> +
+          some(append<&ast::TypeApplyExpr::typeArgs>(ref<Type_>), lit<",">) +
           CloseBracket)  //
-      | nest<ast::CallExpr, &ast::CallExpr::callee>(
-            callArgsInto<&ast::CallExpr::args>);
+      | nest<&ast::CallExpr::callee>(callArgsInto<&ast::CallExpr::args>);
 
   struct SimplePostfixChain
       : rule<((ref<PathExpr_> +
                option((ArgsStep) + many(MemberStep | ArgsStep))) |
               (ref<SimpleExprChain> + many(MemberStep | ArgsStep))) +
-             option(nest<ast::EtaExpr, &ast::EtaExpr::operand>(lit<"_">))> {};
+             option(nest<&ast::EtaExpr::operand>(lit<"_">))> {};
 
-  struct PrefixExpr : rule<create<ast::PrefixOpExpr>(
-                               assign<&ast::PrefixOpExpr::op>(ref<PrefixSign>) +
-                               assign<&ast::PrefixOpExpr::operand>(
-                                   ref<SimplePostfixChain>))  //
-                           | ref<SimplePostfixChain>> {};
+  struct PrefixExpr
+      : rule<(assign<&ast::PrefixOpExpr::op>(ref<PrefixSign>) +
+              assign<&ast::PrefixOpExpr::operand>(ref<SimplePostfixChain>))  //
+             | ref<SimplePostfixChain>> {};
 
   // Scala's ten infix-operator classes, tightest first: every other
   // operator character, then */%, +-, :, <>, =!, &, ^, |, and a letter-led
@@ -737,19 +649,17 @@ struct Scala : cursiv::GrammarSpec {
   static constexpr auto NotOperand =
       CloseBrace | CloseParen | lit<","> | Arrow | lit<"=", !Opchar> |
       lit<":", !Opchar> | LeftArrow | lit<"@", !Opchar> |
-      (kw<"val"> | kw<"var"> | kw<"def"> | kw<"type"> | kw<"class"> |
-       kw<"object"> | kw<"trait"> | kw<"case"> | kw<"import"> | kw<"package"> |
-       kw<"else"> | kw<"match"> | kw<"catch"> | kw<"finally"> | kw<"yield"> |
-       kw<"lazy"> | kw<"implicit"> | kw<"override"> | kw<"private"> |
-       kw<"protected"> | kw<"final"> | kw<"sealed"> | kw<"abstract">);
+      kw<"val", "var", "def", "type", "class", "object", "trait", "case",
+         "import", "package", "else", "match", "catch", "finally", "yield",
+         "lazy", "implicit", "override", "private", "protected", "final",
+         "sealed", "abstract">;
   static constexpr auto PostfixBoundary =
       eof | &lit<";"> | &(ref<NEWLINE> + ref<NEWLINE>) | &NotOperand |
       &(ref<NEWLINE> + (NotOperand | eof));
   struct PostfixExpr
-      : rule<ref<InfixExpr> +
-             option(nest<ast::PostfixExpr, &ast::PostfixExpr::operand>(
-                 assign<&ast::PostfixExpr::postfixOp>(Name) +
-                 PostfixBoundary))> {};
+      : rule<ref<InfixExpr> + option(nest<&ast::PostfixExpr::operand>(
+                                  assign<&ast::PostfixExpr::postfixOp>(Name) +
+                                  PostfixBoundary))> {};
 
   static constexpr auto AscriptionSuffix =
       lit<":", !Opchar> +
@@ -758,94 +668,78 @@ struct Scala : cursiv::GrammarSpec {
        | (flag<&ast::AscribeExpr::varargsSplice>(lit<"_"> + StarName)));
 
   static constexpr auto EnumeratorsBody =
-      append<&ast::ForExpr::enumerators>(ref<Generator_>) +
-      many(option(Sep) + append<&ast::ForExpr::enumerators>(ref<Generator_>)) +
+      some(append<&ast::ForExpr::enumerators>(ref<Generator_>), option(Sep)) +
       option(Sep);
 
   // `postfixExpr (ascription? | 'match' '{' caseClauses '}' | '=' expr)`.
   struct Expr1
-      : rule<create<ast::IfExpr>(
-                 kw<"if"> + lit<"("> + assign<&ast::IfExpr::cond>(ref<Expr_>) +
-                 CloseParen + assign<&ast::IfExpr::thenBranch>(ref<Expr_>) +
-                 option(
-                     commit(Semis + kw<"else">,
+      : rule<(kw<"if"> + lit<"("> + assign<&ast::IfExpr::cond>(ref<Expr_>) +
+              CloseParen + assign<&ast::IfExpr::thenBranch>(ref<Expr_>) +
+              option(commit(Semis + kw<"else">,
                             assign<&ast::IfExpr::elseBranch>(ref<Expr_>))))  //
-             | create<ast::WhileExpr>(
-                   kw<"while"> + lit<"("> +
-                   assign<&ast::WhileExpr::cond>(ref<Expr_>) + CloseParen +
-                   assign<&ast::WhileExpr::body>(ref<Expr_>))  //
-             | create<ast::TryExpr>(
-                   kw<"try"> + assign<&ast::TryExpr::body>(ref<Expr_>) +
-                   option(kw<"catch"> +
-                          assign<&ast::TryExpr::catchHandler>(ref<Expr_>)) +
-                   option(kw<"finally"> +
-                          assign<&ast::TryExpr::finallyBlock>(ref<Expr_>)))  //
-             | create<ast::DoWhileExpr>(
-                   kw<"do"> + assign<&ast::DoWhileExpr::body>(ref<Expr_>) +
-                   option(Sep) + kw<"while"> + lit<"("> +
-                   assign<&ast::DoWhileExpr::cond>(ref<Expr_>) + CloseParen)  //
-             | create<ast::ForExpr>(
-                   kw<"for"> +
-                   ((lit<"("> + EnumeratorsBody + CloseParen) |
-                    (lit<"{"> + EnumeratorsBody + CloseBrace)) +
-                   option(flag<&ast::ForExpr::yields>(kw<"yield">)) +
-                   assign<&ast::ForExpr::body>(ref<Expr_>))  //
-             | create<ast::ThrowExpr>(
-                   kw<"throw"> + assign<&ast::ThrowExpr::value>(ref<Expr_>))  //
+             | (kw<"while"> + lit<"("> +
+                assign<&ast::WhileExpr::cond>(ref<Expr_>) + CloseParen +
+                assign<&ast::WhileExpr::body>(ref<Expr_>))  //
+             | (kw<"try"> + assign<&ast::TryExpr::body>(ref<Expr_>) +
+                option(kw<"catch"> +
+                       assign<&ast::TryExpr::catchHandler>(ref<Expr_>)) +
+                option(kw<"finally"> +
+                       assign<&ast::TryExpr::finallyBlock>(ref<Expr_>)))  //
+             | (kw<"do"> + assign<&ast::DoWhileExpr::body>(ref<Expr_>) +
+                option(Sep) + kw<"while"> + lit<"("> +
+                assign<&ast::DoWhileExpr::cond>(ref<Expr_>) + CloseParen)  //
+             | (kw<"for"> +
+                ((lit<"("> + EnumeratorsBody + CloseParen) |
+                 (lit<"{"> + EnumeratorsBody + CloseBrace)) +
+                option(flag<&ast::ForExpr::yields>(kw<"yield">)) +
+                assign<&ast::ForExpr::body>(ref<Expr_>))                   //
+             | (kw<"throw"> + assign<&ast::ThrowExpr::value>(ref<Expr_>))  //
              // `return` may end a statement: a line break after it is one.
-             | create<ast::ReturnExpr>(
-                   kw<"return"> +
-                   option(assign<&ast::ReturnExpr::value>(ref<Expr_>)))  //
+             | (kw<"return"> +
+                option(assign<&ast::ReturnExpr::value>(ref<Expr_>)))  //
              | (ref<PostfixExpr> +
-                option(nest<ast::AssignExpr, &ast::AssignExpr::target>(
+                option(nest<&ast::AssignExpr::target>(
                            lit<"=", !Opchar> +
                            assign<&ast::AssignExpr::value>(ref<Expr_>))  //
-                       | nest<ast::MatchExpr, &ast::MatchExpr::value>(
+                       | nest<&ast::MatchExpr::value>(
                              kw<"match"> + lit<"{"> +
                              some(append<&ast::MatchExpr::cases>(
                                  ref<CaseClause_>)) +
                              CloseBrace)  //
-                       | nest<ast::AscribeExpr, &ast::AscribeExpr::value>(
-                             AscriptionSuffix)))> {};
+                       | nest<&ast::AscribeExpr::value>(AscriptionSuffix)))> {};
 
   // `(bindings | implicit? Id | '_') '=>' expr | expr1`.
   struct Expr_
-      : rule<create<ast::Lambda>(Bindings + Arrow +
-                                 assign<&ast::Lambda::body>(ref<Expr_>))  //
-             | create<ast::Lambda>(
-                   append<&ast::Lambda::params>(create<ast::Binding>(
-                       option(flag<&ast::Binding::isImplicit>(kw<"implicit">)) +
-                       assign<&ast::Binding::name>(Name))) +
-                   Arrow + assign<&ast::Lambda::body>(ref<Expr_>))  //
-             | create<ast::Lambda>(
-                   append<&ast::Lambda::params>(create<ast::Binding>(
-                       flag<&ast::Binding::isUnderscore>(lit<"_">))) +
-                   Arrow + assign<&ast::Lambda::body>(ref<Expr_>))  //
+      : rule<(Bindings + Arrow + assign<&ast::Lambda::body>(ref<Expr_>))  //
+             | (append<&ast::Lambda::params>(create<ast::Binding>(
+                    option(flag<&ast::Binding::isImplicit>(kw<"implicit">)) +
+                    assign<&ast::Binding::name>(Name))) +
+                Arrow + assign<&ast::Lambda::body>(ref<Expr_>))  //
+             | (append<&ast::Lambda::params>(create<ast::Binding>(
+                    flag<&ast::Binding::isUnderscore>(lit<"_">))) +
+                Arrow + assign<&ast::Lambda::body>(ref<Expr_>))  //
              | ref<Expr1>> {};
 
   // ==== for-comprehensions, case clauses ====================================
 
-  struct Guard_ : rule<create<ast::Guard>(
-                      kw<"if"> + assign<&ast::Guard::cond>(ref<PostfixExpr>))> {
+  struct Guard_ : rule<kw<"if"> + assign<&ast::Guard::cond>(ref<PostfixExpr>)> {
   };
 
   struct Generator_
-      : rule<create<ast::Generator>(
-            assign<&ast::Generator::pattern>(ref<Pattern1_>) + LeftArrow +
-            assign<&ast::Generator::source>(ref<Expr_>) +
-            many(option(Sep) +
-                 (append<&ast::Generator::refinements>(ref<Guard_>) |
-                  append<&ast::Generator::refinements>(create<ast::ValueDef>(
-                      assign<&ast::ValueDef::pattern>(ref<Pattern1_>) +
-                      lit<"=", !Opchar> +
-                      assign<&ast::ValueDef::value>(ref<Expr_>))))))> {};
+      : rule<assign<&ast::Generator::pattern>(ref<Pattern1_>) + LeftArrow +
+             assign<&ast::Generator::source>(ref<Expr_>) +
+             many(option(Sep) +
+                  (append<&ast::Generator::refinements>(ref<Guard_>) |
+                   append<&ast::Generator::refinements>(create<ast::ValueDef>(
+                       assign<&ast::ValueDef::pattern>(ref<Pattern1_>) +
+                       lit<"=", !Opchar> +
+                       assign<&ast::ValueDef::value>(ref<Expr_>)))))> {};
 
   struct CaseClause_
-      : rule<create<ast::CaseClause>(
-            kw<"case"> + assign<&ast::CaseClause::pattern>(ref<Pattern_>) +
-            option(kw<"if"> +
-                   assign<&ast::CaseClause::guard>(ref<PostfixExpr>)) +
-            Arrow + assign<&ast::CaseClause::body>(BareBlock))> {};
+      : rule<kw<"case"> + assign<&ast::CaseClause::pattern>(ref<Pattern_>) +
+             option(kw<"if"> +
+                    assign<&ast::CaseClause::guard>(ref<PostfixExpr>)) +
+             Arrow + assign<&ast::CaseClause::body>(BareBlock)> {};
 
   // ==== Blocks, block-or-match atom =========================================
 
@@ -853,15 +747,14 @@ struct Scala : cursiv::GrammarSpec {
 
   // `(bindings | implicit? (Id | _) (':' compoundType)?) '=>' block`.
   struct BlockLambda_
-      : rule<create<ast::Lambda>(
-            (Bindings  //
-             | append<&ast::Lambda::params>(create<ast::Binding>(
-                   ((option(flag<&ast::Binding::isImplicit>(kw<"implicit">)) +
-                     assign<&ast::Binding::name>(Name))  //
-                    | flag<&ast::Binding::isUnderscore>(lit<"_">)) +
-                   option(lit<":", !Opchar> +
-                          assign<&ast::Binding::type>(ref<CompoundType>))))) +
-            Arrow + assign<&ast::Lambda::body>(ref<BlockBody_>))> {};
+      : rule<(Bindings  //
+              | append<&ast::Lambda::params>(create<ast::Binding>(
+                    ((option(flag<&ast::Binding::isImplicit>(kw<"implicit">)) +
+                      assign<&ast::Binding::name>(Name))  //
+                     | flag<&ast::Binding::isUnderscore>(lit<"_">)) +
+                    option(lit<":", !Opchar> +
+                           assign<&ast::Binding::type>(ref<CompoundType>))))) +
+             Arrow + assign<&ast::Lambda::body>(ref<BlockBody_>)> {};
 
   // The content of braces that may stand for what they hold: one expression
   // or one function literal is that value, more statements or none are a
@@ -875,8 +768,7 @@ struct Scala : cursiv::GrammarSpec {
                            (BlockExprOnce + LambdaResult)) +
                           Semis)))> {};
 
-  struct BlockExprAtom_ : rule<create<ast::MatchBlock>(
-                                   lit<"{"> + CaseClausesBody + CloseBrace)  //
+  struct BlockExprAtom_ : rule<(lit<"{"> + CaseClausesBody + CloseBrace)  //
                                | ref<Block_>> {};
 
   // ==== Patterns =============================================================
@@ -885,24 +777,17 @@ struct Scala : cursiv::GrammarSpec {
   struct StableNameId : rule<assign<&ast::StableId::root>(
                             ref<STABLE_ID> | ref<OP_ID> | ref<PrefixSign>)> {};
   struct SimplePattern_
-      : rule<
-            ref<InterpolatedPattern> |
-            create<ast::WildcardPattern>(lit<"_">)  //
-            | create<ast::LiteralPattern>(
-                  assign<&ast::LiteralPattern::value>(ref<Literal>))  //
-            | create<ast::TuplePattern>(
-                  lit<"("> +
-                  option(append<&ast::TuplePattern::items>(ref<Pattern_>) +
-                         many(lit<","> + append<&ast::TuplePattern::items>(
-                                             ref<Pattern_>))) +
-                  CloseParen)  //
-            |
-            create<ast::ExtractorPattern>(
-                assign<&ast::ExtractorPattern::path>(ref<StableId>) + lit<"("> +
+      : rule<ref<InterpolatedPattern> |
+             create<ast::WildcardPattern>(lit<"_">)               //
+             | assign<&ast::LiteralPattern::value>(ref<Literal>)  //
+             |
+             (lit<"("> +
+              many(append<&ast::TuplePattern::items>(ref<Pattern_>), lit<",">) +
+              CloseParen)  //
+             | (assign<&ast::ExtractorPattern::path>(ref<StableId>) + lit<"("> +
                 option(
-                    (append<&ast::ExtractorPattern::args>(ref<Pattern_>) +
-                     many(lit<","> +
-                          append<&ast::ExtractorPattern::args>(ref<Pattern_>)) +
+                    (some(append<&ast::ExtractorPattern::args>(ref<Pattern_>),
+                          lit<",">) +
                      option(
                          lit<","> +
                          option(assign<&ast::ExtractorPattern::varargsBindName>(
@@ -916,9 +801,9 @@ struct Scala : cursiv::GrammarSpec {
                        flag<&ast::ExtractorPattern::varargsSplice>(lit<"_">) +
                        StarName)) +
                 CloseParen)  //
-            | assign<&ast::VarPattern::name>(ref<ID>) |
-            assign<&ast::StablePattern::path>(ref<QualifiedId> |
-                                              ref<StableNameId>)> {};
+             | assign<&ast::VarPattern::name>(ref<ID>) |
+             assign<&ast::StablePattern::path>(ref<QualifiedId> |
+                                               ref<StableNameId>)> {};
 
   struct Pattern3_
       : infix<SimplePattern_, ast::InfixPattern,
@@ -934,22 +819,20 @@ struct Scala : cursiv::GrammarSpec {
 
   struct Pattern2_
       : rule<(lit<"_"> + lit<"@", !Opchar> + ref<Pattern3_>) |
-             create<ast::BindPattern>(
-                 assign<&ast::BindPattern::name>(Name) + lit<"@", !Opchar> +
-                 assign<&ast::BindPattern::inner>(ref<Pattern3_>))  //
+             (assign<&ast::BindPattern::name>(Name) + lit<"@", !Opchar> +
+              assign<&ast::BindPattern::inner>(ref<Pattern3_>))  //
              | ref<Pattern3_>> {};
 
   struct Pattern1_
-      : rule<create<ast::TypedPattern>(
-                 ((flag<&ast::TypedPattern::isUnderscore>(lit<"_">))  //
-                  | assign<&ast::TypedPattern::name>(Name)) +
-                 lit<":", !Opchar> +
-                 assign<&ast::TypedPattern::type>(ref<Type_>))  //
+      : rule<(((flag<&ast::TypedPattern::isUnderscore>(lit<"_">))  //
+               | assign<&ast::TypedPattern::name>(Name)) +
+              lit<":", !Opchar> +
+              assign<&ast::TypedPattern::type>(ref<Type_>))  //
              | ref<Pattern2_>> {};
 
   struct Pattern_
       : rule<ref<Pattern1_> +
-             option(nest<ast::AltPattern, &ast::AltPattern::first>(some(
+             option(nest<&ast::AltPattern::first>(some(
                  lit<"|"> + append<&ast::AltPattern::rest>(ref<Pattern1_>))))> {
   };
 
@@ -960,131 +843,118 @@ struct Scala : cursiv::GrammarSpec {
   // takes an `Id` or `this`, appended as one more `modifiers` entry.
   static constexpr auto DefPrefix =
       many(append<&ast::Declaration::annotations>(ref<Annotation>)) +
-      many(append<&ast::Declaration::modifiers>(kw<"abstract"> | kw<"final"> |
-                                                kw<"sealed"> | kw<"implicit"> |
-                                                kw<"lazy"> | kw<"override">)  //
-           | (append<&ast::Declaration::modifiers>(kw<"private"> |
-                                                   kw<"protected">) +
+      many(append<&ast::Declaration::modifiers>(
+               kw<"abstract", "final", "sealed", "implicit", "lazy",
+                  "override">)  //
+           | (append<&ast::Declaration::modifiers>(kw<"private", "protected">) +
               option(lit<"["> +
                      append<&ast::Declaration::modifiers>(Name | kw<"this">) +
                      CloseBracket)));
 
   struct ValDcl
-      : rule<create<ast::ValDcl>(
-            DefPrefix + (kw<"val"> | flag<&ast::ValDcl::isVar>(kw<"var">)) +
-            append<&ast::ValDcl::names>(Name) +
-            many(lit<","> + append<&ast::ValDcl::names>(Name)) + lit<":"> +
-            assign<&ast::ValDcl::type>(ref<Type_>))> {};
+      : rule<DefPrefix + (kw<"val"> | flag<&ast::ValDcl::isVar>(kw<"var">)) +
+             some(append<&ast::ValDcl::names>(Name), lit<",">) + lit<":"> +
+             assign<&ast::ValDcl::type>(ref<Type_>)> {};
 
   struct DefDcl
-      : rule<create<ast::DefDcl>(
-            DefPrefix + kw<"def"> + assign<&ast::DefDcl::name>(Name) +
-            option(typeParamClauseInto<&ast::DefDcl::typeParams>) +
-            paramClausesInto<&ast::DefDcl::paramClauses,
-                             &ast::DefDcl::implicitParams> +
-            option(lit<":"> + assign<&ast::DefDcl::returnType>(ref<Type_>)))> {
+      : rule<DefPrefix + kw<"def"> + assign<&ast::DefDcl::name>(Name) +
+             option(typeParamClauseInto<&ast::DefDcl::typeParams>) +
+             paramClausesInto<&ast::DefDcl::paramClauses,
+                              &ast::DefDcl::implicitParams> +
+             option(lit<":"> + assign<&ast::DefDcl::returnType>(ref<Type_>))> {
   };
 
   struct TypeDcl
-      : rule<create<ast::TypeDcl>(
-            DefPrefix + kw<"type"> + assign<&ast::TypeDcl::name>(Name) +
-            option(typeParamClauseInto<&ast::TypeDcl::typeParams>) +
-            option(lit<">:"> + assign<&ast::TypeDcl::lowerBound>(ref<Type_>)) +
-            option(lit<"<:"> +
-                   assign<&ast::TypeDcl::upperBound>(ref<Type_>)))> {};
+      : rule<DefPrefix + kw<"type"> + assign<&ast::TypeDcl::name>(Name) +
+             option(typeParamClauseInto<&ast::TypeDcl::typeParams>) +
+             option(lit<">:"> + assign<&ast::TypeDcl::lowerBound>(ref<Type_>)) +
+             option(lit<"<:"> +
+                    assign<&ast::TypeDcl::upperBound>(ref<Type_>))> {};
 
   struct Dcl : rule<ref<ValDcl> | ref<DefDcl> | ref<TypeDcl>> {};
 
   // ==== Definitions ==========================================================
 
   static constexpr auto PatDefBody =
-      append<&ast::PatDef::patterns>(ref<Pattern2_>) +
-      many(lit<","> + append<&ast::PatDef::patterns>(ref<Pattern2_>)) +
+      some(append<&ast::PatDef::patterns>(ref<Pattern2_>), lit<",">) +
       option(lit<":"> + assign<&ast::PatDef::type>(ref<Type_>)) +
       lit<"=", !Opchar> + assign<&ast::PatDef::value>(ref<Expr_>);
 
   struct PatVarDef_
-      : rule<create<ast::PatDef>(
-            DefPrefix +
-            ((kw<"val"> + PatDefBody)  //
-             |
-             (flag<&ast::PatDef::isVar>(kw<"var">) +
-              (PatDefBody  //
-               | (append<&ast::PatDef::patterns>(create<ast::BindPattern>(
-                      assign<&ast::BindPattern::name>(Name))) +
-                  many(lit<","> +
-                       append<&ast::PatDef::patterns>(create<ast::BindPattern>(
-                           assign<&ast::BindPattern::name>(Name)))) +
-                  lit<":"> + assign<&ast::PatDef::type>(ref<Type_>) +
-                  lit<"=", !Opchar> +
-                  flag<&ast::PatDef::uninitialized>(lit<"_">))))))> {};
+      : rule<DefPrefix +
+             ((kw<"val"> + PatDefBody)  //
+              |
+              (flag<&ast::PatDef::isVar>(kw<"var">) +
+               (PatDefBody  //
+                | (append<&ast::PatDef::patterns>(create<ast::BindPattern>(
+                       assign<&ast::BindPattern::name>(Name))) +
+                   many(lit<","> +
+                        append<&ast::PatDef::patterns>(create<ast::BindPattern>(
+                            assign<&ast::BindPattern::name>(Name)))) +
+                   lit<":"> + assign<&ast::PatDef::type>(ref<Type_>) +
+                   lit<"=", !Opchar> +
+                   flag<&ast::PatDef::uninitialized>(lit<"_">)))))> {};
 
   struct DefDef_
-      : rule<create<ast::DefDef>(
-            DefPrefix + kw<"def"> + assign<&ast::DefDef::name>(Name) +
-            option(typeParamClauseInto<&ast::DefDef::typeParams>) +
-            paramClausesInto<&ast::DefDef::paramClauses,
-                             &ast::DefDef::implicitParams> +
-            option(lit<":"> + assign<&ast::DefDef::returnType>(ref<Type_>)) +
-            ((lit<"=", !Opchar> +
-              option(flag<&ast::DefDef::isMacro>(kw<"macro">)) +
-              assign<&ast::DefDef::value>(ref<Expr_>))  //
-             | assign<&ast::DefDef::body>(ref<Block_>)))> {};
+      : rule<DefPrefix + kw<"def"> + assign<&ast::DefDef::name>(Name) +
+             option(typeParamClauseInto<&ast::DefDef::typeParams>) +
+             paramClausesInto<&ast::DefDef::paramClauses,
+                              &ast::DefDef::implicitParams> +
+             option(lit<":"> + assign<&ast::DefDef::returnType>(ref<Type_>)) +
+             ((lit<"=", !Opchar> +
+               option(flag<&ast::DefDef::isMacro>(kw<"macro">)) +
+               assign<&ast::DefDef::value>(ref<Expr_>))  //
+              | assign<&ast::DefDef::body>(ref<Block_>))> {};
 
   // `this(...)`, curried via the same nest chain the general postfix
   // expression uses for calls.
   static constexpr auto SelfInvocation =
       create<ast::PathExpr>(assign<&ast::PathExpr::path>(
           create<ast::StableId>(flag<&ast::StableId::hasThis>(kw<"this">)))) +
-      some(nest<ast::CallExpr, &ast::CallExpr::callee>(
-          callArgsInto<&ast::CallExpr::args>));
+      some(nest<&ast::CallExpr::callee>(callArgsInto<&ast::CallExpr::args>));
 
   struct SecondaryCtorDef_
-      : rule<create<ast::SecondaryCtorDef>(
-            DefPrefix + kw<"def"> + kw<"this"> + lit<"("> +
-            option(append<&ast::SecondaryCtorDef::firstParams>(ref<Param>) +
-                   many(lit<","> + append<&ast::SecondaryCtorDef::firstParams>(
-                                       ref<Param>))) +
-            CloseParen +
-            paramClausesInto<&ast::SecondaryCtorDef::moreParamClauses,
-                             &ast::SecondaryCtorDef::implicitParams> +
-            option(lit<"=", !Opchar>) +
-            ((assign<&ast::SecondaryCtorDef::selfInvocation>(
-                 SelfInvocation))  //
-             | (lit<"{"> +
-                assign<&ast::SecondaryCtorDef::selfInvocation>(SelfInvocation) +
-                assign<&ast::SecondaryCtorDef::body>(
-                    create<ast::Block>(many(Sep + BlockStatOnce))) +
-                Semis + CloseBrace)))> {};
+      : rule<DefPrefix + kw<"def"> + kw<"this"> + lit<"("> +
+             many(append<&ast::SecondaryCtorDef::firstParams>(ref<Param>),
+                  lit<",">) +
+             CloseParen +
+             paramClausesInto<&ast::SecondaryCtorDef::moreParamClauses,
+                              &ast::SecondaryCtorDef::implicitParams> +
+             option(lit<"=", !Opchar>) +
+             ((assign<&ast::SecondaryCtorDef::selfInvocation>(
+                  SelfInvocation))  //
+              |
+              (lit<"{"> +
+               assign<&ast::SecondaryCtorDef::selfInvocation>(SelfInvocation) +
+               assign<&ast::SecondaryCtorDef::body>(
+                   create<ast::Block>(many(Sep + BlockStatOnce))) +
+               Semis + CloseBrace))> {};
 
   struct TypeDef_
-      : rule<create<ast::TypeDef>(
-            DefPrefix + kw<"type"> + assign<&ast::TypeDef::name>(Name) +
-            option(typeParamClauseInto<&ast::TypeDef::typeParams>) +
-            lit<"=", !Opchar> + assign<&ast::TypeDef::value>(ref<Type_>))> {};
+      : rule<DefPrefix + kw<"type"> + assign<&ast::TypeDef::name>(Name) +
+             option(typeParamClauseInto<&ast::TypeDef::typeParams>) +
+             lit<"=", !Opchar> + assign<&ast::TypeDef::value>(ref<Type_>)> {};
 
   // ==== Templates ============================================================
 
   struct SelfType_
-      : rule<create<ast::SelfType>(
-            ((assign<&ast::SelfType::name>(Name) +
-              option(lit<":"> + assign<&ast::SelfType::type>(ref<Type_>)))  //
-             | (flag<&ast::SelfType::isThis>(kw<"this">) + lit<":"> +
-                assign<&ast::SelfType::type>(ref<Type_>))) +
-            Arrow)> {};
+      : rule<((assign<&ast::SelfType::name>(Name) +
+               option(lit<":"> + assign<&ast::SelfType::type>(ref<Type_>)))  //
+              | (flag<&ast::SelfType::isThis>(kw<"this">) + lit<":"> +
+                 assign<&ast::SelfType::type>(ref<Type_>))) +
+             Arrow> {};
 
   struct ImportSelector_
-      : rule<create<ast::ImportSelector>(
-            assign<&ast::ImportSelector::name>(Name) +
-            option(Arrow + (assign<&ast::ImportSelector::renameTo>(Name)  //
-                            | flag<&ast::ImportSelector::renameToUnderscore>(
-                                  lit<"_">))))> {};
+      : rule<assign<&ast::ImportSelector::name>(Name) +
+             option(Arrow + (assign<&ast::ImportSelector::renameTo>(Name)  //
+                             | flag<&ast::ImportSelector::renameToUnderscore>(
+                                   lit<"_">)))> {};
 
   // `a.b` imports the last name of its path, and `a._b` does too.
   struct ImportExpr_
       : rule<assign<&ast::ImportExpr::path>(ref<StableId>) |
              (AnyId + lit<"."> +
-              nest<ast::ImportExpr, &ast::ImportExpr::path>(
+              nest<&ast::ImportExpr::path>(
                   flag<&ast::ImportExpr::wildcard>(lit<"_", !IdContinue>)  //
                   | (lit<"{"> +
                      many(append<&ast::ImportExpr::selectors>(
@@ -1096,35 +966,29 @@ struct Scala : cursiv::GrammarSpec {
                      CloseBrace)))> {};
 
   struct Import_
-      : rule<create<ast::Import>(
-            kw<"import"> + append<&ast::Import::clauses>(ref<ImportExpr_>) +
-            many(lit<","> + append<&ast::Import::clauses>(ref<ImportExpr_>)))> {
+      : rule<kw<"import"> +
+             some(append<&ast::Import::clauses>(ref<ImportExpr_>), lit<",">)> {
   };
 
   template <auto Members>
   static constexpr auto TemplateStatsInto =
-      Semis + option(append<Members>(ref<TemplateStat_>) +
-                     many(Sep + append<Members>(ref<TemplateStat_>)) + Semis);
+      Semis + option(some(append<Members>(ref<TemplateStat_>), Sep) + Semis);
 
   struct TemplateBody_
-      : rule<create<ast::TemplateBody>(
-            lit<"{"> +
-            option(assign<&ast::TemplateBody::self>(ref<SelfType_>)) +
-            TemplateStatsInto<&ast::TemplateBody::members> + CloseBrace)> {};
+      : rule<lit<"{"> +
+             option(assign<&ast::TemplateBody::self>(ref<SelfType_>)) +
+             TemplateStatsInto<&ast::TemplateBody::members> + CloseBrace> {};
 
-  struct TemplateStat_
-      : rule<ref<Import_>              //
-             | ref<PatVarDef_>         //
-             | ref<DefDef_>            //
-             | ref<SecondaryCtorDef_>  //
-             | ref<TypeDef_>           //
-             | ref<ClassDef_>          //
-             | ref<TraitDef_>          //
-             | ref<ObjectDef_>         //
-             | ref<Dcl>                //
-             |
-             create<ast::ExprStmt>(assign<&ast::ExprStmt::value>(ref<Expr_>))> {
-  };
+  struct TemplateStat_ : rule<ref<Import_>              //
+                              | ref<PatVarDef_>         //
+                              | ref<DefDef_>            //
+                              | ref<SecondaryCtorDef_>  //
+                              | ref<TypeDef_>           //
+                              | ref<ClassDef_>          //
+                              | ref<TraitDef_>          //
+                              | ref<ObjectDef_>         //
+                              | ref<Dcl>                //
+                              | assign<&ast::ExprStmt::value>(ref<Expr_>)> {};
 
   struct RefineStat : rule<ref<Dcl> | ref<TypeDef_>> {};
 
@@ -1134,27 +998,25 @@ struct Scala : cursiv::GrammarSpec {
       CloseBrace + kw<"with">;
 
   struct ClassTemplate_
-      : rule<create<ast::ClassTemplate>(
-            option(EarlyDefsBody) +
-            assign<&ast::ClassTemplate::firstParent>(ref<AnnotType>) +
-            many(append<&ast::ClassTemplate::constrArgLists>(ArgListOnce)) +
-            many(kw<"with"> +
-                 append<&ast::ClassTemplate::withParents>(ref<AnnotType>)) +
-            option(flag<&ast::ClassTemplate::hasBody>(lit<"{">) +
-                   option(assign<&ast::ClassTemplate::self>(ref<SelfType_>)) +
-                   TemplateStatsInto<&ast::ClassTemplate::members> +
-                   CloseBrace))> {};
+      : rule<option(EarlyDefsBody) +
+             assign<&ast::ClassTemplate::firstParent>(ref<AnnotType>) +
+             many(append<&ast::ClassTemplate::constrArgLists>(ArgListOnce)) +
+             many(kw<"with"> +
+                  append<&ast::ClassTemplate::withParents>(ref<AnnotType>)) +
+             option(flag<&ast::ClassTemplate::hasBody>(lit<"{">) +
+                    option(assign<&ast::ClassTemplate::self>(ref<SelfType_>)) +
+                    TemplateStatsInto<&ast::ClassTemplate::members> +
+                    CloseBrace)> {};
 
   struct TraitTemplate_
-      : rule<create<ast::ClassTemplate>(
-            option(EarlyDefsBody) +
-            assign<&ast::ClassTemplate::firstParent>(ref<AnnotType>) +
-            many(kw<"with"> +
-                 append<&ast::ClassTemplate::withParents>(ref<AnnotType>)) +
-            option(flag<&ast::ClassTemplate::hasBody>(lit<"{">) +
-                   option(assign<&ast::ClassTemplate::self>(ref<SelfType_>)) +
-                   TemplateStatsInto<&ast::ClassTemplate::members> +
-                   CloseBrace))> {};
+      : rule<option(EarlyDefsBody) +
+             assign<&ast::ClassTemplate::firstParent>(ref<AnnotType>) +
+             many(kw<"with"> +
+                  append<&ast::ClassTemplate::withParents>(ref<AnnotType>)) +
+             option(flag<&ast::ClassTemplate::hasBody>(lit<"{">) +
+                    option(assign<&ast::ClassTemplate::self>(ref<SelfType_>)) +
+                    TemplateStatsInto<&ast::ClassTemplate::members> +
+                    CloseBrace)> {};
 
   template <auto Member>
   static constexpr auto classTemplateOptInto = option(
@@ -1175,33 +1037,30 @@ struct Scala : cursiv::GrammarSpec {
              TemplateStatsInto<&ast::ClassTemplate::members> + CloseBrace))));
 
   struct ClassDef_
-      : rule<create<ast::ClassDef>(
-            DefPrefix + option(flag<&ast::ClassDef::isCase>(kw<"case">)) +
-            kw<"class"> + assign<&ast::ClassDef::name>(Name) +
-            option(typeParamClauseInto<&ast::ClassDef::typeParams>) +
-            many(append<&ast::ClassDef::ctorAnnotations>(ref<Annotation>)) +
-            option(append<&ast::ClassDef::ctorModifiers>(kw<"private"> |
-                                                         kw<"protected">) +
-                   option(lit<"["> +
-                          append<&ast::ClassDef::ctorModifiers>(Name |
-                                                                kw<"this">) +
-                          CloseBracket)) +
-            classParamClausesInto<&ast::ClassDef::paramClauses,
-                                  &ast::ClassDef::implicitParams> +
-            classTemplateOptInto<&ast::ClassDef::templateOpt>)> {};
+      : rule<DefPrefix + option(flag<&ast::ClassDef::isCase>(kw<"case">)) +
+             kw<"class"> + assign<&ast::ClassDef::name>(Name) +
+             option(typeParamClauseInto<&ast::ClassDef::typeParams>) +
+             many(append<&ast::ClassDef::ctorAnnotations>(ref<Annotation>)) +
+             option(append<&ast::ClassDef::ctorModifiers>(
+                        kw<"private", "protected">) +
+                    option(lit<"["> +
+                           append<&ast::ClassDef::ctorModifiers>(Name |
+                                                                 kw<"this">) +
+                           CloseBracket)) +
+             classParamClausesInto<&ast::ClassDef::paramClauses,
+                                   &ast::ClassDef::implicitParams> +
+             classTemplateOptInto<&ast::ClassDef::templateOpt>> {};
 
   struct TraitDef_
-      : rule<create<ast::TraitDef>(
-            DefPrefix + kw<"trait"> + assign<&ast::TraitDef::name>(Name) +
-            option(typeParamClauseInto<&ast::TraitDef::typeParams>) +
-            traitTemplateOptInto<&ast::TraitDef::templateOpt>)> {};
+      : rule<DefPrefix + kw<"trait"> + assign<&ast::TraitDef::name>(Name) +
+             option(typeParamClauseInto<&ast::TraitDef::typeParams>) +
+             traitTemplateOptInto<&ast::TraitDef::templateOpt>> {};
 
   struct ObjectDef_
-      : rule<create<ast::ObjectDef>(
-            option(flag<&ast::ObjectDef::isPackageObject>(kw<"package">)) +
-            DefPrefix + option(flag<&ast::ObjectDef::isCase>(kw<"case">)) +
-            kw<"object"> + assign<&ast::ObjectDef::name>(Name) +
-            classTemplateOptInto<&ast::ObjectDef::templateOpt>)> {};
+      : rule<option(flag<&ast::ObjectDef::isPackageObject>(kw<"package">)) +
+             DefPrefix + option(flag<&ast::ObjectDef::isCase>(kw<"case">)) +
+             kw<"object"> + assign<&ast::ObjectDef::name>(Name) +
+             classTemplateOptInto<&ast::ObjectDef::templateOpt>> {};
 
   // ==== Top level ============================================================
 
@@ -1210,20 +1069,18 @@ struct Scala : cursiv::GrammarSpec {
                          | ref<Packaging_>> {};
 
   struct Packaging_
-      : rule<create<ast::Packaging>(
-            kw<"package"> + assign<&ast::Packaging::name>(ref<QualId>) +
-            lit<"{"> + Semis +
-            many(append<&ast::Packaging::items>(ref<TopStat_>) + Semis) +
-            CloseBrace)> {};
+      : rule<kw<"package"> + assign<&ast::Packaging::name>(ref<QualId>) +
+             lit<"{"> + Semis +
+             many(append<&ast::Packaging::items>(ref<TopStat_>) + Semis) +
+             CloseBrace> {};
 
   struct CompilationUnit_
-      : rule<create<ast::CompilationUnit>(
-            Semis +
-            many(kw<"package"> +
-                 append<&ast::CompilationUnit::packageClauses>(ref<QualId>) +
-                 !lit<"{"> + Semis) +
-            many(append<&ast::CompilationUnit::items>(ref<TopStat_>) +
-                 Semis))> {};
+      : rule<Semis +
+             many(kw<"package"> +
+                  append<&ast::CompilationUnit::packageClauses>(ref<QualId>) +
+                  !lit<"{"> + Semis) +
+             many(append<&ast::CompilationUnit::items>(ref<TopStat_>) +
+                  Semis)> {};
 
   using entry = CompilationUnit_;
   using ignored = list<WS, NL_TRIVIA>;

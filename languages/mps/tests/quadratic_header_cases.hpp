@@ -49,11 +49,13 @@ inline void run(const mps::MpsCoreServices& services) {
     REQUIRE(q);
     CHECK(q->kind == test.kind);
     CHECK(q->row.has_value() == test.row);
-    REQUIRE(!test.row || *q->row == "COST");
+    REQUIRE(!test.row || q->row->refText == "COST");
     REQUIRE(q->cards.size() == 1);
     CHECK(q->cards[0]->name == "X");
     REQUIRE(q->cards[0]->entries.size() == 1);
-    CHECK(q->cards[0]->entries[0]->row == "X");
+    const auto* entry =
+        cursiv::ast_cast<mps::ast::ColumnEntry>(q->cards[0]->entries[0]);
+    CHECK((entry && entry->column == "X"));
     CHECK(q->cards[0]->entries[0]->value == "2");
     std::unordered_set<const cursiv::AstNode*> seen;
     bool owned = true;

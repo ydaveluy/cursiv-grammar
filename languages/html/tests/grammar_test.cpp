@@ -108,10 +108,28 @@ void the_examples_parse() {
     const auto* const root = result.valueAs<html::ast::Document>();
     REQUIRE(root != nullptr);
 
-    const auto& doc = *root;
-    if (std::string_view(path).find("custom-constructs.html") !=
-        std::string_view::npos)
-      check_custom_constructs(doc);
+    const auto validation =
+        cursiv::test::validationHelper(language.language, text);
+    const std::string_view file(path);
+    if (file.ends_with("custom-constructs.html")) {
+      check_custom_constructs(*root);
+      REQUIRE(validation.diagnostics.size() == 1);
+      const auto& issue = validation.diagnostics.front();
+      CHECK(issue.severity == cursiv::DiagnosticSeverity::Error);
+      CHECK(issue.code && *issue.code == "html.tag-name");
+    } else if (file.ends_with("nbc.com.html")) {
+      // The archived page omits the space before ten class attributes.
+      REQUIRE(validation.diagnostics.size() == 10);
+      for (const auto& issue : validation.diagnostics) {
+        CHECK(issue.severity == cursiv::DiagnosticSeverity::Error);
+        CHECK(issue.code && *issue.code == "html.attribute-separator");
+        const auto [begin, end] = issue.range;
+        CHECK(begin > 0 && text.at(begin - 1) == '"');
+        CHECK(std::string_view(text).substr(begin, end - begin) == "class");
+      }
+    } else {
+      CHECK(validation.diagnostics.empty());
+    }
   }
 }
 

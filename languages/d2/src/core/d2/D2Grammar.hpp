@@ -72,14 +72,8 @@ struct D2 : cursiv::GrammarSpec {
   struct INDEX : terminal<some(d) | lit<"*">> {};
   struct PREFIX : terminal<some(cr<"./">)> {};
 
-  struct Path;
-  struct Value;
   struct Map;
   struct Array;
-  struct Key;
-  struct Import;
-  struct Substitution;
-  struct Spread;
 
   struct KeyChunk : rule<assign<&ast::Chunk::raw>(ref<KEY_TEXT>)> {};
   struct GroupChunk : rule<assign<&ast::Chunk::raw>(ref<GROUP_TEXT>)> {};
@@ -141,8 +135,7 @@ struct D2 : cursiv::GrammarSpec {
   struct GroupHop : rule<assign<&ast::Hop::op>(ref<OP>) +
                          assign<&ast::Hop::target>(ref<GroupPath>)> {};
   struct Key
-      : rule<create<ast::Key> +
-             option(flag<&ast::Key::filter>(lit<"&">) |
+      : rule<option(flag<&ast::Key::filter>(lit<"&">) |
                     flag<&ast::Key::negated>(lit<"!&">)) +
              ((flag<&ast::Key::grouped>(
                    (assign<&ast::Key::scope>(ref<Path>) + ref<DOT_GROUP>) |
@@ -171,7 +164,7 @@ struct D2 : cursiv::GrammarSpec {
              many(append<&ast::Array::values>(ref<Spread> | ref<Value>) +
                   (some(separator) | &lit<"]">)) +
              lit<"]">> {};
-  struct Diagram : rule<create<ast::Diagram> + many(separator) +
+  struct Diagram : rule<many(separator) +
                         many(append<&ast::Diagram::statements>(statement) +
                              (some(separator) | eof))> {};
   using entry = Diagram;

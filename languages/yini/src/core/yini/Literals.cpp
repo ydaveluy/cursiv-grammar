@@ -257,66 +257,43 @@ bool valid_number(std::string_view text) {
     remaining.remove_prefix(4);
   }
   if (radix != 10) {
+    const auto digits = remaining;
     if (!run(radix, true) || !remaining.empty()) return false;
+    long double value = 0;
+    for (char c : digits) {
+      if (c == '_') continue;
+      int d = hex(c);
+      if (radix == 12 && (c == 'x' || c == 'X')) d = 10;
+      if (radix == 12 && (c == 'e' || c == 'E')) d = 11;
+      value = value * radix + d;
+      if (!std::isfinite(value)) return false;
+    }
+    return std::isfinite(static_cast<double>(value));
+  }
+  if (remaining.starts_with('.')) {
+    remaining.remove_prefix(1);
+    if (!run(10, false)) return false;
   } else {
+    const auto start = remaining;
+    if (!run(10, false) ||
+        (start.front() == '0' && start.size() - remaining.size() > 1))
+      return false;
     if (remaining.starts_with('.')) {
       remaining.remove_prefix(1);
       if (!run(10, false)) return false;
-    } else {
-      const auto start = remaining;
-      if (!run(10, false) ||
-          (start.front() == '0' && start.size() - remaining.size() > 1))
-        return false;
-      if (remaining.starts_with('.')) {
-        remaining.remove_prefix(1);
-        if (!run(10, false)) return false;
-      }
     }
-    if (remaining.starts_with('e') || remaining.starts_with('E')) {
-      remaining.remove_prefix(1);
-      if (remaining.starts_with('+') || remaining.starts_with('-'))
-        remaining.remove_prefix(1);
-      if (!run(10, false)) return false;
-    }
-    if (!remaining.empty()) return false;
   }
+  if (remaining.starts_with('e') || remaining.starts_with('E')) {
+    remaining.remove_prefix(1);
+    if (remaining.starts_with('+') || remaining.starts_with('-'))
+      remaining.remove_prefix(1);
+    if (!run(10, false)) return false;
+  }
+  if (!remaining.empty()) return false;
   std::string normalized;
   for (char c : text)
     if (c != '_') normalized += c;
-  std::string_view digits = normalized;
-  if (digits.front() == '+' || digits.front() == '-') digits.remove_prefix(1);
-  int base = 10;
-  if (digits.starts_with("0b") || digits.starts_with("0B")) {
-    base = 2;
-    digits.remove_prefix(2);
-  } else if (digits.starts_with('%')) {
-    base = 2;
-    digits.remove_prefix(1);
-  } else if (digits.starts_with("0o") || digits.starts_with("0O")) {
-    base = 8;
-    digits.remove_prefix(2);
-  } else if (digits.starts_with("0z") || digits.starts_with("0Z")) {
-    base = 12;
-    digits.remove_prefix(2);
-  } else if (digits.starts_with("0x") || digits.starts_with("0X")) {
-    base = 16;
-    digits.remove_prefix(2);
-  } else if (digits.size() > 4 &&
-             (digits.front() == 'h' || digits.front() == 'H')) {
-    base = 16;
-    digits.remove_prefix(4);
-  }
-  if (base == 10)
-    return std::isfinite(std::strtod(normalized.c_str(), nullptr));
-  long double value = 0;
-  for (char c : digits) {
-    int d = hex(c);
-    if (base == 12 && (c == 'x' || c == 'X')) d = 10;
-    if (base == 12 && (c == 'e' || c == 'E')) d = 11;
-    value = value * base + d;
-    if (!std::isfinite(value)) return false;
-  }
-  return std::isfinite(static_cast<double>(value));
+  return std::isfinite(std::strtod(normalized.c_str(), nullptr));
 }
 std::size_t section_depth(std::string_view marker) {
   const auto digit = marker.find_first_of("0123456789");

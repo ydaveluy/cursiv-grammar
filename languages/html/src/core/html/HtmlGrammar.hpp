@@ -76,18 +76,12 @@ struct Html : cursiv::GrammarSpec {
       many(through(lit<"\"">, lit<"\"">) | through(lit<"'">, lit<"'">) |
            cr<"^>\"'">) +
       lit<">">;
-  static constexpr auto ScriptOpen =
-      lit<"<"> + ikw<"script"> + &RawTagBoundary + RawTagTail;
-  static constexpr auto StyleOpen =
-      lit<"<"> + ikw<"style"> + &RawTagBoundary + RawTagTail;
-  static constexpr auto ScriptClose =
-      lit<"</"> + ikw<"script"> + &RawTagBoundary + RawTagTail;
-  static constexpr auto StyleClose =
-      lit<"</"> + ikw<"style"> + &RawTagBoundary + RawTagTail;
-  static constexpr auto DoubleScriptOpen =
-      lit<"<"> + ikw<"script"> + &RawTagBoundary;
-  static constexpr auto DoubleScriptClose =
-      lit<"</"> + ikw<"script"> + &RawTagBoundary;
+  static constexpr auto ScriptOpen = lit<"<"> + ikw<"script"> + RawTagTail;
+  static constexpr auto StyleOpen = lit<"<"> + ikw<"style"> + RawTagTail;
+  static constexpr auto ScriptClose = lit<"</"> + ikw<"script"> + RawTagTail;
+  static constexpr auto StyleClose = lit<"</"> + ikw<"style"> + RawTagTail;
+  static constexpr auto DoubleScriptOpen = lit<"<"> + ikw<"script">;
+  static constexpr auto DoubleScriptClose = lit<"</"> + ikw<"script">;
   static constexpr auto ScriptText = many(!(ScriptClose | lit<"<!--">)+any);
   static constexpr auto EscapedText =
       many(!(ScriptClose | lit<"-->"> | DoubleScriptOpen) + any);
@@ -123,25 +117,20 @@ struct Html : cursiv::GrammarSpec {
   // `<pre` is a whole word: it does not match the start of `<prefix`.
   static constexpr auto word_boundary = tag_name_cont;
   struct VOID_OPEN
-      : terminal<as<open_name>(ikw<"<area"> | ikw<"<base"> | ikw<"<br"> |
-                               ikw<"<col"> | ikw<"<embed"> | ikw<"<hr"> |
-                               ikw<"<img"> | ikw<"<input"> | ikw<"<link"> |
-                               ikw<"<meta"> | ikw<"<param"> | ikw<"<source"> |
-                               ikw<"<track"> | ikw<"<wbr">)> {};
+      : terminal<as<open_name>(ikw<"<area", "<base", "<br", "<col", "<embed",
+                                   "<hr", "<img", "<input", "<link", "<meta",
+                                   "<param", "<source", "<track", "<wbr">)> {};
   struct BLOCK_OPEN
       : terminal<as<open_name>(
-            ikw<"<address"> | ikw<"<article"> | ikw<"<aside"> |
-            ikw<"<blockquote"> | ikw<"<center"> | ikw<"<details"> |
-            ikw<"<dialog"> | ikw<"<dir"> | ikw<"<div"> | ikw<"<dl"> |
-            ikw<"<fieldset"> | ikw<"<figcaption"> | ikw<"<figure"> |
-            ikw<"<footer"> | ikw<"<form"> | ikw<"<h1"> | ikw<"<h2"> |
-            ikw<"<h3"> | ikw<"<h4"> | ikw<"<h5"> | ikw<"<h6"> | ikw<"<header"> |
-            ikw<"<hgroup"> | ikw<"<main"> | ikw<"<menu"> | ikw<"<nav"> |
-            ikw<"<ol"> | ikw<"<search"> | ikw<"<section"> | ikw<"<summary"> |
-            ikw<"<table"> | ikw<"<ul">)> {};
+            ikw<"<address", "<article", "<aside", "<blockquote", "<center",
+                "<details", "<dialog", "<dir", "<div", "<dl", "<fieldset",
+                "<figcaption", "<figure", "<footer", "<form", "<h1", "<h2",
+                "<h3", "<h4", "<h5", "<h6", "<header", "<hgroup", "<main",
+                "<menu", "<nav", "<ol", "<search", "<section", "<summary",
+                "<table", "<ul">)> {};
   // Any other tag. `<script` and `<style` open only the elements read whole.
   struct NORMAL_OPEN
-      : terminal<as<open_name>(!(ikw<"<script"> | ikw<"<style">)+lit<"<"> +
+      : terminal<as<open_name>(!ikw<"<script", "<style"> + lit<"<"> +
                                tag_name_start + many(tag_name_cont))> {};
 
   static constexpr auto text_char =
@@ -325,8 +314,7 @@ struct Html : cursiv::GrammarSpec {
                         (open_tag_prefix + flag<&ast::Element::selfClosing>(
                                                ref<TAG_SLASH_CLOSE>))> {};
 
-  struct Doc : rule<create<ast::Document> +
-                    many(append<&ast::Document::xmlDeclarations>(ref<XML>) |
+  struct Doc : rule<many(append<&ast::Document::xmlDeclarations>(ref<XML>) |
                          append<&ast::Document::doctypes>(ref<DTD>) |
                          append<&ast::Document::content>(content_item))> {};
 

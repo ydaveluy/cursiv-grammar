@@ -33,18 +33,18 @@ struct SwiftFin : cursiv::GrammarSpec {
       lit<":"> + option(assign<&ast::Header::value>(ref<HeaderValue>)) +
       lit<"}">;
   // `{1` opens a message: the brace of another block refuses it.
-  struct BasicHeader : rule<create<ast::Header> + lit<"{", &lit<"1">> +
+  struct BasicHeader : rule<lit<"{", &lit<"1">> +
                             assign<&ast::Block::id>(lit<"1">) + headerEnd> {};
   struct ApplicationHeader
-      : rule<create<ast::Header> + lit<"{", !lit<"1">> +
-             assign<&ast::Block::id>(lit<"2">) + headerEnd> {};
+      : rule<lit<"{", !lit<"1">> + assign<&ast::Block::id>(lit<"2">) +
+             headerEnd> {};
   struct MapBlock
-      : rule<create<ast::TagBlock> + lit<"{", !lit<"1">> +
+      : rule<lit<"{", !lit<"1">> +
              assign<&ast::Block::id>(ref<UserId> | lit<"4">) + lit<":"> +
              many(append<&ast::TagBlock::tags>(ref<KeyValue>)) + lit<"}">> {};
   struct TextBlock
-      : rule<create<ast::TextBlock> + lit<"{", !lit<"1">> +
-             assign<&ast::Block::id>(lit<"4">) + lit<":"> + many(ref<CRLF>) +
+      : rule<lit<"{", !lit<"1">> + assign<&ast::Block::id>(lit<"4">) +
+             lit<":"> + many(ref<CRLF>) +
              many(append<&ast::TextBlock::fields>(ref<TextField>) + ref<CRLF>) +
              lit<"-}">> {};
   struct OtherBlock
@@ -57,7 +57,7 @@ struct SwiftFin : cursiv::GrammarSpec {
   struct HeaderlessMessage
       : rule<append<&ast::Message::blocks>(ref<OtherBlock>) + otherBlocks> {};
   struct Document
-      : rule<create<ast::Document> + many(ref<WS>) +
+      : rule<many(ref<WS>) +
              option(append<&ast::Document::messages>(ref<HeaderlessMessage>) +
                     many(ref<WS>)) +
              many(append<&ast::Document::messages>(ref<Message>) +

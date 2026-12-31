@@ -8,7 +8,7 @@ struct Sieve : cursiv::GrammarSpec {
   struct WS : terminal<some(s)> {};
   struct LINECOMMENT : terminal<lit<"#"> + many(cr<R"(^\n)">)> {};
   struct BLOCKCOMMENT : terminal<through(lit<"/*">, lit<"*/">)> {};
-  struct IDENTIFIER : terminal<cr<"A-Za-z_"> + many(cr<"A-Za-z0-9_">)> {};
+  struct IDENTIFIER : terminal<cr<"A-Za-z_"> + many(w)> {};
   struct TAG : terminal<lit<":"> + ref<IDENTIFIER>> {};
   struct QUOTEDSTRING
       : terminal<lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) +
@@ -37,8 +37,7 @@ struct Sieve : cursiv::GrammarSpec {
       flag<&ast::Arguments::test_list>(
           lit<"("> + many(append<&ast::Arguments::tests>(ref<Test>), lit<",">) +
           lit<")">);
-  struct Arguments : rule<create<ast::Arguments> +
-                          many(append<&ast::Arguments::items>(argument)) +
+  struct Arguments : rule<many(append<&ast::Arguments::items>(argument)) +
                           option(trailing_tests)> {};
   struct Test : rule<assign<&ast::Test::name>(ref<IDENTIFIER>) +
                      assign<&ast::Test::arguments>(ref<Arguments>)> {};
@@ -49,8 +48,7 @@ struct Sieve : cursiv::GrammarSpec {
               flag<&ast::Command::has_block>(
                   lit<"{"> + many(append<&ast::Command::body>(ref<Command>)) +
                   lit<"}">))> {};
-  struct Script : rule<create<ast::Script> +
-                       many(append<&ast::Script::commands>(ref<Command>))> {};
+  struct Script : rule<many(append<&ast::Script::commands>(ref<Command>))> {};
   using entry = Script;
   using ignored = list<WS, LINECOMMENT, BLOCKCOMMENT>;
 };

@@ -27,8 +27,7 @@ struct Databank : cursiv::GrammarSpec {
                             option(cr<"eE"> + option(cr<"+-">) + some(d)))> {};
 
   // kw<>, not lit<>: the word boundary keeps -1 off the lead digit of -12.
-  struct DatatypeCode : terminal<as<double>(kw<"-1"> | kw<"-4"> | kw<"-12">)> {
-  };
+  struct DatatypeCode : terminal<as<double>(kw<"-1", "-4", "-12">)> {};
 
   struct NA : terminal<as<na_value>(kw<"NA">)> {};
 

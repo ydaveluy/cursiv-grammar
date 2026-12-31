@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/bibtex/BibtexGrammar.hpp` |
 | The AST | `src/core/bibtex/ast.hpp` |
+| Which `@string` a name links to | `src/core/bibtex/references/` |
 | Validation checks | `src/core/bibtex/validation/` |
 | Services of your own | `src/core/bibtex/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/bibtex/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -48,6 +49,10 @@ BibTeX bibliography entries with citation keys and field values, plus string and
 	pages = {1--34},
 }
 ```
+
+A bare word in a value links to the `@string` of that name above it in the
+same file, in any case, or else to one of another file. An unknown word is a
+warning, except for the months and journals of the standard styles.
 
 ## The command line
 

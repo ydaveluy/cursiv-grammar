@@ -19,15 +19,12 @@ struct Dice : cursiv::GrammarSpec {
   struct Notation;
 
   struct Operand
-      : rule<create<ast::DiceRoll>(
-                 option(ref<ADD> |
-                        flag<&ast::DiceRoll::negative>(ref<SUBTRACT>)) +
-                 option(assign<&ast::DiceRoll::count>(ref<NUMBER>)) +
-                 ref<DSEP> + assign<&ast::DiceRoll::sides>(ref<NUMBER>)) |
-             create<ast::NumberLiteral>(
-                 option(ref<ADD> |
-                        flag<&ast::NumberLiteral::negative>(ref<SUBTRACT>)) +
-                 assign<&ast::NumberLiteral::value>(ref<NUMBER>)) |
+      : rule<(option(ref<ADD> | flag<&ast::DiceRoll::negative>(ref<SUBTRACT>)) +
+              option(assign<&ast::DiceRoll::count>(ref<NUMBER>)) + ref<DSEP> +
+              assign<&ast::DiceRoll::sides>(ref<NUMBER>)) |
+             (option(ref<ADD> |
+                     flag<&ast::NumberLiteral::negative>(ref<SUBTRACT>)) +
+              assign<&ast::NumberLiteral::value>(ref<NUMBER>)) |
              (lit<"("> + ref<Notation> + lit<")">)> {};
 
   struct Notation : infix<Operand, ast::BinaryNotation,

@@ -18,11 +18,9 @@ struct R : cursiv::GrammarSpec {
   static constexpr auto LETTER = uc::Alphabetic;
   static constexpr auto word_boundary = LETTER | uc::Nd | cr<"_.">;
   static constexpr auto reserved =
-      kw<"if"> | kw<"else"> | kw<"repeat"> | kw<"while"> | kw<"function"> |
-      kw<"for"> | kw<"in"> | kw<"next"> | kw<"break"> | kw<"TRUE"> |
-      kw<"FALSE"> | kw<"NULL"> | kw<"Inf"> | kw<"NaN"> | kw<"NA"> |
-      kw<"NA_integer_"> | kw<"NA_real_"> | kw<"NA_complex_"> |
-      kw<"NA_character_">;
+      kw<"if", "else", "repeat", "while", "function", "for", "in", "next",
+         "break", "TRUE", "FALSE", "NULL", "Inf", "NaN", "NA", "NA_integer_",
+         "NA_real_", "NA_complex_", "NA_character_">;
   struct ID : terminal<!reserved + (LETTER | (lit<"."> + !d)) +
                        many(LETTER | uc::Nd | cr<"_.">)> {};
 
@@ -109,42 +107,35 @@ struct R : cursiv::GrammarSpec {
   struct Assignment;
 
   struct ParenExpr
-      : rule<create<ast::ParenExpr>(
-            lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expr>) + lit<")">)> {
+      : rule<lit<"("> + assign<&ast::ParenExpr::inner>(ref<Expr>) + lit<")">> {
   };
 
-  struct BlockExpr
-      : rule<create<ast::Block>(lit<"{"> + many(Sep) +
-                                many(append<&ast::Block::body>(ref<Expr>) +
-                                     (some(Sep) | &lit<"}">)) +
-                                lit<"}">)> {};
+  struct BlockExpr : rule<lit<"{"> + many(Sep) +
+                          many(append<&ast::Block::body>(ref<Expr>) +
+                               (some(Sep) | &lit<"}">)) +
+                          lit<"}">> {};
 
   struct IfExpr
-      : rule<create<ast::IfExpr>(
-            kw<"if"> + lit<"("> + assign<&ast::IfExpr::cond>(ref<Expr>) +
-            lit<")"> + assign<&ast::IfExpr::thenBranch>(ref<Assignment>) +
-            option(commit(NLs + kw<"else">, assign<&ast::IfExpr::elseBranch>(
-                                                ref<Assignment>))))> {};
+      : rule<kw<"if"> + lit<"("> + assign<&ast::IfExpr::cond>(ref<Expr>) +
+             lit<")"> + assign<&ast::IfExpr::thenBranch>(ref<Assignment>) +
+             option(commit(NLs + kw<"else">, assign<&ast::IfExpr::elseBranch>(
+                                                 ref<Assignment>)))> {};
 
   struct ForExpr
-      : rule<create<ast::ForExpr>(
-            kw<"for"> + lit<"("> +
-            assign<&ast::ForExpr::var>(ref<ID> | ref<BACKTICK_ID>) + kw<"in"> +
-            assign<&ast::ForExpr::seq>(ref<Expr>) + lit<")"> +
-            assign<&ast::ForExpr::body>(ref<Assignment>))> {};
+      : rule<kw<"for"> + lit<"("> +
+             assign<&ast::ForExpr::var>(ref<ID> | ref<BACKTICK_ID>) + kw<"in"> +
+             assign<&ast::ForExpr::seq>(ref<Expr>) + lit<")"> +
+             assign<&ast::ForExpr::body>(ref<Assignment>)> {};
 
   struct WhileExpr
-      : rule<create<ast::WhileExpr>(
-            kw<"while"> + lit<"("> + assign<&ast::WhileExpr::cond>(ref<Expr>) +
-            lit<")"> + assign<&ast::WhileExpr::body>(ref<Assignment>))> {};
+      : rule<kw<"while"> + lit<"("> + assign<&ast::WhileExpr::cond>(ref<Expr>) +
+             lit<")"> + assign<&ast::WhileExpr::body>(ref<Assignment>)> {};
 
   struct RepeatExpr
-      : rule<create<ast::RepeatExpr>(
-            kw<"repeat"> + assign<&ast::RepeatExpr::body>(ref<Assignment>))> {};
+      : rule<kw<"repeat"> + assign<&ast::RepeatExpr::body>(ref<Assignment>)> {};
 
   struct HelpExpr
-      : rule<create<ast::HelpExpr>(
-            lit<"?"> + assign<&ast::HelpExpr::operand>(ref<Assignment>))> {};
+      : rule<lit<"?"> + assign<&ast::HelpExpr::operand>(ref<Assignment>)> {};
 
   struct Param : rule<(flag<&ast::Param::dots>(kw<"...">) |
                        flag<&ast::Param::dot>(kw<".">) |
@@ -153,10 +144,9 @@ struct R : cursiv::GrammarSpec {
   };
 
   struct FunctionDefExpr
-      : rule<create<ast::FunctionDef>(
-            (kw<"function"> | lit<"\\">)+lit<"("> +
-            many(append<&ast::FunctionDef::params>(ref<Param>), lit<",">) +
-            lit<")"> + assign<&ast::FunctionDef::body>(ref<Assignment>))> {};
+      : rule<(kw<"function"> | lit<"\\">)+lit<"("> +
+             many(append<&ast::FunctionDef::params>(ref<Param>), lit<",">) +
+             lit<")"> + assign<&ast::FunctionDef::body>(ref<Assignment>)> {};
 
   struct NextExpr : rule<create<ast::NextStmt>(kw<"next">)> {};
   struct BreakExpr : rule<create<ast::BreakStmt>(kw<"break">)> {};
@@ -175,9 +165,9 @@ struct R : cursiv::GrammarSpec {
   };
 
   struct NullExpr : rule<create<ast::NullLit>(kw<"NULL">)> {};
-  struct NaExpr : rule<assign<&ast::NaLit::text>(
-                      kw<"NA"> | kw<"NA_integer_"> | kw<"NA_real_"> |
-                      kw<"NA_character_"> | kw<"NA_complex_">)> {};
+  struct NaExpr
+      : rule<assign<&ast::NaLit::text>(kw<"NA", "NA_integer_", "NA_real_",
+                                          "NA_character_", "NA_complex_">)> {};
   struct Placeholder : rule<create<ast::Placeholder>(lit<"_">)> {};
   struct InfExpr : rule<create<ast::InfLit>(kw<"Inf">)> {};
   struct NanExpr : rule<create<ast::NanLit>(kw<"NaN">)> {};
@@ -200,9 +190,8 @@ struct R : cursiv::GrammarSpec {
                         | ref<IdentExpr>> {};
 
   static constexpr auto ArgForms =
-      (assign<&ast::Arg::name>(kw<"..."> | kw<"."> | ref<ID> |
-                               ref<BACKTICK_ID> | ref<STRING_LIT> |
-                               kw<"NULL">) +
+      (assign<&ast::Arg::name>(kw<"...", "."> | ref<ID> | ref<BACKTICK_ID> |
+                               ref<STRING_LIT> | kw<"NULL">) +
        lit<"="> + option(assign<&ast::Arg::value>(ref<Expr>))) |
       flag<&ast::Arg::dots>(kw<"...">) | flag<&ast::Arg::dot>(kw<".">);
 
@@ -218,19 +207,19 @@ struct R : cursiv::GrammarSpec {
   struct PostfixExpr
       : rule<ref<OpenPrimary> |
              (ref<Primary> +
-              many(nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+              many(nest<&ast::BinaryExpr::left>(
                        assign<&ast::BinaryExpr::op>(NamespaceOp | ComponentOp) +
                        assign<&ast::BinaryExpr::right>(ref<IdentExpr> |
                                                        ref<StringExpr>)) |
-                   nest<ast::IndexExpr, &ast::IndexExpr::object>(
+                   nest<&ast::IndexExpr::object>(
                        lit<"["> + gap::none +
                        flag<&ast::IndexExpr::listAccess>(lit<"[">) +
                        ArgListInto<&ast::IndexExpr::args> + lit<"]"> +
                        lit<"]">) |
-                   nest<ast::IndexExpr, &ast::IndexExpr::object>(
+                   nest<&ast::IndexExpr::object>(
                        lit<"["> + ArgListInto<&ast::IndexExpr::args> +
                        lit<"]">) |
-                   nest<ast::CallExpr, &ast::CallExpr::callee>(
+                   nest<&ast::CallExpr::callee>(
                        lit<"("> + ArgListInto<&ast::CallExpr::args> +
                        lit<")">)))> {};
 
@@ -261,9 +250,10 @@ struct R : cursiv::GrammarSpec {
   struct Expr
       : infix<Assignment, ast::BinaryExpr, left(ref<InfixOp<lit<"?">>>)> {};
 
-  struct Program : rule<create<ast::Program>(
-                       many(Sep) + many(append<&ast::Program::body>(ref<Expr>) +
-                                        (some(Sep) | eof)))> {};
+  struct Program
+      : rule<many(Sep) +
+             many(append<&ast::Program::body>(ref<Expr>) + (some(Sep) | eof))> {
+  };
 
   using entry = Program;
   using ignored = list<WS, NL_TRIVIA>;

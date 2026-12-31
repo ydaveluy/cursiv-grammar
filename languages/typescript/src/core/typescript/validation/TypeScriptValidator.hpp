@@ -14,6 +14,8 @@ class TypeScriptValidator final : public cursiv::DefaultCoreService {
                           cursiv::ValidationAcceptor& accept) const;
   void checkInterfaceMembers(const ast::InterfaceDecl& interface,
                              cursiv::ValidationAcceptor& accept) const;
+  void checkClassDecorators(const ast::ClassDecl& declaration,
+                            cursiv::ValidationAcceptor& accept) const;
   void checkResources(const ast::VarDecl& declaration,
                       cursiv::ValidationAcceptor& accept) const;
   void checkIdentifierNames(const cursiv::AstNode&,
@@ -28,6 +30,7 @@ class TypeScriptValidator final : public cursiv::DefaultCoreService {
                          cursiv::ValidationAcceptor&) const;
 
  private:
+  bool isModule(const ast::Program&, const cursiv::Document&) const;
   cursiv::DocumentCache<bool> _module{shared};
 };
 

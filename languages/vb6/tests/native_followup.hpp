@@ -10,7 +10,7 @@ inline void run(const cursiv::Parser& parser) {
   const char* source =
       "Sub Test()\nOn Error GoTo Handler\n10 x = 12%\ny = 1!\nz = 1D-3\n"
       "ReDim a(1 To 4) As Long\nOpen \"sample\" As #fileHandle\nClose "
-      "#fileHandle\n"
+      "#fileHandle\nWidth #1, 10\n"
       "Debug.Print 1;2,3\nCall ReadExternal(obj.[Some Ident])\nResume "
       "10\nHandler:\nResume 0\nEnd Sub\n";
   const auto r = cursiv::test::expectCleanParse(parser, source);
@@ -18,7 +18,7 @@ inline void run(const cursiv::Parser& parser) {
   bool numericLabel = false, resumeZero = false, resumeLine = false,
        foreign = false, redim = false, integer = false, single = false,
        exponent = false, handle = false, semicolon = false, comma = false,
-       defaultMode = false;
+       defaultMode = false, width = false;
   for (const auto* node : r.nodes()) {
     if (const auto* n = cursiv::ast_cast<ast::LabelStmt>(node))
       numericLabel |= n->name == "10";
@@ -40,6 +40,11 @@ inline void run(const cursiv::Parser& parser) {
       handle |= n->text == "#fileHandle";
     if (const auto* n = cursiv::ast_cast<ast::OpenStmt>(node))
       defaultMode |= !n->mode;
+    if (const auto* n = cursiv::ast_cast<ast::WidthStmt>(node)) {
+      const auto* file = cursiv::ast_cast<ast::FileNumberLit>(n->fileNumber);
+      const auto* columns = cursiv::ast_cast<ast::IntLit>(n->width);
+      width |= file && file->text == "#1" && columns && columns->text == "10";
+    }
     if (const auto* n = cursiv::ast_cast<ast::Arg>(node)) {
       semicolon |= n->separatorBefore == ";";
       comma |= n->separatorBefore == ",";
@@ -57,6 +62,7 @@ inline void run(const cursiv::Parser& parser) {
   REQUIRE(semicolon);
   REQUIRE(comma);
   REQUIRE(defaultMode);
+  REQUIRE(width);
   // A `!` is a type suffix unless a name is written against it.
   const char* bangs =
       "Sub Test()\nx! = 1\ny = f(x!, a! * 2) & x!\nIf x! Then y = x!.z\n"

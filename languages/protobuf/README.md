@@ -27,11 +27,14 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/protobuf/ProtobufGrammar.hpp` |
 | The AST | `src/core/protobuf/ast.hpp` |
+| What a name can link to | `src/core/protobuf/references/` |
+| Which unknown names are reported | `src/core/protobuf/validation/ProtobufDocumentValidator.cpp` |
 | Validation checks | `src/core/protobuf/validation/` |
 | Services of your own | `src/core/protobuf/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/protobuf/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| How a message is renamed | `src/lsp/protobuf/ProtobufRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -49,6 +52,13 @@ message SearchRequest {
 
 The example declares a greeting service using Protocol Buffers.
 
+The type of a field, a map value, an rpc and an `extend` links to its message or
+enum, looked up from the innermost message outwards, then by the parts of the
+package. Only the file and its imports are seen, with `import public` followed
+further. In a service, the name of an rpc alone is no type. An unknown type is
+an error, unless an import is not in the workspace
+or two folders hold it. Names inside options are text: a rename leaves them.
+
 ## The command line
 
 ```bash
@@ -57,9 +67,10 @@ The example declares a greeting service using Protocol Buffers.
 ./build/src/protobuf_cli --root path/to/project path/to/project/client.proto
 ```
 
-Extension-range validation follows direct imports and public re-exports. Import
-paths are relative to the workspace root, or to the checked file's directory
-when the CLI runs without `--root`.
+An import path is looked up under each folder above the file, then under each
+workspace folder. Without `--root`, the command line loads one file, so it
+reports no unknown type in a file with imports; the extension ranges of imported
+messages are still checked, read from disk.
 
 The exit code is the verdict: 0 clean, 1 the document carries an error, 2 the
 command was wrong, 3 something threw.

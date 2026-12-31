@@ -22,6 +22,11 @@ namespace ast = bibtex::ast;
 
 namespace {
 
+std::string_view text_of(const ast::ValuePart* part) {
+  const auto* const text = cursiv::ast_cast<ast::TextPart>(part);
+  return text ? text->text : std::string_view();
+}
+
 void the_examples_parse() {
   auto language = cursiv::createLanguage<bibtex::BibtexCoreServices,
                                          bibtex::BibtexSharedCoreServices,
@@ -47,6 +52,16 @@ void the_examples_parse() {
     }
     return result;
   };
+  for (const char* source :
+       {"@article{k,title=\"T\",}", "@string{x=\"hi\",}"}) {
+    cursiv::test::expectCleanParse(*language.language.parser, source);
+  }
+  for (const char* source : {"@article{k,,}", "@string{,}"}) {
+    const auto parsed =
+        language.language.parser->parse(source, cursiv::kNoCancel);
+    CHECK(!parsed.accepted || parsed.cst().recovered() ||
+          !parsed.diagnostics.empty());
+  }
   for (std::string_view type :
        {"article", "book", "booklet", "inbook", "incollection", "inproceedings",
         "proceedings", "manual", "mastersthesis", "phdthesis", "misc",
@@ -79,8 +94,8 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
   const auto* preamble = cursiv::ast_cast<ast::Preamble>(doc->declarations[2]);
   const auto* comment = cursiv::ast_cast<ast::Comment>(doc->declarations[3]);
   CHECK(strings && strings->fields.size() == 2 &&
-        strings->fields[0]->key == "Prefix" &&
-        strings->fields[0]->value->parts[0]->text == "Hello");
+        strings->fields[0]->name == "Prefix" &&
+        text_of(strings->fields[0]->value->parts[0]) == "Hello");
   CHECK(entry && entry->type == "Software" && entry->citekey == "KeY" &&
         entry->fields.size() == 2);
   REQUIRE(entry);
@@ -90,11 +105,12 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
   REQUIRE(value);
   REQUIRE(value->parts.size() == 3);
   CHECK(cursiv::ast_cast<ast::MacroPart>(value->parts[0]) &&
-        value->parts[0]->text == "Prefix");
+        cursiv::ast_cast<ast::MacroPart>(value->parts[0])->macro.refText ==
+            "Prefix");
   CHECK(cursiv::ast_cast<ast::BracedPart>(value->parts[1]) &&
-        value->parts[1]->text == " {nested}\ntext");
+        text_of(value->parts[1]) == " {nested}\ntext");
   CHECK(cursiv::ast_cast<ast::NumberPart>(value->parts[2]) &&
-        value->parts[2]->text == "999999999999999999999999999999");
+        text_of(value->parts[2]) == "999999999999999999999999999999");
   CHECK(preamble && preamble->value && preamble->value->parts.size() == 2);
   CHECK(comment && comment->raw == "(A (nested) comment)");
   CHECK(cursiv::test::validationHelper(language.language, std::string(mixed))
@@ -136,7 +152,7 @@ text} # 999999999999999999999999999999, field:name = "100% @literal")
     const auto* real = cursiv::ast_cast<ast::Entry>(document->declarations[0]);
     CHECK(real && real->citekey == "real" && real->fields.size() == 1 &&
           real->fields[0]->value->parts.size() == 1 &&
-          real->fields[0]->value->parts[0]->text == "Y");
+          text_of(real->fields[0]->value->parts[0]) == "Y");
   }
   for (const auto source :
        {"junk% ignored @misc{fake,title={X}}\n@misc{real,title={Y}}",

@@ -36,11 +36,11 @@ struct Acme : cursiv::GrammarSpec {
   struct SIGNED_FLOAT : terminal<as<double>(option(cr<"+-">) + FloatBody)> {};
   struct STRING_LITERAL
       : terminal<as<unquote>(lit<"\""> + many(cr<R"(^")">) + lit<"\"">)> {};
-  struct BOOL_LITERAL : terminal<as<bool>(ikw<"true"> | ikw<"false">)> {};
+  struct BOOL_LITERAL : terminal<as<bool>(ikw<"true", "false">)> {};
 
   static constexpr auto FileSep = cr<".:+/$%-"> | lit<"\\\\"> | lit<"\\">;
-  struct Filename : rule<option(cr<"$%">) + ref<IDENTIFIER> +
-                         many(some(FileSep) + ref<IDENTIFIER>)> {};
+  struct Filename
+      : rule<option(cr<"$%">) + some(ref<IDENTIFIER>, some(FileSep))> {};
 
   static constexpr auto ImportTargetE = ref<STRING_LITERAL> | ref<Filename>;
 
@@ -60,7 +60,6 @@ struct Acme : cursiv::GrammarSpec {
 
   // ---- property / design-rule type structure -----------------------------
 
-  struct PropTypeField;
   struct PropTypeRecord;
   struct PropTypeSet;
   struct PropTypeSequence;
@@ -79,9 +78,8 @@ struct Acme : cursiv::GrammarSpec {
   static constexpr auto TypeRefE = ref<PropTypeRefKw> | PropTypeE;
 
   struct PropTypeSimpleWord
-      : rule<ikw<"any"> | ikw<"int"> | ikw<"integer"> | ikw<"float"> |
-             ikw<"double"> | ikw<"string"> | ikw<"boolean"> | ikw<"true"> |
-             ikw<"false">> {};
+      : rule<ikw<"any", "int", "integer", "float", "double", "string",
+                 "boolean", "true", "false">> {};
   struct PropTypeSimpleWordRule
       : rule<assign<&ast::PropTypeSimple::kind>(ref<PropTypeSimpleWord>)> {};
 
@@ -89,9 +87,8 @@ struct Acme : cursiv::GrammarSpec {
   };
 
   struct AcmeTypeRefWord
-      : rule<ikw<"system"> | ikw<"component"> | ikw<"group"> |
-             ikw<"connector"> | ikw<"port"> | ikw<"role"> | ikw<"property"> |
-             ikw<"element"> | ikw<"type"> | ikw<"representation">> {};
+      : rule<ikw<"system", "component", "group", "connector", "port", "role",
+                 "property", "element", "type", "representation">> {};
   struct PropTypeRefKw
       : rule<assign<&ast::PropTypeSimple::kind>(ref<AcmeTypeRefWord>)> {};
 
@@ -110,7 +107,7 @@ struct Acme : cursiv::GrammarSpec {
   };
 
   struct PropTypeSequence
-      : rule<(ikw<"sequence"> | ikw<"seq">)+lit<"<"> +
+      : rule<ikw<"sequence", "seq"> + lit<"<"> +
              option(assign<&ast::PropTypeSequence::element>(TypeRefE)) +
              lit<">">> {};
 
@@ -133,12 +130,12 @@ struct Acme : cursiv::GrammarSpec {
 
   struct PropSet
       : rule<lit<"{"> +
-             option(some(append<&ast::PropSet::items>(PropValueE), lit<",">)) +
+             many(append<&ast::PropSet::items>(PropValueE), lit<",">) +
              lit<"}">> {};
 
   struct PropSeq
       : rule<lit<"<"> +
-             option(some(append<&ast::PropSeq::items>(PropValueE), lit<",">)) +
+             many(append<&ast::PropSeq::items>(PropValueE), lit<",">) +
              lit<">">> {};
 
   struct PropRecordEntry
@@ -148,30 +145,14 @@ struct Acme : cursiv::GrammarSpec {
 
   struct PropRecord
       : rule<lit<"["> +
-             option(
-                 some(append<&ast::PropRecord::entries>(ref<PropRecordEntry>),
-                      lit<";">) +
-                 option(lit<";">)) +
+             many(append<&ast::PropRecord::entries>(ref<PropRecordEntry>),
+                  lit<";">, trailing) +
              lit<"]">> {};
 
   // ---- design-rule expression language --------------------------------
 
-  struct DesignRuleExpr;
-  struct ArithExpr;
-  struct NegateExpr;
-  struct NegativeExpr;
   struct Primitive;
-  struct Reference;
-  struct Quantified;
   struct SetExpr;
-  struct PathExpr;
-  struct SequenceExpr;
-  struct LiteralSet;
-  struct LiteralSeq;
-  struct LiteralRecord;
-  struct SetConstructor;
-  struct VarDecl;
-  struct DRPathStep;
 
   static constexpr auto OpMulLevel =
       as<ast::DROp::mul>(lit<"*">) | as<ast::DROp::div>(lit<"/">) |
@@ -211,17 +192,14 @@ struct Acme : cursiv::GrammarSpec {
   };
 
   struct SetRefWord
-      : rule<ikw<"type"> | ikw<"components"> | ikw<"connectors"> |
-             ikw<"ports"> | ikw<"roles"> | ikw<"groups"> | ikw<"members"> |
-             ikw<"properties"> | ikw<"representations"> | ikw<"attachedports"> |
-             ikw<"attachedroles">> {};
+      : rule<ikw<"type", "components", "connectors", "ports", "roles", "groups",
+                 "members", "properties", "representations", "attachedports",
+                 "attachedroles">> {};
 
   struct MetaTypeWord
-      : rule<ikw<"component"> | ikw<"group"> | ikw<"connector"> | ikw<"port"> |
-             ikw<"role"> | ikw<"system"> | ikw<"element"> | ikw<"property"> |
-             ikw<"int"> | ikw<"integer"> | ikw<"float"> | ikw<"double"> |
-             ikw<"string"> | ikw<"enum"> | ikw<"set"> | ikw<"sequence"> |
-             ikw<"seq"> | ikw<"record">> {};
+      : rule<ikw<"component", "group", "connector", "port", "role", "system",
+                 "element", "property", "int", "integer", "float", "double",
+                 "string", "enum", "set", "sequence", "seq", "record">> {};
 
   struct LiteralConst
       : rule<assign<&ast::DRLiteral::value>(
@@ -230,8 +208,7 @@ struct Acme : cursiv::GrammarSpec {
 
   struct ActualParams
       : rule<lit<"("> +
-             option(some(append<&ast::DRArgs::args>(ref<DesignRuleExpr>),
-                         lit<",">)) +
+             many(append<&ast::DRArgs::args>(ref<DesignRuleExpr>), lit<",">) +
              lit<")">> {};
 
   struct Reference
@@ -259,15 +236,15 @@ struct Acme : cursiv::GrammarSpec {
             !AnyOperator> {};
 
   struct LiteralSet : rule<lit<"{"> +
-                           option(some(append<&ast::DRLiteralSet::items>(
-                                           ref<LiteralConst> | ref<Reference>),
-                                       lit<",">)) +
+                           many(append<&ast::DRLiteralSet::items>(
+                                    ref<LiteralConst> | ref<Reference>),
+                                lit<",">) +
                            lit<"}">> {};
 
   struct LiteralSeq : rule<lit<"<"> +
-                           option(some(append<&ast::DRLiteralSeq::items>(
-                                           ref<LiteralConst> | ref<Reference>),
-                                       lit<",">)) +
+                           many(append<&ast::DRLiteralSeq::items>(
+                                    ref<LiteralConst> | ref<Reference>),
+                                lit<",">) +
                            lit<">">> {};
 
   struct LiteralRecordEntry
@@ -276,13 +253,11 @@ struct Acme : cursiv::GrammarSpec {
              lit<"="> + assign<&ast::DRRecordEntry::value>(ref<LiteralConst>)> {
   };
 
-  struct LiteralRecord
-      : rule<lit<"["> +
-             option(some(append<&ast::DRLiteralRecord::entries>(
-                             ref<LiteralRecordEntry>),
-                         lit<";">) +
-                    option(lit<";">)) +
-             lit<"]">> {};
+  struct LiteralRecord : rule<lit<"["> +
+                              many(append<&ast::DRLiteralRecord::entries>(
+                                       ref<LiteralRecordEntry>),
+                                   lit<";">, trailing) +
+                              lit<"]">> {};
 
   struct CollectVar : rule<append<&ast::DRVarDecl::names>(ref<IDENTIFIER>) +
                            lit<":"> + assign<&ast::DRVarDecl::type>(TypeRefE) +
@@ -380,9 +355,8 @@ struct Acme : cursiv::GrammarSpec {
             (option(ikw<"design">) + ikw<"analysis"> +
              assign<&ast::DesignAnalysisDecl::name>(ref<IDENTIFIER>) +
              lit<"("> +
-             option(some(
-                 append<&ast::DesignAnalysisDecl::params>(ref<FormalParam>),
-                 lit<",">)) +
+             many(append<&ast::DesignAnalysisDecl::params>(ref<FormalParam>),
+                  lit<",">) +
              lit<")"> + lit<":"> +
              assign<&ast::DesignAnalysisDecl::returnType>(TypeRefE) + lit<"="> +
              assign<&ast::DesignAnalysisDecl::body>(ref<DesignRuleExpr>) +
@@ -395,9 +369,8 @@ struct Acme : cursiv::GrammarSpec {
              option(ikw<"design">) + ikw<"analysis"> +
              assign<&ast::DesignAnalysisDecl::name>(ref<IDENTIFIER>) +
              lit<"("> +
-             option(some(
-                 append<&ast::DesignAnalysisDecl::params>(ref<FormalParam>),
-                 lit<",">)) +
+             many(append<&ast::DesignAnalysisDecl::params>(ref<FormalParam>),
+                  lit<",">) +
              lit<")"> + lit<":"> +
              assign<&ast::DesignAnalysisDecl::returnType>(TypeRefE) + lit<"="> +
              assign<&ast::DesignAnalysisDecl::externalCode>(
@@ -450,8 +423,8 @@ struct Acme : cursiv::GrammarSpec {
       ref<PropertyDecl> | ref<GroupDecl> | ref<AttachmentDecl>;
 
   template <auto Field>
-  static constexpr auto TypeModifiers = many(append<Field>(
-      ikw<"public"> | ikw<"private"> | ikw<"final"> | ikw<"abstract">));
+  static constexpr auto TypeModifiers =
+      many(append<Field>(ikw<"public", "private", "final", "abstract">));
 
   struct PropertyTypeDecl
       : rule<ikw<"property"> + ikw<"type"> +
@@ -629,8 +602,8 @@ struct Acme : cursiv::GrammarSpec {
 
   struct MembersBlock
       : rule<ikw<"members"> + lit<"{"> +
-             option(some(append<&ast::MembersBlock::refs>(ref<InstanceRef>),
-                         lit<",">)) +
+             many(append<&ast::MembersBlock::refs>(ref<InstanceRef>),
+                  lit<",">) +
              BodyEnd> {};
 
   struct GroupDecl

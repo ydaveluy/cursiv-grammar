@@ -60,24 +60,23 @@ struct Refal : cursiv::GrammarSpec {
             create<ast::Characters>(assign<&ast::Symbol::text>(ref<STRING2>))> {
   };
   struct Group
-      : rule<create<ast::Group>(
-            lit<"("> + many(append<&ast::Group::body>(term)) + lit<")">)> {};
+      : rule<lit<"("> + many(append<&ast::Group::body>(term)) + lit<")">> {};
   struct PatternGroup
-      : rule<create<ast::Group>(lit<"("> +
-                                many(append<&ast::Group::body>(patternTerm)) +
-                                lit<")">)> {};
+      : rule<lit<"("> + many(append<&ast::Group::body>(patternTerm)) +
+             lit<")">> {};
 
   struct Variable
       : rule<assign<&ast::Variable::kind>(ref<SVAR> | ref<TVAR> | ref<EVAR>) +
              gap::none + assign<&ast::Variable::index>(ref<Index>)> {};
 
   // Absorb an arithmetic activation name with '<', before '*' can open
-  // a line comment. body[0] remains the function symbol for existing users.
+  // a line comment. body[0] is the function name.
   struct OPERATOR_CALL
       : terminal<as<[](std::string_view t) { return t.substr(1); }>(
             lit<"<"> + cr<"+*/-">)> {};
   struct OperatorName : rule<assign<&ast::Symbol::text>(ref<OPERATOR_CALL>)> {};
-  struct FunctionName : rule<assign<&ast::Symbol::text>(ref<Identifier>)> {};
+  struct FunctionName
+      : rule<assign<&ast::CalledName::function>(ref<Identifier>)> {};
   struct Call : rule<(append<&ast::Call::body>(ref<OperatorName>) |
                       (lit<"<"> + gap::none +
                        append<&ast::Call::body>(ref<FunctionName>))) +
@@ -90,9 +89,9 @@ struct Refal : cursiv::GrammarSpec {
   struct Sentence;
   struct BlockEnding
       : rule<many(append<&ast::BlockEnding::arg>(term)) + lit<":"> + lit<"{"> +
-             some(append<&ast::BlockEnding::sentences>(ref<Sentence>),
-                  lit<";">) +
-             option(lit<";">) + lit<"}">> {};
+             some(append<&ast::BlockEnding::sentences>(ref<Sentence>), lit<";">,
+                  trailing) +
+             lit<"}">> {};
 
   struct Sentence
       : rule<many(append<&ast::Sentence::pattern>(patternTerm)) +
@@ -105,13 +104,15 @@ struct Refal : cursiv::GrammarSpec {
       : rule<option(flag<&ast::FunctionDef::entry>(
                  lit<"$ENTRY", !cr<"a-zA-Z0-9_-">>)) +
              assign<&ast::FunctionDef::name>(ref<Identifier>) + lit<"{"> +
-             some(append<&ast::FunctionDef::sentences>(ref<Sentence>),
-                  lit<";">) +
-             option(lit<";">) + lit<"}">> {};
+             some(append<&ast::FunctionDef::sentences>(ref<Sentence>), lit<";">,
+                  trailing) +
+             lit<"}">> {};
 
+  struct ExternalName
+      : rule<assign<&ast::ExternalName::name>(ref<Identifier>)> {};
   struct ExternalDecl
       : rule<assign<&ast::ExternalDecl::keyword>(ref<EXTERNAL_KW>) +
-             some(append<&ast::ExternalDecl::names>(ref<Identifier>),
+             some(append<&ast::ExternalDecl::names>(ref<ExternalName>),
                   lit<",">)> {};
 
   static constexpr auto item =

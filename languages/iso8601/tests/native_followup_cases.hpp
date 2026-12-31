@@ -42,6 +42,12 @@ void run(const Language& language) {
       {"P0000-W01-1", "iso8601.duration-week-date"},
       {"P0000-00-00T00:00:00", ""},
       {"P99999Y13M31DT25H61M61S", ""},
+      {"R12345678901234567890/P1Y3DT4H6S", ""},
+      {"PT2M", ""},
+      {"P1YT", "iso8601.duration-time"},
+      {"P1Y2W", "iso8601.duration-weeks"},
+      {"PT1.0H15S", "iso8601.fraction"},
+      {"P0000W011", "iso8601.duration-week-date"},
   };
   for (const auto& c : cases) {
     cursiv::test::expectCleanParse(*language.language.parser, c.source,

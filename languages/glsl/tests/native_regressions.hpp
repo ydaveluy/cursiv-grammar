@@ -111,6 +111,15 @@ layout(std140,binding=0)uniform Block{vec4 x;float y[2];}data[2];void main(){})G
       {"compute-layout", R"GLSL(#version 460
 layout(local_size_x=2,local_size_y=3,local_size_z=1)in;shared uint counter;void main(){counter=0u;})GLSL",
        ""},
+      {"empty-geometry-output", R"GLSL(#version 460
+layout(points)in;layout(points,max_vertices=0)out;void main(){})GLSL",
+       ""},
+      {"compute-integer-sizes", R"GLSL(#version 460
+layout(local_size_x=0x10u,local_size_y=+02,local_size_z=1U)in;void main(){})GLSL",
+       ""},
+      {"compute-constant-sizes", R"GLSL(#version 460
+layout(local_size_x=-0xffffffffu,local_size_y=1+2*3,local_size_z=8>>2)in;void main(){})GLSL",
+       ""},
       {"condition-declaration", R"GLSL(#version 460
 void main(){while(bool running=false){}for(;bool running=false;){} })GLSL",
        ""},
@@ -212,6 +221,9 @@ float y;
       {"invalid-number", R"GLSL(#version 460
 int x=0xG;void main(){})GLSL",
        "glsl.number"},
+      {"overflow-integer", R"GLSL(#version 460
+uint x=0x100000000u;void main(){})GLSL",
+       "glsl.number"},
       {"invalid-octal", R"GLSL(#version 460
 int x=09;void main(){})GLSL",
        "glsl.number"},
@@ -246,6 +258,46 @@ void main(){})GLSL",
        "glsl.conditional"},
       {"invalid-layout", R"GLSL(#version 460
 layout(local_size_x=0)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"zero-hex-size", R"GLSL(#version 460
+layout(local_size_y=0X00U)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"zero-spliced-size", R"GLSL(#version 460
+layout(local_size_z=0\
+0)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"zero-signed-size", R"GLSL(#version 460
+layout(local_size_x=-(0))in;void main(){})GLSL",
+       "glsl.layout"},
+      {"negative-vertex-count", R"GLSL(#version 460
+layout(points,max_vertices=-0x2)out;void main(){})GLSL",
+       "glsl.layout"},
+      {"negative-unsigned-size", R"GLSL(#version 460
+layout(local_size_x=0xffffffffu)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"zero-difference-size", R"GLSL(#version 460
+layout(local_size_x=1-1)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"zero-product-size", R"GLSL(#version 460
+layout(local_size_y=(1<<2)*2-8)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"zero-quotient-size", R"GLSL(#version 460
+layout(local_size_z=1/2)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"zero-modulo-size", R"GLSL(#version 460
+layout(local_size_x=8%2)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"negative-shift-size", R"GLSL(#version 460
+layout(local_size_x=1u<<31)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"zero-bitwise-size", R"GLSL(#version 460
+layout(local_size_z=(~1u&1u))in;void main(){})GLSL",
+       "glsl.layout"},
+      {"float-size", R"GLSL(#version 460
+layout(local_size_x=1.0)in;void main(){})GLSL",
+       "glsl.layout"},
+      {"bool-size", R"GLSL(#version 460
+layout(local_size_x=true)in;void main(){})GLSL",
        "glsl.layout"},
       {"type-only", R"GLSL(#version 460
 float;struct S{float x;};S;void main(){})GLSL",

@@ -28,11 +28,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/alpaca/AlpacaGrammar.hpp` |
 | The AST | `src/core/alpaca/ast.hpp` |
+| Which names a reference sees | `src/core/alpaca/references/` |
 | Validation checks | `src/core/alpaca/validation/` |
 | Services of your own | `src/core/alpaca/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/alpaca/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -51,6 +52,9 @@ counts neighbours matching a state or class, tests equality between two
 state references, or combines those with `and`/`or`/`xor`/`not`.
 Adjacency counts retain their decimal spelling without a machine-integer
 bound. The lowercase `v` is an arrow, as defined by ALPACA 1.1.
+
+State, class and neighbourhood names link to their definition in the same
+description. An unknown name is an error.
 
 ## The command line
 

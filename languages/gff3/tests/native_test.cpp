@@ -10,6 +10,7 @@
 #include "cursiv/parser/Parser.hpp"
 #include "cursiv/services/CoreLanguage.hpp"
 #include "cursiv/syntax-tree/AstReflection.hpp"
+#include "cursiv/validation/DocumentValidator.hpp"
 #include "gff3/CoreServices.hpp"
 
 void source_format_cases(const auto& language) {
@@ -142,9 +143,10 @@ void the_examples_parse() {
           std::string spelling(attribute->key);
           if (attribute->hasEquals) {
             spelling += '=';
-            for (std::size_t i = 0; i < attribute->values.size(); ++i) {
+            const auto raws = raw_values(*attribute);
+            for (std::size_t i = 0; i < raws.size(); ++i) {
               if (i) spelling += ',';
-              spelling += attribute->values[i];
+              spelling += raws[i];
             }
           }
           CHECK(spelling == result.cst().text(attribute->cstNodeId));
@@ -177,8 +179,11 @@ void the_examples_parse() {
       REQUIRE(domain->fasta->leadingComments.size() == 1);
       CHECK(domain->fasta->leadingComments[0] == ";before sequence");
     }
-    const auto validation =
-        cursiv::test::validationHelper(language.language, source);
+    auto validation = cursiv::test::validationHelper(language.language, source);
+    // A case may name parents that it does not hold.
+    std::erase_if(validation.diagnostics, [](const cursiv::Diagnostic& d) {
+      return cursiv::dataCode(d) == cursiv::kLinkingError;
+    });
     REQUIRE(validation.diagnostics.size() == (c.error.empty() ? 0u : 1u));
     if (!c.error.empty()) {
       CHECK(validation.diagnostics[0].code == c.error);

@@ -26,11 +26,13 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/graphstreamdgs/GraphstreamDgsGrammar.hpp` |
 | The AST | `src/core/graphstreamdgs/ast.hpp` |
+| Which node or edge a name links to | `src/core/graphstreamdgs/references/` |
 | Validation checks | `src/core/graphstreamdgs/validation/` |
 | Services of your own | `src/core/graphstreamdgs/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
+| What a completion inserts | `src/lsp/graphstreamdgs/GraphstreamDgsCompletionProvider.hpp` |
 | LSP features | `src/lsp/graphstreamdgs/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -52,6 +54,11 @@ is the event log a GraphStream graph reads or writes: a header naming the
 format version and the graph, then a stream of `an`/`cn`/`dn` (node),
 `ae`/`ce`/`de` (edge) and `cg`/`st`/`cl` (graph, time step, clear) events,
 each carrying `name:value` attributes.
+
+A node or edge name links to the last `an` or `ae` before it that no `dn`, `de`
+or `cl` has removed since. As a strict GraphStream graph does, `ae`, `dn` and
+`de` report a missing name as an error, and `cn` and `ce` ignore it. The edges
+of a removed node are not removed with it.
 
 ## The command line
 

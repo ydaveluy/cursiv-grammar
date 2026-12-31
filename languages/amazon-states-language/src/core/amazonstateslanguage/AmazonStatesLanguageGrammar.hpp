@@ -248,7 +248,6 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   // may be any JSON shape, unlike a payload template (always an object).
   struct JsonObj;
   struct JsonArr;
-  struct JsonBinding;
   static constexpr auto json_non_object = ref<JsonArr> | ref<NUMBER> |
                                           ref<INT> | ref<TRUEK> | ref<FALSEK> |
                                           ref<NULLK> | keyword_or_string;
@@ -259,13 +258,13 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
              assign<&ast::Binding::value>(json_value)> {};
 
   struct JsonObj
-      : rule<create<ast::Object> + lit<"{"> +
+      : rule<lit<"{"> +
              many(append<&ast::Object::members>(ref<JsonBinding>), lit<",">) +
              lit<"}">> {};
 
-  struct JsonArr : rule<create<ast::Array> + lit<"["> +
-                        many(append<&ast::Array::items>(json_value), lit<",">) +
-                        lit<"]">> {};
+  struct JsonArr
+      : rule<lit<"["> + many(append<&ast::Array::items>(json_value), lit<",">) +
+             lit<"]">> {};
 
   // Payload templates are ordinary JSON objects; their `.$` keys remain
   // available to semantic validation in the shared Binding nodes.
@@ -292,14 +291,13 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       append<&ast::ReaderConfig::max_items_path>(ref<STRING>);
 
   struct ReaderConfigRule
-      : rule<create<ast::ReaderConfig>(
-            lit<"{"> +
-            many((reader_csv_headers | reader_input_type |
-                  reader_csv_header_location | reader_max_items |
-                  reader_max_items_path |
-                  append<&ast::ReaderConfig::extensions>(ref<JsonBinding>)),
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many((reader_csv_headers | reader_input_type |
+                   reader_csv_header_location | reader_max_items |
+                   reader_max_items_path |
+                   append<&ast::ReaderConfig::extensions>(ref<JsonBinding>)),
+                  lit<",">) +
+             lit<"}">> {};
 
   static constexpr auto item_reader_resource =
       append<&ast::ItemReader::members>(ref<RESOURCE>) + lit<":"> +
@@ -315,12 +313,11 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       append<&ast::ItemReader::arguments>(json_value);
 
   struct ItemReaderRule
-      : rule<create<ast::ItemReader>(
-            lit<"{"> +
-            many((item_reader_resource | item_reader_parameters |
-                  item_reader_config | item_reader_arguments),
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many((item_reader_resource | item_reader_parameters |
+                   item_reader_config | item_reader_arguments),
+                  lit<",">) +
+             lit<"}">> {};
 
   static constexpr auto processor_mode =
       append<&ast::ProcessorConfig::members>(ref<MODE>) + lit<":"> +
@@ -330,12 +327,11 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       append<&ast::ProcessorConfig::execution_type>(keyword_or_string);
 
   struct ProcessorConfigRule
-      : rule<create<ast::ProcessorConfig>(
-            lit<"{"> +
-            many((processor_mode | processor_execution_type |
-                  append<&ast::ProcessorConfig::extensions>(ref<JsonBinding>)),
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many((processor_mode | processor_execution_type |
+                   append<&ast::ProcessorConfig::extensions>(ref<JsonBinding>)),
+                  lit<",">) +
+             lit<"}">> {};
 
   struct Retrier
       : rule<lit<"{"> +
@@ -381,12 +377,11 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       append<&ast::Catcher::outputs>(json_value);
 
   struct Catcher
-      : rule<create<ast::Catcher>(
-            lit<"{"> +
-            many((catcher_error_equals | catcher_result_path | catcher_next |
-                  catcher_comment | catcher_assign | catcher_output),
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many((catcher_error_equals | catcher_result_path | catcher_next |
+                   catcher_comment | catcher_assign | catcher_output),
+                  lit<",">) +
+             lit<"}">> {};
 
   struct ComparisonRule;
   struct CompositeRule;
@@ -416,11 +411,10 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   static constexpr auto choice_common =
       comparison_comment | choice_next | choice_assign | choice_output;
   struct ComparisonRule
-      : rule<create<ast::ComparisonRule>(
-            lit<"{"> +
-            many((comparison_variable | comparison_test | choice_common),
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many((comparison_variable | comparison_test | choice_common),
+                  lit<",">) +
+             lit<"}">> {};
 
   static constexpr auto composite_operator =
       append<&ast::CompositeRule::logical_op>(choice_operator) + lit<":"> +
@@ -435,16 +429,14 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
   };
 
   struct JsonataChoiceRule
-      : rule<create<ast::JsonataChoiceRule>(
-            lit<"{"> +
-            some((append<&ast::ChoiceRule::members>(ref<Field<"Condition">>) +
-                  lit<":"> +
-                  append<&ast::JsonataChoiceRule::conditions>(json_value)) |
-                     choice_common,
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             some((append<&ast::ChoiceRule::members>(ref<Field<"Condition">>) +
+                   lit<":"> +
+                   append<&ast::JsonataChoiceRule::conditions>(json_value)) |
+                      choice_common,
+                  lit<",">) +
+             lit<"}">> {};
 
-  struct StateDecl;
   struct ProgramDecl;
   struct ItemProcessorBody;
   struct IteratorBody;
@@ -568,19 +560,17 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       append<&ast::Program::query_languages>(keyword_or_string);
 
   struct ItemProcessorBody
-      : rule<create<ast::Program>(
-            lit<"{"> +
-            many((body_states | body_processor_config | body_start_at |
-                  body_comment | body_query_language),
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many((body_states | body_processor_config | body_start_at |
+                   body_comment | body_query_language),
+                  lit<",">) +
+             lit<"}">> {};
 
-  struct IteratorBody
-      : rule<create<ast::Program>(lit<"{"> +
-                                  many((body_states | body_start_at |
-                                        body_comment | body_query_language),
-                                       lit<",">) +
-                                  lit<"}">)> {};
+  struct IteratorBody : rule<lit<"{"> +
+                             many((body_states | body_start_at | body_comment |
+                                   body_query_language),
+                                  lit<",">) +
+                             lit<"}">> {};
 
   static constexpr auto program_version =
       append<&ast::Program::members>(ref<VERSION>) + lit<":"> +
@@ -589,13 +579,12 @@ struct AmazonStatesLanguage : cursiv::GrammarSpec {
       append<&ast::Program::members>(ref<TIMEOUTSECONDS>) + lit<":"> +
       append<&ast::Program::timeout_seconds>(ref<INT>);
 
-  struct ProgramDecl
-      : rule<create<ast::Program>(
-            lit<"{"> +
-            many((body_states | body_comment | program_version | body_start_at |
-                  program_timeout_seconds | body_query_language),
-                 lit<",">) +
-            lit<"}">)> {};
+  struct ProgramDecl : rule<lit<"{"> +
+                            many((body_states | body_comment | program_version |
+                                  body_start_at | program_timeout_seconds |
+                                  body_query_language),
+                                 lit<",">) +
+                            lit<"}">> {};
 
   using entry = ProgramDecl;
   using ignored = WS;

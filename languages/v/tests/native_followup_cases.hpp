@@ -57,6 +57,14 @@ void run(const Language& language) {
       {"rune-many", R"VCASE(fn main(){c:=`ab`}
 )VCASE",
        false},
+      {"scalar-boundaries",
+       R"(fn f(){s:='\uD7FF\uE000\U00010000\U0010ffff'})", true},
+      {"raw-escape", R"(fn f(){s:=r'\udfff\U00110000'})", true},
+      {"surrogate", R"(fn f(){s:='\uD800'})", false},
+      {"surrogate-long", R"(fn f(){s:='\U0000dfff'})", false},
+      {"out-of-range", R"(fn f(){s:='\U00110000'})", false},
+      {"interpolated-escape", R"(fn f(){s:='$name\uDbFF'})", false},
+      {"rune-escape", R"(fn f(){c:=`\Uffffffff`})", false},
       {"multiline", R"VCASE(fn main(){s:='a
 b'}
 )VCASE",

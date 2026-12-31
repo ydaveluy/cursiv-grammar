@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -24,6 +25,7 @@ void XmlValidator::checkCloseTagMatches(
 
 void XmlValidator::checkUniqueAttributes(
     const ast::Element& element, cursiv::ValidationAcceptor& accept) const {
+  if (element.attributes.size() < 2) return;
   std::unordered_set<std::string_view> names;
   for (const auto* attribute : element.attributes)
     if (!names.insert(attribute->name).second)
@@ -81,11 +83,13 @@ void XmlValidator::checkEntityReferences(
   const auto* document = doc.getDocument();
   if (!document || !doc.root || document->parseResult.cst().recovered()) return;
   const auto source = document->textDocument().getText();
+  if (source.find('&') == source.npos) return;
   constexpr std::string_view space = " \t\r\n";
   const auto trim = [&](std::string_view text) {
     return text.substr(std::min(text.find_first_not_of(space), text.size()));
   };
-  std::unordered_set<std::string_view> names{"amp", "lt", "gt", "apos", "quot"};
+  enum class Entity { Internal, External, Unparsed };
+  std::unordered_map<std::string_view, Entity> entities;
   bool undeclaredMayBeExternal = false;
   for (auto dtd : doc.doctypes) {
     if (!dtd.starts_with("<!DOCTYPE")) continue;
@@ -112,10 +116,22 @@ void XmlValidator::checkEntityReferences(
         dtd = trim(dtd.substr(8));
         const auto end = dtd.find_first_of(space);
         if (end != dtd.npos && end != 0 && !dtd.starts_with('%')) {
-          const auto value = trim(dtd.substr(end));
-          if (value.starts_with('\'') || value.starts_with('"') ||
-              value.starts_with("SYSTEM") || value.starts_with("PUBLIC"))
-            names.insert(dtd.substr(0, end));
+          const auto name = dtd.substr(0, end);
+          dtd = trim(dtd.substr(end));
+          if (dtd.starts_with('\'') || dtd.starts_with('"')) {
+            entities.try_emplace(name, Entity::Internal);
+          } else if (dtd.starts_with("SYSTEM") || dtd.starts_with("PUBLIC")) {
+            const int literals = dtd.starts_with("PUBLIC") ? 2 : 1;
+            dtd = trim(dtd.substr(6));
+            for (int i = 0; i < literals; ++i) {
+              if (!dtd.starts_with('\'') && !dtd.starts_with('"')) break;
+              skip(1, dtd.substr(0, 1));
+              dtd = trim(dtd);
+            }
+            entities.try_emplace(name, dtd.starts_with("NDATA")
+                                           ? Entity::Unparsed
+                                           : Entity::External);
+          }
         }
       } else {
         if (dtd.starts_with('%')) {
@@ -133,21 +149,33 @@ void XmlValidator::checkEntityReferences(
       for (const auto* attribute : doc.declaration->attributes)
         standalone |=
             attribute->name == "standalone" && attribute->value == "yes";
-    if (!standalone) return;
+    undeclaredMayBeExternal = !standalone;
   }
 
-  const auto check = [&](std::string_view text) {
+  const auto check = [&](std::string_view text, bool attribute) {
     for (auto at = text.find('&'); at != text.npos;) {
       const auto end = text.find(';', at + 1);
       if (end == text.npos) break;
       const auto name = text.substr(at + 1, end - at - 1);
-      if (!name.starts_with('#') && !names.contains(name)) {
+      if (!name.starts_with('#') && name != "amp" && name != "lt" &&
+          name != "gt" && name != "apos" && name != "quot") {
+        const auto found = entities.find(name);
         const auto begin =
             static_cast<cursiv::TextOffset>(text.data() - source.data() + at);
         const auto past = static_cast<cursiv::TextOffset>(
             text.data() - source.data() + end + 1);
-        accept.error(cursiv::TextRange{begin, past}, "Undeclared XML entity.",
-                     "xml.undeclared-entity");
+        const cursiv::TextRange range{begin, past};
+        if (found == entities.end()) {
+          if (!undeclaredMayBeExternal)
+            accept.error(range, "Undeclared XML entity.",
+                         "xml.undeclared-entity");
+        } else if (found->second == Entity::Unparsed) {
+          accept.error(range, "An unparsed entity cannot be referenced.",
+                       "xml.unparsed-entity");
+        } else if (attribute && found->second == Entity::External) {
+          accept.error(range, "An attribute cannot reference an external entity.",
+                       "xml.external-attribute");
+        }
       }
       at = text.find('&', end + 1);
     }
@@ -156,7 +184,7 @@ void XmlValidator::checkEntityReferences(
   while (!pending.empty()) {
     const auto* element = pending.back();
     pending.pop_back();
-    for (const auto* attribute : element->attributes) check(attribute->value);
+    for (const auto* attribute : element->attributes) check(attribute->value, true);
     for (const auto& child : element->children) {
       if (const auto* nested = std::get_if<ast::Element*>(&child)) {
         if (*nested) pending.push_back(*nested);
@@ -165,7 +193,7 @@ void XmlValidator::checkEntityReferences(
         const auto offset =
             static_cast<std::size_t>(text.data() - source.data());
         if (offset < 9 || source.substr(offset - 9, 9) != "<![CDATA[")
-          check(text);
+          check(text, false);
       }
     }
   }

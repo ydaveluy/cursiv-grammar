@@ -27,10 +27,11 @@ CMake generates the parser automatically, including when the grammar changes.
 | The grammar | `src/core/cobol85/Cobol85Grammar.hpp` |
 | The AST | `src/core/cobol85/ast.hpp` |
 | Validation checks | `src/core/cobol85/validation/` |
+| How names link | `src/core/cobol85/references/` |
 | Services of your own | `src/core/cobol85/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/cobol85/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -47,6 +48,10 @@ PROCEDURE DIVISION.
 DISPLAY "Hello World".
 STOP RUN.
 ```
+
+The data names of `REDEFINES`, `RENAMES` and `DEPENDING ON` link to their
+items, in any letter case. The statements keep names as plain text, so rename
+is not offered.
 
 ## The command line
 

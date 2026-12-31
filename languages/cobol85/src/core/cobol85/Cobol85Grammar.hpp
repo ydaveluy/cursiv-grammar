@@ -44,143 +44,93 @@ struct Cobol85 : cursiv::GrammarSpec {
   // The reserved words, minus punctuation and literal-machinery tokens.
   // IDENT refuses them all rather than the curated "also a name" subset ISO
   // COBOL permits.
-  static constexpr auto Reserved =
-      ikw<"ABORT"> | ikw<"ACCEPT"> | ikw<"ACCESS"> | ikw<"ADD"> |
-      ikw<"ADDRESS"> | ikw<"ADVANCING"> | ikw<"AFTER"> | ikw<"ALIGNED"> |
-      ikw<"ALL"> | ikw<"ALPHABET"> | ikw<"ALPHABETIC"> |
-      ikw<"ALPHABETIC-LOWER"> | ikw<"ALPHABETIC-UPPER"> | ikw<"ALPHANUMERIC"> |
-      ikw<"ALPHANUMERIC-EDITED"> | ikw<"ALSO"> | ikw<"ALTER"> |
-      ikw<"ALTERNATE"> | ikw<"AND"> | ikw<"ANY"> | ikw<"ARE"> | ikw<"AREA"> |
-      ikw<"AREAS"> | ikw<"AS"> | ikw<"ASCENDING"> | ikw<"ASCII"> |
-      ikw<"ASSIGN"> | ikw<"ASSOCIATED-DATA"> | ikw<"ASSOCIATED-DATA-LENGTH"> |
-      ikw<"AT"> | ikw<"ATTRIBUTE"> | ikw<"AUTHOR"> | ikw<"AUTO"> |
-      ikw<"AUTO-SKIP"> | ikw<"BACKGROUND-COLOR"> | ikw<"BACKGROUND-COLOUR"> |
-      ikw<"BASIS"> | ikw<"BEEP"> | ikw<"BEFORE"> | ikw<"BEGINNING"> |
-      ikw<"BELL"> | ikw<"BINARY"> | ikw<"BIT"> | ikw<"BLANK"> | ikw<"BLINK"> |
-      ikw<"BLOCK"> | ikw<"BOTTOM"> | ikw<"BOUNDS"> | ikw<"BY"> |
-      ikw<"BYFUNCTION"> | ikw<"BYTITLE"> | ikw<"CALL"> | ikw<"CANCEL"> |
-      ikw<"CAPABLE"> | ikw<"CCSVERSION"> | ikw<"CD"> | ikw<"CF"> | ikw<"CH"> |
-      ikw<"CHAINING"> | ikw<"CHANGED"> | ikw<"CHANNEL"> | ikw<"CHARACTER"> |
-      ikw<"CHARACTERS"> | ikw<"CLASS"> | ikw<"CLASS-ID"> | ikw<"CLOCK-UNITS"> |
-      ikw<"CLOSE"> | ikw<"CLOSE-DISPOSITION"> | ikw<"COBOL"> | ikw<"CODE"> |
-      ikw<"CODE-SET"> | ikw<"COL"> | ikw<"COLLATING"> | ikw<"COLUMN"> |
-      ikw<"COMMA"> | ikw<"COMMITMENT"> | ikw<"COMMON"> | ikw<"COMMUNICATION"> |
-      ikw<"COMP"> | ikw<"COMP-1"> | ikw<"COMP-2"> | ikw<"COMP-3"> |
-      ikw<"COMP-4"> | ikw<"COMP-5"> | ikw<"COMPUTATIONAL"> |
-      ikw<"COMPUTATIONAL-1"> | ikw<"COMPUTATIONAL-2"> | ikw<"COMPUTATIONAL-3"> |
-      ikw<"COMPUTATIONAL-4"> | ikw<"COMPUTATIONAL-5"> | ikw<"COMPUTE"> |
-      ikw<"COM-REG"> | ikw<"CONFIGURATION"> | ikw<"CONTAINS"> | ikw<"CONTENT"> |
-      ikw<"CONTINUE"> | ikw<"CONTROL"> | ikw<"CONTROL-POINT"> |
-      ikw<"CONTROLS"> | ikw<"CONVENTION"> | ikw<"CONVERTING"> | ikw<"COPY"> |
-      ikw<"CORR"> | ikw<"CORRESPONDING"> | ikw<"COUNT"> | ikw<"CRUNCH"> |
-      ikw<"CURRENCY"> | ikw<"CURSOR"> | ikw<"DATA"> | ikw<"DATA-BASE"> |
-      ikw<"DATE"> | ikw<"DATE-COMPILED"> | ikw<"DATE-WRITTEN"> | ikw<"DAY"> |
-      ikw<"DAY-OF-WEEK"> | ikw<"DBCS"> | ikw<"DE"> | ikw<"DEBUG-CONTENTS"> |
-      ikw<"DEBUGGING"> | ikw<"DEBUG-ITEM"> | ikw<"DEBUG-LINE"> |
-      ikw<"DEBUG-NAME"> | ikw<"DEBUG-SUB-1"> | ikw<"DEBUG-SUB-2"> |
-      ikw<"DEBUG-SUB-3"> | ikw<"DECIMAL-POINT"> | ikw<"DECLARATIVES"> |
-      ikw<"DEFAULT"> | ikw<"DEFAULT-DISPLAY"> | ikw<"DEFINITION"> |
-      ikw<"DELETE"> | ikw<"DELIMITED"> | ikw<"DELIMITER"> | ikw<"DEPENDING"> |
-      ikw<"DESCENDING"> | ikw<"DESTINATION"> | ikw<"DETAIL"> | ikw<"DFHRESP"> |
-      ikw<"DFHVALUE"> | ikw<"DISABLE"> | ikw<"DISK"> | ikw<"DISPLAY"> |
-      ikw<"DISPLAY-1"> | ikw<"DIVIDE"> | ikw<"DIVISION"> | ikw<"DONTCARE"> |
-      ikw<"DOUBLE"> | ikw<"DOWN"> | ikw<"DUPLICATES"> | ikw<"DYNAMIC"> |
-      ikw<"EBCDIC"> | ikw<"EGCS"> | ikw<"EGI"> | ikw<"ELSE"> | ikw<"EMI"> |
-      ikw<"EMPTY-CHECK"> | ikw<"ENABLE"> | ikw<"END"> | ikw<"END-ACCEPT"> |
-      ikw<"END-ADD"> | ikw<"END-CALL"> | ikw<"END-COMPUTE"> |
-      ikw<"END-DELETE"> | ikw<"END-DIVIDE"> | ikw<"END-EVALUATE"> |
-      ikw<"END-IF"> | ikw<"ENDING"> | ikw<"END-MULTIPLY"> | ikw<"END-OF-PAGE"> |
-      ikw<"END-PERFORM"> | ikw<"END-READ"> | ikw<"END-RECEIVE"> |
-      ikw<"END-RETURN"> | ikw<"END-REWRITE"> | ikw<"END-SEARCH"> |
-      ikw<"END-START"> | ikw<"END-STRING"> | ikw<"END-SUBTRACT"> |
-      ikw<"END-UNSTRING"> | ikw<"END-WRITE"> | ikw<"ENTER"> | ikw<"ENTRY"> |
-      ikw<"ENTRY-PROCEDURE"> | ikw<"ENVIRONMENT"> | ikw<"EOL"> | ikw<"EOP"> |
-      ikw<"EOS"> | ikw<"EQUAL"> | ikw<"ERASE"> | ikw<"ERROR"> | ikw<"ESCAPE"> |
-      ikw<"ESI"> | ikw<"EVALUATE"> | ikw<"EVENT"> | ikw<"EVERY"> |
-      ikw<"EXCEPTION"> | ikw<"EXCLUSIVE"> | ikw<"EXHIBIT"> | ikw<"EXIT"> |
-      ikw<"EXPORT"> | ikw<"EXTEND"> | ikw<"EXTENDED"> | ikw<"EXTERNAL"> |
-      ikw<"FALSE"> | ikw<"FD"> | ikw<"FILE"> | ikw<"FILE-CONTROL"> |
-      ikw<"FILLER"> | ikw<"FINAL"> | ikw<"FIRST"> | ikw<"FOOTING"> |
-      ikw<"FOR"> | ikw<"FOREGROUND-COLOR"> | ikw<"FOREGROUND-COLOUR"> |
-      ikw<"FROM"> | ikw<"FULL"> | ikw<"FUNCTION"> | ikw<"FUNCTIONNAME"> |
-      ikw<"FUNCTION-POINTER"> | ikw<"GENERATE"> | ikw<"GIVING"> |
-      ikw<"GLOBAL"> | ikw<"GO"> | ikw<"GOBACK"> | ikw<"GREATER"> | ikw<"GRID"> |
-      ikw<"GROUP"> | ikw<"HEADING"> | ikw<"HIGHLIGHT"> | ikw<"HIGH-VALUE"> |
-      ikw<"HIGH-VALUES"> | ikw<"ID"> | ikw<"IDENTIFICATION"> | ikw<"IF"> |
-      ikw<"IMPLICIT"> | ikw<"IMPORT"> | ikw<"IN"> | ikw<"INDEX"> |
-      ikw<"INDEXED"> | ikw<"INDICATE"> | ikw<"INITIAL"> | ikw<"INITIALIZE"> |
-      ikw<"INITIATE"> | ikw<"INPUT"> | ikw<"INPUT-OUTPUT"> | ikw<"INSPECT"> |
-      ikw<"INSTALLATION"> | ikw<"INTEGER"> | ikw<"INTO"> | ikw<"INVALID"> |
-      ikw<"INVOKE"> | ikw<"I-O"> | ikw<"I-O-CONTROL"> | ikw<"IS"> |
-      ikw<"JUST"> | ikw<"JUSTIFIED"> | ikw<"KANJI"> | ikw<"KEPT"> | ikw<"KEY"> |
-      ikw<"KEYBOARD"> | ikw<"LABEL"> | ikw<"LANGUAGE"> | ikw<"LAST"> |
-      ikw<"LB"> | ikw<"LD"> | ikw<"LEADING"> | ikw<"LEFT"> | ikw<"LEFTLINE"> |
-      ikw<"LENGTH"> | ikw<"LENGTH-CHECK"> | ikw<"LESS"> | ikw<"LIBACCESS"> |
-      ikw<"LIBPARAMETER"> | ikw<"LIBRARY"> | ikw<"LIMIT"> | ikw<"LIMITS"> |
-      ikw<"LINAGE"> | ikw<"LINAGE-COUNTER"> | ikw<"LINE"> |
-      ikw<"LINE-COUNTER"> | ikw<"LINES"> | ikw<"LINKAGE"> | ikw<"LIST"> |
-      ikw<"LOCAL"> | ikw<"LOCAL-STORAGE"> | ikw<"LOCK"> | ikw<"LONG-DATE"> |
-      ikw<"LONG-TIME"> | ikw<"LOWER"> | ikw<"LOWLIGHT"> | ikw<"LOW-VALUE"> |
-      ikw<"LOW-VALUES"> | ikw<"MEMORY"> | ikw<"MERGE"> | ikw<"MESSAGE"> |
-      ikw<"MMDDYYYY"> | ikw<"MODE"> | ikw<"MODULES"> | ikw<"MORE-LABELS"> |
-      ikw<"MOVE"> | ikw<"MULTIPLE"> | ikw<"MULTIPLY"> | ikw<"NAMED"> |
-      ikw<"NATIONAL"> | ikw<"NATIONAL-EDITED"> | ikw<"NATIVE"> |
-      ikw<"NEGATIVE"> | ikw<"NETWORK"> | ikw<"NEXT"> | ikw<"NO"> |
-      ikw<"NO-ECHO"> | ikw<"NOT"> | ikw<"NULL-"> | ikw<"NULLS"> |
-      ikw<"NUMBER"> | ikw<"NUMERIC"> | ikw<"NUMERIC-DATE"> |
-      ikw<"NUMERIC-EDITED"> | ikw<"NUMERIC-TIME"> | ikw<"OBJECT-COMPUTER"> |
-      ikw<"OCCURS"> | ikw<"ODT"> | ikw<"OF"> | ikw<"OFF"> | ikw<"OMITTED"> |
-      ikw<"ON"> | ikw<"OPEN"> | ikw<"OPTIONAL"> | ikw<"OR"> | ikw<"ORDER"> |
-      ikw<"ORDERLY"> | ikw<"ORGANIZATION"> | ikw<"OTHER"> | ikw<"OUTPUT"> |
-      ikw<"OVERFLOW"> | ikw<"OVERLINE"> | ikw<"OWN"> | ikw<"PACKED-DECIMAL"> |
-      ikw<"PADDING"> | ikw<"PAGE"> | ikw<"PAGE-COUNTER"> | ikw<"PASSWORD"> |
-      ikw<"PERFORM"> | ikw<"PF"> | ikw<"PH"> | ikw<"PIC"> | ikw<"PICTURE"> |
-      ikw<"PLUS"> | ikw<"POINTER"> | ikw<"PORT"> | ikw<"POSITION"> |
-      ikw<"POSITIVE"> | ikw<"PRINTER"> | ikw<"PRINTING"> | ikw<"PRIVATE"> |
-      ikw<"PROCEDURE"> | ikw<"PROCEDURE-POINTER"> | ikw<"PROCEDURES"> |
-      ikw<"PROCEED"> | ikw<"PROCESS"> | ikw<"PROGRAM"> | ikw<"PROGRAM-ID"> |
-      ikw<"PROGRAM-LIBRARY"> | ikw<"PROMPT"> | ikw<"PURGE"> | ikw<"QUEUE"> |
-      ikw<"QUOTE"> | ikw<"QUOTES"> | ikw<"RANDOM"> | ikw<"RD"> | ikw<"READ"> |
-      ikw<"READER"> | ikw<"REAL"> | ikw<"RECEIVE"> | ikw<"RECEIVED"> |
-      ikw<"RECORD"> | ikw<"RECORDING"> | ikw<"RECORDS"> | ikw<"RECURSIVE"> |
-      ikw<"REDEFINES"> | ikw<"REEL"> | ikw<"REF"> | ikw<"REFERENCE"> |
-      ikw<"REFERENCES"> | ikw<"RELATIVE"> | ikw<"RELEASE"> | ikw<"REMAINDER"> |
-      ikw<"REMARKS"> | ikw<"REMOTE"> | ikw<"REMOVAL"> | ikw<"REMOVE"> |
-      ikw<"RENAMES"> | ikw<"REPLACE"> | ikw<"REPLACING"> | ikw<"REPORT"> |
-      ikw<"REPORTING"> | ikw<"REPORTS"> | ikw<"REQUIRED"> | ikw<"RERUN"> |
-      ikw<"RESERVE"> | ikw<"RESET"> | ikw<"RETURN"> | ikw<"RETURN-CODE"> |
-      ikw<"RETURNING"> | ikw<"REVERSED"> | ikw<"REVERSE-VIDEO"> |
-      ikw<"REWIND"> | ikw<"REWRITE"> | ikw<"RF"> | ikw<"RH"> | ikw<"RIGHT"> |
-      ikw<"ROUNDED"> | ikw<"RUN"> | ikw<"SAME"> | ikw<"SAVE"> | ikw<"SCREEN"> |
-      ikw<"SD"> | ikw<"SEARCH"> | ikw<"SECTION"> | ikw<"SECURE"> |
-      ikw<"SECURITY"> | ikw<"SEGMENT"> | ikw<"SEGMENT-LIMIT"> | ikw<"SELECT"> |
-      ikw<"SEND"> | ikw<"SENTENCE"> | ikw<"SEPARATE"> | ikw<"SEQUENCE"> |
-      ikw<"SEQUENTIAL"> | ikw<"SET"> | ikw<"SHARED"> | ikw<"SHAREDBYALL"> |
-      ikw<"SHAREDBYRUNUNIT"> | ikw<"SHARING"> | ikw<"SHIFT-IN"> |
-      ikw<"SHIFT-OUT"> | ikw<"SHORT-DATE"> | ikw<"SIGN"> | ikw<"SIZE"> |
-      ikw<"SORT"> | ikw<"SORT-CONTROL"> | ikw<"SORT-CORE-SIZE"> |
-      ikw<"SORT-FILE-SIZE"> | ikw<"SORT-MERGE"> | ikw<"SORT-MESSAGE"> |
-      ikw<"SORT-MODE-SIZE"> | ikw<"SORT-RETURN"> | ikw<"SOURCE"> |
-      ikw<"SOURCE-COMPUTER"> | ikw<"SPACE"> | ikw<"SPACES"> |
-      ikw<"SPECIAL-NAMES"> | ikw<"STANDARD"> | ikw<"STANDARD-1"> |
-      ikw<"STANDARD-2"> | ikw<"START"> | ikw<"STATUS"> | ikw<"STOP"> |
-      ikw<"STRING"> | ikw<"SUB-QUEUE-1"> | ikw<"SUB-QUEUE-2"> |
-      ikw<"SUB-QUEUE-3"> | ikw<"SUBTRACT"> | ikw<"SUM"> | ikw<"SUPPRESS"> |
-      ikw<"SYMBOL"> | ikw<"SYMBOLIC"> | ikw<"SYNC"> | ikw<"SYNCHRONIZED"> |
-      ikw<"TABLE"> | ikw<"TALLY"> | ikw<"TALLYING"> | ikw<"TAPE"> |
-      ikw<"TASK"> | ikw<"TERMINAL"> | ikw<"TERMINATE"> | ikw<"TEST"> |
-      ikw<"TEXT"> | ikw<"THAN"> | ikw<"THEN"> | ikw<"THREAD"> |
-      ikw<"THREAD-LOCAL"> | ikw<"THROUGH"> | ikw<"THRU"> | ikw<"TIME"> |
-      ikw<"TIMER"> | ikw<"TIMES"> | ikw<"TITLE"> | ikw<"TO"> |
-      ikw<"TODAYS-DATE"> | ikw<"TODAYS-NAME"> | ikw<"TOP"> | ikw<"TRAILING"> |
-      ikw<"TRUE"> | ikw<"TRUNCATED"> | ikw<"TYPE"> | ikw<"TYPEDEF"> |
-      ikw<"UNDERLINE"> | ikw<"UNIT"> | ikw<"UNSTRING"> | ikw<"UNTIL"> |
-      ikw<"UP"> | ikw<"UPON"> | ikw<"USAGE"> | ikw<"USE"> | ikw<"USING"> |
-      ikw<"VALUE"> | ikw<"VALUES"> | ikw<"VARYING"> | ikw<"VIRTUAL"> |
-      ikw<"WAIT"> | ikw<"WHEN"> | ikw<"WHEN-COMPILED"> | ikw<"WITH"> |
-      ikw<"WORDS"> | ikw<"WORKING-STORAGE"> | ikw<"WRITE"> | ikw<"YEAR"> |
-      ikw<"YYYYDDD"> | ikw<"YYYYMMDD"> | ikw<"ZERO"> | ikw<"ZEROES"> |
-      ikw<"ZERO-FILL"> | ikw<"ZEROS">;
+  static constexpr auto Reserved = ikw<
+      "ABORT", "ACCEPT", "ACCESS", "ADD", "ADDRESS", "ADVANCING", "AFTER",
+      "ALIGNED", "ALL", "ALPHABET", "ALPHABETIC", "ALPHABETIC-LOWER",
+      "ALPHABETIC-UPPER", "ALPHANUMERIC", "ALPHANUMERIC-EDITED", "ALSO",
+      "ALTER", "ALTERNATE", "AND", "ANY", "ARE", "AREA", "AREAS", "AS",
+      "ASCENDING", "ASCII", "ASSIGN", "ASSOCIATED-DATA",
+      "ASSOCIATED-DATA-LENGTH", "AT", "ATTRIBUTE", "AUTHOR", "AUTO",
+      "AUTO-SKIP", "BACKGROUND-COLOR", "BACKGROUND-COLOUR", "BASIS", "BEEP",
+      "BEFORE", "BEGINNING", "BELL", "BINARY", "BIT", "BLANK", "BLINK", "BLOCK",
+      "BOTTOM", "BOUNDS", "BY", "BYFUNCTION", "BYTITLE", "CALL", "CANCEL",
+      "CAPABLE", "CCSVERSION", "CD", "CF", "CH", "CHAINING", "CHANGED",
+      "CHANNEL", "CHARACTER", "CHARACTERS", "CLASS", "CLASS-ID", "CLOCK-UNITS",
+      "CLOSE", "CLOSE-DISPOSITION", "COBOL", "CODE", "CODE-SET", "COL",
+      "COLLATING", "COLUMN", "COMMA", "COMMITMENT", "COMMON", "COMMUNICATION",
+      "COMP", "COMP-1", "COMP-2", "COMP-3", "COMP-4", "COMP-5", "COMPUTATIONAL",
+      "COMPUTATIONAL-1", "COMPUTATIONAL-2", "COMPUTATIONAL-3",
+      "COMPUTATIONAL-4", "COMPUTATIONAL-5", "COMPUTE", "COM-REG",
+      "CONFIGURATION", "CONTAINS", "CONTENT", "CONTINUE", "CONTROL",
+      "CONTROL-POINT", "CONTROLS", "CONVENTION", "CONVERTING", "COPY", "CORR",
+      "CORRESPONDING", "COUNT", "CRUNCH", "CURRENCY", "CURSOR", "DATA",
+      "DATA-BASE", "DATE", "DATE-COMPILED", "DATE-WRITTEN", "DAY",
+      "DAY-OF-WEEK", "DBCS", "DE", "DEBUG-CONTENTS", "DEBUGGING", "DEBUG-ITEM",
+      "DEBUG-LINE", "DEBUG-NAME", "DEBUG-SUB-1", "DEBUG-SUB-2", "DEBUG-SUB-3",
+      "DECIMAL-POINT", "DECLARATIVES", "DEFAULT", "DEFAULT-DISPLAY",
+      "DEFINITION", "DELETE", "DELIMITED", "DELIMITER", "DEPENDING",
+      "DESCENDING", "DESTINATION", "DETAIL", "DFHRESP", "DFHVALUE", "DISABLE",
+      "DISK", "DISPLAY", "DISPLAY-1", "DIVIDE", "DIVISION", "DONTCARE",
+      "DOUBLE", "DOWN", "DUPLICATES", "DYNAMIC", "EBCDIC", "EGCS", "EGI",
+      "ELSE", "EMI", "EMPTY-CHECK", "ENABLE", "END", "END-ACCEPT", "END-ADD",
+      "END-CALL", "END-COMPUTE", "END-DELETE", "END-DIVIDE", "END-EVALUATE",
+      "END-IF", "ENDING", "END-MULTIPLY", "END-OF-PAGE", "END-PERFORM",
+      "END-READ", "END-RECEIVE", "END-RETURN", "END-REWRITE", "END-SEARCH",
+      "END-START", "END-STRING", "END-SUBTRACT", "END-UNSTRING", "END-WRITE",
+      "ENTER", "ENTRY", "ENTRY-PROCEDURE", "ENVIRONMENT", "EOL", "EOP", "EOS",
+      "EQUAL", "ERASE", "ERROR", "ESCAPE", "ESI", "EVALUATE", "EVENT", "EVERY",
+      "EXCEPTION", "EXCLUSIVE", "EXHIBIT", "EXIT", "EXPORT", "EXTEND",
+      "EXTENDED", "EXTERNAL", "FALSE", "FD", "FILE", "FILE-CONTROL", "FILLER",
+      "FINAL", "FIRST", "FOOTING", "FOR", "FOREGROUND-COLOR",
+      "FOREGROUND-COLOUR", "FROM", "FULL", "FUNCTION", "FUNCTIONNAME",
+      "FUNCTION-POINTER", "GENERATE", "GIVING", "GLOBAL", "GO", "GOBACK",
+      "GREATER", "GRID", "GROUP", "HEADING", "HIGHLIGHT", "HIGH-VALUE",
+      "HIGH-VALUES", "ID", "IDENTIFICATION", "IF", "IMPLICIT", "IMPORT", "IN",
+      "INDEX", "INDEXED", "INDICATE", "INITIAL", "INITIALIZE", "INITIATE",
+      "INPUT", "INPUT-OUTPUT", "INSPECT", "INSTALLATION", "INTEGER", "INTO",
+      "INVALID", "INVOKE", "I-O", "I-O-CONTROL", "IS", "JUST", "JUSTIFIED",
+      "KANJI", "KEPT", "KEY", "KEYBOARD", "LABEL", "LANGUAGE", "LAST", "LB",
+      "LD", "LEADING", "LEFT", "LEFTLINE", "LENGTH", "LENGTH-CHECK", "LESS",
+      "LIBACCESS", "LIBPARAMETER", "LIBRARY", "LIMIT", "LIMITS", "LINAGE",
+      "LINAGE-COUNTER", "LINE", "LINE-COUNTER", "LINES", "LINKAGE", "LIST",
+      "LOCAL", "LOCAL-STORAGE", "LOCK", "LONG-DATE", "LONG-TIME", "LOWER",
+      "LOWLIGHT", "LOW-VALUE", "LOW-VALUES", "MEMORY", "MERGE", "MESSAGE",
+      "MMDDYYYY", "MODE", "MODULES", "MORE-LABELS", "MOVE", "MULTIPLE",
+      "MULTIPLY", "NAMED", "NATIONAL", "NATIONAL-EDITED", "NATIVE", "NEGATIVE",
+      "NETWORK", "NEXT", "NO", "NO-ECHO", "NOT", "NULL-", "NULLS", "NUMBER",
+      "NUMERIC", "NUMERIC-DATE", "NUMERIC-EDITED", "NUMERIC-TIME",
+      "OBJECT-COMPUTER", "OCCURS", "ODT", "OF", "OFF", "OMITTED", "ON", "OPEN",
+      "OPTIONAL", "OR", "ORDER", "ORDERLY", "ORGANIZATION", "OTHER", "OUTPUT",
+      "OVERFLOW", "OVERLINE", "OWN", "PACKED-DECIMAL", "PADDING", "PAGE",
+      "PAGE-COUNTER", "PASSWORD", "PERFORM", "PF", "PH", "PIC", "PICTURE",
+      "PLUS", "POINTER", "PORT", "POSITION", "POSITIVE", "PRINTER", "PRINTING",
+      "PRIVATE", "PROCEDURE", "PROCEDURE-POINTER", "PROCEDURES", "PROCEED",
+      "PROCESS", "PROGRAM", "PROGRAM-ID", "PROGRAM-LIBRARY", "PROMPT", "PURGE",
+      "QUEUE", "QUOTE", "QUOTES", "RANDOM", "RD", "READ", "READER", "REAL",
+      "RECEIVE", "RECEIVED", "RECORD", "RECORDING", "RECORDS", "RECURSIVE",
+      "REDEFINES", "REEL", "REF", "REFERENCE", "REFERENCES", "RELATIVE",
+      "RELEASE", "REMAINDER", "REMARKS", "REMOTE", "REMOVAL", "REMOVE",
+      "RENAMES", "REPLACE", "REPLACING", "REPORT", "REPORTING", "REPORTS",
+      "REQUIRED", "RERUN", "RESERVE", "RESET", "RETURN", "RETURN-CODE",
+      "RETURNING", "REVERSED", "REVERSE-VIDEO", "REWIND", "REWRITE", "RF", "RH",
+      "RIGHT", "ROUNDED", "RUN", "SAME", "SAVE", "SCREEN", "SD", "SEARCH",
+      "SECTION", "SECURE", "SECURITY", "SEGMENT", "SEGMENT-LIMIT", "SELECT",
+      "SEND", "SENTENCE", "SEPARATE", "SEQUENCE", "SEQUENTIAL", "SET", "SHARED",
+      "SHAREDBYALL", "SHAREDBYRUNUNIT", "SHARING", "SHIFT-IN", "SHIFT-OUT",
+      "SHORT-DATE", "SIGN", "SIZE", "SORT", "SORT-CONTROL", "SORT-CORE-SIZE",
+      "SORT-FILE-SIZE", "SORT-MERGE", "SORT-MESSAGE", "SORT-MODE-SIZE",
+      "SORT-RETURN", "SOURCE", "SOURCE-COMPUTER", "SPACE", "SPACES",
+      "SPECIAL-NAMES", "STANDARD", "STANDARD-1", "STANDARD-2", "START",
+      "STATUS", "STOP", "STRING", "SUB-QUEUE-1", "SUB-QUEUE-2", "SUB-QUEUE-3",
+      "SUBTRACT", "SUM", "SUPPRESS", "SYMBOL", "SYMBOLIC", "SYNC",
+      "SYNCHRONIZED", "TABLE", "TALLY", "TALLYING", "TAPE", "TASK", "TERMINAL",
+      "TERMINATE", "TEST", "TEXT", "THAN", "THEN", "THREAD", "THREAD-LOCAL",
+      "THROUGH", "THRU", "TIME", "TIMER", "TIMES", "TITLE", "TO", "TODAYS-DATE",
+      "TODAYS-NAME", "TOP", "TRAILING", "TRUE", "TRUNCATED", "TYPE", "TYPEDEF",
+      "UNDERLINE", "UNIT", "UNSTRING", "UNTIL", "UP", "UPON", "USAGE", "USE",
+      "USING", "VALUE", "VALUES", "VARYING", "VIRTUAL", "WAIT", "WHEN",
+      "WHEN-COMPILED", "WITH", "WORDS", "WORKING-STORAGE", "WRITE", "YEAR",
+      "YYYYDDD", "YYYYMMDD", "ZERO", "ZEROES", "ZERO-FILL", "ZEROS">;
 
   struct IDENT : terminal<!Reserved + some(cr<"0-9a-zA-Z">) +
                           many(some(cr<"-_">) + some(cr<"0-9a-zA-Z">))> {};
@@ -245,28 +195,13 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   // ---- forward declarations (mutually recursive parser rules) ----
   struct ArithExpr;
-  struct Basis;
-  struct SignedBasis;
-  struct AllWord;
-  struct AllOperand;
-  struct Identifier;
   struct QualifierStep;
   struct SubscriptList;
   struct RefMod;
-  struct FunctionCall;
-  struct SpecialRegister;
-  struct IdentifierOrRegister;
-  struct SimpleLit;
-  struct CicsLit;
   struct Literal;
   struct ConditionRule;
-  struct RelationCond;
-  struct AbbrevAndChain;
-  struct ClassCond;
-  struct CondNameRef;
   struct AbbrevCond;
 
-  struct Statement;
   struct AcceptStatement;
   struct AddStatement;
   struct SubtractStatement;
@@ -312,39 +247,20 @@ struct Cobol85 : cursiv::GrammarSpec {
   struct StringStatement;
   struct TerminateStatement;
   struct UnstringStatement;
-  struct UseStatement;
   struct WriteStatement;
-  struct Paragraph;
-  struct ProcedureSection;
-  struct Declarative;
-  struct ProcedureDivision;
 
-  struct DataDescriptionEntry;
   struct FileDescriptionEntry;
-  struct ScreenDescriptionEntry;
-  struct ReportGroupDescriptionEntry;
-  struct ReportDescriptionEntry;
-  struct CommunicationDescriptionEntry;
-  struct LibraryDescriptionEntry;
-  struct DataBaseSectionEntry;
-  struct DataDivision;
   struct IdentificationDivision;
-
-  struct ProgramUnit;
-  struct CompilationUnit;
 
   // =========================== operands ===========================
 
-  struct AllWord
-      : rule<create<ast::Literal> + assign<&ast::Literal::text>(ikw<"ALL">)> {};
-  struct AllOperand : rule<create<ast::ArithOperand> +
-                           assign<&ast::ArithOperand::value>(ref<AllWord>)> {};
+  struct AllWord : rule<assign<&ast::Literal::text>(ikw<"ALL">)> {};
+  struct AllOperand : rule<assign<&ast::ArithOperand::value>(ref<AllWord>)> {};
 
   struct Identifier
-      : rule<create<ast::Identifier> +
-             assign<&ast::Identifier::name>(ref<CobolWord>) +
-             many((ikw<"OF"> | ikw<"IN">)+append<&ast::Identifier::qualifiers>(
-                 ref<CobolWord>)) +
+      : rule<assign<&ast::Identifier::name>(ref<CobolWord>) +
+             many(ikw<"OF", "IN"> +
+                  append<&ast::Identifier::qualifiers>(ref<CobolWord>)) +
              option(parenthesized<some(append<&ast::Identifier::subscripts>(
                                            ref<AllOperand> | ref<ArithExpr>),
                                        argumentSeparator)>) +
@@ -355,10 +271,10 @@ struct Cobol85 : cursiv::GrammarSpec {
                                       ref<ArithExpr>))>)> {};
 
   struct FunctionCall
-      : rule<create<ast::FunctionCall> + ikw<"FUNCTION"> +
+      : rule<ikw<"FUNCTION"> +
              assign<&ast::FunctionCall::name>(
-                 ikw<"INTEGER"> | ikw<"LENGTH"> | ikw<"RANDOM"> | ikw<"SUM"> |
-                 ikw<"WHEN-COMPILED"> | ref<CobolWord>) +
+                 ikw<"INTEGER", "LENGTH", "RANDOM", "SUM", "WHEN-COMPILED"> |
+                 ref<CobolWord>) +
              option(parenthesized<some(
                         append<&ast::FunctionCall::args>(ref<ArithExpr>),
                         argumentSeparator)>) +
@@ -369,68 +285,53 @@ struct Cobol85 : cursiv::GrammarSpec {
                         ref<ArithExpr>))>)> {};
 
   struct SpecialRegister
-      : rule<create<ast::SpecialRegister> +
-             ((assign<&ast::SpecialRegister::kind>(ikw<"ADDRESS">) + ikw<"OF"> +
+      : rule<((assign<&ast::SpecialRegister::kind>(ikw<"ADDRESS">) + ikw<"OF"> +
                assign<&ast::SpecialRegister::operand>(ref<Identifier>)) |
               (assign<&ast::SpecialRegister::kind>(ikw<"LENGTH">) +
                option(ikw<"OF">) +
                assign<&ast::SpecialRegister::operand>(ref<Identifier>)) |
               assign<&ast::SpecialRegister::kind>(
-                  ikw<"DATE"> | ikw<"DAY-OF-WEEK"> | ikw<"DAY"> |
-                  ikw<"DEBUG-CONTENTS"> | ikw<"DEBUG-ITEM"> |
-                  ikw<"DEBUG-LINE"> | ikw<"DEBUG-NAME"> | ikw<"DEBUG-SUB-1"> |
-                  ikw<"DEBUG-SUB-2"> | ikw<"DEBUG-SUB-3"> |
-                  ikw<"LINAGE-COUNTER"> | ikw<"LINE-COUNTER"> |
-                  ikw<"PAGE-COUNTER"> | ikw<"RETURN-CODE"> | ikw<"SHIFT-IN"> |
-                  ikw<"SHIFT-OUT"> | ikw<"SORT-CONTROL"> |
-                  ikw<"SORT-CORE-SIZE"> | ikw<"SORT-FILE-SIZE"> |
-                  ikw<"SORT-MESSAGE"> | ikw<"SORT-MODE-SIZE"> |
-                  ikw<"SORT-RETURN"> | ikw<"TALLY"> | ikw<"TIME"> |
-                  ikw<"WHEN-COMPILED">))> {};
+                  ikw<"DATE", "DAY-OF-WEEK", "DAY", "DEBUG-CONTENTS",
+                      "DEBUG-ITEM", "DEBUG-LINE", "DEBUG-NAME", "DEBUG-SUB-1",
+                      "DEBUG-SUB-2", "DEBUG-SUB-3", "LINAGE-COUNTER",
+                      "LINE-COUNTER", "PAGE-COUNTER", "RETURN-CODE", "SHIFT-IN",
+                      "SHIFT-OUT", "SORT-CONTROL", "SORT-CORE-SIZE",
+                      "SORT-FILE-SIZE", "SORT-MESSAGE", "SORT-MODE-SIZE",
+                      "SORT-RETURN", "TALLY", "TIME", "WHEN-COMPILED">))> {};
 
   struct IdentifierOrRegister
       : rule<ref<FunctionCall> | ref<SpecialRegister> | ref<Identifier>> {};
 
-  struct TrueWord
-      : rule<create<ast::Literal> + assign<&ast::Literal::text>(ikw<"TRUE">)> {
-  };
-  struct FalseWord
-      : rule<create<ast::Literal> + assign<&ast::Literal::text>(ikw<"FALSE">)> {
-  };
+  struct TrueWord : rule<assign<&ast::Literal::text>(ikw<"TRUE">)> {};
+  struct FalseWord : rule<assign<&ast::Literal::text>(ikw<"FALSE">)> {};
 
   static constexpr auto SimpleLitValue =
       ref<STRINGLIT> | ref<HEXLIT> | ref<NULLLIT> | ref<DBCSLIT> |
-      ikw<"HIGH-VALUES"> | ikw<"HIGH-VALUE"> | ikw<"LOW-VALUES"> |
-      ikw<"LOW-VALUE"> | ikw<"NULLS"> | ikw<"NULL"> | ikw<"QUOTES"> |
-      ikw<"QUOTE"> | ikw<"SPACES"> | ikw<"SPACE"> | ikw<"ZEROES"> |
-      ikw<"ZEROS"> | ikw<"ZERO"> | ref<NUMLIT> | ref<INTLIT> | ikw<"TRUE"> |
-      ikw<"FALSE">;
+      ikw<"HIGH-VALUES", "HIGH-VALUE", "LOW-VALUES", "LOW-VALUE", "NULLS",
+          "NULL", "QUOTES", "QUOTE", "SPACES", "SPACE", "ZEROES", "ZEROS",
+          "ZERO"> |
+      ref<NUMLIT> | ref<INTLIT> | ikw<"TRUE", "FALSE">;
   static constexpr auto CicsLitArgument =
       ref<CobolWord> | ref<STRINGLIT> | ref<HEXLIT> | ref<NULLLIT> |
       ref<DBCSLIT> | ref<NUMLIT> | ref<INTLIT>;
 
-  struct SimpleLit : rule<create<ast::Literal> +
-                          option(flag<&ast::Literal::all>(ikw<"ALL">)) +
+  struct SimpleLit : rule<option(flag<&ast::Literal::all>(ikw<"ALL">)) +
                           assign<&ast::Literal::text>(SimpleLitValue)> {};
 
   struct CicsLit
-      : rule<create<ast::Literal> +
-             assign<&ast::Literal::text>(ikw<"DFHRESP"> | ikw<"DFHVALUE">) +
+      : rule<assign<&ast::Literal::text>(ikw<"DFHRESP", "DFHVALUE">) +
              (lit<"("> + CicsLitArgument + lit<")">)> {};
 
   struct Literal : rule<ref<SimpleLit> | ref<CicsLit>> {};
   static constexpr auto LiteralText =
       (option(ikw<"ALL">) + SimpleLitValue) |
-      ((ikw<"DFHRESP"> | ikw<"DFHVALUE">)+lit<"("> + CicsLitArgument +
-       lit<")">);
+      (ikw<"DFHRESP", "DFHVALUE"> + lit<"("> + CicsLitArgument + lit<")">);
 
   struct Basis : rule<(lit<"("> + ref<ArithExpr> + lit<")">) |
-                      (create<ast::ArithOperand> +
-                       assign<&ast::ArithOperand::value>(
-                           ref<IdentifierOrRegister> | ref<Literal>))> {};
+                      (assign<&ast::ArithOperand::value>(
+                          ref<IdentifierOrRegister> | ref<Literal>))> {};
 
-  struct SignedBasis : rule<(create<ast::ArithUnary> +
-                             assign<&ast::ArithUnary::op>(lit<"+"> | lit<"-">) +
+  struct SignedBasis : rule<(assign<&ast::ArithUnary::op>(lit<"+"> | lit<"-">) +
                              assign<&ast::ArithUnary::operand>(ref<Basis>)) |
                             ref<Basis>> {};
 
@@ -444,7 +345,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // TO`) as often as a symbol: `assign<>` needs one part with a value, so
   // the whole phrase is a rule of its own, read as raw text by rawSpan.
   struct RelSignOrOp
-      : rule<as<rawSpan>(ikw<"POSITIVE"> | ikw<"NEGATIVE"> | ikw<"ZERO"> |
+      : rule<as<rawSpan>(ikw<"POSITIVE", "NEGATIVE", "ZERO"> |
                          (ikw<"GREATER"> + option(ikw<"THAN">) + ikw<"OR"> +
                           ikw<"EQUAL"> + option(ikw<"TO">)) |
                          lit<">="> |
@@ -470,12 +371,11 @@ struct Cobol85 : cursiv::GrammarSpec {
   // itself followed by zero or more `AND <arith>` continuations.
   // Returns Condition: an AND step wraps the AbbrevCond in a CondBinary.
   struct AbbrevAndChain
-      : rule<create<ast::AbbrevCond>(
-            assign<&ast::AbbrevCond::value>(ref<ArithExpr>) +
-            many(nest<ast::CondBinary, &ast::CondBinary::left>(
-                assign<&ast::CondBinary::op>(ikw<"AND">) +
-                assign<&ast::CondBinary::right>(create<ast::AbbrevCond>(
-                    assign<&ast::AbbrevCond::value>(ref<ArithExpr>))))))> {};
+      : rule<assign<&ast::AbbrevCond::value>(ref<ArithExpr>) +
+             many(nest<&ast::CondBinary::left>(
+                 assign<&ast::CondBinary::op>(ikw<"AND">) +
+                 assign<&ast::CondBinary::right>(create<ast::AbbrevCond>(
+                     assign<&ast::AbbrevCond::value>(ref<ArithExpr>)))))> {};
 
   // The plain form takes one right-hand ArithExpr (or none, for a sign
   // test); the abbreviated combined form -- `a relop (b AND c OR d)`, short
@@ -488,14 +388,13 @@ struct Cobol85 : cursiv::GrammarSpec {
   // AND-run of its own rather than one bare element. Returns Condition: the
   // abbreviated form wraps the RelationCond in CondBinary nodes.
   struct RelationCond
-      : rule<create<ast::RelationCond> +
-             assign<&ast::RelationCond::left>(ref<ArithExpr>) +
-             option(ikw<"IS"> | ikw<"ARE">) +
+      : rule<assign<&ast::RelationCond::left>(ref<ArithExpr>) +
+             option(ikw<"IS", "ARE">) +
              option(flag<&ast::RelationCond::negated>(ikw<"NOT">)) +
              assign<&ast::RelationCond::op>(ref<RelSignOrOp>) +
              (option(assign<&ast::RelationCond::right>(ref<ArithExpr>)) |
               (lit<"("> + assign<&ast::RelationCond::right>(ref<ArithExpr>) +
-               some(nest<ast::CondBinary, &ast::CondBinary::left>(
+               some(nest<&ast::CondBinary::left>(
                    (assign<&ast::CondBinary::op>(ikw<"AND">) +
                     assign<&ast::CondBinary::right>(create<ast::AbbrevCond>(
                         assign<&ast::AbbrevCond::value>(ref<ArithExpr>)))) |
@@ -503,17 +402,16 @@ struct Cobol85 : cursiv::GrammarSpec {
                     assign<&ast::CondBinary::right>(ref<AbbrevAndChain>)))) +
                lit<")">))> {};
 
-  struct ClassCond : rule<create<ast::ClassCond> +
-                          assign<&ast::ClassCond::subject>(ref<Identifier>) +
-                          option(ikw<"IS">) +
-                          option(flag<&ast::ClassCond::negated>(ikw<"NOT">)) +
-                          assign<&ast::ClassCond::className>(
-                              ikw<"NUMERIC"> | ikw<"ALPHABETIC-LOWER"> |
-                              ikw<"ALPHABETIC-UPPER"> | ikw<"ALPHABETIC"> |
-                              ikw<"DBCS"> | ikw<"KANJI"> | ref<CobolWord>)> {};
+  struct ClassCond
+      : rule<assign<&ast::ClassCond::subject>(ref<Identifier>) +
+             option(ikw<"IS">) +
+             option(flag<&ast::ClassCond::negated>(ikw<"NOT">)) +
+             assign<&ast::ClassCond::className>(
+                 ikw<"NUMERIC", "ALPHABETIC-LOWER", "ALPHABETIC-UPPER",
+                     "ALPHABETIC", "DBCS", "KANJI"> |
+                 ref<CobolWord>)> {};
 
-  struct CondNameRef : rule<create<ast::CondNameRef> +
-                            assign<&ast::CondNameRef::name>(ref<Identifier>)> {
+  struct CondNameRef : rule<assign<&ast::CondNameRef::name>(ref<Identifier>)> {
   };
 
   struct StatedCondition : rule<(lit<"("> + ref<ConditionRule> + lit<")">) |
@@ -529,13 +427,12 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   // `IS` is written before a relational operator or ZERO.
   struct AbbrevCond
-      : rule<create<ast::AbbrevCond> +
-             ((option(flag<&ast::AbbrevCond::negated>(ikw<"NOT">)) +
+      : rule<((option(flag<&ast::AbbrevCond::negated>(ikw<"NOT">)) +
                option(option(ikw<"IS">) +
                       assign<&ast::AbbrevCond::op>(ref<RelOp>))) |
               (ikw<"IS"> + flag<&ast::AbbrevCond::negated>(ikw<"NOT">) +
                assign<&ast::AbbrevCond::op>(ref<RelOp>)) |
-              (ikw<"IS"> + &(ikw<"ZERO"> | ikw<"ZEROS"> | ikw<"ZEROES">))) +
+              (ikw<"IS"> + &ikw<"ZERO", "ZEROS", "ZEROES">)) +
              ((lit<"("> + assign<&ast::AbbrevCond::value>(ref<ArithExpr>) +
                assign<&ast::AbbrevCond::nested>(ref<AbbrevCond>) + lit<")">) |
               assign<&ast::AbbrevCond::value>(ref<ArithExpr>))> {};
@@ -545,14 +442,14 @@ struct Cobol85 : cursiv::GrammarSpec {
   // must sit inline after the node it buries, not behind a separate ref<>.
   // Two tiers, not one: AND binds tighter than OR, so `a OR b AND c` reads
   // `a OR (b AND c)`.
-  static constexpr auto andStep = nest<ast::CondBinary, &ast::CondBinary::left>(
+  static constexpr auto andStep = nest<&ast::CondBinary::left>(
       assign<&ast::CondBinary::op>(ikw<"AND">) +
       (assign<&ast::CondBinary::right>(ref<CombinableCondition>) |
        assign<&ast::CondBinary::right>(ref<AbbrevCond>)));
   struct AndCondition : rule<ref<CombinableCondition> + many(andStep)> {};
   struct AbbrevAndCondition : rule<ref<AbbrevCond> + many(andStep)> {};
 
-  static constexpr auto orStep = nest<ast::CondBinary, &ast::CondBinary::left>(
+  static constexpr auto orStep = nest<&ast::CondBinary::left>(
       assign<&ast::CondBinary::op>(ikw<"OR">) +
       (assign<&ast::CondBinary::right>(ref<AndCondition>) |
        assign<&ast::CondBinary::right>(ref<AbbrevAndCondition>)));
@@ -569,38 +466,30 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   struct UsageWord
       : rule<as<rawSpan>(
-            (ikw<"BINARY"> + option(ikw<"TRUNCATED"> | ikw<"EXTENDED">)) |
-            ikw<"BIT"> | ikw<"COMP-1"> | ikw<"COMP-2"> | ikw<"COMP-3"> |
-            ikw<"COMP-4"> | ikw<"COMP-5"> | ikw<"COMP"> |
-            ikw<"COMPUTATIONAL-1"> | ikw<"COMPUTATIONAL-2"> |
-            ikw<"COMPUTATIONAL-3"> | ikw<"COMPUTATIONAL-4"> |
-            ikw<"COMPUTATIONAL-5"> | ikw<"COMPUTATIONAL"> |
-            ikw<"CONTROL-POINT"> | ikw<"DATE"> | ikw<"DISPLAY-1"> |
-            ikw<"DISPLAY"> | ikw<"DOUBLE"> | ikw<"EVENT"> |
-            ikw<"FUNCTION-POINTER"> | ikw<"INDEX"> | ikw<"KANJI"> |
-            ikw<"LOCK"> | ikw<"NATIONAL"> | ikw<"PACKED-DECIMAL"> |
-            ikw<"POINTER"> | ikw<"PROCEDURE-POINTER"> | ikw<"REAL"> |
-            ikw<"TASK">)> {};
+            (ikw<"BINARY"> + option(ikw<"TRUNCATED", "EXTENDED">)) |
+            ikw<"BIT", "COMP-1", "COMP-2", "COMP-3", "COMP-4", "COMP-5", "COMP",
+                "COMPUTATIONAL-1", "COMPUTATIONAL-2", "COMPUTATIONAL-3",
+                "COMPUTATIONAL-4", "COMPUTATIONAL-5", "COMPUTATIONAL",
+                "CONTROL-POINT", "DATE", "DISPLAY-1", "DISPLAY", "DOUBLE",
+                "EVENT", "FUNCTION-POINTER", "INDEX", "KANJI", "LOCK",
+                "NATIONAL", "PACKED-DECIMAL", "POINTER", "PROCEDURE-POINTER",
+                "REAL", "TASK">)> {};
 
-  // Every clause of the three formats, inlined into one alternation: a
-  // separate rule per clause would each deduce ast::DataItem as its own
-  // head (assign/append target it), clashing with the create<> below that
-  // builds the entry itself -- one create, one node, many clauses writing
-  // into it. The level number's own spelling (66/77/88) is not made a
-  // distinct token either, so RENAMES and a bare VALUE clause are just two
-  // more alternatives here rather than a separate production the parser
-  // must commit to before reading the name. This over-accepts (e.g. a
-  // 66-level with a PICTURE too) but never rejects a valid entry.
-  // VALUE items retain literal quotes and both range endpoints. A parts
+  // Every clause of the three formats, inlined into one alternation: they all
+  // write into the entry's one ast::DataItem. The level number's own spelling
+  // (66/77/88) is not made a distinct token either, so RENAMES and a bare VALUE
+  // clause are just two more alternatives here rather than a separate
+  // production the parser must commit to before reading the name. This
+  // over-accepts (e.g. a 66-level with a PICTURE too) but never rejects a valid
+  // entry. VALUE items retain literal quotes and both range endpoints. A parts
   // converter inserts canonical spaces: ordinary data-rule text joins tokens
   // without trivia and therefore cannot preserve "1 THRU 9" by itself.
   static constexpr auto DataValueAtom =
       ref<RAW_STRINGLIT> | ref<HEXLIT> | ref<NULLLIT> | ref<DBCSLIT> |
-      ikw<"HIGH-VALUES"> | ikw<"HIGH-VALUE"> | ikw<"LOW-VALUES"> |
-      ikw<"LOW-VALUE"> | ikw<"NULLS"> | ikw<"NULL"> | ikw<"QUOTES"> |
-      ikw<"QUOTE"> | ikw<"SPACES"> | ikw<"SPACE"> | ikw<"ZEROES"> |
-      ikw<"ZEROS"> | ikw<"ZERO"> | ref<NUMLIT> | ref<INTLIT> | ikw<"TRUE"> |
-      ikw<"FALSE"> | ref<CobolWord>;
+      ikw<"HIGH-VALUES", "HIGH-VALUE", "LOW-VALUES", "LOW-VALUE", "NULLS",
+          "NULL", "QUOTES", "QUOTE", "SPACES", "SPACE", "ZEROES", "ZEROS",
+          "ZERO"> |
+      ref<NUMLIT> | ref<INTLIT> | ikw<"TRUE", "FALSE"> | ref<CobolWord>;
   struct DataValueItem
       : rule<as<[](std::span<const std::string_view> parts) {
         std::size_t size = parts.empty() ? 0 : parts.size() - 1;
@@ -616,93 +505,87 @@ struct Cobol85 : cursiv::GrammarSpec {
          option((ikw<"THROUGH"> | ikw<"THRU">)+DataValueAtom))> {};
 
   struct DataOccursSort
-      : rule<((ikw<"ASCENDING"> | ikw<"DESCENDING">)+option(ikw<"KEY">) +
+      : rule<(ikw<"ASCENDING", "DESCENDING"> + option(ikw<"KEY">) +
               option(ikw<"IS">) + some(ref<CobolWord>))> {};
 
   struct DataDescriptionEntry
-      : rule<(
-            create<ast::DataItem> + assign<&ast::DataItem::level>(ref<INTLIT>) +
-            (flag<&ast::DataItem::filler>(ikw<"FILLER">) |
-             option(assign<&ast::DataItem::name>(ref<CobolWord>))) +
-            many((ikw<"REDEFINES"> +
-                  append<&ast::DataItem::redefines>(ref<CobolWord>)) |
-                 (ikw<"RENAMES"> +
-                  append<&ast::DataItem::renamesFrom>(ref<CobolWord>) +
-                  option((ikw<"THROUGH"> | ikw<"THRU">)+append<
-                         &ast::DataItem::renamesTo>(ref<CobolWord>))) |
-                 (option(ikw<"IS">) +
-                  append<&ast::DataItem::attributes>(
-                      as<ast::DataAttribute::external>(ikw<"EXTERNAL">)) +
-                  option(ikw<"BY"> + LiteralText)) |
-                 (option(ikw<"IS">) +
-                  append<&ast::DataItem::attributes>(
-                      as<ast::DataAttribute::global>(ikw<"GLOBAL">))) |
-                 ((ikw<"PICTURE"> | ikw<"PIC">)+option(ikw<"IS">) +
-                  append<&ast::DataItem::pictures>(ref<PICTURE>)) |
-                 (option(ikw<"USAGE"> + option(ikw<"IS">)) +
-                  append<&ast::DataItem::usages>(ref<UsageWord>)) |
-                 (((ikw<"VALUE"> + option(ikw<"IS">)) |
-                   (ikw<"VALUES"> + option(ikw<"ARE">))) +
-                  some(append<&ast::DataItem::values>(ref<DataValueItem>),
-                       listComma)) |
-                 (ikw<"OCCURS"> +
-                  append<&ast::DataItem::occursMin>(ref<INTLIT>) +
-                  option(ikw<"TO"> +
-                         append<&ast::DataItem::occursMax>(ref<INTLIT>)) +
-                  option(ikw<"TIMES">) +
-                  option(ikw<"DEPENDING"> + option(ikw<"ON">) +
-                         append<&ast::DataItem::occursDependingOn>(
-                             ref<CobolWord>)) +
-                  many(ref<DataOccursSort>) +
-                  option(ikw<"INDEXED"> + option(ikw<"BY">) +
-                         option(ikw<"LOCAL">) +
-                         some(append<&ast::DataItem::occursIndexes>(
-                             ref<CobolWord>)))) |
-                 (option(ikw<"SIGN"> + option(ikw<"IS">)) +
-                  append<&ast::DataItem::signs>(ikw<"LEADING"> |
-                                                ikw<"TRAILING">) +
-                  option(append<&ast::DataItem::attributes>(
-                             as<ast::DataAttribute::signSeparate>(
-                                 ikw<"SEPARATE">)) +
-                         option(ikw<"CHARACTER">))) |
-                 (append<&ast::DataItem::attributes>(
-                      as<ast::DataAttribute::synchronized>(ikw<"SYNCHRONIZED"> |
-                                                           ikw<"SYNC">)) +
-                  option(ikw<"LEFT"> | ikw<"RIGHT">)) |
-                 (append<&ast::DataItem::attributes>(
-                      as<ast::DataAttribute::justified>(ikw<"JUSTIFIED"> |
-                                                        ikw<"JUST">)) +
-                  option(ikw<"RIGHT">)) |
-                 (ikw<"BLANK"> + option(ikw<"WHEN">) +
-                  append<&ast::DataItem::attributes>(
-                      as<ast::DataAttribute::blankWhenZero>(
-                          ikw<"ZERO"> | ikw<"ZEROS"> | ikw<"ZEROES">))) |
-                 append<&ast::DataItem::attributes>(
-                     as<ast::DataAttribute::aligned>(ikw<"ALIGNED">)) |
-                 (option(ikw<"IS">) + append<&ast::DataItem::attributes>(
-                                          as<ast::DataAttribute::threadLocal>(
-                                              ikw<"THREAD-LOCAL">))) |
-                 (ikw<"INTEGER"> | ikw<"STRING">) |
-                 (ikw<"COMMON"> | ikw<"OWN"> | ikw<"LOCAL">) |
-                 (option(ikw<"IS">) + ikw<"TYPEDEF">) |
-                 (ikw<"TYPE"> + option(ikw<"IS">) +
-                  (ikw<"SHORT-DATE"> | ikw<"LONG-DATE"> | ikw<"NUMERIC-DATE"> |
-                   ikw<"NUMERIC-TIME"> | ikw<"LONG-TIME">)) |
-                 (ikw<"USING"> +
-                  (ikw<"LANGUAGE"> | ikw<"CONVENTION">)+option(ikw<"OF">) +
-                  ref<CobolWord>) |
-                 (option(ikw<"RECEIVED">) + option(ikw<"BY">) +
-                  (ikw<"CONTENT"> | ikw<"REFERENCE"> | ikw<"REF">)) |
-                 (ikw<"RECORD"> + ikw<"AREA">) |
-                 (option(ikw<"WITH">) + ikw<"LOWER"> + ikw<"BOUNDS">)) +
-            ref<DOT_FS>)> {};
+      : rule<(assign<&ast::DataItem::level>(ref<INTLIT>) +
+              (flag<&ast::DataItem::filler>(ikw<"FILLER">) |
+               option(assign<&ast::DataItem::name>(ref<CobolWord>))) +
+              many((ikw<"REDEFINES"> +
+                    append<&ast::DataItem::redefines>(ref<CobolWord>)) |
+                   (ikw<"RENAMES"> +
+                    append<&ast::DataItem::renamesFrom>(ref<CobolWord>) +
+                    option(ikw<"THROUGH", "THRU"> +
+                           append<&ast::DataItem::renamesTo>(ref<CobolWord>))) |
+                   (option(ikw<"IS">) +
+                    append<&ast::DataItem::attributes>(
+                        as<ast::DataAttribute::external>(ikw<"EXTERNAL">)) +
+                    option(ikw<"BY"> + LiteralText)) |
+                   (option(ikw<"IS">) +
+                    append<&ast::DataItem::attributes>(
+                        as<ast::DataAttribute::global>(ikw<"GLOBAL">))) |
+                   (ikw<"PICTURE", "PIC"> + option(ikw<"IS">) +
+                    append<&ast::DataItem::pictures>(ref<PICTURE>)) |
+                   (option(ikw<"USAGE"> + option(ikw<"IS">)) +
+                    append<&ast::DataItem::usages>(ref<UsageWord>)) |
+                   (((ikw<"VALUE"> + option(ikw<"IS">)) |
+                     (ikw<"VALUES"> + option(ikw<"ARE">))) +
+                    some(append<&ast::DataItem::values>(ref<DataValueItem>),
+                         listComma)) |
+                   (ikw<"OCCURS"> +
+                    append<&ast::DataItem::occursMin>(ref<INTLIT>) +
+                    option(ikw<"TO"> +
+                           append<&ast::DataItem::occursMax>(ref<INTLIT>)) +
+                    option(ikw<"TIMES">) +
+                    option(ikw<"DEPENDING"> + option(ikw<"ON">) +
+                           append<&ast::DataItem::occursDependingOn>(
+                               ref<CobolWord>)) +
+                    many(ref<DataOccursSort>) +
+                    option(ikw<"INDEXED"> + option(ikw<"BY">) +
+                           option(ikw<"LOCAL">) +
+                           some(append<&ast::DataItem::occursIndexes>(
+                               ref<CobolWord>)))) |
+                   (option(ikw<"SIGN"> + option(ikw<"IS">)) +
+                    append<&ast::DataItem::signs>(ikw<"LEADING", "TRAILING">) +
+                    option(append<&ast::DataItem::attributes>(
+                               as<ast::DataAttribute::signSeparate>(
+                                   ikw<"SEPARATE">)) +
+                           option(ikw<"CHARACTER">))) |
+                   (append<&ast::DataItem::attributes>(
+                        as<ast::DataAttribute::synchronized>(
+                            ikw<"SYNCHRONIZED", "SYNC">)) +
+                    option(ikw<"LEFT", "RIGHT">)) |
+                   (append<&ast::DataItem::attributes>(
+                        as<ast::DataAttribute::justified>(
+                            ikw<"JUSTIFIED", "JUST">)) +
+                    option(ikw<"RIGHT">)) |
+                   (ikw<"BLANK"> + option(ikw<"WHEN">) +
+                    append<&ast::DataItem::attributes>(
+                        as<ast::DataAttribute::blankWhenZero>(
+                            ikw<"ZERO", "ZEROS", "ZEROES">))) |
+                   append<&ast::DataItem::attributes>(
+                       as<ast::DataAttribute::aligned>(ikw<"ALIGNED">)) |
+                   (option(ikw<"IS">) + append<&ast::DataItem::attributes>(
+                                            as<ast::DataAttribute::threadLocal>(
+                                                ikw<"THREAD-LOCAL">))) |
+                   ikw<"INTEGER", "STRING"> | ikw<"COMMON", "OWN", "LOCAL"> |
+                   (option(ikw<"IS">) + ikw<"TYPEDEF">) |
+                   (ikw<"TYPE"> + option(ikw<"IS">) +
+                    ikw<"SHORT-DATE", "LONG-DATE", "NUMERIC-DATE",
+                        "NUMERIC-TIME", "LONG-TIME">) |
+                   (ikw<"USING"> + ikw<"LANGUAGE", "CONVENTION"> +
+                    option(ikw<"OF">) + ref<CobolWord>) |
+                   (option(ikw<"RECEIVED">) + option(ikw<"BY">) +
+                    ikw<"CONTENT", "REFERENCE", "REF">) |
+                   (ikw<"RECORD"> + ikw<"AREA">) |
+                   (option(ikw<"WITH">) + ikw<"LOWER"> + ikw<"BOUNDS">)) +
+              ref<DOT_FS>)> {};
 
   static constexpr auto EmbeddedSqlLines =
       some(append<&ast::EmbeddedSql::lines>(ref<EXECSQLLINE>));
-  struct EmbeddedSqlEntry
-      : rule<create<ast::EmbeddedSql> + EmbeddedSqlLines + ref<DOT_FS>> {};
-  struct OpenEmbeddedSqlEntry
-      : rule<create<ast::EmbeddedSql> + EmbeddedSqlLines> {};
+  struct EmbeddedSqlEntry : rule<EmbeddedSqlLines + ref<DOT_FS>> {};
+  struct OpenEmbeddedSqlEntry : rule<EmbeddedSqlLines> {};
 
   // An EXEC SQL run with no period is followed by a data item or ends the list.
   template <auto Member>
@@ -718,7 +601,7 @@ struct Cobol85 : cursiv::GrammarSpec {
             (option(ikw<"IS">) + ikw<"GLOBAL">) |
             (ikw<"BLOCK"> + option(ikw<"CONTAINS">) + ref<INTLIT> +
              option(ikw<"TO"> + ref<INTLIT>) +
-             option(ikw<"RECORDS"> | ikw<"CHARACTERS">)) |
+             option(ikw<"RECORDS", "CHARACTERS">)) |
             (ikw<"RECORD"> + ((option(ikw<"CONTAINS">) + ref<INTLIT> +
                                option(ikw<"CHARACTERS">)) |
                               (option(ikw<"IS">) + ikw<"VARYING"> +
@@ -730,7 +613,7 @@ struct Cobol85 : cursiv::GrammarSpec {
                                       ref<CobolWord>)))) |
             ((ikw<"LABEL"> + ((ikw<"RECORD"> + option(ikw<"IS">)) |
                               (ikw<"RECORDS"> + option(ikw<"ARE">)))) +
-             (ikw<"OMITTED"> | ikw<"STANDARD"> | some(ref<CobolWord>))) |
+             (ikw<"OMITTED", "STANDARD"> | some(ref<CobolWord>))) |
             (ikw<"VALUE"> + ikw<"OF"> +
              some(ref<CobolWord> + option(ikw<"IS">) +
                   (ref<CobolWord> | ref<STRINGLIT> | ref<HEXLIT> |
@@ -755,16 +638,15 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   struct FileDescriptionEntry
       : rule<create<ast::FileDescription> +
-             (flag<&ast::FileDescription::sortMerge>(ikw<"SD">) |
-              ikw<"FD">)+assign<&ast::FileDescription::
-                                    fileName>(ref<CobolWord>) +
+             (flag<&ast::FileDescription::sortMerge>(ikw<"SD">) | (ikw<"FD">)) +
+             assign<&ast::FileDescription::fileName>(ref<CobolWord>) +
              many(option(ref<DOT_FS>) + ref<FileDescClause>) + ref<DOT_FS> +
              DataEntriesOf<&ast::FileDescription::records>> {};
 
   // ---- screen / report / communication / library / database sections ----
 
   struct ScreenDescriptionEntry
-      : rule<create<ast::ScreenItem> + ref<INTLIT> +
+      : rule<ref<INTLIT> +
              option(ikw<"FILLER"> |
                     assign<&ast::ScreenItem::name>(ref<CobolWord>)) +
              many(
@@ -772,46 +654,43 @@ struct Cobol85 : cursiv::GrammarSpec {
                   option(lit<"+"> | lit<"-">) +
                   append<&ast::ScreenItem::lines>(ref<CobolWord> |
                                                   ref<INTLIT>)) |
-                 ((ikw<"COLUMN"> | ikw<"COL">)+option(ikw<"NUMBER">) +
+                 (ikw<"COLUMN", "COL"> + option(ikw<"NUMBER">) +
                   option(ikw<"IS">) + option(lit<"+"> | lit<"-">) +
                   append<&ast::ScreenItem::columns>(ref<CobolWord> |
                                                     ref<INTLIT>)) |
-                 ((ikw<"PICTURE"> | ikw<"PIC">)+option(ikw<"IS">) +
+                 (ikw<"PICTURE", "PIC"> + option(ikw<"IS">) +
                   append<&ast::ScreenItem::pictures>(ref<PICTURE>)) |
                  (ikw<"VALUE"> + option(ikw<"IS">) +
                   append<&ast::ScreenItem::values>(ref<STRINGLIT> |
                                                    ref<NUMLIT> | ref<INTLIT>)) |
-                 ((ikw<"FROM"> | ikw<"USING">)+append<
-                      &ast::ScreenItem::usingOrFrom>(ref<CobolWord> |
-                                                     ref<STRINGLIT>) +
+                 (ikw<"FROM", "USING"> +
+                  append<&ast::ScreenItem::usingOrFrom>(ref<CobolWord> |
+                                                        ref<STRINGLIT>) +
                   option(ikw<"TO"> + ref<CobolWord>)) |
-                 (ikw<"BLANK"> + (ikw<"SCREEN"> | ikw<"LINE">)) |
-                 (ikw<"BELL"> | ikw<"BEEP">) | (ikw<"BLINK">) |
-                 (ikw<"ERASE"> + (ikw<"EOL"> | ikw<"EOS">)) |
-                 (ikw<"HIGHLIGHT"> | ikw<"LOWLIGHT">) |
-                 (ikw<"GRID"> | ikw<"LEFTLINE"> | ikw<"OVERLINE">) |
-                 (ikw<"REVERSE-VIDEO">) | (ikw<"UNDERLINE">) |
+                 (ikw<"BLANK"> + ikw<"SCREEN", "LINE">) | ikw<"BELL", "BEEP"> |
+                 (ikw<"BLINK">) | (ikw<"ERASE"> + ikw<"EOL", "EOS">) |
+                 ikw<"HIGHLIGHT", "LOWLIGHT"> |
+                 ikw<"GRID", "LEFTLINE", "OVERLINE"> | (ikw<"REVERSE-VIDEO">) |
+                 (ikw<"UNDERLINE">) |
                  (ikw<"SIZE"> + option(ikw<"IS">) +
                   (ref<CobolWord> | ref<INTLIT>)) |
-                 ((ikw<"FOREGROUND-COLOR"> | ikw<"FOREGROUND-COLOUR"> |
-                   ikw<"BACKGROUND-COLOR"> |
-                   ikw<"BACKGROUND-COLOUR">)+option(ikw<"IS">) +
-                  (ref<CobolWord> | ref<INTLIT>)) |
+                 (ikw<"FOREGROUND-COLOR", "FOREGROUND-COLOUR",
+                      "BACKGROUND-COLOR", "BACKGROUND-COLOUR"> +
+                  option(ikw<"IS">) + (ref<CobolWord> | ref<INTLIT>)) |
                  (ikw<"CONTROL"> + option(ikw<"IS">) + ref<CobolWord>) |
                  (option(ikw<"USAGE"> + option(ikw<"IS">)) +
-                  (ikw<"DISPLAY-1"> | ikw<"DISPLAY">)) |
+                  ikw<"DISPLAY-1", "DISPLAY">) |
                  (ikw<"BLANK"> + option(ikw<"WHEN">) + ikw<"ZERO">) |
-                 ((ikw<"JUSTIFIED"> | ikw<"JUST">)+option(ikw<"RIGHT">)) |
+                 (ikw<"JUSTIFIED", "JUST"> + option(ikw<"RIGHT">)) |
                  (option(ikw<"SIGN"> + option(ikw<"IS">)) +
-                  (ikw<"LEADING"> | ikw<"TRAILING">)+option(
-                      ikw<"SEPARATE"> + option(ikw<"CHARACTER">))) |
-                 (ikw<"AUTO"> | ikw<"AUTO-SKIP">) |
-                 (ikw<"SECURE"> | ikw<"NO-ECHO">) |
-                 (ikw<"REQUIRED"> | ikw<"EMPTY-CHECK">) |
+                  ikw<"LEADING", "TRAILING"> +
+                  option(ikw<"SEPARATE"> + option(ikw<"CHARACTER">))) |
+                 ikw<"AUTO", "AUTO-SKIP"> | ikw<"SECURE", "NO-ECHO"> |
+                 ikw<"REQUIRED", "EMPTY-CHECK"> |
                  (ikw<"PROMPT"> + option(ikw<"CHARACTER">) + option(ikw<"IS">) +
                   (ref<CobolWord> | ref<STRINGLIT>)+option(
                       ikw<"OCCURS"> + ref<INTLIT> + option(ikw<"TIMES">))) |
-                 (ikw<"FULL"> | ikw<"LENGTH-CHECK">) | (ikw<"ZERO-FILL">)) +
+                 ikw<"FULL", "LENGTH-CHECK"> | (ikw<"ZERO-FILL">)) +
              ref<DOT_FS>> {};
 
   struct ReportGroupTypeWord
@@ -820,17 +699,16 @@ struct Cobol85 : cursiv::GrammarSpec {
                           (ikw<"PAGE"> + ikw<"HEADING">) | ikw<"PH"> |
                           (((ikw<"CONTROL"> + ikw<"HEADING">) |
                             ikw<"CH">)+(ikw<"FINAL"> | ref<CobolWord>)) |
-                          ikw<"DETAIL"> | ikw<"DE"> |
+                          ikw<"DETAIL", "DE"> |
                           (((ikw<"CONTROL"> + ikw<"FOOTING">) |
                             ikw<"CF">)+(ikw<"FINAL"> | ref<CobolWord>)) |
                           (ikw<"PAGE"> + ikw<"FOOTING">) | ikw<"PF"> |
                           (ikw<"REPORT"> + ikw<"FOOTING">) | ikw<"RF">))> {};
 
   struct ReportGroupDescriptionEntry
-      : rule<create<ast::ReportGroupItem> +
-             assign<&ast::ReportGroupItem::level>(ref<INTLIT>) +
+      : rule<assign<&ast::ReportGroupItem::level>(ref<INTLIT>) +
              option(assign<&ast::ReportGroupItem::name>(ref<CobolWord>)) +
-             many(((ikw<"PICTURE"> | ikw<"PIC">)+option(ikw<"IS">) +
+             many((ikw<"PICTURE", "PIC"> + option(ikw<"IS">) +
                    append<&ast::ReportGroupItem::pictures>(ref<PICTURE>)) |
                   (ikw<"SOURCE"> + option(ikw<"IS">) +
                    append<&ast::ReportGroupItem::sources>(ref<CobolWord>)) |
@@ -844,17 +722,17 @@ struct Cobol85 : cursiv::GrammarSpec {
                      option(option(ikw<"ON">) + ikw<"NEXT"> + ikw<"PAGE">)) |
                     (lit<"+"> +
                      append<&ast::ReportGroupItem::lines>(ref<INTLIT>)))) |
-                  ((ikw<"COLUMN"> | ikw<"COL">)+option(ikw<"NUMBER">) +
+                  (ikw<"COLUMN", "COL"> + option(ikw<"NUMBER">) +
                    option(ikw<"IS">) +
                    append<&ast::ReportGroupItem::columns>(ref<INTLIT>)) |
                   append<&ast::ReportGroupItem::types>(
                       ref<ReportGroupTypeWord>) |
                   (option(ikw<"USAGE"> + option(ikw<"IS">)) +
-                   (ikw<"DISPLAY-1"> | ikw<"DISPLAY">)) |
+                   ikw<"DISPLAY-1", "DISPLAY">) |
                   (option(ikw<"SIGN"> + option(ikw<"IS">)) +
-                   (ikw<"LEADING"> | ikw<"TRAILING">)+ikw<"SEPARATE"> +
+                   ikw<"LEADING", "TRAILING"> + ikw<"SEPARATE"> +
                    option(ikw<"CHARACTER">)) |
-                  ((ikw<"JUSTIFIED"> | ikw<"JUST">)+option(ikw<"RIGHT">)) |
+                  (ikw<"JUSTIFIED", "JUST"> + option(ikw<"RIGHT">)) |
                   (ikw<"BLANK"> + option(ikw<"WHEN">) + ikw<"ZERO">) |
                   (ikw<"SUM"> + some(ref<CobolWord>, listComma) +
                    option(ikw<"UPON"> + some(ref<CobolWord>, listComma))) |
@@ -864,13 +742,13 @@ struct Cobol85 : cursiv::GrammarSpec {
              ref<DOT_FS>> {};
 
   struct ReportDescriptionEntry
-      : rule<create<ast::ReportDescription> + ikw<"RD"> +
+      : rule<ikw<"RD"> +
              assign<&ast::ReportDescription::reportName>(ref<CobolWord>) +
              option(option(ikw<"IS">) + ikw<"GLOBAL">) +
              option(ikw<"PAGE"> +
                     ((ikw<"LIMIT"> + option(ikw<"IS">)) |
                      (ikw<"LIMITS"> + option(ikw<"ARE">))) +
-                    ref<INTLIT> + option(ikw<"LINE"> | ikw<"LINES">) +
+                    ref<INTLIT> + option(ikw<"LINE", "LINES">) +
                     option(ikw<"HEADING"> + ref<INTLIT>) +
                     option(ikw<"FIRST"> + ikw<"DETAIL"> + ref<INTLIT>) +
                     option(ikw<"LAST"> + ikw<"DETAIL"> + ref<INTLIT>) +
@@ -896,8 +774,7 @@ struct Cobol85 : cursiv::GrammarSpec {
       as<ast::CommunicationClauseKind::endKey>(ikw<"END"> + ikw<"KEY">);
 
   struct InputCommunicationClause
-      : rule<create<ast::CommunicationClause> +
-             (assign<&ast::CommunicationClause::kind>(
+      : rule<(assign<&ast::CommunicationClause::kind>(
                   cd_input_common |
                   as<ast::CommunicationClauseKind::messageCount>(
                       option(ikw<"MESSAGE">) + ikw<"COUNT">)) |
@@ -914,8 +791,7 @@ struct Cobol85 : cursiv::GrammarSpec {
              cd_target> {};
 
   struct InputOutputCommunicationClause
-      : rule<create<ast::CommunicationClause> +
-             (assign<&ast::CommunicationClause::kind>(cd_input_common) |
+      : rule<(assign<&ast::CommunicationClause::kind>(cd_input_common) |
               (option(ikw<"SYMBOLIC">) +
                assign<&ast::CommunicationClause::kind>(
                    as<ast::CommunicationClauseKind::terminal>(
@@ -923,8 +799,7 @@ struct Cobol85 : cursiv::GrammarSpec {
              cd_target> {};
 
   struct OutputCommunicationClause
-      : rule<create<ast::CommunicationClause> +
-             ((assign<&ast::CommunicationClause::kind>(
+      : rule<((assign<&ast::CommunicationClause::kind>(
                    cd_length_status |
                    as<ast::CommunicationClauseKind::destinationCount>(
                        ikw<"DESTINATION"> + ikw<"COUNT">) |
@@ -945,13 +820,11 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   template <std::size_t Count>
   struct PositionalCommunicationClause
-      : rule<create<ast::CommunicationClause> +
-             repeat<Count>(
-                 append<&ast::CommunicationClause::fields>(ref<Identifier>))> {
-  };
+      : rule<repeat<Count>(
+            append<&ast::CommunicationClause::fields>(ref<Identifier>))> {};
 
   struct CommunicationDescriptionEntry
-      : rule<create<ast::CommunicationEntry> + ikw<"CD"> +
+      : rule<ikw<"CD"> +
              assign<&ast::CommunicationEntry::cdName>(ref<CobolWord>) +
              option(ikw<"FOR">) +
              ((option(flag<&ast::CommunicationEntry::initial>(ikw<"INITIAL">)) +
@@ -974,8 +847,7 @@ struct Cobol85 : cursiv::GrammarSpec {
                  ref<DataDescriptionEntry>))> {};
 
   struct LibraryDescriptionEntry
-      : rule<create<ast::LibraryEntry> +
-             ((flag<&ast::LibraryEntry::export_>(ikw<"LD">) +
+      : rule<((flag<&ast::LibraryEntry::export_>(ikw<"LD">) +
                assign<&ast::LibraryEntry::libraryName>(ref<CobolWord>) +
                ikw<"EXPORT"> +
                many(ref<CobolWord> | ref<STRINGLIT> | ref<HEXLIT> |
@@ -988,8 +860,7 @@ struct Cobol85 : cursiv::GrammarSpec {
              ref<DOT_FS>> {};
 
   struct DataBaseSectionEntry
-      : rule<create<ast::DataBaseEntry> +
-             (ref<INTLIT>)+assign<&ast::DataBaseEntry::db>(ref<STRINGLIT>) +
+      : rule<(ref<INTLIT>)+assign<&ast::DataBaseEntry::db>(ref<STRINGLIT>) +
              ikw<"INVOKE"> +
              assign<&ast::DataBaseEntry::invoke>(ref<STRINGLIT>)> {};
 
@@ -1015,10 +886,10 @@ struct Cobol85 : cursiv::GrammarSpec {
                 (ikw<"OBJECT-COMPUTER"> + ref<DOT_FS> + ref<CobolWord> +
                  many((ikw<"MEMORY"> + option(ikw<"SIZE">) +
                        (ref<INTLIT> | ref<CobolWord>)+option(
-                           ikw<"WORDS"> | ikw<"CHARACTERS"> | ikw<"MODULES">)) |
+                           ikw<"WORDS", "CHARACTERS", "MODULES">)) |
                       (ikw<"DISK"> + option(ikw<"SIZE">) + option(ikw<"IS">) +
-                       (ref<INTLIT> | ref<CobolWord>)+option(ikw<"WORDS"> |
-                                                             ikw<"MODULES">)) |
+                       (ref<INTLIT> |
+                        ref<CobolWord>)+option(ikw<"WORDS", "MODULES">)) |
                       (option(ikw<"PROGRAM">) + option(ikw<"COLLATING">) +
                        ikw<"SEQUENCE"> + option(ikw<"IS">) +
                        some(ref<CobolWord>) +
@@ -1037,12 +908,12 @@ struct Cobol85 : cursiv::GrammarSpec {
                           (ikw<"ALPHABET"> + ref<CobolWord> +
                            ((option(ikw<"FOR"> + ikw<"ALPHANUMERIC">) +
                              option(ikw<"IS">) +
-                             (ikw<"EBCDIC"> | ikw<"ASCII"> | ikw<"STANDARD-1"> |
-                              ikw<"STANDARD-2"> | ikw<"NATIVE"> |
+                             (ikw<"EBCDIC", "ASCII", "STANDARD-1", "STANDARD-2",
+                                  "NATIVE"> |
                               ref<CobolWord> |
                               some(SpecialNameLit +
-                                   option((ikw<"THROUGH"> |
-                                           ikw<"THRU">)+SpecialNameLit) +
+                                   option(ikw<"THROUGH", "THRU"> +
+                                          SpecialNameLit) +
                                    many(ikw<"ALSO"> + some(SpecialNameLit))))) |
                             (option(ikw<"FOR">) + ikw<"NATIONAL"> +
                              option(ikw<"IS">) +
@@ -1050,11 +921,10 @@ struct Cobol85 : cursiv::GrammarSpec {
                               (ikw<"CCSVERSION"> + SpecialNameLit))))) |
                           (ikw<"CLASS"> + ref<CobolWord> +
                            option(option(ikw<"FOR">) +
-                                  (ikw<"ALPHANUMERIC"> | ikw<"NATIONAL">)) +
+                                  ikw<"ALPHANUMERIC", "NATIONAL">) +
                            option(ikw<"IS">) +
-                           some(SpecialNameLit +
-                                option((ikw<"THROUGH"> |
-                                        ikw<"THRU">)+SpecialNameLit))) |
+                           some(SpecialNameLit + option(ikw<"THROUGH", "THRU"> +
+                                                        SpecialNameLit))) |
                           (ikw<"CURRENCY"> + option(ikw<"SIGN">) +
                            option(ikw<"IS">) + SpecialNameLit +
                            option(option(ikw<"WITH">) + ikw<"PICTURE"> +
@@ -1062,23 +932,22 @@ struct Cobol85 : cursiv::GrammarSpec {
                           (ikw<"DECIMAL-POINT"> + option(ikw<"IS">) +
                            ikw<"COMMA">) |
                           (ikw<"DEFAULT"> +
-                           option(ikw<"COMPUTATIONAL"> | ikw<"COMP">) +
+                           option(ikw<"COMPUTATIONAL", "COMP">) +
                            option(ikw<"SIGN"> + option(ikw<"IS">)) +
-                           option(ikw<"LEADING"> | ikw<"TRAILING">) +
+                           option(ikw<"LEADING", "TRAILING">) +
                            ikw<"SEPARATE"> + option(ikw<"CHARACTER">)) |
                           (ikw<"DEFAULT-DISPLAY"> +
                            option(ikw<"SIGN"> + option(ikw<"IS">)) +
-                           (ikw<"LEADING"> | ikw<"TRAILING">)+option(
-                               ikw<"SEPARATE"> + option(ikw<"CHARACTER">))) |
+                           ikw<"LEADING", "TRAILING"> +
+                           option(ikw<"SEPARATE"> + option(ikw<"CHARACTER">))) |
                           (ikw<"RESERVE"> + option(ikw<"WORDS">) +
                            option(ikw<"LIST">) + option(ikw<"IS">) +
                            ikw<"NETWORK"> + option(ikw<"CAPABLE">)) |
                           (ikw<"SYMBOLIC"> + option(ikw<"CHARACTERS">) +
                            option(option(ikw<"FOR">) +
-                                  (ikw<"ALPHANUMERIC"> | ikw<"NATIONAL">)) +
+                                  ikw<"ALPHANUMERIC", "NATIONAL">) +
                            some(some(ref<CobolWord>) +
-                                option(ikw<"IS"> | ikw<"ARE">) +
-                                some(ref<INTLIT>)) +
+                                option(ikw<"IS", "ARE">) + some(ref<INTLIT>)) +
                            option(ikw<"IN"> + ref<CobolWord>)) |
                           (ref<CobolWord> + option(ikw<"IS">) + ref<CobolWord> +
                            option((ikw<"ON"> + option(ikw<"STATUS">) +
@@ -1096,57 +965,53 @@ struct Cobol85 : cursiv::GrammarSpec {
   struct IOControlParagraph
       : rule<ikw<"I-O-CONTROL"> + ref<DOT_FS> +
              option(ref<CobolWord> + ref<DOT_FS>) +
-             option(
-                 many((ikw<"RERUN"> + option(ikw<"ON"> + ref<CobolWord>) +
-                       ikw<"EVERY"> +
-                       ((ref<INTLIT> + ikw<"RECORDS">) |
-                        (option(ikw<"END">) + option(ikw<"OF">) +
-                         (ikw<"REEL"> | ikw<"UNIT">)+ikw<"OF"> +
-                         ref<CobolWord>) |
-                        (ref<INTLIT> + option(ikw<"CLOCK-UNITS">)))) |
-                      (ikw<"SAME"> +
-                       option(ikw<"RECORD"> | ikw<"SORT"> | ikw<"SORT-MERGE">) +
-                       option(ikw<"AREA">) + option(ikw<"FOR">) +
-                       some(ref<CobolWord>)) |
-                      (ikw<"MULTIPLE"> + ikw<"FILE"> + option(ikw<"TAPE">) +
-                       option(ikw<"CONTAINS">) +
-                       some(ref<CobolWord> +
-                            option(ikw<"POSITION"> + ref<INTLIT>))) |
-                      (ikw<"COMMITMENT"> + ikw<"CONTROL"> + option(ikw<"FOR">) +
-                       ref<CobolWord>)) +
-                 ref<DOT_FS>)> {};
+             option(many((ikw<"RERUN"> + option(ikw<"ON"> + ref<CobolWord>) +
+                          ikw<"EVERY"> +
+                          ((ref<INTLIT> + ikw<"RECORDS">) |
+                           (option(ikw<"END">) + option(ikw<"OF">) +
+                            ikw<"REEL", "UNIT"> + ikw<"OF"> + ref<CobolWord>) |
+                           (ref<INTLIT> + option(ikw<"CLOCK-UNITS">)))) |
+                         (ikw<"SAME"> +
+                          option(ikw<"RECORD", "SORT", "SORT-MERGE">) +
+                          option(ikw<"AREA">) + option(ikw<"FOR">) +
+                          some(ref<CobolWord>)) |
+                         (ikw<"MULTIPLE"> + ikw<"FILE"> + option(ikw<"TAPE">) +
+                          option(ikw<"CONTAINS">) +
+                          some(ref<CobolWord> +
+                               option(ikw<"POSITION"> + ref<INTLIT>))) |
+                         (ikw<"COMMITMENT"> + ikw<"CONTROL"> +
+                          option(ikw<"FOR">) + ref<CobolWord>)) +
+                    ref<DOT_FS>)> {};
 
-  // Every clause of a fileControlEntry inlined, for the same reason DataClause
-  // is: a separate rule per clause would each deduce ast::FileControlEntry as
-  // its own head, clashing with the create<> below.
+  // Every clause of a fileControlEntry, inlined because they all write
+  // into the entry's one ast::FileControlEntry.
   static constexpr auto FileAssignClause =
       ikw<"ASSIGN"> + option(ikw<"TO">) +
       assign<&ast::FileControlEntry::assignTo>(
-          ikw<"DISK"> | ikw<"DISPLAY"> | ikw<"KEYBOARD"> | ikw<"PORT"> |
-          ikw<"PRINTER"> | ikw<"READER"> | ikw<"REMOTE"> | ikw<"TAPE"> |
-          ikw<"VIRTUAL"> | ref<CobolWord> | ref<STRINGLIT>);
+          ikw<"DISK", "DISPLAY", "KEYBOARD", "PORT", "PRINTER", "READER",
+              "REMOTE", "TAPE", "VIRTUAL"> |
+          ref<CobolWord> | ref<STRINGLIT>);
   static constexpr auto FileOrganizationClause =
       option(ikw<"ORGANIZATION"> + option(ikw<"IS">)) +
       option(ikw<"LINE"> | (ikw<"RECORD"> + option(ikw<"BINARY">)) |
              ikw<"BINARY">) +
       assign<&ast::FileControlEntry::organization>(
-          ikw<"SEQUENTIAL"> | ikw<"RELATIVE"> | ikw<"INDEXED">);
+          ikw<"SEQUENTIAL", "RELATIVE", "INDEXED">);
   static constexpr auto FileAccessClause =
       ikw<"ACCESS"> + option(ikw<"MODE">) + option(ikw<"IS">) +
       assign<&ast::FileControlEntry::accessMode>(
-          ikw<"SEQUENTIAL"> | ikw<"RANDOM"> | ikw<"DYNAMIC"> |
-          ikw<"EXCLUSIVE">);
+          ikw<"SEQUENTIAL", "RANDOM", "DYNAMIC", "EXCLUSIVE">);
   static constexpr auto FileControlClauses = many(
       (option(ikw<"ALTERNATE">) + ikw<"RECORD"> + option(ikw<"KEY">) +
        option(ikw<"IS">) +
        append<&ast::FileControlEntry::recordKeys>(ref<CobolWord>) +
        many((ref<CobolWord> | ref<INTLIT>))) |
       (ikw<"RESERVE"> + (ikw<"NO"> | ref<INTLIT>)+option(ikw<"ALTERNATE">) +
-       option(ikw<"AREA"> | ikw<"AREAS">)) |
+       option(ikw<"AREA", "AREAS">)) |
       (ikw<"PADDING"> + option(ikw<"CHARACTER">) + option(ikw<"IS">) +
        (ref<CobolWord> | ref<STRINGLIT>)) |
       (ikw<"RECORD"> + ikw<"DELIMITER"> + option(ikw<"IS">) +
-       (ikw<"STANDARD-1"> | ikw<"IMPLICIT"> | ref<CobolWord>)) |
+       (ikw<"STANDARD-1", "IMPLICIT"> | ref<CobolWord>)) |
       (ikw<"PASSWORD"> + option(ikw<"IS">) + ref<CobolWord>) |
       (option(ikw<"FILE">) + ikw<"STATUS"> + option(ikw<"IS">) +
        ref<CobolWord> + option(ref<CobolWord>)) |
@@ -1159,7 +1024,7 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   // ASSIGN, ORGANIZATION and ACCESS once each, in any order among the others.
   struct FileControlEntry
-      : rule<create<ast::FileControlEntry> + ikw<"SELECT"> +
+      : rule<ikw<"SELECT"> +
              option(flag<&ast::FileControlEntry::optional_>(ikw<"OPTIONAL">)) +
              assign<&ast::FileControlEntry::fileName>(ref<CobolWord>) +
              FileControlClauses +
@@ -1175,8 +1040,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   };
 
   struct EnvironmentDivision
-      : rule<create<ast::EnvironmentDivision> + ikw<"ENVIRONMENT"> +
-             ikw<"DIVISION"> + ref<DOT_FS> +
+      : rule<ikw<"ENVIRONMENT"> + ikw<"DIVISION"> + ref<DOT_FS> +
              many(ref<ConfigurationSection> |
                   (ikw<"INPUT-OUTPUT"> + ikw<"SECTION"> + ref<DOT_FS> +
                    option(ikw<"FILE-CONTROL"> +
@@ -1216,16 +1080,15 @@ struct Cobol85 : cursiv::GrammarSpec {
   struct AcceptFromWord
       : rule<as<rawSpan>((ikw<"DATE"> + option(ikw<"YYYYMMDD">)) |
                          (ikw<"DAY"> + option(ikw<"YYYYDDD">)) |
-                         ikw<"DAY-OF-WEEK"> | ikw<"TIME"> | ikw<"TIMER"> |
+                         ikw<"DAY-OF-WEEK", "TIME", "TIMER"> |
                          (ikw<"TODAYS-DATE"> + option(ikw<"MMDDYYYY">)) |
-                         ikw<"TODAYS-NAME"> | ikw<"YEAR"> | ikw<"YYYYMMDD"> |
-                         ikw<"YYYYDDD"> | (ikw<"ESCAPE"> + ikw<"KEY">) |
-                         ref<CobolWord>)> {};
+                         ikw<"TODAYS-NAME", "YEAR", "YYYYMMDD", "YYYYDDD"> |
+                         (ikw<"ESCAPE"> + ikw<"KEY">) | ref<CobolWord>)> {};
   struct AcceptCountWord
       : rule<as<rawSpan>(option(ikw<"MESSAGE">) + ikw<"COUNT">)> {};
 
   struct AcceptStatement
-      : rule<create<ast::AcceptStatement> + ikw<"ACCEPT"> +
+      : rule<ikw<"ACCEPT"> +
              assign<&ast::AcceptStatement::target>(ref<Identifier>) +
              option(
                  (ikw<"FROM"> +
@@ -1242,73 +1105,67 @@ struct Cobol85 : cursiv::GrammarSpec {
   // arithmetic verbs: ADD, SUBTRACT, MULTIPLY, DIVIDE, COMPUTE
 
   struct RoundedOperand
-      : rule<create<ast::RoundedTarget> +
-             assign<&ast::RoundedTarget::target>(ref<Identifier>) +
+      : rule<assign<&ast::RoundedTarget::target>(ref<Identifier>) +
              option(flag<&ast::RoundedTarget::rounded>(ikw<"ROUNDED">))> {};
 
   struct CorrespondingOperand : rule<ref<Identifier>> {};
 
   struct AddStatement
-      : rule<create<ast::ArithStatement> +
-             assign<&ast::ArithStatement::verb>(ikw<"ADD">) +
-             ((assign<&ast::ArithStatement::form>(ikw<"CORRESPONDING"> |
-                                                  ikw<"CORR">) +
-               append<&ast::ArithStatement::operands>(
-                   ref<CorrespondingOperand>) +
-               ikw<"TO"> +
-               some(append<&ast::ArithStatement::targets>(
-                   ref<RoundedOperand>))) |
-              (some(append<&ast::ArithStatement::operands>(
-                   ref<IdentifierOrRegister> | ref<Literal>)) +
-               ((assign<&ast::ArithStatement::form>(ikw<"TO">) +
-                 some(append<&ast::ArithStatement::targets>(
-                     ref<RoundedOperand>))) |
-                (option(ikw<"TO"> +
-                        some(append<&ast::ArithStatement::operands>(
-                            ref<IdentifierOrRegister> | ref<Literal>))) +
-                 assign<&ast::ArithStatement::form>(ikw<"GIVING">) +
-                 some(append<&ast::ArithStatement::targets>(
-                     ref<RoundedOperand>)))))) +
-             option(option(ikw<"ON">) + ikw<"SIZE"> + ikw<"ERROR"> +
-                    many(append<&ast::ArithStatement::onSizeError>(
-                        ref<Statement>))) +
-             option(ikw<"NOT"> + option(ikw<"ON">) + ikw<"SIZE"> +
-                    ikw<"ERROR"> +
-                    many(append<&ast::ArithStatement::notOnSizeError>(
-                        ref<Statement>))) +
-             option(ikw<"END-ADD">)> {};
+      : rule<
+            assign<&ast::ArithStatement::verb>(ikw<"ADD">) +
+            ((assign<&ast::ArithStatement::form>(ikw<"CORRESPONDING", "CORR">) +
+              append<&ast::ArithStatement::operands>(
+                  ref<CorrespondingOperand>) +
+              ikw<"TO"> +
+              some(
+                  append<&ast::ArithStatement::targets>(ref<RoundedOperand>))) |
+             (some(append<&ast::ArithStatement::operands>(
+                  ref<IdentifierOrRegister> | ref<Literal>)) +
+              ((assign<&ast::ArithStatement::form>(ikw<"TO">) +
+                some(append<&ast::ArithStatement::targets>(
+                    ref<RoundedOperand>))) |
+               (option(ikw<"TO"> +
+                       some(append<&ast::ArithStatement::operands>(
+                           ref<IdentifierOrRegister> | ref<Literal>))) +
+                assign<&ast::ArithStatement::form>(ikw<"GIVING">) +
+                some(append<&ast::ArithStatement::targets>(
+                    ref<RoundedOperand>)))))) +
+            option(option(ikw<"ON">) + ikw<"SIZE"> + ikw<"ERROR"> +
+                   many(append<&ast::ArithStatement::onSizeError>(
+                       ref<Statement>))) +
+            option(ikw<"NOT"> + option(ikw<"ON">) + ikw<"SIZE"> + ikw<"ERROR"> +
+                   many(append<&ast::ArithStatement::notOnSizeError>(
+                       ref<Statement>))) +
+            option(ikw<"END-ADD">)> {};
 
   struct SubtractStatement
-      : rule<create<ast::ArithStatement> +
-             assign<&ast::ArithStatement::verb>(ikw<"SUBTRACT">) +
-             ((assign<&ast::ArithStatement::form>(ikw<"CORRESPONDING"> |
-                                                  ikw<"CORR">) +
-               append<&ast::ArithStatement::operands>(
-                   ref<CorrespondingOperand>) +
-               ikw<"FROM"> +
-               append<&ast::ArithStatement::targets>(ref<RoundedOperand>)) |
-              (some(append<&ast::ArithStatement::operands>(
-                   ref<IdentifierOrRegister> | ref<Literal>)) +
-               ikw<"FROM"> +
-               ((append<&ast::ArithStatement::operands>(
-                     ref<IdentifierOrRegister> | ref<Literal>) +
-                 assign<&ast::ArithStatement::form>(ikw<"GIVING">) +
-                 some(append<&ast::ArithStatement::targets>(
-                     ref<RoundedOperand>))) |
+      : rule<
+            assign<&ast::ArithStatement::verb>(ikw<"SUBTRACT">) +
+            ((assign<&ast::ArithStatement::form>(ikw<"CORRESPONDING", "CORR">) +
+              append<&ast::ArithStatement::operands>(
+                  ref<CorrespondingOperand>) +
+              ikw<"FROM"> +
+              append<&ast::ArithStatement::targets>(ref<RoundedOperand>)) |
+             (some(append<&ast::ArithStatement::operands>(
+                  ref<IdentifierOrRegister> | ref<Literal>)) +
+              ikw<"FROM"> +
+              ((append<&ast::ArithStatement::operands>(
+                    ref<IdentifierOrRegister> | ref<Literal>) +
+                assign<&ast::ArithStatement::form>(ikw<"GIVING">) +
                 some(append<&ast::ArithStatement::targets>(
-                    ref<RoundedOperand>))))) +
-             option(option(ikw<"ON">) + ikw<"SIZE"> + ikw<"ERROR"> +
-                    many(append<&ast::ArithStatement::onSizeError>(
-                        ref<Statement>))) +
-             option(ikw<"NOT"> + option(ikw<"ON">) + ikw<"SIZE"> +
-                    ikw<"ERROR"> +
-                    many(append<&ast::ArithStatement::notOnSizeError>(
-                        ref<Statement>))) +
-             option(ikw<"END-SUBTRACT">)> {};
+                    ref<RoundedOperand>))) |
+               some(append<&ast::ArithStatement::targets>(
+                   ref<RoundedOperand>))))) +
+            option(option(ikw<"ON">) + ikw<"SIZE"> + ikw<"ERROR"> +
+                   many(append<&ast::ArithStatement::onSizeError>(
+                       ref<Statement>))) +
+            option(ikw<"NOT"> + option(ikw<"ON">) + ikw<"SIZE"> + ikw<"ERROR"> +
+                   many(append<&ast::ArithStatement::notOnSizeError>(
+                       ref<Statement>))) +
+            option(ikw<"END-SUBTRACT">)> {};
 
   struct MultiplyStatement
       : rule<
-            create<ast::ArithStatement> +
             assign<&ast::ArithStatement::verb>(ikw<"MULTIPLY">) +
             append<&ast::ArithStatement::operands>(ref<IdentifierOrRegister> |
                                                    ref<Literal>) +
@@ -1329,7 +1186,6 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   struct DivideStatement
       : rule<
-            create<ast::ArithStatement> +
             assign<&ast::ArithStatement::verb>(ikw<"DIVIDE">) +
             append<&ast::ArithStatement::operands>(ref<IdentifierOrRegister> |
                                                    ref<Literal>) +
@@ -1358,7 +1214,6 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   struct ComputeStatement
       : rule<
-            create<ast::ArithStatement> +
             assign<&ast::ArithStatement::verb>(ikw<"COMPUTE">) +
             some(append<&ast::ArithStatement::targets>(ref<RoundedOperand>)) +
             (lit<"="> | ikw<"EQUAL">)+assign<&ast::ArithStatement::computeExpr>(
@@ -1374,7 +1229,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // alter
 
   struct AlterStatement
-      : rule<create<ast::AlterStatement> + ikw<"ALTER"> +
+      : rule<ikw<"ALTER"> +
              some(append<&ast::AlterStatement::from>(ref<CobolWord>) +
                   ikw<"TO"> + option(ikw<"PROCEED"> + ikw<"TO">) +
                   append<&ast::AlterStatement::to>(ref<CobolWord>))> {};
@@ -1386,7 +1241,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   struct CallAddress : rule<ikw<"ADDRESS"> + ikw<"OF">> {};
   struct CallLength : rule<ikw<"LENGTH"> + option(ikw<"OF">)> {};
   static constexpr auto ArgumentModifier =
-      ref<CallAddress> | ref<CallLength> | ikw<"INTEGER"> | ikw<"STRING">;
+      ref<CallAddress> | ref<CallLength> | ikw<"INTEGER", "STRING">;
   // Unprefixed arguments inherit the most recent BY mode. Keep even invalid
   // operand/mode combinations intact for semantic validation.
   static constexpr auto CallArgumentBody =
@@ -1396,8 +1251,7 @@ struct Cobol85 : cursiv::GrammarSpec {
                                          ref<Literal>));
   template <ast::CallMode M>
   struct CallArgumentOf
-      : rule<create<ast::CallArgument> +
-             assign<&ast::CallArgument::mode>(ref<PassingMode<M>>) +
+      : rule<assign<&ast::CallArgument::mode>(ref<PassingMode<M>>) +
              CallArgumentBody> {};
   static constexpr auto CallByReferenceRun =
       some(append<&ast::CallStatement::using_>(
@@ -1411,13 +1265,13 @@ struct Cobol85 : cursiv::GrammarSpec {
        some(append<&ast::CallStatement::using_>(
            ref<CallArgumentOf<ast::CallMode::content>>)));
   struct CallStatement
-      : rule<create<ast::CallStatement> + ikw<"CALL"> +
+      : rule<ikw<"CALL"> +
              assign<&ast::CallStatement::program>(ref<IdentifierOrRegister> |
                                                   ref<Literal>) +
              option(ikw<"USING"> + (CallByReferenceRun | CallUsingPhrase) +
                     many(CallUsingPhrase)) +
-             option((ikw<"GIVING"> | ikw<"RETURNING">)+assign<
-                    &ast::CallStatement::giving>(ref<Identifier>)) +
+             option(ikw<"GIVING", "RETURNING"> +
+                    assign<&ast::CallStatement::giving>(ref<Identifier>)) +
              option(option(ikw<"ON">) + ikw<"OVERFLOW"> +
                     many(append<&ast::CallStatement::onOverflow>(
                         ref<Statement>))) +
@@ -1432,18 +1286,18 @@ struct Cobol85 : cursiv::GrammarSpec {
   // cancel
 
   struct CancelStatement
-      : rule<create<ast::CancelStatement> + ikw<"CANCEL"> +
+      : rule<ikw<"CANCEL"> +
              some(append<&ast::CancelStatement::targets>(
                       ref<IdentifierOrRegister> | ref<Literal>) +
-                  option(ikw<"BYTITLE"> | ikw<"BYFUNCTION">))> {};
+                  option(ikw<"BYTITLE", "BYFUNCTION">))> {};
 
   // close
 
   struct CloseStatement
-      : rule<create<ast::CloseStatement> + ikw<"CLOSE"> +
+      : rule<ikw<"CLOSE"> +
              some(append<&ast::CloseStatement::files>(ref<CobolWord>) +
-                  option(((ikw<"REEL"> | ikw<"UNIT">)+option(
-                              option(ikw<"FOR">) + ikw<"REMOVAL">) +
+                  option((ikw<"REEL", "UNIT"> +
+                          option(option(ikw<"FOR">) + ikw<"REMOVAL">) +
                           option(option(ikw<"WITH">) +
                                  ((ikw<"NO"> + ikw<"REWIND">) | ikw<"LOCK">))) |
                          (option(ikw<"WITH">) +
@@ -1459,7 +1313,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // delete
 
   struct DeleteStatement
-      : rule<create<ast::DeleteStatement> + ikw<"DELETE"> +
+      : rule<ikw<"DELETE"> +
              assign<&ast::DeleteStatement::fileName>(ref<CobolWord>) +
              option(ikw<"RECORD">) +
              option(ikw<"INVALID"> + option(ikw<"KEY">) +
@@ -1477,7 +1331,7 @@ struct Cobol85 : cursiv::GrammarSpec {
                          (ikw<"I-O"> + ikw<"TERMINAL">) | ikw<"OUTPUT">)> {};
 
   struct DisableStatement
-      : rule<create<ast::EnableDisableStatement> + ikw<"DISABLE"> +
+      : rule<ikw<"DISABLE"> +
              assign<&ast::EnableDisableStatement::direction>(
                  ref<EnableDirectionWord>) +
              assign<&ast::EnableDisableStatement::cdName>(ref<CobolWord>) +
@@ -1485,8 +1339,7 @@ struct Cobol85 : cursiv::GrammarSpec {
              assign<&ast::EnableDisableStatement::key>(
                  ref<IdentifierOrRegister> | ref<Literal>)> {};
   struct EnableStatement
-      : rule<create<ast::EnableDisableStatement> +
-             flag<&ast::EnableDisableStatement::enable>(ikw<"ENABLE">) +
+      : rule<flag<&ast::EnableDisableStatement::enable>(ikw<"ENABLE">) +
              assign<&ast::EnableDisableStatement::direction>(
                  ref<EnableDirectionWord>) +
              assign<&ast::EnableDisableStatement::cdName>(ref<CobolWord>) +
@@ -1499,7 +1352,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // display
 
   struct DisplayStatement
-      : rule<create<ast::DisplayStatement> + ikw<"DISPLAY"> +
+      : rule<ikw<"DISPLAY"> +
              some(append<&ast::DisplayStatement::operands>(
                  ref<IdentifierOrRegister> | ref<Literal>)) +
              option(ikw<"AT"> + assign<&ast::DisplayStatement::at>(
@@ -1514,7 +1367,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // entry
 
   struct EntryStatement
-      : rule<create<ast::EntryStatement> + ikw<"ENTRY"> +
+      : rule<ikw<"ENTRY"> +
              assign<&ast::EntryStatement::literalText>(ref<STRINGLIT>) +
              option(ikw<"USING"> + some(append<&ast::EntryStatement::using_>(
                                        ref<Identifier>)))> {};
@@ -1522,39 +1375,35 @@ struct Cobol85 : cursiv::GrammarSpec {
   // evaluate
 
   struct EvalSubjectValue
-      : rule<create<ast::EvaluateSubject> +
-             (assign<&ast::EvaluateSubject::value>(ref<ArithExpr>) |
+      : rule<(assign<&ast::EvaluateSubject::value>(ref<ArithExpr>) |
               assign<&ast::EvaluateSubject::cond>(
                   ref<EvaluateCondition> |
                   create<ast::CondNot>(
                       ikw<"NOT"> +
                       assign<&ast::CondNot::operand>(ref<CondNameRef>))))> {};
   struct EvalValueOne
-      : rule<create<ast::EvaluateValue> +
-             (flag<&ast::EvaluateValue::any>(ikw<"ANY">) |
-              assign<&ast::EvaluateValue::boolLiteral>(ikw<"TRUE"> |
-                                                       ikw<"FALSE">) |
+      : rule<(flag<&ast::EvaluateValue::any>(ikw<"ANY">) |
+              assign<&ast::EvaluateValue::boolLiteral>(ikw<"TRUE", "FALSE">) |
               (option(flag<&ast::EvaluateValue::negated>(ikw<"NOT">)) +
                assign<&ast::EvaluateValue::value>(ref<ArithExpr>) +
-               option((ikw<"THROUGH"> | ikw<"THRU">)+assign<
-                      &ast::EvaluateValue::through>(ref<ArithExpr>))) |
+               option(ikw<"THROUGH", "THRU"> +
+                      assign<&ast::EvaluateValue::through>(ref<ArithExpr>))) |
               assign<&ast::EvaluateValue::cond>(ref<EvaluateCondition>))> {};
-  struct EvalWhen : rule<create<ast::EvaluateWhen> + ikw<"WHEN"> +
-                         append<&ast::EvaluateWhen::values>(ref<EvalValueOne>) +
-                         many(ikw<"ALSO"> + append<&ast::EvaluateWhen::values>(
-                                                ref<EvalValueOne>))> {};
+  struct EvalWhen
+      : rule<ikw<"WHEN"> +
+             some(append<&ast::EvaluateWhen::values>(ref<EvalValueOne>),
+                  ikw<"ALSO">)> {};
   static constexpr auto EvalWhens =
       some(append<&ast::EvaluateWhenPhrase::whens>(ref<EvalWhen>));
   struct EvalWhenPhrase
-      : rule<create<ast::EvaluateWhenPhrase> + EvalWhens +
+      : rule<EvalWhens +
              some(append<&ast::EvaluateWhenPhrase::body>(ref<Statement>))> {};
-  struct EvalBareWhenPhrase
-      : rule<create<ast::EvaluateWhenPhrase> + EvalWhens> {};
+  struct EvalBareWhenPhrase : rule<EvalWhens> {};
   struct EvaluateStatement
-      : rule<create<ast::EvaluateStatement> + ikw<"EVALUATE"> +
-             append<&ast::EvaluateStatement::subjects>(ref<EvalSubjectValue>) +
-             many(ikw<"ALSO"> + append<&ast::EvaluateStatement::subjects>(
-                                    ref<EvalSubjectValue>)) +
+      : rule<ikw<"EVALUATE"> +
+             some(append<&ast::EvaluateStatement::subjects>(
+                      ref<EvalSubjectValue>),
+                  ikw<"ALSO">) +
              ((some(append<&ast::EvaluateStatement::whenPhrases>(
                    ref<EvalWhenPhrase>)) +
                option(append<&ast::EvaluateStatement::whenPhrases>(
@@ -1570,17 +1419,14 @@ struct Cobol85 : cursiv::GrammarSpec {
   // exec cics / sql / sqlims
 
   struct ExecCicsStatement
-      : rule<create<ast::EmbeddedStatement> +
-             assign<&ast::EmbeddedStatement::kind>(ikw<"CICS">) +
+      : rule<assign<&ast::EmbeddedStatement::kind>(ikw<"CICS">) +
              some(append<&ast::EmbeddedStatement::lines>(ref<EXECCICSLINE>))> {
   };
   struct ExecSqlStatement
-      : rule<create<ast::EmbeddedStatement> +
-             assign<&ast::EmbeddedStatement::kind>(ikw<"SQL">) +
+      : rule<assign<&ast::EmbeddedStatement::kind>(ikw<"SQL">) +
              some(append<&ast::EmbeddedStatement::lines>(ref<EXECSQLLINE>))> {};
   struct ExecSqlImsStatement
-      : rule<create<ast::EmbeddedStatement> +
-             assign<&ast::EmbeddedStatement::kind>(ikw<"SQLIMS">) +
+      : rule<assign<&ast::EmbeddedStatement::kind>(ikw<"SQLIMS">) +
              some(
                  append<&ast::EmbeddedStatement::lines>(ref<EXECSQLIMSLINE>))> {
   };
@@ -1591,7 +1437,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // exhibit
 
   struct ExhibitStatement
-      : rule<create<ast::ExhibitStatement> + ikw<"EXHIBIT"> +
+      : rule<ikw<"EXHIBIT"> +
              option(flag<&ast::ExhibitStatement::named>(ikw<"NAMED">)) +
              option(flag<&ast::ExhibitStatement::changed>(ikw<"CHANGED">)) +
              some(append<&ast::ExhibitStatement::operands>(
@@ -1600,13 +1446,13 @@ struct Cobol85 : cursiv::GrammarSpec {
   // exit
 
   struct ExitStatement
-      : rule<create<ast::ExitStatement> + ikw<"EXIT"> +
+      : rule<ikw<"EXIT"> +
              option(flag<&ast::ExitStatement::program>(ikw<"PROGRAM">))> {};
 
   // generate
 
   struct GenerateStatement
-      : rule<create<ast::GenerateStatement> + ikw<"GENERATE"> +
+      : rule<ikw<"GENERATE"> +
              assign<&ast::GenerateStatement::reportName>(ref<Identifier>)> {};
 
   // goback
@@ -1617,7 +1463,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // go to
 
   struct GoToStatement
-      : rule<create<ast::GoToStatement> + ikw<"GO"> + option(ikw<"TO">) +
+      : rule<ikw<"GO"> + option(ikw<"TO">) +
              (flag<&ast::GoToStatement::moreLabels>(ikw<"MORE-LABELS">) |
               (some(append<&ast::GoToStatement::targets>(ref<CobolWord>)) +
                option(ikw<"DEPENDING"> + option(ikw<"ON">) +
@@ -1627,8 +1473,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // if
 
   struct IfStatement
-      : rule<create<ast::IfStatement> + ikw<"IF"> +
-             assign<&ast::IfStatement::cond>(ref<ConditionRule>) +
+      : rule<ikw<"IF"> + assign<&ast::IfStatement::cond>(ref<ConditionRule>) +
              option(ikw<"THEN">) +
              (flag<&ast::IfStatement::thenNextSentence>(ikw<"NEXT"> +
                                                         ikw<"SENTENCE">) |
@@ -1643,18 +1488,15 @@ struct Cobol85 : cursiv::GrammarSpec {
   // initialize
 
   struct InitReplaceOne
-      : rule<create<ast::InitializeReplacing> +
-             assign<&ast::InitializeReplacing::category>(
-                 ikw<"ALPHABETIC-LOWER"> | ikw<"ALPHABETIC-UPPER"> |
-                 ikw<"ALPHABETIC"> | ikw<"ALPHANUMERIC-EDITED"> |
-                 ikw<"ALPHANUMERIC"> | ikw<"NATIONAL-EDITED"> |
-                 ikw<"NATIONAL"> | ikw<"NUMERIC-EDITED"> | ikw<"NUMERIC"> |
-                 ikw<"DBCS"> | ikw<"EGCS">) +
+      : rule<assign<&ast::InitializeReplacing::category>(
+                 ikw<"ALPHABETIC-LOWER", "ALPHABETIC-UPPER", "ALPHABETIC",
+                     "ALPHANUMERIC-EDITED", "ALPHANUMERIC", "NATIONAL-EDITED",
+                     "NATIONAL", "NUMERIC-EDITED", "NUMERIC", "DBCS", "EGCS">) +
              option(ikw<"DATA">) + ikw<"BY"> +
              assign<&ast::InitializeReplacing::value>(
                  ref<IdentifierOrRegister> | ref<Literal>)> {};
   struct InitializeStatement
-      : rule<create<ast::InitializeStatement> + ikw<"INITIALIZE"> +
+      : rule<ikw<"INITIALIZE"> +
              some(append<&ast::InitializeStatement::targets>(ref<Identifier>)) +
              option(ikw<"REPLACING"> +
                     some(append<&ast::InitializeStatement::replacing>(
@@ -1663,7 +1505,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // initiate
 
   struct InitiateStatement
-      : rule<create<ast::InitiateStatement> + ikw<"INITIATE"> +
+      : rule<ikw<"INITIATE"> +
              some(append<&ast::InitiateStatement::reports>(ref<Identifier>))> {
   };
 
@@ -1673,21 +1515,21 @@ struct Cobol85 : cursiv::GrammarSpec {
   struct InspectCharReplacement;
   struct InspectOperand : rule<ref<IdentifierOrRegister> | ref<Literal>> {};
   struct InspectBeforeAfterOne
-      : rule<assign<&ast::InspectBoundary::kind>(ikw<"BEFORE"> | ikw<"AFTER">) +
+      : rule<assign<&ast::InspectBoundary::kind>(ikw<"BEFORE", "AFTER">) +
              option(flag<&ast::InspectBoundary::initial>(ikw<"INITIAL">)) +
              assign<&ast::InspectBoundary::operand>(ref<InspectOperand>)> {};
   struct InspectCharsTallying
       : rule<assign<&ast::InspectGroup::kind>(ikw<"CHARACTERS">) +
              append<&ast::InspectGroup::patterns>(ref<InspectCharPattern>)> {};
-  struct InspectCharPattern : rule<create<ast::InspectPattern>(
-                                  many(append<&ast::InspectPattern::boundaries>(
-                                      ref<InspectBeforeAfterOne>)))> {};
+  struct InspectCharPattern
+      : rule<many(append<&ast::InspectPattern::boundaries>(
+            ref<InspectBeforeAfterOne>))> {};
   struct InspectAllLeadOne
       : rule<assign<&ast::InspectPattern::from>(ref<InspectOperand>) +
              many(append<&ast::InspectPattern::boundaries>(
                  ref<InspectBeforeAfterOne>))> {};
   struct InspectAllLeadings
-      : rule<assign<&ast::InspectGroup::kind>(ikw<"ALL"> | ikw<"LEADING">) +
+      : rule<assign<&ast::InspectGroup::kind>(ikw<"ALL", "LEADING">) +
              some(append<&ast::InspectGroup::patterns>(
                  ref<InspectAllLeadOne>))> {};
   struct InspectForOne
@@ -1712,8 +1554,7 @@ struct Cobol85 : cursiv::GrammarSpec {
              many(append<&ast::InspectPattern::boundaries>(
                  ref<InspectBeforeAfterOne>))> {};
   struct InspectReplAllLeadings
-      : rule<assign<&ast::InspectGroup::kind>(ikw<"ALL"> | ikw<"LEADING"> |
-                                              ikw<"FIRST">) +
+      : rule<assign<&ast::InspectGroup::kind>(ikw<"ALL", "LEADING", "FIRST">) +
              some(append<&ast::InspectGroup::patterns>(
                  ref<InspectReplAllLeadOne>))> {};
   static constexpr auto InspectReplacing =
@@ -1727,7 +1568,7 @@ struct Cobol85 : cursiv::GrammarSpec {
              many(append<&ast::InspectPattern::boundaries>(
                  ref<InspectBeforeAfterOne>))> {};
   struct InspectStatement
-      : rule<create<ast::InspectStatement> + ikw<"INSPECT"> +
+      : rule<ikw<"INSPECT"> +
              assign<&ast::InspectStatement::target>(ref<Identifier>) +
              ((InspectTallying + option(InspectReplacing)) | InspectReplacing |
               flag<&ast::InspectStatement::converting>(
@@ -1737,11 +1578,10 @@ struct Cobol85 : cursiv::GrammarSpec {
   // merge
 
   struct MergeStatement
-      : rule<create<ast::MergeStatement> + ikw<"MERGE"> +
+      : rule<ikw<"MERGE"> +
              assign<&ast::MergeStatement::fileName>(ref<CobolWord>) +
-             some(option(ikw<"ON">) +
-                  (ikw<"ASCENDING"> | ikw<"DESCENDING">)+option(ikw<"KEY">) +
-                  option(ikw<"IS">) +
+             some(option(ikw<"ON">) + ikw<"ASCENDING", "DESCENDING"> +
+                  option(ikw<"KEY">) + option(ikw<"IS">) +
                   some(append<&ast::MergeStatement::keys>(ref<CobolWord>))) +
              option((option(ikw<"COLLATING">) + ikw<"SEQUENCE"> +
                      option(ikw<"IS">)) +
@@ -1756,23 +1596,21 @@ struct Cobol85 : cursiv::GrammarSpec {
              option(
                  ikw<"OUTPUT"> + ikw<"PROCEDURE"> + option(ikw<"IS">) +
                  assign<&ast::MergeStatement::outputProcedure>(ref<CobolWord>) +
-                 option((ikw<"THROUGH"> | ikw<"THRU">)+ref<CobolWord>)) +
+                 option(ikw<"THROUGH", "THRU"> + ref<CobolWord>)) +
              many(
                  ikw<"GIVING"> +
                  some(append<&ast::MergeStatement::giving>(ref<CobolWord>) +
-                      option(ikw<"LOCK"> | ikw<"SAVE"> |
-                             (ikw<"NO"> + ikw<"REWIND">) | ikw<"CRUNCH"> |
-                             ikw<"RELEASE"> |
+                      option(ikw<"LOCK", "SAVE"> | (ikw<"NO"> + ikw<"REWIND">) |
+                             ikw<"CRUNCH", "RELEASE"> |
                              (ikw<"WITH"> + ikw<"REMOVE"> + ikw<"CRUNCH">))))> {
   };
 
   // move
 
   struct MoveStatement
-      : rule<create<ast::MoveStatement> + ikw<"MOVE"> +
-             option(flag<&ast::MoveStatement::all>(ikw<"ALL">)) +
-             ((flag<&ast::MoveStatement::corresponding>(ikw<"CORRESPONDING"> |
-                                                        ikw<"CORR">) +
+      : rule<ikw<"MOVE"> + option(flag<&ast::MoveStatement::all>(ikw<"ALL">)) +
+             ((flag<&ast::MoveStatement::corresponding>(
+                   ikw<"CORRESPONDING", "CORR">) +
                assign<&ast::MoveStatement::from>(ref<Identifier>)) |
               assign<&ast::MoveStatement::from>(ref<IdentifierOrRegister> |
                                                 ref<Literal>)) +
@@ -1782,35 +1620,30 @@ struct Cobol85 : cursiv::GrammarSpec {
   // open
 
   struct OpenInputGroup
-      : rule<create<ast::OpenGroup> +
-             assign<&ast::OpenGroup::mode>(ikw<"INPUT">) +
+      : rule<assign<&ast::OpenGroup::mode>(ikw<"INPUT">) +
              some(append<&ast::OpenGroup::files>(ref<CobolWord>) +
                   option(ikw<"REVERSED"> |
                          (option(ikw<"WITH">) + ikw<"NO"> + ikw<"REWIND">)))> {
   };
   struct OpenOutputGroup
-      : rule<create<ast::OpenGroup> +
-             assign<&ast::OpenGroup::mode>(ikw<"OUTPUT">) +
+      : rule<assign<&ast::OpenGroup::mode>(ikw<"OUTPUT">) +
              some(append<&ast::OpenGroup::files>(ref<CobolWord>) +
                   option(option(ikw<"WITH">) + ikw<"NO"> + ikw<"REWIND">))> {};
   struct OpenIOGroup
-      : rule<create<ast::OpenGroup> +
-             assign<&ast::OpenGroup::mode>(ikw<"I-O">) +
+      : rule<assign<&ast::OpenGroup::mode>(ikw<"I-O">) +
              some(append<&ast::OpenGroup::files>(ref<CobolWord>))> {};
   struct OpenExtendGroup
-      : rule<create<ast::OpenGroup> +
-             assign<&ast::OpenGroup::mode>(ikw<"EXTEND">) +
+      : rule<assign<&ast::OpenGroup::mode>(ikw<"EXTEND">) +
              some(append<&ast::OpenGroup::files>(ref<CobolWord>))> {};
-  struct OpenStatement : rule<create<ast::OpenStatement> + ikw<"OPEN"> +
-                              some(append<&ast::OpenStatement::groups>(
-                                  ref<OpenInputGroup> | ref<OpenOutputGroup> |
-                                  ref<OpenIOGroup> | ref<OpenExtendGroup>))> {};
+  struct OpenStatement
+      : rule<ikw<"OPEN"> + some(append<&ast::OpenStatement::groups>(
+                               ref<OpenInputGroup> | ref<OpenOutputGroup> |
+                               ref<OpenIOGroup> | ref<OpenExtendGroup>))> {};
 
   // perform
 
   struct PerformVaryingOne
-      : rule<create<ast::PerformVarying> +
-             assign<&ast::PerformVarying::index>(ref<IdentifierOrRegister> |
+      : rule<assign<&ast::PerformVarying::index>(ref<IdentifierOrRegister> |
                                                  ref<Literal>) +
              ikw<"FROM"> + assign<&ast::PerformVarying::from>(ref<ArithExpr>) +
              ikw<"BY"> + assign<&ast::PerformVarying::by>(ref<ArithExpr>) +
@@ -1825,9 +1658,8 @@ struct Cobol85 : cursiv::GrammarSpec {
       (flag<&ast::PerformStatement::testAfter>(ikw<"AFTER">) | ikw<"BEFORE">);
   static constexpr auto PerformVarying_ =
       ikw<"VARYING"> +
-      append<&ast::PerformStatement::varying>(ref<PerformVaryingOne>) +
-      many(ikw<"AFTER"> +
-           append<&ast::PerformStatement::varying>(ref<PerformVaryingOne>));
+      some(append<&ast::PerformStatement::varying>(ref<PerformVaryingOne>),
+           ikw<"AFTER">);
   static constexpr auto PerformType_ =
       (assign<&ast::PerformStatement::times>(ref<ArithExpr>) + ikw<"TIMES">) |
       (option(PerformTestBody) + ikw<"UNTIL"> +
@@ -1836,33 +1668,33 @@ struct Cobol85 : cursiv::GrammarSpec {
       (PerformVarying_ + option(PerformTestBody));
 
   struct PerformStatement
-      : rule<create<ast::PerformStatement> + ikw<"PERFORM"> +
+      : rule<ikw<"PERFORM"> +
              ((option(PerformType_) +
                many(append<&ast::PerformStatement::body>(ref<Statement>)) +
                flag<&ast::PerformStatement::inline_>(ikw<"END-PERFORM">)) |
               (assign<&ast::PerformStatement::procedureFrom>(ref<CobolWord>) +
-               option((ikw<"THROUGH"> | ikw<"THRU">)+assign<
-                      &ast::PerformStatement::procedureThrough>(
-                   ref<CobolWord>)) +
+               option(ikw<"THROUGH", "THRU"> +
+                      assign<&ast::PerformStatement::procedureThrough>(
+                          ref<CobolWord>)) +
                option(PerformType_)))> {};
 
   // purge
 
   struct PurgeStatement
-      : rule<create<ast::PurgeStatement> + ikw<"PURGE"> +
+      : rule<ikw<"PURGE"> +
              some(append<&ast::PurgeStatement::queues>(ref<CobolWord>))> {};
 
   // read
 
   struct ReadStatement
-      : rule<create<ast::ReadStatement> + ikw<"READ"> +
+      : rule<ikw<"READ"> +
              assign<&ast::ReadStatement::fileName>(ref<CobolWord>) +
              option(flag<&ast::ReadStatement::next>(ikw<"NEXT">)) +
              option(ikw<"RECORD">) +
              option(ikw<"INTO"> +
                     assign<&ast::ReadStatement::into>(ref<Identifier>)) +
              option((option(ikw<"WITH">) +
-                     (((ikw<"KEPT"> | ikw<"NO">)+ikw<"LOCK">) | ikw<"WAIT">))) +
+                     ((ikw<"KEPT", "NO"> + ikw<"LOCK">) | ikw<"WAIT">))) +
              option(ikw<"KEY"> + option(ikw<"IS">) +
                     assign<&ast::ReadStatement::key>(ref<CobolWord>)) +
              option(ikw<"INVALID"> + option(ikw<"KEY">) +
@@ -1889,14 +1721,13 @@ struct Cobol85 : cursiv::GrammarSpec {
                 (ref<NUMLIT> | ref<INTLIT> | ref<CobolWord>)) |
                (ikw<"STATUS"> + option(ikw<"IN">) + ref<CobolWord>)))> {};
   struct ReceiveStatement
-      : rule<create<ast::ReceiveStatement> + ikw<"RECEIVE"> +
+      : rule<ikw<"RECEIVE"> +
              ((assign<&ast::ReceiveStatement::text>(ref<CobolWord>) +
                ikw<"FROM"> +
                ((ikw<"THREAD"> + ref<CobolWord>) |
                 (ikw<"LAST"> + ikw<"THREAD">) | (ikw<"ANY"> + ikw<"THREAD">)) +
                many(ref<ReceiveTrailing>)) |
-              (assign<&ast::ReceiveStatement::text>(ikw<"MESSAGE"> |
-                                                    ikw<"SEGMENT">) +
+              (assign<&ast::ReceiveStatement::text>(ikw<"MESSAGE", "SEGMENT">) +
                option(ikw<"INTO">) +
                (ref<CobolWord>)+option(
                    ikw<"NO"> + ikw<"DATA"> +
@@ -1916,7 +1747,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // release
 
   struct ReleaseStatement
-      : rule<create<ast::ReleaseStatement> + ikw<"RELEASE"> +
+      : rule<ikw<"RELEASE"> +
              assign<&ast::ReleaseStatement::recordName>(ref<CobolWord>) +
              option(ikw<"FROM"> +
                     assign<&ast::ReleaseStatement::from>(ref<Identifier>))> {};
@@ -1924,7 +1755,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // return
 
   struct ReturnStatement
-      : rule<create<ast::ReturnStatement> + ikw<"RETURN"> +
+      : rule<ikw<"RETURN"> +
              assign<&ast::ReturnStatement::fileName>(ref<CobolWord>) +
              option(ikw<"RECORD">) +
              option(ikw<"INTO"> +
@@ -1939,7 +1770,7 @@ struct Cobol85 : cursiv::GrammarSpec {
   // rewrite
 
   struct RewriteStatement
-      : rule<create<ast::RewriteStatement> + ikw<"REWRITE"> +
+      : rule<ikw<"REWRITE"> +
              assign<&ast::RewriteStatement::recordName>(ref<CobolWord>) +
              option(ikw<"FROM"> +
                     assign<&ast::RewriteStatement::from>(ref<Identifier>)) +
@@ -1954,13 +1785,12 @@ struct Cobol85 : cursiv::GrammarSpec {
   // search
 
   struct SearchWhenOne
-      : rule<create<ast::SearchWhen> + ikw<"WHEN"> +
-             assign<&ast::SearchWhen::cond>(ref<ConditionRule>) +
+      : rule<ikw<"WHEN"> + assign<&ast::SearchWhen::cond>(ref<ConditionRule>) +
              (flag<&ast::SearchWhen::nextSentence>(ikw<"NEXT"> +
                                                    ikw<"SENTENCE">) |
               many(append<&ast::SearchWhen::body>(ref<Statement>)))> {};
   struct SearchStatement
-      : rule<create<ast::SearchStatement> + ikw<"SEARCH"> +
+      : rule<ikw<"SEARCH"> +
              option(flag<&ast::SearchStatement::all>(ikw<"ALL">)) +
              assign<&ast::SearchStatement::tableName>(ref<CobolWord>) +
              option(ikw<"VARYING"> +
@@ -1974,20 +1804,20 @@ struct Cobol85 : cursiv::GrammarSpec {
   // send
 
   struct SendStatement
-      : rule<create<ast::SendStatement> + ikw<"SEND"> +
-             ((ikw<"TO"> + (ikw<"TOP"> | ikw<"BOTTOM">)+assign<
-                               &ast::SendStatement::text>(ref<CobolWord>)) |
+      : rule<ikw<"SEND"> +
+             ((ikw<"TO"> + ikw<"TOP", "BOTTOM"> +
+               assign<&ast::SendStatement::text>(ref<CobolWord>)) |
               (assign<&ast::SendStatement::text>(ref<CobolWord> |
                                                  ref<STRINGLIT>) +
                option(ikw<"FROM"> + ref<CobolWord>) +
                option(ikw<"WITH"> +
-                      (ikw<"EGI"> | ikw<"EMI"> | ikw<"ESI"> | ref<CobolWord>)) +
+                      (ikw<"EGI", "EMI", "ESI"> | ref<CobolWord>)) +
                option(ikw<"REPLACING"> + option(ikw<"LINE">)) +
-               option((ikw<"BEFORE"> | ikw<"AFTER">)+option(ikw<"ADVANCING">) +
+               option(ikw<"BEFORE", "AFTER"> + option(ikw<"ADVANCING">) +
                       (ikw<"PAGE"> |
-                       (ref<CobolWord> + option(ikw<"LINE"> | ikw<"LINES">)) |
-                       ((ref<NUMLIT> | ref<INTLIT>)+option(ikw<"LINE"> |
-                                                           ikw<"LINES">)))))) +
+                       (ref<CobolWord> + option(ikw<"LINE", "LINES">)) |
+                       ((ref<NUMLIT> |
+                         ref<INTLIT>)+option(ikw<"LINE", "LINES">)))))) +
              option((option(ikw<"ON">) + ikw<"EXCEPTION">)) +
              option((ikw<"NOT"> + option(ikw<"ON">) + ikw<"EXCEPTION">))> {};
 
@@ -1998,12 +1828,12 @@ struct Cobol85 : cursiv::GrammarSpec {
   };
 
   struct SetStatement
-      : rule<create<ast::SetStatement> + ikw<"SET"> +
+      : rule<ikw<"SET"> +
              some(append<&ast::SetStatement::targets>(ref<Identifier>)) +
              ((assign<&ast::SetStatement::op>(ikw<"TO">) +
                some(append<&ast::SetStatement::values>(
                    (create<ast::Literal> +
-                    assign<&ast::Literal::text>(ikw<"ON"> | ikw<"OFF">)) |
+                    assign<&ast::Literal::text>(ikw<"ON", "OFF">)) |
                    (ikw<"ENTRY"> + (ref<IdentifierOrRegister> | ref<Literal>)) |
                    ref<IdentifierOrRegister> | ref<Literal>))) |
               (assign<&ast::SetStatement::op>(ref<SetUpDownOp>) +
@@ -2014,11 +1844,10 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   struct SortStatement
       : rule<
-            create<ast::SortStatement> + ikw<"SORT"> +
+            ikw<"SORT"> +
             assign<&ast::SortStatement::fileName>(ref<CobolWord>) +
-            some(option(ikw<"ON">) +
-                 (ikw<"ASCENDING"> | ikw<"DESCENDING">)+option(ikw<"KEY">) +
-                 option(ikw<"IS">) +
+            some(option(ikw<"ON">) + ikw<"ASCENDING", "DESCENDING"> +
+                 option(ikw<"KEY">) + option(ikw<"IS">) +
                  some(append<&ast::SortStatement::keys>(ref<CobolWord>))) +
             option((option(ikw<"WITH">) + ikw<"DUPLICATES"> +
                     option(ikw<"IN">) + option(ikw<"ORDER">))) +
@@ -2032,18 +1861,17 @@ struct Cobol85 : cursiv::GrammarSpec {
                           ref<CobolWord>)) +
             option(ikw<"INPUT"> + ikw<"PROCEDURE"> + option(ikw<"IS">) +
                    assign<&ast::SortStatement::inputProcedure>(ref<CobolWord>) +
-                   option((ikw<"THROUGH"> | ikw<"THRU">)+ref<CobolWord>)) +
+                   option(ikw<"THROUGH", "THRU"> + ref<CobolWord>)) +
             many(ikw<"USING"> +
                  some(append<&ast::SortStatement::using_>(ref<CobolWord>))) +
             option(
                 ikw<"OUTPUT"> + ikw<"PROCEDURE"> + option(ikw<"IS">) +
                 assign<&ast::SortStatement::outputProcedure>(ref<CobolWord>) +
-                option((ikw<"THROUGH"> | ikw<"THRU">)+ref<CobolWord>)) +
+                option(ikw<"THROUGH", "THRU"> + ref<CobolWord>)) +
             many(ikw<"GIVING"> +
                  some(append<&ast::SortStatement::giving>(ref<CobolWord>) +
-                      option(ikw<"LOCK"> | ikw<"SAVE"> |
-                             (ikw<"NO"> + ikw<"REWIND">) | ikw<"CRUNCH"> |
-                             ikw<"RELEASE"> |
+                      option(ikw<"LOCK", "SAVE"> | (ikw<"NO"> + ikw<"REWIND">) |
+                             ikw<"CRUNCH", "RELEASE"> |
                              (ikw<"WITH"> + ikw<"REMOVE"> + ikw<"CRUNCH">))))> {
   };
 
@@ -2059,7 +1887,7 @@ struct Cobol85 : cursiv::GrammarSpec {
             (ikw<"EQUAL"> + option(ikw<"TO">)) | lit<"=">)> {};
 
   struct StartStatement
-      : rule<create<ast::StartStatement> + ikw<"START"> +
+      : rule<ikw<"START"> +
              assign<&ast::StartStatement::fileName>(ref<CobolWord>) +
              option(ikw<"KEY"> + option(ikw<"IS">) +
                     assign<&ast::StartStatement::op>(ref<StartKeyOp>) +
@@ -2075,15 +1903,14 @@ struct Cobol85 : cursiv::GrammarSpec {
   // stop
 
   struct StopStatement
-      : rule<create<ast::StopStatement> + ikw<"STOP"> +
-             (flag<&ast::StopStatement::run>(ikw<"RUN">) |
-              assign<&ast::StopStatement::value>(ref<Literal>))> {};
+      : rule<ikw<"STOP"> + (flag<&ast::StopStatement::run>(ikw<"RUN">) |
+                            assign<&ast::StopStatement::value>(ref<Literal>))> {
+  };
 
   // string
 
   struct StringSendItem
-      : rule<create<ast::StringSendItem> +
-             some(append<&ast::StringSendItem::operands>(
+      : rule<some(append<&ast::StringSendItem::operands>(
                  ref<IdentifierOrRegister> | ref<Literal>)) +
              ((ikw<"DELIMITED"> + option(ikw<"BY">) +
                assign<&ast::StringSendItem::delimitedBy>(
@@ -2091,7 +1918,7 @@ struct Cobol85 : cursiv::GrammarSpec {
               (ikw<"FOR"> + assign<&ast::StringSendItem::forPhrase>(
                                 ref<IdentifierOrRegister> | ref<Literal>)))> {};
   struct StringStatement
-      : rule<create<ast::StringStatement> + ikw<"STRING"> +
+      : rule<ikw<"STRING"> +
              some(append<&ast::StringStatement::sending>(ref<StringSendItem>)) +
              ikw<"INTO"> +
              assign<&ast::StringStatement::into>(ref<Identifier>) +
@@ -2108,20 +1935,19 @@ struct Cobol85 : cursiv::GrammarSpec {
   // subtract already defined above with add; terminate
 
   struct TerminateStatement
-      : rule<create<ast::TerminateStatement> + ikw<"TERMINATE"> +
+      : rule<ikw<"TERMINATE"> +
              assign<&ast::TerminateStatement::reportName>(ref<Identifier>)> {};
 
   // unstring
 
   struct UnstringIntoOne
-      : rule<create<ast::UnstringInto> +
-             assign<&ast::UnstringInto::target>(ref<Identifier>) +
+      : rule<assign<&ast::UnstringInto::target>(ref<Identifier>) +
              option(ikw<"DELIMITER"> + option(ikw<"IN">) +
                     assign<&ast::UnstringInto::delimiterIn>(ref<Identifier>)) +
              option(ikw<"COUNT"> + option(ikw<"IN">) +
                     assign<&ast::UnstringInto::countIn>(ref<Identifier>))> {};
   struct UnstringStatement
-      : rule<create<ast::UnstringStatement> + ikw<"UNSTRING"> +
+      : rule<ikw<"UNSTRING"> +
              assign<&ast::UnstringStatement::sending>(ref<Identifier>) +
              option(ikw<"DELIMITED"> + option(ikw<"BY">) + option(ikw<"ALL">) +
                     append<&ast::UnstringStatement::delimiters>(
@@ -2149,44 +1975,40 @@ struct Cobol85 : cursiv::GrammarSpec {
   struct UseWord
       : rule<as<rawSpan>(
             (option(ikw<"GLOBAL">) + ikw<"AFTER"> + option(ikw<"STANDARD">) +
-             (ikw<"EXCEPTION"> | ikw<"ERROR">)+ikw<"PROCEDURE"> +
-             option(ikw<"ON">) +
-             (ikw<"INPUT"> | ikw<"OUTPUT"> | ikw<"I-O"> | ikw<"EXTEND"> |
-              some(ref<CobolWord>))) |
+             ikw<"EXCEPTION", "ERROR"> + ikw<"PROCEDURE"> + option(ikw<"ON">) +
+             (ikw<"INPUT", "OUTPUT", "I-O", "EXTEND"> | some(ref<CobolWord>))) |
             (option(ikw<"FOR">) + ikw<"DEBUGGING"> + option(ikw<"ON">) +
              some((ikw<"ALL"> + ikw<"PROCEDURES">) |
                   (ikw<"ALL"> + option(ikw<"REFERENCES">) + option(ikw<"OF">) +
                    ref<CobolWord>) |
                   ref<CobolWord>)))> {};
 
-  struct UseStatement : rule<create<ast::UseStatement> + ikw<"USE"> +
-                             assign<&ast::UseStatement::text>(ref<UseWord>)> {};
+  struct UseStatement
+      : rule<ikw<"USE"> + assign<&ast::UseStatement::text>(ref<UseWord>)> {};
 
   // write
 
   struct AdvancingWord
       : rule<as<rawSpan>(
-            ikw<"PAGE"> |
-            (ref<CobolWord> + option(ikw<"LINE"> | ikw<"LINES">)) |
-            ((ref<NUMLIT> | ref<INTLIT>)+option(ikw<"LINE"> | ikw<"LINES">)))> {
-  };
+            ikw<"PAGE"> | (ref<CobolWord> + option(ikw<"LINE", "LINES">)) |
+            ((ref<NUMLIT> | ref<INTLIT>)+option(ikw<"LINE", "LINES">)))> {};
 
   struct WriteStatement
-      : rule<create<ast::WriteStatement> + ikw<"WRITE"> +
+      : rule<ikw<"WRITE"> +
              assign<&ast::WriteStatement::recordName>(ref<CobolWord>) +
              option(ikw<"FROM"> +
                     assign<&ast::WriteStatement::from>(
                         ref<IdentifierOrRegister> | ref<Literal>)) +
              option(
-                 (ikw<"BEFORE"> | ikw<"AFTER">)+option(ikw<"ADVANCING">) +
+                 ikw<"BEFORE", "AFTER"> + option(ikw<"ADVANCING">) +
                  assign<&ast::WriteStatement::advancing>(ref<AdvancingWord>)) +
              option(ikw<"AT">) +
-             option((ikw<"END-OF-PAGE"> | ikw<"EOP">)+many(
-                 append<&ast::WriteStatement::atEndOfPage>(ref<Statement>))) +
-             option(ikw<"NOT"> + option(ikw<"AT">) +
-                    (ikw<"END-OF-PAGE"> | ikw<"EOP">)+many(
-                        append<&ast::WriteStatement::notAtEndOfPage>(
-                            ref<Statement>))) +
+             option(ikw<"END-OF-PAGE", "EOP"> +
+                    many(append<&ast::WriteStatement::atEndOfPage>(
+                        ref<Statement>))) +
+             option(ikw<"NOT"> + option(ikw<"AT">) + ikw<"END-OF-PAGE", "EOP"> +
+                    many(append<&ast::WriteStatement::notAtEndOfPage>(
+                        ref<Statement>))) +
              option(ikw<"INVALID"> + option(ikw<"KEY">) +
                     many(append<&ast::WriteStatement::invalidKey>(
                         ref<Statement>))) +
@@ -2198,42 +2020,40 @@ struct Cobol85 : cursiv::GrammarSpec {
   // paragraphs, sections, declaratives
 
   struct Paragraph
-      : rule<create<ast::Paragraph> +
-             assign<&ast::Paragraph::name>(ref<CobolWord> | ref<INTLIT>) +
+      : rule<assign<&ast::Paragraph::name>(ref<CobolWord> | ref<INTLIT>) +
              ref<DOT_FS> +
              many(append<&ast::Paragraph::statements>(ref<Statement>) |
                   (ref<DOT_FS>))> {};
 
   struct ProcedureSection
-      : rule<create<ast::ProcedureSection> +
-             assign<&ast::ProcedureSection::name>(ref<CobolWord> |
+      : rule<assign<&ast::ProcedureSection::name>(ref<CobolWord> |
                                                   ref<INTLIT>) +
              ikw<"SECTION"> + option(ref<INTLIT>) + ref<DOT_FS> +
              many(append<&ast::ProcedureSection::paragraphs>(ref<Paragraph>))> {
   };
 
   struct Declarative
-      : rule<create<ast::Declarative> +
-             assign<&ast::Declarative::sectionName>(ref<CobolWord> |
+      : rule<assign<&ast::Declarative::sectionName>(ref<CobolWord> |
                                                     ref<INTLIT>) +
              ikw<"SECTION"> + option(ref<INTLIT>) + ref<DOT_FS> +
              assign<&ast::Declarative::use>(ref<UseStatement>) + ref<DOT_FS> +
              many(append<&ast::Declarative::paragraphs>(ref<Paragraph>))> {};
 
   struct ProcedureDivision
-      : rule<create<ast::ProcedureDivision> + ikw<"PROCEDURE"> +
-             ikw<"DIVISION"> +
-             option((ikw<"USING"> | ikw<"CHAINING">)+some(
-                 (option(option(ikw<"BY">) + ikw<"REFERENCE">) +
-                  (ikw<"ANY"> | (option(ikw<"OPTIONAL">) +
-                                 append<&ast::ProcedureDivision::using_>(
-                                     ref<Identifier>)))) |
-                 (ikw<"BY"> + ikw<"VALUE"> +
-                  (ikw<"ANY"> |
-                   append<&ast::ProcedureDivision::using_>(ref<Identifier>) |
-                   LiteralText)))) +
-             option((ikw<"GIVING"> | ikw<"RETURNING">)+assign<
-                    &ast::ProcedureDivision::giving>(ref<CobolWord>)) +
+      : rule<ikw<"PROCEDURE"> + ikw<"DIVISION"> +
+             option(
+                 ikw<"USING", "CHAINING"> +
+                 some((option(option(ikw<"BY">) + ikw<"REFERENCE">) +
+                       (ikw<"ANY"> | (option(ikw<"OPTIONAL">) +
+                                      append<&ast::ProcedureDivision::using_>(
+                                          ref<Identifier>)))) |
+                      (ikw<"BY"> + ikw<"VALUE"> +
+                       (ikw<"ANY"> |
+                        append<&ast::ProcedureDivision::using_>(
+                            ref<Identifier>) |
+                        LiteralText)))) +
+             option(ikw<"GIVING", "RETURNING"> +
+                    assign<&ast::ProcedureDivision::giving>(ref<CobolWord>)) +
              ref<DOT_FS> +
              option(ikw<"DECLARATIVES"> + ref<DOT_FS> +
                     some(append<&ast::ProcedureDivision::declaratives>(
@@ -2251,18 +2071,13 @@ struct Cobol85 : cursiv::GrammarSpec {
 
   // ---- identification division, data division assembly, program ----
 
-  struct IdBodySkip : rule<(((ikw<"AUTHOR"> | ikw<"INSTALLATION"> |
-                              ikw<"DATE-WRITTEN"> | ikw<"DATE-COMPILED"> |
-                              ikw<"SECURITY"> | ikw<"REMARKS">)+ref<DOT_FS> +
-                             many(ref<COMMENTENTRYLINE>)))> {};
+  struct IdBodySkip : rule<((ikw<"AUTHOR", "INSTALLATION", "DATE-WRITTEN",
+                                 "DATE-COMPILED", "SECURITY", "REMARKS"> +
+                             ref<DOT_FS> + many(ref<COMMENTENTRYLINE>)))> {};
 
-  // Each section is inlined into the one DataDivision that creates
-  // ast::DataDivision: a per-section rule whose only job is `append<>` into
-  // that same class would deduce ast::DataDivision as its own head too,
-  // clashing with the outer create<>.
+  // Each section is inlined: they all write into the one ast::DataDivision.
   struct DataDivision
-      : rule<create<ast::DataDivision> + ikw<"DATA"> + ikw<"DIVISION"> +
-             ref<DOT_FS> +
+      : rule<ikw<"DATA"> + ikw<"DIVISION"> + ref<DOT_FS> +
              many((ikw<"FILE"> + ikw<"SECTION"> + ref<DOT_FS> +
                    many(append<&ast::DataDivision::files>(
                        ref<FileDescriptionEntry>))) |
@@ -2291,14 +2106,13 @@ struct Cobol85 : cursiv::GrammarSpec {
                        ref<LibraryDescriptionEntry>))))> {};
 
   struct ProgramUnit
-      : rule<create<ast::ProgramUnit> +
-             (ikw<"IDENTIFICATION"> | ikw<"ID">)+ikw<"DIVISION"> + ref<DOT_FS> +
+      : rule<ikw<"IDENTIFICATION", "ID"> + ikw<"DIVISION"> + ref<DOT_FS> +
              ikw<"PROGRAM-ID"> + ref<DOT_FS> +
              assign<&ast::ProgramUnit::name>(ref<STRINGLIT> | ref<CobolWord>) +
              option(option(ikw<"IS">) +
-                    (ikw<"COMMON"> | ikw<"INITIAL"> | ikw<"LIBRARY"> |
-                     ikw<"DEFINITION"> |
-                     ikw<"RECURSIVE">)+option(ikw<"PROGRAM">)) +
+                    ikw<"COMMON", "INITIAL", "LIBRARY", "DEFINITION",
+                        "RECURSIVE"> +
+                    option(ikw<"PROGRAM">)) +
              option(ref<DOT_FS>) + many(ref<COMMENTENTRYLINE>) +
              many(ref<IdBodySkip>) +
              option(assign<&ast::ProgramUnit::environment>(
@@ -2314,8 +2128,7 @@ struct Cobol85 : cursiv::GrammarSpec {
                     ref<DOT_FS>)> {};
 
   struct CompilationUnit
-      : rule<create<ast::CompilationUnit> +
-             some(append<&ast::CompilationUnit::programs>(ref<ProgramUnit>))> {
+      : rule<some(append<&ast::CompilationUnit::programs>(ref<ProgramUnit>))> {
   };
 
   using entry = CompilationUnit;

@@ -79,19 +79,23 @@ struct ListExpr : cursiv::Extends<Expr> {
   vector<Expr*> items;
 };
 
+struct Statement;
+
 // A `:` with nothing in it is a legal, empty transfer: mode and label both
 // stay empty, toEnd stays false.
 struct Transfer : cursiv::Extends<cursiv::AstNode> {
   string_view mode;
   bool toEnd = false;
-  string_view label;
+  reference<Statement> label;
   Transfer* next = nullptr;  // the other conditional branch, in source order
 };
 
 struct Line : cursiv::Extends<cursiv::AstNode> {};
 
+// A line that only names its label has no subject.
 struct Statement : cursiv::Extends<Line> {
-  string_view label;
+  string_view name;      // the label, in the first column
+  string_view indented;  // the first word of an indented statement
   Subject* subject = nullptr;
   Expr* pattern = nullptr;
   boolean hasReplacement = false;

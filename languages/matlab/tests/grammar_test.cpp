@@ -446,6 +446,21 @@ void accesses_outputs_and_commands() {
   const auto language = cursiv::createLanguage<matlab::MatlabCoreServices,
                                                matlab::MatlabSharedCoreServices,
                                                matlab::install_core_module>();
+  for (const auto* source :
+       {"(x) = 2;\n", "s.(k){i}.name = x;\n", "[a b] = f();\n",
+        "[a, b,] = f();\n", "[~ b] = f();\n", "x = [~a ~b];\n",
+        "[~, a(2), b{k}, s.field] = f();\n",
+        "m = [1 2; 3 4;]; c = {a; b;};\n"}) {
+    cursiv::test::expectCleanParse(engine(), source, source);
+    CHECK(cursiv::test::validationHelper(language.language, source)
+              .diagnostics.empty());
+  }
+  for (const auto* source :
+       {"1 = x;\n", "'hello' = x;\n", "A' = x;\n", "(a+b) = x;\n",
+        "@f = x;\n", "{a, b} = f();\n", "[] = f();\n", "[a;b] = f();\n",
+        "[a + b, c] = f();\n", "[a, 2] = f();\n", "[[a], b] = f();\n"})
+    CHECK(!accepts(source));
+
   for (const auto* source : {"x = end;\n", "x = [~, 1];\n"}) {
     const auto checked =
         cursiv::test::validationHelper(language.language, source);

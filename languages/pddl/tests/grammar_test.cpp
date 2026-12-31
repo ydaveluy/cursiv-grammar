@@ -54,7 +54,7 @@ static void audit_regression() {
     CHECK((*derived)->name == "p");
     REQUIRE((*derived)->parameters);
     REQUIRE((*derived)->parameters->untyped.size() == 1);
-    CHECK((*derived)->parameters->untyped[0] == "?x");
+    CHECK((*derived)->parameters->untyped[0]->name == "?x");
   }
   {
     const auto r = cursiv::test::expectCleanParse(
@@ -74,10 +74,37 @@ static void audit_regression() {
     REQUIRE(equality);
     REQUIRE(equality->leftExpr);
     REQUIRE(equality->rightExpr);
-    CHECK(equality->leftExpr->variable == "?x");
-    CHECK(equality->rightExpr->variable == "?y");
+    CHECK(equality->leftExpr->variable.refText == "?x");
+    CHECK(equality->rightExpr->variable.refText == "?y");
     REQUIRE(!equality->leftExpr->head);
     CHECK(!equality->rightExpr->head);
+  }
+  // A variable list: untyped, typed, or typed groups and then untyped names.
+  {
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser,
+        "(define (domain d) (:predicates (p ?a ?b) (q ?a ?b - t) (r ?a - t ?b "
+        "?c)))");
+
+    const auto* doc = r.valueAs<pddl::ast::Document>();
+    const auto* domain =
+        doc ? std::get_if<pddl::ast::Domain*>(&doc->content) : nullptr;
+    REQUIRE(domain && *domain && (*domain)->predicates.size() == 3);
+    std::string lists;
+    for (const auto* predicate : (*domain)->predicates) {
+      lists += predicate->name;
+      for (const auto* group : predicate->parameters->groups) {
+        lists += " [";
+        for (const auto* variable : group->names) lists += variable->name;
+        lists += "]";
+      }
+      for (const auto* variable : predicate->parameters->untyped) {
+        lists += ' ';
+        lists += variable->name;
+      }
+      lists += "\n";
+    }
+    CHECK(lists == "p ?a ?b\nq [?a?b]\nr [?a] ?b ?c\n");
   }
 }
 
@@ -109,7 +136,8 @@ void the_examples_parse() {
     REQUIRE(results[i].value != nullptr);
     const auto checked =
         cursiv::test::validationHelper(language.language, texts[i]);
-    CHECK(checked.diagnostics.empty());
+    // The constraints of rover-domain.pddl name an undeclared constant.
+    CHECK(checked.diagnostics.size() == (i == 2 ? 6 : 0));
   }
 
   // blocksworld-domain.pddl
@@ -125,13 +153,13 @@ void the_examples_parse() {
     REQUIRE(domain.types != nullptr);
     REQUIRE(domain.types->groups.size() == 1);
     REQUIRE(domain.types->groups[0]->names.size() == 2);
-    CHECK(domain.types->groups[0]->names[0] == "block");
+    CHECK(domain.types->groups[0]->names[0]->name == "block");
     REQUIRE(domain.types->groups[0]->type != nullptr);
     REQUIRE(domain.types->groups[0]->type->names.size() == 1);
-    CHECK(domain.types->groups[0]->type->names[0] == "object");
+    CHECK(domain.types->groups[0]->type->names[0].refText == "object");
     REQUIRE(domain.constants != nullptr);
     REQUIRE(domain.constants->groups.size() == 1);
-    CHECK(domain.constants->groups[0]->names[0] == "ground");
+    CHECK(domain.constants->groups[0]->names[0]->name == "ground");
     REQUIRE(domain.predicates.size() == 5);
     CHECK(domain.predicates[3]->name == "movable");
     REQUIRE(domain.predicates[3]->parameters != nullptr);
@@ -156,7 +184,7 @@ void the_examples_parse() {
     REQUIRE(derived != nullptr);
     REQUIRE(*derived != nullptr);
     REQUIRE((*derived)->parameters != nullptr);
-    CHECK((*derived)->parameters->groups[0]->names[0] == "?x");
+    CHECK((*derived)->parameters->groups[0]->names[0]->name == "?x");
     REQUIRE((*derived)->body != nullptr);
     CHECK((*derived)->body->operands.size() == 2);
   }
@@ -169,7 +197,7 @@ void the_examples_parse() {
     REQUIRE(*problem_p != nullptr);
     const ast::Problem& problem = **problem_p;
     CHECK(problem.name == "blocksworld-1");
-    CHECK(problem.domainName == "blocksworld");
+    CHECK(problem.domainName.refText == "blocksworld");
     REQUIRE(problem.objects != nullptr);
     REQUIRE(problem.objects->groups[0]->names.size() == 3);
     REQUIRE(problem.init.size() == 8);
@@ -177,12 +205,12 @@ void the_examples_parse() {
     REQUIRE(negated.literal != nullptr);
     REQUIRE(negated.literal->negated);
     REQUIRE(negated.literal->atom != nullptr);
-    CHECK(negated.literal->atom->predicate == "holding");
+    CHECK(negated.literal->atom->predicate.refText == "holding");
     const ast::InitElement& assign_el = *problem.init[5];
     REQUIRE(assign_el.head != nullptr);
-    CHECK(assign_el.head->predicate == "weight");
+    CHECK(assign_el.head->predicate.refText == "weight");
     REQUIRE(!assign_el.head->args.empty());
-    CHECK(assign_el.head->args[0]->name == "a");
+    CHECK(assign_el.head->args[0]->name.refText == "a");
     CHECK(assign_el.value == "3");
     REQUIRE(problem.goal != nullptr);
     REQUIRE(problem.goal->operands.size() == 3);
@@ -234,7 +262,7 @@ void the_examples_parse() {
     REQUIRE((*derived)->parameters->groups[0]->names.size() == 2);
     REQUIRE((*derived)->body != nullptr);
     REQUIRE((*derived)->body->atom != nullptr);
-    CHECK((*derived)->body->atom->predicate == "far");
+    CHECK((*derived)->body->atom->predicate.refText == "far");
   }
 
   // rover-problem.pddl

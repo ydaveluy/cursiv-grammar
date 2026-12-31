@@ -179,7 +179,7 @@ inline void run(const cursiv::Parser& parser) {
       REQUIRE(oneof->fields.size() == 1);
       CHECK(oneof->options.empty());
       const auto* field = oneof->fields[0];
-      CHECK(field->type == "message");
+      CHECK(field->type.refText == "message");
       CHECK(field->name == "f");
       CHECK(field->number == "1");
       CHECK(field->parent == oneof);
@@ -193,7 +193,7 @@ inline void run(const cursiv::Parser& parser) {
       const bool labelCorrect = name.ends_with("-labelled")
                                     ? field->label == ast::FieldLabel::optional_
                                     : !field->label;
-      CHECK(field->type == std::string_view(expectedType));
+      CHECK(field->type.refText == std::string_view(expectedType));
       CHECK(field->name == "f");
       CHECK(field->number == "1");
       REQUIRE(labelCorrect);

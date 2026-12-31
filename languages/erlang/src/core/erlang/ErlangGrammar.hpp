@@ -171,21 +171,18 @@ struct Erlang : cursiv::GrammarSpec {
                    (!cr<"x^"> + any));
 
   static constexpr auto Reserved =
-      kw<"after"> | kw<"begin"> | kw<"case"> | kw<"try"> | kw<"cond"> |
-      kw<"catch"> | kw<"andalso"> | kw<"orelse"> | kw<"end"> | kw<"fun"> |
-      kw<"if"> | kw<"let"> | kw<"of"> | kw<"receive"> | kw<"when"> |
-      kw<"bnot"> | kw<"not"> | kw<"div"> | kw<"rem"> | kw<"band"> | kw<"and"> |
-      kw<"bor"> | kw<"bxor"> | kw<"bsl"> | kw<"bsr"> | kw<"or"> | kw<"xor"> |
-      kw<"maybe"> | kw<"else">;
+      kw<"after", "begin", "case", "try", "cond", "catch", "andalso", "orelse",
+         "end", "fun", "if", "let", "of", "receive", "when", "bnot", "not",
+         "div", "rem", "band", "and", "bor", "bxor", "bsl", "bsr", "or", "xor",
+         "maybe", "else">;
 
   struct ATOM : terminal<as<unquoteAtom>(
                     !Reserved +
                     ((kLower + many(kIdCont)) |
                      (lit<"'"> + many(Escape | cr<R"(^\\')">) + lit<"'">)))> {};
 
-  static constexpr auto Digits = cr<"0-9"> + many(option(lit<"_">) + cr<"0-9">);
-  static constexpr auto BasedDigits =
-      cr<"0-9a-zA-Z"> + many(option(lit<"_">) + cr<"0-9a-zA-Z">);
+  static constexpr auto Digits = some(d, option(lit<"_">));
+  static constexpr auto BasedDigits = some(cr<"0-9a-zA-Z">, option(lit<"_">));
   static constexpr auto Exponent = cr<"eE"> + option(cr<"+-">) + Digits;
 
   struct INTEGER
@@ -261,8 +258,7 @@ struct Erlang : cursiv::GrammarSpec {
       as<ast::Operator::le>(lit<"=<">) | as<ast::Operator::ge>(lit<">=">) |
       as<ast::Operator::eq>(lit<"==">) | as<ast::Operator::neq>(lit<"/=">) |
       as<ast::Operator::lt>(lit<"<">) | as<ast::Operator::gt>(lit<">">);
-  static constexpr auto PrefixOpText =
-      lit<"+"> | lit<"-"> | kw<"bnot"> | kw<"not">;
+  static constexpr auto PrefixOpText = lit<"+"> | lit<"-"> | kw<"bnot", "not">;
 
   struct PrimaryChain;
   struct ExprMax;
@@ -292,9 +288,8 @@ struct Erlang : cursiv::GrammarSpec {
       lit<"}">;
 
   struct RecordField
-      : rule<create<ast::RecordField>(
-            assign<&ast::RecordField::name>(ref<VAR> | ref<ATOM>) + lit<"="> +
-            assign<&ast::RecordField::value>(ref<Expr>))> {};
+      : rule<assign<&ast::RecordField::name>(ref<VAR> | ref<ATOM>) + lit<"="> +
+             assign<&ast::RecordField::value>(ref<Expr>)> {};
 
   static constexpr auto RecordBody =
       assign<&ast::RecordExpr::name>(ref<ATOM>) +
@@ -304,9 +299,9 @@ struct Erlang : cursiv::GrammarSpec {
         lit<"}">));
 
   static constexpr auto MapTail =
-      nest<ast::MapExpr, &ast::MapExpr::base>(lit<"#"> + MapTupleBody);
+      nest<&ast::MapExpr::base>(lit<"#"> + MapTupleBody);
   static constexpr auto RecordTail =
-      nest<ast::RecordExpr, &ast::RecordExpr::base>(lit<"#"> + RecordBody);
+      nest<&ast::RecordExpr::base>(lit<"#"> + RecordBody);
   struct MapLiteral : rule<lit<"#"> + MapTupleBody> {};
   struct RecordLiteral : rule<lit<"#"> + RecordBody> {};
 
@@ -321,30 +316,27 @@ struct Erlang : cursiv::GrammarSpec {
   // Calling Expr here lets it absorb the full following expression; a
   // separate root-only alternative would reject `A = catch B`.
   struct PrimaryChain
-      : rule<create<ast::CatchExpr>(
-                 kw<"catch"> + assign<&ast::CatchExpr::operand>(ref<Expr>)) |
+      : rule<(kw<"catch"> + assign<&ast::CatchExpr::operand>(ref<Expr>)) |
              (((ref<ExprMax> +
-                nest<ast::ModuleRef, &ast::ModuleRef::module>(
+                nest<&ast::ModuleRef::module>(
                     lit<":"> + assign<&ast::ModuleRef::member>(ref<ExprMax>))) |
-               ref<SectionPrimary>)+many(nest<ast::Call,
-                                              &ast::Call::target>(
-                 lit<"("> +
-                 many(append<&ast::Call::args>(ref<Expr>), lit<",">) +
-                 lit<")">)))> {};
+               (ref<SectionPrimary>)) +
+              many(nest<&ast::Call::target>(
+                  lit<"("> +
+                  many(append<&ast::Call::args>(ref<Expr>), lit<",">) +
+                  lit<")">)))> {};
 
   struct ListLit
       : rule<create<ast::ListLit>(lit<"["> + lit<"]">) |
-             create<ast::ListLit>(
-                 lit<"["> +
-                 some(append<&ast::ListLit::items>(ref<Expr>), lit<",">) +
-                 option(lit<"|"> + assign<&ast::ListLit::tail>(ref<Expr>)) +
-                 lit<"]">)> {};
+             (lit<"["> +
+              some(append<&ast::ListLit::items>(ref<Expr>), lit<",">) +
+              option(lit<"|"> + assign<&ast::ListLit::tail>(ref<Expr>)) +
+              lit<"]">)> {};
 
   struct TupleLit
-      : rule<create<ast::TupleLit>(
-            lit<"{"> +
-            many(append<&ast::TupleLit::items>(ref<Expr>), lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many(append<&ast::TupleLit::items>(ref<Expr>), lit<",">) +
+             lit<"}">> {};
 
   static constexpr auto BitTypeOne =
       ref<ATOM> + option(lit<":"> + ref<INTEGER>);
@@ -357,165 +349,145 @@ struct Erlang : cursiv::GrammarSpec {
        ref<ExprMax>);
 
   struct BinElement
-      : rule<create<ast::BinElement>(
-            assign<&ast::BinElement::value>(BitExprValue) +
-            option(lit<":"> + assign<&ast::BinElement::size>(ref<ExprMax>)) +
-            option(lit<"/"> +
-                   assign<&ast::BinElement::bitTypes>(ref<BitTypeList>)))> {};
+      : rule<assign<&ast::BinElement::value>(BitExprValue) +
+             option(lit<":"> + assign<&ast::BinElement::size>(ref<ExprMax>)) +
+             option(lit<"/"> +
+                    assign<&ast::BinElement::bitTypes>(ref<BitTypeList>))> {};
 
   struct BinaryLit
       : rule<create<ast::BinaryLit>(lit<"<<"> + lit<">>">) |
-             create<ast::BinaryLit>(
-                 lit<"<<"> +
-                 some(append<&ast::BinaryLit::elements>(ref<BinElement>),
-                      lit<",">) +
-                 lit<">>">)> {};
+             (lit<"<<"> +
+              some(append<&ast::BinaryLit::elements>(ref<BinElement>),
+                   lit<",">) +
+              lit<">>">)> {};
 
   struct LcClause
-      : rule<create<ast::LcClause>(
-            assign<&ast::LcClause::left>(ref<Expr>) +
-            option(lit<":="> + assign<&ast::LcClause::mapValue>(ref<Expr>)) +
-            option(assign<&ast::LcClause::op>(lit<"<:-"> | lit<"<:="> |
-                                              lit<"<-"> | lit<"<=">) +
-                   assign<&ast::LcClause::right>(ref<Expr>)))> {};
+      : rule<assign<&ast::LcClause::left>(ref<Expr>) +
+             option(lit<":="> + assign<&ast::LcClause::mapValue>(ref<Expr>)) +
+             option(assign<&ast::LcClause::op>(lit<"<:-"> | lit<"<:="> |
+                                               lit<"<-"> | lit<"<=">) +
+                    assign<&ast::LcClause::right>(ref<Expr>))> {};
 
   struct Qualifier
-      : rule<create<ast::ZipQualifier>(
-                 append<&ast::ZipQualifier::generators>(ref<LcClause>) +
-                 lit<"&&"> +
-                 some(append<&ast::ZipQualifier::generators>(ref<LcClause>),
-                      lit<"&&">)) |
+      : rule<(append<&ast::ZipQualifier::generators>(ref<LcClause>) +
+              lit<"&&"> +
+              some(append<&ast::ZipQualifier::generators>(ref<LcClause>),
+                   lit<"&&">)) |
              ref<LcClause>> {};
 
   struct ListCompr
-      : rule<create<ast::ListCompr>(
-            lit<"["> + assign<&ast::ListCompr::head>(ref<Expr>) + lit<"||"> +
-            some(append<&ast::ListCompr::quals>(ref<Qualifier>), lit<",">) +
-            lit<"]">)> {};
+      : rule<lit<"["> + assign<&ast::ListCompr::head>(ref<Expr>) + lit<"||"> +
+             some(append<&ast::ListCompr::quals>(ref<Qualifier>), lit<",">) +
+             lit<"]">> {};
 
   struct BinCompr
-      : rule<create<ast::BinCompr>(
-            lit<"<<"> + assign<&ast::BinCompr::head>(ref<ExprMax>) + lit<"||"> +
-            some(append<&ast::BinCompr::quals>(ref<Qualifier>), lit<",">) +
-            lit<">>">)> {};
+      : rule<lit<"<<"> + assign<&ast::BinCompr::head>(ref<ExprMax>) +
+             lit<"||"> +
+             some(append<&ast::BinCompr::quals>(ref<Qualifier>), lit<",">) +
+             lit<">>">> {};
 
   struct MapCompr
-      : rule<create<ast::MapCompr>(
-            lit<"#"> + lit<"{"> + assign<&ast::MapCompr::head>(ref<MapField>) +
-            lit<"||"> +
-            some(append<&ast::MapCompr::quals>(ref<Qualifier>), lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"#"> + lit<"{"> + assign<&ast::MapCompr::head>(ref<MapField>) +
+             lit<"||"> +
+             some(append<&ast::MapCompr::quals>(ref<Qualifier>), lit<",">) +
+             lit<"}">> {};
 
   struct GuardGroup
-      : rule<create<ast::GuardGroup>(
-            some(append<&ast::GuardGroup::exprs>(ref<Expr>), lit<",">))> {};
+      : rule<some(append<&ast::GuardGroup::exprs>(ref<Expr>), lit<",">)> {};
 
-  struct Guard : rule<create<ast::Guard>(some(
-                     append<&ast::Guard::groups>(ref<GuardGroup>), lit<";">))> {
-  };
+  struct Guard
+      : rule<some(append<&ast::Guard::groups>(ref<GuardGroup>), lit<";">)> {};
 
   struct IfClause
-      : rule<create<ast::IfClause>(
-            assign<&ast::IfClause::guard>(ref<Guard>) + lit<"->"> +
-            some(append<&ast::IfClause::body>(ref<Expr>), lit<",">))> {};
+      : rule<assign<&ast::IfClause::guard>(ref<Guard>) + lit<"->"> +
+             some(append<&ast::IfClause::body>(ref<Expr>), lit<",">)> {};
 
   struct IfExpr
-      : rule<create<ast::IfExpr>(
-            kw<"if"> +
-            some(append<&ast::IfExpr::clauses>(ref<IfClause>), lit<";">) +
-            kw<"end">)> {};
+      : rule<kw<"if"> +
+             some(append<&ast::IfExpr::clauses>(ref<IfClause>), lit<";">) +
+             kw<"end">> {};
 
   struct CaseClause
-      : rule<create<ast::CaseClause>(
-            assign<&ast::CaseClause::pattern>(ref<Expr>) +
-            option(kw<"when"> + assign<&ast::CaseClause::guard>(ref<Guard>)) +
-            lit<"->"> +
-            some(append<&ast::CaseClause::body>(ref<Expr>), lit<",">))> {};
+      : rule<assign<&ast::CaseClause::pattern>(ref<Expr>) +
+             option(kw<"when"> + assign<&ast::CaseClause::guard>(ref<Guard>)) +
+             lit<"->"> +
+             some(append<&ast::CaseClause::body>(ref<Expr>), lit<",">)> {};
 
   struct MaybeItem
-      : rule<create<ast::MaybeMatch>(
-                 assign<&ast::MaybeMatch::left>(ref<Expr>) + lit<"?="> +
-                 assign<&ast::MaybeMatch::right>(ref<Expr>)) |
+      : rule<(assign<&ast::MaybeMatch::left>(ref<Expr>) + lit<"?="> +
+              assign<&ast::MaybeMatch::right>(ref<Expr>)) |
              ref<Expr>> {};
 
   struct MaybeExpr
-      : rule<create<ast::MaybeExpr>(
-            kw<"maybe"> +
-            some(append<&ast::MaybeExpr::body>(ref<MaybeItem>), lit<",">) +
-            option(flag<&ast::MaybeExpr::hasElse>(kw<"else">) +
-                   some(append<&ast::MaybeExpr::elseClauses>(ref<CaseClause>),
-                        lit<";">)) +
-            kw<"end">)> {};
+      : rule<kw<"maybe"> +
+             some(append<&ast::MaybeExpr::body>(ref<MaybeItem>), lit<",">) +
+             option(flag<&ast::MaybeExpr::hasElse>(kw<"else">) +
+                    some(append<&ast::MaybeExpr::elseClauses>(ref<CaseClause>),
+                         lit<";">)) +
+             kw<"end">> {};
 
   struct CaseExpr
-      : rule<create<ast::CaseExpr>(
-            kw<"case"> + assign<&ast::CaseExpr::subject>(ref<Expr>) + kw<"of"> +
-            some(append<&ast::CaseExpr::clauses>(ref<CaseClause>), lit<";">) +
-            kw<"end">)> {};
+      : rule<kw<"case"> + assign<&ast::CaseExpr::subject>(ref<Expr>) +
+             kw<"of"> +
+             some(append<&ast::CaseExpr::clauses>(ref<CaseClause>), lit<";">) +
+             kw<"end">> {};
 
   struct ReceiveExpr
-      : rule<create<ast::ReceiveExpr>(
-            kw<"receive"> +
-            option(some(append<&ast::ReceiveExpr::clauses>(ref<CaseClause>),
-                        lit<";">)) +
-            option(flag<&ast::ReceiveExpr::hasAfter>(kw<"after">) +
-                   assign<&ast::ReceiveExpr::afterTimeout>(ref<Expr>) +
-                   lit<"->"> +
-                   some(append<&ast::ReceiveExpr::afterBody>(ref<Expr>),
-                        lit<",">)) +
-            kw<"end">)> {};
+      : rule<kw<"receive"> +
+             many(append<&ast::ReceiveExpr::clauses>(ref<CaseClause>),
+                  lit<";">) +
+             option(flag<&ast::ReceiveExpr::hasAfter>(kw<"after">) +
+                    assign<&ast::ReceiveExpr::afterTimeout>(ref<Expr>) +
+                    lit<"->"> +
+                    some(append<&ast::ReceiveExpr::afterBody>(ref<Expr>),
+                         lit<",">)) +
+             kw<"end">> {};
 
   struct FunClause
-      : rule<create<ast::FunClause>(
-            option(assign<&ast::FunClause::name>(ref<VAR>)) + lit<"("> +
-            many(append<&ast::FunClause::params>(ref<Expr>), lit<",">) +
-            lit<")"> +
-            option(kw<"when"> + assign<&ast::FunClause::guard>(ref<Guard>)) +
-            lit<"->"> +
-            some(append<&ast::FunClause::body>(ref<Expr>), lit<",">))> {};
+      : rule<option(assign<&ast::FunClause::name>(ref<VAR>)) + lit<"("> +
+             many(append<&ast::FunClause::params>(ref<Expr>), lit<",">) +
+             lit<")"> +
+             option(kw<"when"> + assign<&ast::FunClause::guard>(ref<Guard>)) +
+             lit<"->"> +
+             some(append<&ast::FunClause::body>(ref<Expr>), lit<",">)> {};
 
   struct FunExpr
-      : rule<create<ast::FunNameRef>(
-                 kw<"fun"> + assign<&ast::FunNameRef::name>(ref<ATOM>) +
-                 lit<"/"> + assign<&ast::FunNameRef::arity>(ref<INTEGER>)) |
-             create<ast::FunRemoteRef>(
-                 kw<"fun"> +
-                 assign<&ast::FunRemoteRef::module>(ref<ATOM> | ref<VAR>) +
-                 lit<":"> +
-                 assign<&ast::FunRemoteRef::function>(ref<ATOM> | ref<VAR>) +
-                 lit<"/"> +
-                 assign<&ast::FunRemoteRef::arity>(ref<INTEGER> | ref<VAR>)) |
-             create<ast::FunExpr>(
-                 kw<"fun"> +
-                 some(append<&ast::FunExpr::clauses>(ref<FunClause>),
-                      lit<";">) +
-                 kw<"end">)> {};
+      : rule<(kw<"fun"> + assign<&ast::FunNameRef::name>(ref<ATOM>) + lit<"/"> +
+              assign<&ast::FunNameRef::arity>(ref<INTEGER>)) |
+             (kw<"fun"> +
+              assign<&ast::FunRemoteRef::module>(ref<ATOM> | ref<VAR>) +
+              lit<":"> +
+              assign<&ast::FunRemoteRef::function>(ref<ATOM> | ref<VAR>) +
+              lit<"/"> +
+              assign<&ast::FunRemoteRef::arity>(ref<INTEGER> | ref<VAR>)) |
+             (kw<"fun"> +
+              some(append<&ast::FunExpr::clauses>(ref<FunClause>), lit<";">) +
+              kw<"end">)> {};
 
   struct CatchClause
-      : rule<create<ast::CatchClause>(
-            option(assign<&ast::CatchClause::exClass>(ref<ATOM> | ref<VAR>) +
-                   lit<":">) +
-            assign<&ast::CatchClause::pattern>(ref<Expr>) +
-            option(lit<":"> + assign<&ast::CatchClause::stackVar>(ref<VAR>)) +
-            option(kw<"when"> + assign<&ast::CatchClause::guard>(ref<Guard>)) +
-            lit<"->"> +
-            some(append<&ast::CatchClause::body>(ref<Expr>), lit<",">))> {};
+      : rule<option(assign<&ast::CatchClause::exClass>(ref<ATOM> | ref<VAR>) +
+                    lit<":">) +
+             assign<&ast::CatchClause::pattern>(ref<Expr>) +
+             option(lit<":"> + assign<&ast::CatchClause::stackVar>(ref<VAR>)) +
+             option(kw<"when"> + assign<&ast::CatchClause::guard>(ref<Guard>)) +
+             lit<"->"> +
+             some(append<&ast::CatchClause::body>(ref<Expr>), lit<",">)> {};
 
   struct TryExpr
-      : rule<create<ast::TryExpr>(
-            kw<"try"> + some(append<&ast::TryExpr::body>(ref<Expr>), lit<",">) +
-            option(flag<&ast::TryExpr::hasOf>(kw<"of">) +
-                   some(append<&ast::TryExpr::ofClauses>(ref<CaseClause>),
-                        lit<";">)) +
-            ((kw<"catch"> +
-              some(append<&ast::TryExpr::catchClauses>(ref<CatchClause>),
-                   lit<";">) +
-              option(flag<&ast::TryExpr::hasAfter>(kw<"after">) +
-                     some(append<&ast::TryExpr::afterBody>(ref<Expr>),
-                          lit<",">))) |
-             (flag<&ast::TryExpr::hasAfter>(kw<"after">) +
-              some(append<&ast::TryExpr::afterBody>(ref<Expr>), lit<",">))) +
-            kw<"end">)> {};
+      : rule<kw<"try"> +
+             some(append<&ast::TryExpr::body>(ref<Expr>), lit<",">) +
+             option(flag<&ast::TryExpr::hasOf>(kw<"of">) +
+                    some(append<&ast::TryExpr::ofClauses>(ref<CaseClause>),
+                         lit<";">)) +
+             ((kw<"catch"> +
+               some(append<&ast::TryExpr::catchClauses>(ref<CatchClause>),
+                    lit<";">) +
+               option(flag<&ast::TryExpr::hasAfter>(kw<"after">) +
+                      some(append<&ast::TryExpr::afterBody>(ref<Expr>),
+                           lit<",">))) |
+              (flag<&ast::TryExpr::hasAfter>(kw<"after">) +
+               some(append<&ast::TryExpr::afterBody>(ref<Expr>), lit<",">))) +
+             kw<"end">> {};
 
   struct ExprMax
       : rule<assign<&ast::VarRef::name>(ref<VAR>) |
@@ -526,17 +498,15 @@ struct Erlang : cursiv::GrammarSpec {
              some(append<&ast::StringLit::parts>(ref<STRING>)) | ref<ListLit> |
              ref<BinaryLit> | ref<ListCompr> | ref<BinCompr> | ref<MapCompr> |
              ref<TupleLit> | (lit<"("> + ref<Expr> + lit<")">) |
-             create<ast::BeginEnd>(
-                 kw<"begin"> +
-                 some(append<&ast::BeginEnd::body>(ref<Expr>), lit<",">) +
-                 kw<"end">) |
+             (kw<"begin"> +
+              some(append<&ast::BeginEnd::body>(ref<Expr>), lit<",">) +
+              kw<"end">) |
              ref<IfExpr> | ref<CaseExpr> | ref<ReceiveExpr> | ref<FunExpr> |
              ref<TryExpr> | ref<MaybeExpr> |
              assign<&ast::SigilLit::spelling>(ref<SIGIL>) |
-             create<ast::MacroExpr>(
-                 (flag<&ast::MacroExpr::stringify>(lit<"??">) |
-                  lit<"?">)+assign<&ast::MacroExpr::name>(ref<VAR> |
-                                                          ref<ATOM>))> {};
+             ((flag<&ast::MacroExpr::stringify>(lit<"??">) |
+               lit<"?">)+assign<&ast::MacroExpr::name>(ref<VAR> | ref<ATOM>))> {
+  };
 
   struct TypeExpr;
 
@@ -591,7 +561,7 @@ struct Erlang : cursiv::GrammarSpec {
        TypeLeaf<lit<"...">> + TypeLeaf<lit<")">> + TypeLeaf<lit<"->">> +
        NestedType + TypeLeaf<lit<")">>) |
       (TypeLeaf<kw<"fun">> + TypeLeaf<lit<"(">> +
-       ((TypeLeaf<lit<"(">> + option(some(NestedType, TypeLeaf<lit<",">>)) +
+       ((TypeLeaf<lit<"(">> + many(NestedType, TypeLeaf<lit<",">>) +
          TypeLeaf<lit<")">> + TypeLeaf<lit<"->">> + NestedType)) +
        TypeLeaf<lit<")">>) |
       TypeLeaf<ref<ATOM>>;
@@ -610,90 +580,75 @@ struct Erlang : cursiv::GrammarSpec {
       TypeRange + many(TypeLeaf<lit<"|">> + TypeRange);
 
   struct TypeExpr
-      : rule<create<ast::TypeExpr>(
-            option(TypeLeaf<ref<VAR>> + TypeLeaf<lit<"::">>) + TypeUnion)> {};
+      : rule<option(TypeLeaf<ref<VAR>> + TypeLeaf<lit<"::">>) + TypeUnion> {};
 
   struct TypeGuard
-      : rule<create<ast::TypeExpr>(
-            (TypeLeaf<ref<ATOM>> + TypeLeaf<lit<"(">> +
-             some(NestedType, TypeLeaf<lit<",">>) + TypeLeaf<lit<")">>) |
-            (TypeLeaf<ref<VAR>> + TypeLeaf<lit<"::">> + NestedType))> {};
+      : rule<(TypeLeaf<ref<ATOM>> + TypeLeaf<lit<"(">> +
+              some(NestedType, TypeLeaf<lit<",">>) + TypeLeaf<lit<")">>) |
+             (TypeLeaf<ref<VAR>> + TypeLeaf<lit<"::">> + NestedType)> {};
 
   struct FunType
-      : rule<create<ast::TypeExpr>(
-            TypeLeaf<lit<"(">> + option(some(NestedType, TypeLeaf<lit<",">>)) +
-            TypeLeaf<lit<")">> + TypeLeaf<lit<"->">> + NestedType)> {};
+      : rule<TypeLeaf<lit<"(">> + many(NestedType, TypeLeaf<lit<",">>) +
+             TypeLeaf<lit<")">> + TypeLeaf<lit<"->">> + NestedType> {};
 
   static constexpr auto TypeSigOne =
       append<&ast::TypeSig::signatures>(ref<FunType>) +
       option(kw<"when"> +
              some(append<&ast::TypeSig::signatures>(ref<TypeGuard>), lit<",">));
 
-  struct TypeSig
-      : rule<create<ast::TypeSig>(
-                 lit<"("> +
-                 ((assign<&ast::TypeSig::module>(ref<ATOM>) + lit<":"> +
-                   assign<&ast::TypeSig::function>(ref<ATOM>)) |
-                  assign<&ast::TypeSig::function>(ref<ATOM>)) +
-                 some(TypeSigOne, lit<";">) + lit<")">) |
-             create<ast::TypeSig>(
-                 ((assign<&ast::TypeSig::module>(ref<ATOM>) + lit<":"> +
-                   assign<&ast::TypeSig::function>(ref<ATOM>)) |
-                  assign<&ast::TypeSig::function>(ref<ATOM>)) +
-                 some(TypeSigOne, lit<";">))> {};
+  struct TypeSig : rule<(lit<"("> +
+                         ((assign<&ast::TypeSig::module>(ref<ATOM>) + lit<":"> +
+                           assign<&ast::TypeSig::function>(ref<ATOM>)) |
+                          assign<&ast::TypeSig::function>(ref<ATOM>)) +
+                         some(TypeSigOne, lit<";">) + lit<")">) |
+                        (((assign<&ast::TypeSig::module>(ref<ATOM>) + lit<":"> +
+                           assign<&ast::TypeSig::function>(ref<ATOM>)) |
+                          assign<&ast::TypeSig::function>(ref<ATOM>)) +
+                         some(TypeSigOne, lit<";">))> {};
 
-  struct TypedField : rule<create<ast::TypedField>(
-                          assign<&ast::TypedField::field>(ref<Expr>) +
-                          option(lit<"::"> + assign<&ast::TypedField::type>(
-                                                 ref<TypeExpr>)))> {};
+  struct TypedField : rule<assign<&ast::TypedField::field>(ref<Expr>) +
+                           option(lit<"::"> + assign<&ast::TypedField::type>(
+                                                  ref<TypeExpr>))> {};
 
   struct TypedRecord
-      : rule<create<ast::TypedRecord>(
-            assign<&ast::TypedRecord::head>(ref<Expr>) +
-            ((lit<"::"> + assign<&ast::TypedRecord::type>(ref<TypeExpr>)) |
-             (lit<","> + lit<"{"> +
-              many(append<&ast::TypedRecord::fields>(ref<TypedField>),
-                   lit<",">) +
-              lit<"}">)))> {};
+      : rule<assign<&ast::TypedRecord::head>(ref<Expr>) +
+             ((lit<"::"> + assign<&ast::TypedRecord::type>(ref<TypeExpr>)) |
+              (lit<","> + lit<"{"> +
+               many(append<&ast::TypedRecord::fields>(ref<TypedField>),
+                    lit<",">) +
+               lit<"}">))> {};
 
   struct Attribute
-      : rule<
-            create<ast::Attribute>(
-                lit<"-"> +
-                assign<&ast::Attribute::name>(ref<ATOM> | kw<"if"> |
-                                              kw<"else">) +
-                option(
-                    ((lit<"("> +
-                      some(append<&ast::Attribute::args>(ref<Expr>), lit<",">) +
-                      lit<")">) |
-                     some(append<&ast::Attribute::args>(ref<Expr>), lit<",">)) |
-                    assign<&ast::Attribute::typedRecord>(ref<TypedRecord>) |
-                    (lit<"("> +
-                     assign<&ast::Attribute::typedRecord>(ref<TypedRecord>) +
-                     lit<")">))) |
-            create<ast::Attribute>(
-                assign<&ast::Attribute::name>(ref<ATTR_NAME>) +
-                assign<&ast::Attribute::spec>(ref<TypeSig>))> {};
+      : rule<(lit<"-"> +
+              assign<&ast::Attribute::name>(ref<ATOM> | kw<"if", "else">) +
+              option(
+                  ((lit<"("> +
+                    some(append<&ast::Attribute::args>(ref<Expr>), lit<",">) +
+                    lit<")">) |
+                   some(append<&ast::Attribute::args>(ref<Expr>), lit<",">)) |
+                  assign<&ast::Attribute::typedRecord>(ref<TypedRecord>) |
+                  (lit<"("> +
+                   assign<&ast::Attribute::typedRecord>(ref<TypedRecord>) +
+                   lit<")">))) |
+             (assign<&ast::Attribute::name>(ref<ATTR_NAME>) +
+              assign<&ast::Attribute::spec>(ref<TypeSig>))> {};
 
   struct FunctionClause
-      : rule<create<ast::FunctionClause>(
-            assign<&ast::FunctionClause::name>(ref<ATOM>) + lit<"("> +
-            many(append<&ast::FunctionClause::params>(ref<Expr>), lit<",">) +
-            lit<")"> +
-            option(kw<"when"> +
-                   assign<&ast::FunctionClause::guard>(ref<Guard>)) +
-            lit<"->"> +
-            some(append<&ast::FunctionClause::body>(ref<Expr>), lit<",">))> {};
+      : rule<assign<&ast::FunctionClause::name>(ref<ATOM>) + lit<"("> +
+             many(append<&ast::FunctionClause::params>(ref<Expr>), lit<",">) +
+             lit<")"> +
+             option(kw<"when"> +
+                    assign<&ast::FunctionClause::guard>(ref<Guard>)) +
+             lit<"->"> +
+             some(append<&ast::FunctionClause::body>(ref<Expr>), lit<",">)> {};
 
   struct FunctionDecl
-      : rule<create<ast::FunctionDecl>(
-            some(append<&ast::FunctionDecl::clauses>(ref<FunctionClause>),
-                 lit<";">))> {};
+      : rule<some(append<&ast::FunctionDecl::clauses>(ref<FunctionClause>),
+                  lit<";">)> {};
 
-  struct Forms
-      : rule<create<ast::Forms>(many(
-            append<&ast::Forms::forms>(ref<Attribute> | ref<FunctionDecl>) +
-            lit<".">))> {};
+  struct Forms : rule<many(append<&ast::Forms::forms>(ref<Attribute> |
+                                                      ref<FunctionDecl>) +
+                           lit<".">)> {};
 
   using entry = Forms;
   using ignored = WS;

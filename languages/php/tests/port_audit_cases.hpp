@@ -538,6 +538,26 @@ inline void run(const cursiv::Parser& parser) {
           as<ast::NameExpr>(trailing->nameExpr) && leading &&
           as<ast::NameExpr>(leading->nameExpr));
   });
+
+  // A trailing comma follows an item.
+  inspect("function() use ($a,) {}; match(1) {1 => 2,};",
+          [](const auto& b) { CHECK(b.items.size() == 2); });
+  inspect("match(1) {1, 2, => 3, default, => 4}; isset($a, $b,); unset($c,);",
+          [&](const auto& b) {
+            REQUIRE(b.items.size() == 3);
+            const auto* match = as<ast::MatchExpr>(value(b.items[0]));
+            const auto* isset = as<ast::IssetExpr>(value(b.items[1]));
+            const auto* unset = as<ast::UnsetStmt>(b.items[2]);
+            REQUIRE(match && match->arms.size() == 2 && isset && unset);
+            CHECK(match->arms[0]->conditions.size() == 2);
+            CHECK(match->arms[1]->conditions.empty());
+            CHECK(isset->args.size() == 2 && unset->targets.size() == 1);
+          });
+  for (const char* lone :
+       {"<?php function() use (,) {};", "<?php match(1) {,};",
+        "<?php match(1) {, => 2};", "<?php match(1) {default,, => 2};",
+        "<?php isset(,);", "<?php unset(,);"})
+    CHECK(!parser.parse(lone, cursiv::kNoCancel).diagnostics.empty());
 }
 
 }  // namespace port_audit_cases

@@ -23,36 +23,50 @@ std::size_t tag_end(std::string_view source, std::size_t at) {
   }
   return at;
 }
-std::size_t line_comment_end(std::string_view source, std::size_t at) {
-  while (at < source.size() && source[at] != '\r' && source[at] != '\n') ++at;
+std::size_t line_comment_end(std::string_view source, std::size_t at,
+                             char other) {
+  while (at < source.size() && source[at] != '\n' && source[at] != other) ++at;
   return at;
 }
 std::size_t quoted_end(std::string_view source, std::size_t at) {
   const char quote = source[at++];
+  // A character literal or a continuation takes its next byte as data,
+  // even when that byte is the delimiter.
+  bool literal = quote == '\'';
+  const auto skipCR = [&](std::size_t pos) {
+    while (pos < source.size() && source[pos] == '\r') ++pos;
+    return pos;
+  };
   while (at < source.size()) {
-    if (source[at] == quote) return at + 1;
-    if (source[at] != '*') {
-      ++at;
-      continue;
+    const char c = source[at++];
+    if (c == '\r') continue;
+    if (c == quote && !literal) return at;
+    literal = false;
+    if (c != '*') continue;
+    at = skipCR(at);
+    if (at == source.size()) break;
+    if (source[at] == '#') {
+      const auto mode = skipCR(at + 1);
+      if (mode < source.size() && std::string_view("uUgG").find(source[mode]) !=
+                                      std::string_view::npos) {
+        at = mode + 1;
+        literal = true;
+        continue;
+      }
     }
-    // Native * whitespace-or-//comment * continuation: a quote or bracket
-    // inside that comment is inert, rather than the end of this string.
-    std::size_t next = at + 1;
-    bool trivia = false;
+    std::size_t next = at;
     while (next < source.size()) {
       if (space(source[next])) {
         ++next;
-        trivia = true;
-      } else if (source.substr(next).starts_with("//")) {
-        next = line_comment_end(source, next + 2);
-        trivia = true;
+      } else if (source[next] == '/') {
+        next = skipCR(next + 1);
+        if (next == source.size() || source[next] != '/') break;
+        next = line_comment_end(source, next + 1, '\f');
       } else
         break;
     }
-    if (trivia && next < source.size() && source[next] == '*')
-      at = next + 1;
-    else
-      at += at + 1 < source.size() ? 2 : 1;  // ordinary * escape
+    literal = next != at && next < source.size() && source[next] == '*';
+    at = literal ? next + 1 : at + 1;
   }
   return at;
 }
@@ -64,41 +78,49 @@ void SectionTagTranslator::translate(
     const cursiv::CancellationToken& /*cancelToken*/) const {
   std::vector<std::string_view> stack;
   for (std::size_t at = 0; at < source.size();) {
-    if (source.substr(at).starts_with("//")) {
-      at = line_comment_end(source, at + 2);
-      continue;
-    }
-    if (source.substr(at).starts_with("/*")) {
-      at += 2;
-      std::size_t depth = 1;
-      while (at < source.size() && depth) {
-        if (source.substr(at).starts_with("/*")) {
-          ++depth;
-          at += 2;
-        } else if (source.substr(at).starts_with("*/")) {
-          --depth;
-          at += 2;
-        } else
-          ++at;
+    const char c = source[at];
+    if (c == '/') {
+      ++at;
+      if (at == source.size()) break;
+      if (source[at] == '/') {
+        at = line_comment_end(source, at + 1, '\r');
+      } else if (source[at] == '*') {
+        ++at;
+        std::size_t depth = 1;
+        while (at + 1 < source.size() && depth) {
+          if (source[at] == '/' && source[at + 1] == '*') {
+            ++depth;
+            at += 2;
+          } else if (source[at] == '*' && source[at + 1] == '/') {
+            --depth;
+            at += 2;
+          } else
+            ++at;
+        }
+        if (depth) break;
       }
       continue;
     }
-    if (source[at] == '"' || source[at] == '\'') {
+    if (c == '"' || c == '\'') {
       at = quoted_end(source, at);
       continue;
     }
-    const bool dollarOpen = source.substr(at).starts_with("$(");
-    const bool dollarClose = source.substr(at).starts_with("$)");
-    if (!dollarOpen && !dollarClose && source[at] != '{' && source[at] != '}') {
+    bool open = c == '{';
+    auto end = at + 1;
+    std::string_view tag;
+    if (c == '$') {
+      if (end == source.size() || (source[end] != '(' && source[end] != ')')) {
+        ++at;
+        continue;
+      }
+      open = source[end] == '(';
+      end = tag_end(source, at + 2);
+      tag = source.substr(at + 2, end - at - 2);
+    } else if (!open && c != '}') {
       ++at;
       continue;
     }
-    const auto end =
-        dollarOpen || dollarClose ? tag_end(source, at + 2) : at + 1;
-    const auto tag = dollarOpen || dollarClose
-                         ? source.substr(at + 2, end - at - 2)
-                         : std::string_view{};
-    if (dollarOpen || source[at] == '{')
+    if (open)
       stack.push_back(tag);
     else if (tag.empty()) {
       if (stack.empty())

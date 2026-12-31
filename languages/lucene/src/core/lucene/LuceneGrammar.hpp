@@ -68,40 +68,39 @@ struct Lucene : cursiv::GrammarSpec {
   static constexpr auto intervalNumber =
       append<&ast::IntervalExpr::arguments>(ref<IntervalNumber>);
   struct Interval
-      : rule<create<ast::IntervalExpr>(
-            lit<"fn:"> +
-            ((assign<&ast::IntervalExpr::function>(lit<"ordered"> |
-                                                   lit<"unordered"> |
-                                                   lit<"or"> | lit<"phrase">) +
-              lit<"("> + some(intervalArg) + lit<")">) |
-             (assign<&ast::IntervalExpr::function>(lit<"atleast"> |
-                                                   lit<"atLeast">) +
-              lit<"("> + intervalNumber + some(intervalArg) + lit<")">) |
-             (assign<&ast::IntervalExpr::function>(
-                  lit<"maxwidth"> | lit<"maxWidth"> | lit<"maxgaps"> |
-                  lit<"maxGaps">) +
-              lit<"("> + intervalNumber + intervalArg + lit<")">) |
-             (assign<&ast::IntervalExpr::function>(
-                  lit<"unorderedNoOverlaps"> | lit<"unorderednooverlaps"> |
-                  lit<"before"> | lit<"after"> | lit<"containing"> |
-                  lit<"notContaining"> | lit<"notcontaining"> |
-                  lit<"containedBy"> | lit<"containedby"> |
-                  lit<"notContainedBy"> | lit<"notcontainedby"> |
-                  lit<"overlapping"> | lit<"nonOverlapping"> |
-                  lit<"nonoverlapping">) +
-              lit<"("> + intervalArg + intervalArg + lit<")">) |
-             (assign<&ast::IntervalExpr::function>(
-                  lit<"within"> | lit<"notWithin"> | lit<"notwithin">) +
-              lit<"("> + intervalArg + intervalNumber + intervalArg +
-              lit<")">) |
-             (assign<&ast::IntervalExpr::function>(lit<"extend">) + lit<"("> +
-              intervalArg + intervalNumber + intervalNumber + lit<")">) |
-             (assign<&ast::IntervalExpr::function>(lit<"wildcard">) + lit<"("> +
-              intervalText + option(intervalNumber) + lit<")">) |
-             (assign<&ast::IntervalExpr::function>(lit<"fuzzyterm"> |
-                                                   lit<"fuzzyTerm">) +
-              lit<"("> + intervalText +
-              option(intervalNumber + option(intervalNumber)) + lit<")">)))> {};
+      : rule<lit<"fn:"> +
+             ((assign<&ast::IntervalExpr::function>(lit<"ordered"> |
+                                                    lit<"unordered"> |
+                                                    lit<"or"> | lit<"phrase">) +
+               lit<"("> + some(intervalArg) + lit<")">) |
+              (assign<&ast::IntervalExpr::function>(lit<"atleast"> |
+                                                    lit<"atLeast">) +
+               lit<"("> + intervalNumber + some(intervalArg) + lit<")">) |
+              (assign<&ast::IntervalExpr::function>(
+                   lit<"maxwidth"> | lit<"maxWidth"> | lit<"maxgaps"> |
+                   lit<"maxGaps">) +
+               lit<"("> + intervalNumber + intervalArg + lit<")">) |
+              (assign<&ast::IntervalExpr::function>(
+                   lit<"unorderedNoOverlaps"> | lit<"unorderednooverlaps"> |
+                   lit<"before"> | lit<"after"> | lit<"containing"> |
+                   lit<"notContaining"> | lit<"notcontaining"> |
+                   lit<"containedBy"> | lit<"containedby"> |
+                   lit<"notContainedBy"> | lit<"notcontainedby"> |
+                   lit<"overlapping"> | lit<"nonOverlapping"> |
+                   lit<"nonoverlapping">) +
+               lit<"("> + intervalArg + intervalArg + lit<")">) |
+              (assign<&ast::IntervalExpr::function>(
+                   lit<"within"> | lit<"notWithin"> | lit<"notwithin">) +
+               lit<"("> + intervalArg + intervalNumber + intervalArg +
+               lit<")">) |
+              (assign<&ast::IntervalExpr::function>(lit<"extend">) + lit<"("> +
+               intervalArg + intervalNumber + intervalNumber + lit<")">) |
+              (assign<&ast::IntervalExpr::function>(lit<"wildcard">) +
+               lit<"("> + intervalText + option(intervalNumber) + lit<")">) |
+              (assign<&ast::IntervalExpr::function>(lit<"fuzzyterm"> |
+                                                    lit<"fuzzyTerm">) +
+               lit<"("> + intervalText +
+               option(intervalNumber + option(intervalNumber)) + lit<")">))> {};
   struct Query;
   struct Group
       : rule<lit<"("> + assign<&ast::GroupingExpr::query>(ref<Query>) +
@@ -123,8 +122,7 @@ struct Lucene : cursiv::GrammarSpec {
                    assign<&ast::Clause::fieldOperator>(lit<":"> | lit<"=">)) +
                assign<&ast::Clause::value>(ref<Interval> | ref<Group> |
                                            ref<Term>)))> {};
-  struct Query : rule<create<ast::Query> +
-                      many(append<&ast::Query::clauses>(ref<Clause>))> {};
+  struct Query : rule<many(append<&ast::Query::clauses>(ref<Clause>))> {};
   using entry = Query;
 };
 }  // namespace lucene

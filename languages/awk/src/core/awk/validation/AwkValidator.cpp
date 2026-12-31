@@ -137,16 +137,6 @@ void AwkValidator::checkNames(const ast::Program& program,
     if (!item) continue;
     const auto* def = cursiv::ast_cast<ast::FunctionDef>(item);
     parameters.clear();
-    if (def) {
-      for (const auto parameter : def->params) {
-        if (parameter.find("::") != Name::npos)
-          accept
-              .error(*def, "A parameter name cannot be qualified.",
-                     "awk.parameter")
-              .property<&ast::FunctionDef::params>();
-        parameters.insert(parameter);
-      }
-    }
     const auto use = [&](Name spelling, const cursiv::AstNode& node) {
       const auto* call = cursiv::ast_cast<ast::CallExpr>(&node);
       const auto* definition = cursiv::ast_cast<ast::FunctionDef>(&node);
@@ -159,6 +149,30 @@ void AwkValidator::checkNames(const ast::Program& program,
               : (name.find_first_of("abcdefghijklmnopqrstuvwxyz") == Name::npos
                      ? Name{"awk"}
                      : current);
+      if (definition) {
+        static constexpr Name special[] = {
+            "ARGC", "ARGIND", "ARGV", "BINMODE", "CONVFMT", "ENVIRON",
+            "ERRNO", "FIELDWIDTHS", "FILENAME", "FNR", "FPAT", "FS",
+            "IGNORECASE", "LINT", "NF", "NR", "OFMT", "OFS", "ORS", "PREC",
+            "PROCINFO", "RLENGTH", "ROUNDMODE", "RS", "RSTART", "RT",
+            "SUBSEP", "TEXTDOMAIN"};
+        for (std::size_t i = 0; i < definition->params.size(); ++i) {
+          const auto parameter = definition->params[i];
+          const char* message = nullptr;
+          if (!parameters.insert(parameter).second)
+            message = "Duplicate parameter name.";
+          else if (parameter.find("::") != Name::npos)
+            message = "A parameter name cannot be qualified.";
+          else if (space == "awk" && parameter == spelling)
+            message = "A parameter cannot have the function's name.";
+          else if (std::binary_search(std::begin(special), std::end(special),
+                                      parameter))
+            message = "A special variable cannot be a parameter.";
+          if (message)
+            accept.error(*definition, message, "awk.parameter")
+                .property<&ast::FunctionDef::params>(i);
+        }
+      }
       const bool keyword = name == "switch" || name == "case" ||
                            name == "default" || name == "BEGINFILE" ||
                            name == "ENDFILE";

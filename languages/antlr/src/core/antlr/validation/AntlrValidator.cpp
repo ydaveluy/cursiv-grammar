@@ -5,7 +5,9 @@
 #include <unordered_set>
 
 #include "antlr/CoreServices.hpp"
+#include "antlr/workspace/AntlrWorkspaceManager.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
+#include "cursiv/workspace/Document.hpp"
 
 namespace antlr {
 namespace {
@@ -93,6 +95,7 @@ const ast::Grammar* grammarOf(const cursiv::AstNode& node) {
 
 void AntlrValidator::checkGrammar(const ast::Grammar& node,
                                   cursiv::ValidationAcceptor& accept) const {
+  if (node.getDocument()->uri == kLibraryUri) return;
   identifier(node.name, node, accept);
   if (node.rules.empty() && node.imports.empty())
     accept.error(node, "A grammar requires at least one rule",
@@ -172,7 +175,7 @@ void AntlrValidator::checkElement(const ast::Element& node,
                                   cursiv::ValidationAcceptor& accept) const {
   const bool lexer = cursiv::ast_cast<ast::LexerRule>(ruleOf(node)) != nullptr;
   if (auto value = cursiv::ast_cast<ast::RuleRef>(&node)) {
-    identifier(value->name, node, accept);
+    identifier(value->rule.refText, node, accept);
     options(value->options, node, accept);
     if (lexer)
       accept.error(node, "A lexer rule cannot reference a parser rule",

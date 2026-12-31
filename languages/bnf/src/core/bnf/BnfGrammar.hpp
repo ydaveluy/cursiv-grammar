@@ -68,8 +68,7 @@ struct Bnf : cursiv::GrammarSpec {
                   ref<OR>)> {};
 
   struct Grammar
-      : rule<create<ast::Grammar> +
-             many(append<&ast::Grammar::productions>(ref<Production>),
+      : rule<many(append<&ast::Grammar::productions>(ref<Production>),
                   gap::line)> {};
 
   using entry = Grammar;

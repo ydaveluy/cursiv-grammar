@@ -63,21 +63,17 @@ inline cursiv::ConversionResult<std::string> string_value(
 struct Abb : cursiv::GrammarSpec {
   struct WS : terminal<some(s)> {};
   struct LINE_COMMENT : terminal<lit<"!"> + many(cr<R"(^\n\r)">)> {};
-  struct IDENTIFIER : terminal<cr<"A-Za-z_"> + many(cr<"A-Za-z0-9_">)> {};
+  struct IDENTIFIER : terminal<cr<"A-Za-z_"> + many(w)> {};
   static constexpr auto control =
-      ikw<"MODULE"> | ikw<"ENDMODULE"> | ikw<"PROC"> | ikw<"ENDPROC"> |
-      ikw<"FUNC"> | ikw<"ENDFUNC"> | ikw<"TRAP"> | ikw<"ENDTRAP"> |
-      ikw<"RECORD"> | ikw<"ENDRECORD"> | ikw<"VAR"> | ikw<"PERS"> |
-      ikw<"CONST"> | ikw<"LOCAL"> | ikw<"TASK"> | ikw<"IF"> | ikw<"THEN"> |
-      ikw<"ELSEIF"> | ikw<"ELSE"> | ikw<"ENDIF"> | ikw<"WHILE"> | ikw<"DO"> |
-      ikw<"ENDWHILE"> | ikw<"FOR"> | ikw<"ENDFOR"> | ikw<"TEST"> | ikw<"CASE"> |
-      ikw<"DEFAULT"> | ikw<"ENDTEST"> | ikw<"RETURN"> | ikw<"CONNECT"> |
-      ikw<"ERROR"> | ikw<"UNDO"> | ikw<"BACKWARD"> | ikw<"FROM"> | ikw<"TO"> |
-      ikw<"STEP"> | ikw<"WITH"> | ikw<"GOTO"> | ikw<"BREAK"> | ikw<"CONTINUE"> |
-      ikw<"EXIT"> | ikw<"RAISE"> | ikw<"RETRY"> | ikw<"TRYNEXT">;
-  static constexpr auto operator_word = ikw<"AND"> | ikw<"OR"> | ikw<"XOR"> |
-                                        ikw<"NOT"> | ikw<"DIV"> | ikw<"MOD"> |
-                                        ikw<"TRUE"> | ikw<"FALSE">;
+      ikw<"MODULE", "ENDMODULE", "PROC", "ENDPROC", "FUNC", "ENDFUNC", "TRAP",
+          "ENDTRAP", "RECORD", "ENDRECORD", "VAR", "PERS", "CONST", "LOCAL",
+          "TASK", "IF", "THEN", "ELSEIF", "ELSE", "ENDIF", "WHILE", "DO",
+          "ENDWHILE", "FOR", "ENDFOR", "TEST", "CASE", "DEFAULT", "ENDTEST",
+          "RETURN", "CONNECT", "ERROR", "UNDO", "BACKWARD", "FROM", "TO",
+          "STEP", "WITH", "GOTO", "BREAK", "CONTINUE", "EXIT", "RAISE", "RETRY",
+          "TRYNEXT">;
+  static constexpr auto operator_word =
+      ikw<"AND", "OR", "XOR", "NOT", "DIV", "MOD", "TRUE", "FALSE">;
   struct CALL_NAME : terminal<!control + !operator_word + ref<IDENTIFIER>> {};
   struct BOOLLITERAL
       : terminal<as<[](std::string_view text) { return text.size() == 4; }>(
@@ -132,7 +128,7 @@ struct Abb : cursiv::GrammarSpec {
              ref<Integer> | ref<FunctionCall> | ref<DataReference> |
              ref<Array> | (lit<"("> + ref<Expression> + lit<")">)> {};
   struct Term : infix<Primary, ast::Binary,
-                      left(lit<"*"> | lit<"/"> | ikw<"DIV"> | ikw<"MOD">)> {};
+                      left(lit<"*"> | lit<"/"> | ikw<"DIV", "MOD">)> {};
   // Native 3.1 allows a sign only on the initial term, not on each RHS.
   struct SimpleExpression
       : rule<(create<ast::Unary>(assign<&ast::Unary::op>(lit<"+"> | lit<"-">) +
@@ -158,11 +154,10 @@ struct Abb : cursiv::GrammarSpec {
   static constexpr auto expression = ref<Expression>;
   struct Wildcard : rule<assign<&ast::Reference::name>(lit<"*">)> {};
   struct Dimensions
-      : rule<create<ast::Array>(
-            lit<"{"> +
-            many(append<&ast::Array::items>(expression | ref<Wildcard>),
-                 lit<",">) +
-            lit<"}">)> {};
+      : rule<lit<"{"> +
+             many(append<&ast::Array::items>(expression | ref<Wildcard>),
+                  lit<",">) +
+             lit<"}">> {};
   static constexpr auto init_kind = as<ast::InitKind::Const>(ikw<"CONST">) |
                                     as<ast::InitKind::Pers>(ikw<"PERS">) |
                                     as<ast::InitKind::Var>(ikw<"VAR">);
@@ -209,8 +204,8 @@ struct Abb : cursiv::GrammarSpec {
       : rule<assign<&ast::Branch::condition>(expression) + ikw<"THEN"> +
              many(append<&ast::Branch::statements>(ref<Statement>))> {};
   struct If
-      : rule<ikw<"IF"> + append<&ast::If::branches>(ref<Branch>) +
-             many(ikw<"ELSEIF"> + append<&ast::If::branches>(ref<Branch>)) +
+      : rule<ikw<"IF"> +
+             some(append<&ast::If::branches>(ref<Branch>), ikw<"ELSEIF">) +
              option(flag<&ast::If::hasElse>(ikw<"ELSE">) +
                     many(append<&ast::If::elseStatements>(ref<Statement>))) +
              ikw<"ENDIF">> {};
@@ -246,9 +241,8 @@ struct Abb : cursiv::GrammarSpec {
   struct Retry : rule<create<ast::Retry>(ikw<"RETRY"> + lit<";">)> {};
   struct TryNext : rule<create<ast::TryNext>(ikw<"TRYNEXT"> + lit<";">)> {};
   struct Raise
-      : rule<create<ast::Raise>(ikw<"RAISE"> +
-                                option(assign<&ast::Raise::error>(expression)) +
-                                lit<";">)> {};
+      : rule<ikw<"RAISE"> + option(assign<&ast::Raise::error>(expression)) +
+             lit<";">> {};
   struct Connect
       : rule<ikw<"CONNECT"> +
              assign<&ast::Connect::target>(ref<DataReference>) + ikw<"WITH"> +
@@ -259,22 +253,19 @@ struct Abb : cursiv::GrammarSpec {
              ref<Exit> | ref<Raise> | ref<Retry> | ref<TryNext> | ref<Connect> |
              ref<Call>> {};
   static constexpr auto parameterDeclaration =
-      option(assign<&ast::Parameter::mode>(ikw<"VAR"> | ikw<"PERS"> |
-                                           ikw<"INOUT">)) +
+      option(assign<&ast::Parameter::mode>(ikw<"VAR", "PERS", "INOUT">)) +
       ((assign<&ast::Parameter::type>(ref<IDENTIFIER>) +
         assign<&ast::Parameter::name>(ref<IDENTIFIER>)) |
        assign<&ast::Parameter::name>(ref<IDENTIFIER>)) +
       option(assign<&ast::Parameter::dimensions>(ref<Dimensions>));
   struct Parameter : rule<parameterDeclaration> {};
-  struct OptionalParameter : rule<create<ast::Parameter>(
-                                 flag<&ast::Parameter::isOptional>(lit<"\\">) +
-                                 parameterDeclaration)> {};
+  struct OptionalParameter : rule<flag<&ast::Parameter::isOptional>(lit<"\\">) +
+                                  parameterDeclaration> {};
   // `| switch place`: excluded by the optional parameter before it.
   struct AlternativeParameter
-      : rule<create<ast::Parameter>(
-            flag<&ast::Parameter::isOptional>(
-                flag<&ast::Parameter::excludesPrevious>(lit<"|">)) +
-            parameterDeclaration)> {};
+      : rule<flag<&ast::Parameter::isOptional>(
+                 flag<&ast::Parameter::excludesPrevious>(lit<"|">)) +
+             parameterDeclaration> {};
   static constexpr auto optionalParameters =
       append<&ast::Routine::parameters>(ref<OptionalParameter>) +
       many(append<&ast::Routine::parameters>(ref<AlternativeParameter>));
@@ -293,14 +284,13 @@ struct Abb : cursiv::GrammarSpec {
             ikw<"BACKWARD"> +
             many(append<&ast::Handler::statements>(ref<Statement>)))> {};
   struct ErrorHandler
-      : rule<create<ast::ErrorHandler>(
-            ikw<"ERROR"> +
-            option(lit<"("> +
-                   some(append<&ast::ErrorHandler::numbers>(
-                            ref<Integer> | ref<Float> | ref<Reference>),
-                        lit<",">) +
-                   lit<")">) +
-            many(append<&ast::Handler::statements>(ref<Statement>)))> {};
+      : rule<ikw<"ERROR"> +
+             option(lit<"("> +
+                    some(append<&ast::ErrorHandler::numbers>(
+                             ref<Integer> | ref<Float> | ref<Reference>),
+                         lit<",">) +
+                    lit<")">) +
+             many(append<&ast::Handler::statements>(ref<Statement>))> {};
   struct UndoHandler
       : rule<create<ast::UndoHandler>(
             ikw<"UNDO"> +
@@ -315,11 +305,10 @@ struct Abb : cursiv::GrammarSpec {
             option(assign<&ast::Routine::backward>(ref<BackwardHandler>)) +
             error_and_undo + ikw<"ENDPROC">)> {};
   struct Function
-      : rule<create<ast::Function>(
-            option(flag<&ast::Routine::local>(ikw<"LOCAL">)) + ikw<"FUNC"> +
-            assign<&ast::Function::returnType>(ref<IDENTIFIER>) +
-            assign<&ast::Routine::name>(ref<IDENTIFIER>) + parameters + body +
-            error_and_undo + ikw<"ENDFUNC">)> {};
+      : rule<option(flag<&ast::Routine::local>(ikw<"LOCAL">)) + ikw<"FUNC"> +
+             assign<&ast::Function::returnType>(ref<IDENTIFIER>) +
+             assign<&ast::Routine::name>(ref<IDENTIFIER>) + parameters + body +
+             error_and_undo + ikw<"ENDFUNC">> {};
   struct Trap : rule<create<ast::Trap>(
                     option(flag<&ast::Routine::local>(ikw<"LOCAL">)) +
                     ikw<"TRAP"> + assign<&ast::Routine::name>(ref<IDENTIFIER>) +

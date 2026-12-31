@@ -26,11 +26,15 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/thrift/ThriftGrammar.hpp` |
 | The AST | `src/core/thrift/ast.hpp` |
+| What a name can link to | `src/core/thrift/references/` |
+| Which files a change reaches | `src/core/thrift/workspace/ThriftIndexManager.hpp` |
+| Which unknown names are reported | `src/core/thrift/validation/ThriftDocumentValidator.cpp` |
 | Validation checks | `src/core/thrift/validation/` |
 | Services of your own | `src/core/thrift/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/thrift/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| How a qualified name is renamed | `src/lsp/thrift/ThriftRenameProvider.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -50,6 +54,14 @@ service Geometry {
   double distance(1: Point a, 2: Point b),
 }
 ```
+
+The name of a type, a parent service or a constant links to its declaration, and
+`Enum.VALUE` to the value of the enum. Where an enum is expected, a dotted name
+that nothing else declares is the value named by its last part. A constant or a
+parent service of the same file is declared above its use. After
+`include "shared.thrift"`, the names of that file are written `shared.Point`. An
+unknown type or service is an error and an unknown constant a warning; the names
+of an included file that is not in the workspace are not reported.
 
 ## The command line
 

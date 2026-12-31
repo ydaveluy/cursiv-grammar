@@ -9,16 +9,24 @@ struct Symbol : cursiv::Extends<cursiv::AstNode> {
   string_view revision;
 };
 
+struct Delta;
+
+// A lock names its holder and the locked revision.
+struct Lock : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+  reference<Delta> revision;
+};
+
 struct NewPhrase : cursiv::Extends<cursiv::AstNode> {
   vector<string> words;
 };
 
 struct Admin : cursiv::Extends<cursiv::AstNode> {
-  string_view head;
+  reference<Delta> head;
   optional<string_view> branch;
   vector<string_view> access;
   vector<Symbol*> symbols;
-  vector<Symbol*> locks;
+  vector<Lock*> locks;
   bool strict = false;
   optional<string> integrity;
   optional<string> comment;
@@ -27,18 +35,18 @@ struct Admin : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Delta : cursiv::Extends<cursiv::AstNode> {
-  string_view revision;
+  string_view name;  // the revision number
   string_view date;
   string_view author;
   string_view state;
-  vector<string_view> branches;
-  optional<string_view> next;
+  vector<reference<Delta>> branches;
+  reference<Delta> next;
   optional<string_view> commitid;
   vector<NewPhrase*> newphrases;
 };
 
 struct DeltaText : cursiv::Extends<cursiv::AstNode> {
-  string_view revision;
+  reference<Delta> revision;
   string log;
   vector<NewPhrase*> newphrases;
   string text;

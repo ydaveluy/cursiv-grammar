@@ -67,8 +67,7 @@ struct Quakemap : cursiv::GrammarSpec {
                             append<&ast::Entity::brushes>(ref<Brush>)) +
                        lit<"}", token_end>> {};
 
-  struct Map : rule<create<ast::Map> +
-                    many(append<&ast::Map::entities>(ref<Entity>))> {};
+  struct Map : rule<many(append<&ast::Map::entities>(ref<Entity>))> {};
 
   using entry = Map;
   using ignored = WS;

@@ -28,11 +28,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/javacc/JavaccGrammar.hpp` |
 | The AST | `src/core/javacc/ast.hpp` |
+| Which declaration a name can link to | `src/core/javacc/references/` |
 | Validation checks | `src/core/javacc/validation/` |
 | Services of your own | `src/core/javacc/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/javacc/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -66,6 +67,12 @@ void MatchedBraces() :
 A JavaCC 7 grammar file contains options, a parser compilation unit and
 productions. Expansions, regular expressions and embedded code have AST nodes;
 JJTree node descriptors and selected C++ generation forms are also recognized.
+
+A call links to the production of that name and `<NAME>` to the token of that
+label, in the same file; in an expansion, a private or `SKIP`, `MORE` or
+`SPECIAL_TOKEN` label cannot be used alone. An unknown name is an error, or a
+warning alone in a `TOKEN` list; under `USER_TOKEN_MANAGER = true` an unknown
+token is allowed. Names in Java code are text: a rename leaves them.
 
 ## The command line
 

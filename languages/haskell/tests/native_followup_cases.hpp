@@ -11,6 +11,33 @@ namespace haskell_native_followup {
 inline void run(const cursiv::CoreServices& language) {
   const cursiv::Parser& parser = *language.parser;
 
+  for (const char* source :
+       {"x = '\\1114111'\n", "x = '\\o4177777'\n", "x = \"\\x10ffff\\&a\"\n",
+        "x = \"\\000000000000000000065\\\\x110000\"\n"})
+    cursiv::test::expectCleanParse(parser, source, source);
+
+  for (const char* source : {"infix 0 +++\n", "infixl 9 +++\n", "infixr +++\n",
+                             "x = do { a <- action; pure a }\n",
+                             "x = mdo { rec { a <- action }; pure a }\n"}) {
+    cursiv::test::expectCleanParse(parser, source, source);
+    CHECK(cursiv::test::validationHelper(language, source).diagnostics.empty());
+  }
+  const auto expectError = [&](const char* source, std::string_view code) {
+    cursiv::test::expectCleanParse(parser, source, source);
+    const auto validation = cursiv::test::validationHelper(language, source);
+    REQUIRE(validation.diagnostics.size() == 1);
+    const auto& diagnostic = validation.diagnostics.front();
+    CHECK(diagnostic.code && diagnostic.code->isString() &&
+          diagnostic.code->string() == code);
+  };
+  for (const char* source :
+       {"x = do {}\n", "x = do { a <- action }\n", "x = mdo { let a = 1 }\n",
+        "x = do { rec { a <- action } }\n"})
+    expectError(source, "haskell.do-result");
+  for (const char* source : {"infix 10 +++\n", "infixr 1_0 +++\n",
+                             "infixl 999999999999999999999999 +++\n"})
+    expectError(source, "haskell.fixity-precedence");
+
   for (const std::string& source :
        {std::string("x\u00a0=\u20031\n"), std::string("x\v=\v1\n"),
         std::string("{-# custom ignored body #-}\nmodule Audit where x = 1\n"),
@@ -81,8 +108,10 @@ inline void run(const cursiv::CoreServices& language) {
     CHECK(mod && mod->pragmas.size() == 2 && mod->decls.size() == 1);
   }
   for (const char* source :
-       {"x = '\\q'\n", "x = '\\&'\n", "x = '\\^a'\n", "s = \"a\nb\"\n",
-        "s = \"\\unknown\"\n", "{-# LANGUAGE GADTs #-}\nmodule = 1\n",
+       {"x = '\\1114112'\n", "x = '\\o4200000'\n", "x = \"\\x110000\"\n",
+        "x = \"\\99999999999999999999999\"\n", "x = '\\q'\n", "x = '\\&'\n",
+        "x = '\\^a'\n", "s = \"a\nb\"\n", "s = \"\\unknown\"\n",
+        "{-# LANGUAGE GADTs #-}\nmodule = 1\n",
         "{-# LANGUAGE GADTs #-};{-# LANGUAGE MagicHash #-}\nmodule = 1\n",
         "f = a where\n  b = 1 c = 2\n"}) {
     const auto result = parser.parse(source, cursiv::kNoCancel);

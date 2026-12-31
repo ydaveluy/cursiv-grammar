@@ -19,7 +19,7 @@ struct Include : cursiv::Extends<cursiv::AstNode> {
   boolean isNative;
 };
 
-struct Namespace : cursiv::Extends<Decl> {
+struct Namespace : cursiv::Extends<cursiv::AstNode> {
   string_view path;
 };
 
@@ -27,8 +27,12 @@ struct Attribute : cursiv::Extends<Decl> {
   string name;
 };
 
+struct TypeDecl;
+struct EnumDecl;
+struct UnionDecl;
+
 struct Root : cursiv::Extends<Decl> {
-  string_view name;
+  reference<TypeDecl> table;
 };
 
 struct FileExtension : cursiv::Extends<Decl> {
@@ -46,10 +50,11 @@ struct Metadata : cursiv::Extends<cursiv::AstNode> {
   optional<string> value;
 };
 
-// A field's type: a base type or a qualified custom-type name in `name`, or
-// `[element]` / `[element:length]` with `name` left empty.
+// A field's type: a base type in `name`, a declared type in `definition`, or
+// `[element]` / `[element:length]` with both left empty.
 struct Type : cursiv::Extends<cursiv::AstNode> {
   string_view name;
+  reference<TypeDecl, EnumDecl, UnionDecl> definition;
   Type* element;
   optional<string_view> length;
 };
@@ -81,13 +86,12 @@ struct EnumDecl : cursiv::Extends<Decl> {
   vector<EnumVal*> values;
 };
 
-// `name` is the first identifier read; `type`, when a `:` follows, is the
-// second -- which one is the alias is left to semantic analysis beyond
-// this grammar, so the AST mirrors the position rather than guessing.
+// A member of a union: a table, or `name: table` and `name: string`.
 struct UnionVal : cursiv::Extends<cursiv::AstNode> {
   vector<Metadata*> metadata;
-  string_view name;
-  optional<string_view> type;
+  string_view name;  // the alias
+  reference<TypeDecl> definition;
+  optional<string_view> keyword;
   optional<string_view> value;
 };
 
@@ -100,8 +104,8 @@ struct UnionDecl : cursiv::Extends<Decl> {
 
 struct RpcMethod : cursiv::Extends<cursiv::AstNode> {
   string_view name;
-  string_view argType;
-  string_view returnType;
+  reference<TypeDecl> argType;
+  reference<TypeDecl> returnType;
   vector<Metadata*> metadata;
 };
 
@@ -135,6 +139,7 @@ struct KeyValue : cursiv::Extends<cursiv::AstNode> {
 
 struct Schema : cursiv::Extends<cursiv::AstNode> {
   vector<Include*> includes;
+  vector<Namespace*> namespaces;  // in the order of the text
   vector<Decl*> declarations;
 };
 

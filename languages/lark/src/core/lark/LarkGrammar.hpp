@@ -29,13 +29,14 @@ struct Lark : cursiv::GrammarSpec {
 
   static constexpr auto name = ref<RULE> | ref<TOKEN>;
   struct Expansions;
+  struct Binding : rule<assign<&ast::Binding::name>(name)> {};
   struct Value
       : rule<(assign<&ast::LiteralRange::lo>(ref<STRING>) + lit<".."> +
               assign<&ast::LiteralRange::hi>(ref<STRING>)) |
-             (assign<&ast::TemplateUsage::name>(name) + lit<"{"> +
+             (assign<&ast::TemplateUsage::symbol>(name) + lit<"{"> +
               some(append<&ast::TemplateUsage::args>(ref<Value>), lit<",">) +
               lit<"}">) |
-             assign<&ast::NameRef::name>(name) |
+             assign<&ast::NameRef::symbol>(name) |
              assign<&ast::Literal::text>(ref<REGEXP> | ref<STRING>)> {};
   struct Atom : rule<(lit<"("> + assign<&ast::Atom::content>(ref<Expansions>) +
                       lit<")">) |
@@ -52,16 +53,16 @@ struct Lark : cursiv::GrammarSpec {
   struct Alias : rule<assign<&ast::Alias::expansion>(ref<Expansion>) +
                       option(lit<"->"> + assign<&ast::Alias::label>(name))> {};
   struct Expansions
-      : rule<append<&ast::Expansions::alternatives>(ref<Alias>) +
-             many(ref<OR> +
-                  append<&ast::Expansions::alternatives>(ref<Alias>))> {};
+      : rule<some(append<&ast::Expansions::alternatives>(ref<Alias>),
+                  ref<OR>)> {};
   struct Declaration
       : rule<option(assign<&ast::Declaration::modifiers>(ref<MODIFIERS>)) +
              (flag<&ast::Declaration::terminal>(
                   assign<&ast::Declaration::name>(ref<TOKEN>)) |
               assign<&ast::Declaration::name>(ref<RULE>)) +
-             option(lit<"{"> + append<&ast::Declaration::params>(name) +
-                    many(lit<","> + append<&ast::Declaration::params>(name)) +
+             option(lit<"{"> +
+                    some(append<&ast::Declaration::params>(ref<Binding>),
+                         lit<",">) +
                     lit<"}">) +
              option(lit<"."> +
                     assign<&ast::Declaration::priority>(ref<NUMBER>)) +
@@ -72,21 +73,22 @@ struct Lark : cursiv::GrammarSpec {
   struct Import
       : rule<lit<"%import"> +
              option(flag<&ast::ImportStmt::relative>(lit<".">)) +
-             append<&ast::ImportStmt::path>(name) +
-             many(lit<"."> + append<&ast::ImportStmt::path>(name)) +
-             option((lit<"->"> + assign<&ast::ImportStmt::alias>(name)) |
-                    (lit<"("> + append<&ast::ImportStmt::names>(name) +
-                     many(lit<","> + append<&ast::ImportStmt::names>(name)) +
-                     lit<")">))> {};
+             many(append<&ast::ImportStmt::path>(name) + lit<".">) +
+             ((append<&ast::ImportStmt::path>(name) + lit<"("> +
+               some(append<&ast::ImportStmt::names>(ref<Binding>), lit<",">) +
+               lit<")">) |
+              (assign<&ast::ImportStmt::symbol>(name) + lit<"->"> +
+               append<&ast::ImportStmt::names>(ref<Binding>)) |
+              append<&ast::ImportStmt::names>(ref<Binding>))> {};
   struct Override
       : rule<(lit<"%override"> |
               flag<&ast::OverrideStmt::extend>(lit<"%extend">)) +
              assign<&ast::OverrideStmt::declaration>(ref<Declaration>)> {};
-  struct Declare
-      : rule<lit<"%declare"> + some(append<&ast::DeclareStmt::names>(name))> {};
+  struct Declare : rule<lit<"%declare"> +
+                        some(append<&ast::DeclareStmt::names>(ref<Binding>))> {
+  };
   struct Start
-      : rule<create<ast::Start> +
-             many(ref<NL> | (append<&ast::Start::items>(
+      : rule<many(ref<NL> | (append<&ast::Start::items>(
                                  ref<Declaration> | ref<Ignore> | ref<Import> |
                                  ref<Override> | ref<Declare>) +
                              (ref<NL> | &eof)))> {};

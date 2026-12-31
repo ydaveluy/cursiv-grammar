@@ -45,9 +45,6 @@ inline std::string decode_string(std::string_view text) {
   }
   return out;
 }
-inline constexpr auto prefix_text = [](std::string_view text) {
-  return text.empty() ? text : text.substr(0, text.size() - 1);
-};
 inline constexpr auto head_text = [](std::string_view text) {
   return text.empty() ? text : text.substr(1);
 };
@@ -89,19 +86,23 @@ struct Sparql : cursiv::GrammarSpec {
   static constexpr auto pn_local =
       (pn_chars_u | cr<"0-9:"> | plx) +
       option(many(pn_chars | cr<".:"> | plx) + (pn_chars | lit<":"> | plx));
-  struct PNAME_NS : terminal<pname_ns_body> {};
-  struct PNAME_LN : terminal<pname_ns_body + pn_local> {};
+  static constexpr auto pn_local_start = pn_chars_u | cr<"0-9:"> | plx;
+  // The name of a prefix is `ex:`, colon included. In a term it is one token
+  // before a local part and another when it stands alone.
+  struct PrefixedName : terminal<pname_ns_body + &pn_local_start> {};
+  struct Prefix : terminal<pname_ns_body + !pn_local_start> {};
+  struct PN_LOCAL : terminal<pn_local> {};
 
   static constexpr auto blank_node_label =
-      lit<"_:"> +
-      (pn_chars_u | cr<"0-9">)+option(many(pn_chars | lit<".">) + pn_chars);
+      lit<"_:"> + (pn_chars_u | d) +
+      option(many(pn_chars | lit<".">) + pn_chars);
   inline static constexpr auto blank_label = [](std::string_view text) {
     return text.substr(2);
   };
   struct BLANK_NODE_LABEL : terminal<as<blank_label>(blank_node_label)> {};
   static constexpr auto varname_extra = cr<"·̀-ͯ‿-⁀">;
   static constexpr auto varname =
-      (pn_chars_u | cr<"0-9">)+many(pn_chars_u | cr<"0-9"> | varname_extra);
+      (pn_chars_u | d) + many(pn_chars_u | d | varname_extra);
   struct VAR1 : terminal<as<head_text>(lit<"?"> + varname)> {};
   struct VAR2 : terminal<as<head_text>(lit<"$"> + varname)> {};
 
@@ -180,35 +181,16 @@ struct Sparql : cursiv::GrammarSpec {
   struct NilTerm;
   struct Var;
   struct NumberLitRule;
-  struct Projection;
   struct BoolLit;
   struct StringLit;
   struct Collection;
   struct BlankNodePropertyList;
-  struct PredicateObject;
-  struct PredicateObjectList;
-  struct Triples;
-  struct Unary;
   struct PrimaryExpr;
   struct Expression;
   struct BuiltInCallRule;
   struct FunctionCall;
-  struct IriRefOrFunction;
-  struct Filter;
   struct GroupGraphPattern;
-  struct OptionalGraphPattern;
-  struct GraphGraphPattern;
-  struct GroupOrUnionGraphPattern;
-  struct DatasetClause;
-  struct OrderCondition;
-  struct SolutionModifier;
-  struct PrefixDecl;
-  struct Prologue;
-  struct SelectQuery;
   struct ConstructQuery;
-  struct DescribeQuery;
-  struct AskQuery;
-  struct Query;
 
   static constexpr auto IriTerm = ref<IriRef> | ref<PrefixedTerm>;
   static constexpr auto GraphTerm = IriTerm | ref<StringLit> |
@@ -225,10 +207,10 @@ struct Sparql : cursiv::GrammarSpec {
       Bracketed | ref<BuiltInCallRule> | ref<FunctionCall>;
 
   struct IriRef : rule<assign<&ast::IriRef::value>(ref<IRI_REF>)> {};
-  struct PrefixName : rule<as<prefix_text>(ref<PNAME_NS>)> {};
-  struct PrefixedValue : rule<ref<PNAME_LN> | ref<PNAME_NS>> {};
   struct PrefixedTerm
-      : rule<assign<&ast::PrefixedTerm::value>(ref<PrefixedValue>)> {};
+      : rule<(assign<&ast::PrefixedTerm::prefix>(ref<PrefixedName>) +
+              assign<&ast::PrefixedTerm::local>(ref<PN_LOCAL>)) |
+             assign<&ast::PrefixedTerm::prefix>(ref<Prefix>)> {};
   struct BlankNode
       : rule<assign<&ast::BlankNode::label>(ref<BLANK_NODE_LABEL>) |
              (create<ast::BlankNode> + lit<"["> + lit<"]">)> {};
@@ -240,8 +222,7 @@ struct Sparql : cursiv::GrammarSpec {
   struct NumberLitRule
       : rule<assign<&ast::NumberLit::text>(ref<NUMERIC_LITERAL>)> {};
 
-  struct BoolLit
-      : rule<assign<&ast::BoolLit::value>(ikw<"true"> | ikw<"false">)> {};
+  struct BoolLit : rule<assign<&ast::BoolLit::value>(ikw<"true", "false">)> {};
 
   struct StringLit
       : rule<assign<&ast::StringLit::value>(
@@ -256,16 +237,14 @@ struct Sparql : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct PredicateObject
-      : rule<create<ast::PredicateObject>(
-            assign<&ast::PredicateObject::predicate>(Verb) +
-            some(append<&ast::PredicateObject::objects>(GraphNode),
-                 lit<",">))> {};
+      : rule<assign<&ast::PredicateObject::predicate>(Verb) +
+             some(append<&ast::PredicateObject::objects>(GraphNode),
+                  lit<",">)> {};
 
   struct PredicateObjectList
-      : rule<create<ast::PredicateObjectList>(
-            append<&ast::PredicateObjectList::items>(ref<PredicateObject>) +
-            many(lit<";"> + option(append<&ast::PredicateObjectList::items>(
-                                ref<PredicateObject>))))> {};
+      : rule<append<&ast::PredicateObjectList::items>(ref<PredicateObject>) +
+             many(lit<";"> + option(append<&ast::PredicateObjectList::items>(
+                                 ref<PredicateObject>)))> {};
 
   struct BlankNodePropertyList
       : rule<lit<"["> +
@@ -274,21 +253,19 @@ struct Sparql : cursiv::GrammarSpec {
              lit<"]">> {};
 
   struct Triples
-      : rule<create<ast::Triple>(
-            (assign<&ast::Triple::subject>(VarOrTerm) +
-             assign<&ast::Triple::properties>(ref<PredicateObjectList>)) |
-            (assign<&ast::Triple::subject>(TriplesNode) +
-             option(assign<&ast::Triple::properties>(
-                 ref<PredicateObjectList>))))> {};
+      : rule<(assign<&ast::Triple::subject>(VarOrTerm) +
+              assign<&ast::Triple::properties>(ref<PredicateObjectList>)) |
+             (assign<&ast::Triple::subject>(TriplesNode) +
+              option(assign<&ast::Triple::properties>(
+                  ref<PredicateObjectList>)))> {};
 
   // A `!`/`+`/`-` prefix directly on a digit run is unreachable: the
   // signed numeric terminals below win by length wherever both are
   // offered, so `-5` is always a signed NumberLit, never `UnaryExpr(-,
   // NumberLit(5))`.
   struct Unary
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(lit<"!"> | lit<"+"> | lit<"-">) +
-                 assign<&ast::UnaryExpr::operand>(ref<PrimaryExpr>)) |
+      : rule<(assign<&ast::UnaryExpr::op>(lit<"!"> | lit<"+"> | lit<"-">) +
+              assign<&ast::UnaryExpr::operand>(ref<PrimaryExpr>)) |
              ref<PrimaryExpr>> {};
 
   // A comparison is optional and never chains: `a < b < c` is not SPARQL.
@@ -317,12 +294,10 @@ struct Sparql : cursiv::GrammarSpec {
       lit<")">;
 
   struct FunctionCall
-      : rule<create<ast::FuncCall>(assign<&ast::FuncCall::target>(IriTerm) +
-                                   ArgListInto)> {};
+      : rule<assign<&ast::FuncCall::target>(IriTerm) + ArgListInto> {};
 
   struct IriRefOrFunction
-      : rule<create<ast::FuncCall>(assign<&ast::FuncCall::target>(IriTerm) +
-                                   ArgListInto) |
+      : rule<(assign<&ast::FuncCall::target>(IriTerm) + ArgListInto) |
              IriTerm> {};
 
   struct PrimaryExpr
@@ -330,82 +305,71 @@ struct Sparql : cursiv::GrammarSpec {
              ref<StringLit> | ref<NumberLitRule> | ref<BoolLit> | ref<Var>> {};
 
   struct Filter
-      : rule<create<ast::Filter>(
-            ikw<"FILTER"> + assign<&ast::Filter::constraint>(Constraint))> {};
+      : rule<ikw<"FILTER"> + assign<&ast::Filter::constraint>(Constraint)> {};
 
   struct OptionalGraphPattern
-      : rule<create<ast::OptionalGraphPattern>(
-            ikw<"OPTIONAL"> + assign<&ast::OptionalGraphPattern::pattern>(
-                                  ref<GroupGraphPattern>))> {};
+      : rule<ikw<"OPTIONAL"> + assign<&ast::OptionalGraphPattern::pattern>(
+                                   ref<GroupGraphPattern>)> {};
 
   struct GraphGraphPattern
-      : rule<create<ast::GraphGraphPattern>(
-            ikw<"GRAPH"> + assign<&ast::GraphGraphPattern::graph>(VarOrIriRef) +
-            assign<&ast::GraphGraphPattern::pattern>(ref<GroupGraphPattern>))> {
+      : rule<ikw<"GRAPH"> +
+             assign<&ast::GraphGraphPattern::graph>(VarOrIriRef) +
+             assign<&ast::GraphGraphPattern::pattern>(ref<GroupGraphPattern>)> {
   };
 
   struct GroupOrUnionGraphPattern
-      : rule<create<ast::GroupOrUnionGraphPattern>(
-            append<&ast::GroupOrUnionGraphPattern::alternatives>(
-                ref<GroupGraphPattern>) +
-            many(ikw<"UNION"> +
-                 append<&ast::GroupOrUnionGraphPattern::alternatives>(
-                     ref<GroupGraphPattern>)))> {};
+      : rule<some(append<&ast::GroupOrUnionGraphPattern::alternatives>(
+                      ref<GroupGraphPattern>),
+                  ikw<"UNION">)> {};
 
   static constexpr auto TriplesInto =
-      some(append<&ast::GroupGraphPattern::elements>(ref<Triples>), lit<".">) +
-      option(lit<".">);
+      some(append<&ast::GroupGraphPattern::elements>(ref<Triples>), lit<".">,
+           trailing);
 
   struct GroupGraphPattern
-      : rule<create<ast::GroupGraphPattern>(
-            lit<"{"> + option(TriplesInto) +
-            many((append<&ast::GroupGraphPattern::elements>(
-                      ref<OptionalGraphPattern>) |
-                  append<&ast::GroupGraphPattern::elements>(
-                      ref<GroupOrUnionGraphPattern>) |
-                  append<&ast::GroupGraphPattern::elements>(
-                      ref<GraphGraphPattern>) |
-                  append<&ast::GroupGraphPattern::elements>(ref<Filter>)) +
-                 option(lit<".">) + option(TriplesInto)) +
-            lit<"}">)> {};
+      : rule<lit<"{"> + option(TriplesInto) +
+             many((append<&ast::GroupGraphPattern::elements>(
+                       ref<OptionalGraphPattern>) |
+                   append<&ast::GroupGraphPattern::elements>(
+                       ref<GroupOrUnionGraphPattern>) |
+                   append<&ast::GroupGraphPattern::elements>(
+                       ref<GraphGraphPattern>) |
+                   append<&ast::GroupGraphPattern::elements>(ref<Filter>)) +
+                  option(lit<".">) + option(TriplesInto)) +
+             lit<"}">> {};
 
   struct DatasetClause
-      : rule<create<ast::DatasetClause>(
-            ikw<"FROM"> +
-            option(flag<&ast::DatasetClause::named>(ikw<"NAMED">)) +
-            assign<&ast::DatasetClause::graph>(IriTerm))> {};
+      : rule<ikw<"FROM"> +
+             option(flag<&ast::DatasetClause::named>(ikw<"NAMED">)) +
+             assign<&ast::DatasetClause::graph>(IriTerm)> {};
 
   struct OrderCondition
-      : rule<create<ast::OrderCondition>(
-            ((flag<&ast::OrderCondition::descending>(ikw<"DESC">) |
-              ikw<"ASC">)+assign<&ast::OrderCondition::value>(Bracketed)) |
-            assign<&ast::OrderCondition::value>(Constraint) |
-            assign<&ast::OrderCondition::value>(ref<Var>))> {};
+      : rule<((flag<&ast::OrderCondition::descending>(ikw<"DESC">) |
+               ikw<"ASC">)+assign<&ast::OrderCondition::value>(Bracketed)) |
+             assign<&ast::OrderCondition::value>(Constraint) |
+             assign<&ast::OrderCondition::value>(ref<Var>)> {};
 
   struct SolutionModifier
-      : rule<create<ast::SolutionModifier>(
-            option(ikw<"ORDER"> + ikw<"BY"> +
-                   some(append<&ast::SolutionModifier::orderBy>(
-                       ref<OrderCondition>))) +
-            option(
-                (ikw<"LIMIT"> +
-                 assign<&ast::SolutionModifier::limit>(ref<INTEGER>) +
-                 option(ikw<"OFFSET"> +
-                        assign<&ast::SolutionModifier::offset>(ref<INTEGER>))) |
-                (ikw<"OFFSET"> +
-                 assign<&ast::SolutionModifier::offset>(ref<INTEGER>) +
-                 option(ikw<"LIMIT"> + assign<&ast::SolutionModifier::limit>(
-                                           ref<INTEGER>)))))> {};
+      : rule<option(ikw<"ORDER"> + ikw<"BY"> +
+                    some(append<&ast::SolutionModifier::orderBy>(
+                        ref<OrderCondition>))) +
+             option(
+                 (ikw<"LIMIT"> +
+                  assign<&ast::SolutionModifier::limit>(ref<INTEGER>) +
+                  option(ikw<"OFFSET"> + assign<&ast::SolutionModifier::offset>(
+                                             ref<INTEGER>))) |
+                 (ikw<"OFFSET"> +
+                  assign<&ast::SolutionModifier::offset>(ref<INTEGER>) +
+                  option(ikw<"LIMIT"> + assign<&ast::SolutionModifier::limit>(
+                                            ref<INTEGER>))))> {};
 
   struct PrefixDecl
-      : rule<create<ast::PrefixDecl>(
-            ikw<"PREFIX"> + assign<&ast::PrefixDecl::prefix>(ref<PrefixName>) +
-            assign<&ast::PrefixDecl::iri>(ref<IRI_REF>))> {};
+      : rule<ikw<"PREFIX"> + assign<&ast::PrefixDecl::name>(ref<Prefix>) +
+             assign<&ast::PrefixDecl::iri>(ref<IRI_REF>)> {};
 
   struct Prologue
-      : rule<create<ast::Prologue>(
-            option(ikw<"BASE"> + assign<&ast::Prologue::base>(ref<IriRef>)) +
-            many(append<&ast::Prologue::prefixes>(ref<PrefixDecl>)))> {};
+      : rule<option(ikw<"BASE"> + assign<&ast::Prologue::base>(ref<IriRef>)) +
+             many(append<&ast::Prologue::prefixes>(ref<PrefixDecl>))> {};
 
   struct Projection
       : rule<lit<"("> + assign<&ast::Projection::expression>(ref<Expression>) +
@@ -413,54 +377,48 @@ struct Sparql : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct SelectQuery
-      : rule<create<ast::SelectQuery>(
-            ikw<"SELECT"> +
-            option(flag<&ast::SelectQuery::distinct>(ikw<"DISTINCT">) |
-                   flag<&ast::SelectQuery::reduced>(ikw<"REDUCED">)) +
-            (flag<&ast::SelectQuery::star>(lit<"*">) |
-             some(
-                 append<&ast::SelectQuery::vars>(ref<Var> | ref<Projection>))) +
-            many(append<&ast::SelectQuery::datasets>(ref<DatasetClause>)) +
-            option(ikw<"WHERE">) +
-            assign<&ast::SelectQuery::where>(ref<GroupGraphPattern>) +
-            assign<&ast::SelectQuery::modifier>(ref<SolutionModifier>))> {};
+      : rule<ikw<"SELECT"> +
+             option(flag<&ast::SelectQuery::distinct>(ikw<"DISTINCT">) |
+                    flag<&ast::SelectQuery::reduced>(ikw<"REDUCED">)) +
+             (flag<&ast::SelectQuery::star>(lit<"*">) |
+              some(append<&ast::SelectQuery::vars>(ref<Var> |
+                                                   ref<Projection>))) +
+             many(append<&ast::SelectQuery::datasets>(ref<DatasetClause>)) +
+             option(ikw<"WHERE">) +
+             assign<&ast::SelectQuery::where>(ref<GroupGraphPattern>) +
+             assign<&ast::SelectQuery::modifier>(ref<SolutionModifier>)> {};
 
   static constexpr auto ConstructTriplesInto =
       some(append<&ast::ConstructQuery::templateTriples>(ref<Triples>),
-           lit<".">) +
-      option(lit<".">);
+           lit<".">, trailing);
 
   struct ConstructQuery
-      : rule<create<ast::ConstructQuery>(
-            ikw<"CONSTRUCT"> + lit<"{"> + option(ConstructTriplesInto) +
-            lit<"}"> +
-            many(append<&ast::ConstructQuery::datasets>(ref<DatasetClause>)) +
-            option(ikw<"WHERE">) +
-            assign<&ast::ConstructQuery::where>(ref<GroupGraphPattern>) +
-            assign<&ast::ConstructQuery::modifier>(ref<SolutionModifier>))> {};
+      : rule<ikw<"CONSTRUCT"> + lit<"{"> + option(ConstructTriplesInto) +
+             lit<"}"> +
+             many(append<&ast::ConstructQuery::datasets>(ref<DatasetClause>)) +
+             option(ikw<"WHERE">) +
+             assign<&ast::ConstructQuery::where>(ref<GroupGraphPattern>) +
+             assign<&ast::ConstructQuery::modifier>(ref<SolutionModifier>)> {};
 
   struct DescribeQuery
-      : rule<create<ast::DescribeQuery>(
-            ikw<"DESCRIBE"> +
-            (flag<&ast::DescribeQuery::star>(lit<"*">) |
-             some(append<&ast::DescribeQuery::vars>(VarOrIriRef))) +
-            many(append<&ast::DescribeQuery::datasets>(ref<DatasetClause>)) +
-            option(option(ikw<"WHERE">) +
-                   assign<&ast::DescribeQuery::where>(ref<GroupGraphPattern>)) +
-            assign<&ast::DescribeQuery::modifier>(ref<SolutionModifier>))> {};
+      : rule<ikw<"DESCRIBE"> +
+             (flag<&ast::DescribeQuery::star>(lit<"*">) |
+              some(append<&ast::DescribeQuery::vars>(VarOrIriRef))) +
+             many(append<&ast::DescribeQuery::datasets>(ref<DatasetClause>)) +
+             option(option(ikw<"WHERE">) + assign<&ast::DescribeQuery::where>(
+                                               ref<GroupGraphPattern>)) +
+             assign<&ast::DescribeQuery::modifier>(ref<SolutionModifier>)> {};
 
   struct AskQuery
-      : rule<create<ast::AskQuery>(
-            ikw<"ASK"> +
-            many(append<&ast::AskQuery::datasets>(ref<DatasetClause>)) +
-            option(ikw<"WHERE">) +
-            assign<&ast::AskQuery::where>(ref<GroupGraphPattern>))> {};
+      : rule<ikw<"ASK"> +
+             many(append<&ast::AskQuery::datasets>(ref<DatasetClause>)) +
+             option(ikw<"WHERE">) +
+             assign<&ast::AskQuery::where>(ref<GroupGraphPattern>)> {};
 
   struct Query
-      : rule<create<ast::Query>(
-            assign<&ast::Query::prologue>(ref<Prologue>) +
-            assign<&ast::Query::form>(ref<SelectQuery> | ref<ConstructQuery> |
-                                      ref<DescribeQuery> | ref<AskQuery>))> {};
+      : rule<assign<&ast::Query::prologue>(ref<Prologue>) +
+             assign<&ast::Query::form>(ref<SelectQuery> | ref<ConstructQuery> |
+                                       ref<DescribeQuery> | ref<AskQuery>)> {};
 
   using entry = Query;
   using ignored = list<WS, LINE_COMMENT>;

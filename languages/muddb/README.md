@@ -26,11 +26,12 @@ CMake generates the parser automatically, including when the grammar changes.
 |---|---|
 | The grammar | `src/core/muddb/MuddbGrammar.hpp` |
 | The AST | `src/core/muddb/ast.hpp` |
+| Which object a number links to | `src/core/muddb/references/` |
 | Validation checks | `src/core/muddb/validation/` |
 | Services of your own | `src/core/muddb/CoreServices.hpp` + `CoreModule.cpp` |
 | The command line | `src/cli.cpp` |
 | LSP features | `src/lsp/muddb/LspModule.cpp` |
-| Test cases | `tests/grammar_test.cpp` |
+| Test cases | `tests/grammar_test.cpp`, `tests/references_test.cpp` |
 
 Generated files live under `build/src/generated-src/`; do not edit them.
 
@@ -63,6 +64,11 @@ Each room is `roomno name description location contents exits next key
 fail_message succ_message ofail osuccess owner pennies flags password`, one
 field per line; a blank line is a field left absent rather than empty or
 zero.
+
+The numbers in `location`, `contents`, `exits`, `next`, `owner` and in a key
+link to the object `#number` of the dump. A missing object is a warning;
+negative numbers name no object. Object numbers follow the order of the dump, so
+they cannot be renamed.
 
 ## The command line
 

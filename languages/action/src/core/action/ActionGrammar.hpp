@@ -24,17 +24,14 @@ struct Action : cursiv::GrammarSpec {
 
   // The keywords of the language; none of them is a name.
   static constexpr auto reserved =
-      kw<"AND"> | kw<"ARRAY"> | kw<"BYTE"> | kw<"CARD"> | kw<"CHAR"> |
-      kw<"DEFINE"> | kw<"DO"> | kw<"ELSE"> | kw<"ELSEIF"> | kw<"EXIT"> |
-      kw<"FI"> | kw<"FOR"> | kw<"FUNC"> | kw<"IF"> | kw<"INCLUDE"> | kw<"INT"> |
-      kw<"LSH"> | kw<"MOD"> | kw<"MODULE"> | kw<"OD"> | kw<"OR"> |
-      kw<"POINTER"> | kw<"PROC"> | kw<"RETURN"> | kw<"RSH"> | kw<"SET"> |
-      kw<"STEP"> | kw<"THEN"> | kw<"TO"> | kw<"TYPE"> | kw<"UNTIL"> |
-      kw<"WHILE"> | kw<"XOR">;
-  struct ID : terminal<!reserved + cr<"a-zA-Z"> + many(cr<"a-zA-Z0-9_">)> {};
+      kw<"AND", "ARRAY", "BYTE", "CARD", "CHAR", "DEFINE", "DO", "ELSE",
+         "ELSEIF", "EXIT", "FI", "FOR", "FUNC", "IF", "INCLUDE", "INT", "LSH",
+         "MOD", "MODULE", "OD", "OR", "POINTER", "PROC", "RETURN", "RSH", "SET",
+         "STEP", "THEN", "TO", "TYPE", "UNTIL", "WHILE", "XOR">;
+  struct ID : terminal<!reserved + cr<"a-zA-Z"> + many(w)> {};
 
   static constexpr auto hex_num = some(lit<"$">) + some(cr<"0-9A-F">);
-  static constexpr auto dec_num = some(cr<"0-9">);
+  static constexpr auto dec_num = some(d);
   // A character constant is an apostrophe followed by one character;
   // it retains its spelling like the decimal and hexadecimal forms.
   struct NUMCONST : terminal<hex_num | dec_num | (lit<"'"> + cr<R"(^\r\n)">)> {
@@ -47,8 +44,7 @@ struct Action : cursiv::GrammarSpec {
   struct CARET : terminal<lit<"^">> {};
   struct MUL : terminal<lit<"*">> {};
 
-  struct FundType : terminal<kw<"CARD"> | kw<"CHAR"> | kw<"BYTE"> | kw<"INT">> {
-  };
+  struct FundType : terminal<kw<"CARD", "CHAR", "BYTE", "INT">> {};
 
   // Each spelling of the additive and multiplicative operators is its own
   // terminal, combined at the infix table below.
@@ -74,36 +70,28 @@ struct Action : cursiv::GrammarSpec {
   struct ArithExpr;
   struct StringArg;
   struct MemReference;
-  struct MemContents;
   struct Stmt;
-  struct DoLoop;
 
   struct Param;
 
   // A call with no argument or several; with one number it reads as an array
   // element, which Action! writes the same way.
   struct FuncCall
-      : rule<create<ast::FuncCall>(
-            assign<&ast::Named::name>(ref<ID>) + lit<"("> +
-            option(
-                (append<&ast::FuncCall::args>(ref<ArithExpr>) +
-                 some(lit<","> + append<&ast::FuncCall::args>(ref<Param>))) |
-                (append<&ast::FuncCall::args>(ref<StringArg>) +
-                 many(lit<","> + append<&ast::FuncCall::args>(ref<Param>)))) +
-            lit<")">)> {};
+      : rule<assign<&ast::Named::name>(ref<ID>) + lit<"("> +
+             option(
+                 (append<&ast::FuncCall::args>(ref<ArithExpr>) +
+                  some(lit<","> + append<&ast::FuncCall::args>(ref<Param>))) |
+                 (append<&ast::FuncCall::args>(ref<StringArg>) +
+                  many(lit<","> + append<&ast::FuncCall::args>(ref<Param>)))) +
+             lit<")">> {};
 
   struct Primary
-      : rule<create<ast::NumberLiteral>(
-                 assign<&ast::NumberLiteral::text>(ref<NUMCONST>))  //
-             | ref<MemReference>                                    //
-             | ref<FuncCall>                                        //
-             | create<ast::GroupedExpr>(
-                   lit<"("> + assign<&ast::GroupedExpr::expr>(ref<ArithExpr>) +
-                   lit<")">)  //
-             |
-             create<ast::UnaryMinus>(
-                 lit<"-"> + assign<&ast::UnaryMinus::operand>(ref<Primary>))> {
-  };
+      : rule<assign<&ast::NumberLiteral::text>(ref<NUMCONST>)  //
+             | ref<MemReference>                               //
+             | ref<FuncCall>                                   //
+             | (lit<"("> + assign<&ast::GroupedExpr::expr>(ref<ArithExpr>) +
+                lit<")">)  //
+             | (lit<"-"> + assign<&ast::UnaryMinus::operand>(ref<Primary>))> {};
 
   struct ArithExpr
       : infix<Primary, ast::BinaryExpr,
@@ -120,15 +108,13 @@ struct Action : cursiv::GrammarSpec {
 
   struct FundRef
       : rule<create<ast::FundRef>(assign<&ast::Named::name>(ref<ID>))> {};
-  struct ArrRef : rule<create<ast::ArrRef>(
-                      assign<&ast::Named::name>(ref<ID>) + lit<"("> +
-                      assign<&ast::ArrRef::index>(ref<ArithExpr>) + lit<")">)> {
+  struct ArrRef : rule<assign<&ast::Named::name>(ref<ID>) + lit<"("> +
+                       assign<&ast::ArrRef::index>(ref<ArithExpr>) + lit<")">> {
   };
   struct PtrRef : rule<create<ast::PtrRef>(assign<&ast::Named::name>(ref<ID>) +
                                            lit<"^">)> {};
-  struct RecRef
-      : rule<create<ast::RecRef>(assign<&ast::Named::name>(ref<ID>) + lit<"."> +
-                                 assign<&ast::RecRef::field>(ref<ID>))> {};
+  struct RecRef : rule<assign<&ast::Named::name>(ref<ID>) + lit<"."> +
+                       assign<&ast::RecRef::field>(ref<ID>)> {};
 
   struct MemContents : rule<ref<RecRef>    //
                             | ref<ArrRef>  //
@@ -143,20 +129,17 @@ struct Action : cursiv::GrammarSpec {
   // A condition is a boolean chain over comparisons, or -- when no
   // comparison is spelled at all -- a bare arithmetic expression read as
   // truthy.
-  struct Compare : rule<create<ast::Compare>(
-                       assign<&ast::Compare::left>(ref<ArithExpr>) +
-                       assign<&ast::Compare::op>(rel_op) +
-                       assign<&ast::Compare::right>(ref<ArithExpr>))> {};
+  struct Compare : rule<assign<&ast::Compare::left>(ref<ArithExpr>) +
+                        assign<&ast::Compare::op>(rel_op) +
+                        assign<&ast::Compare::right>(ref<ArithExpr>)> {};
 
   struct BoolChainExpr;
 
   // Parentheses around one side of a chain of comparisons.
   struct Relation
       : rule<ref<Compare> |
-             create<ast::GroupedCond>(
-                 lit<"("> +
-                 assign<&ast::GroupedCond::cond>(ref<BoolChainExpr>) +
-                 lit<")">)> {};
+             (lit<"("> + assign<&ast::GroupedCond::cond>(ref<BoolChainExpr>) +
+              lit<")">)> {};
 
   struct BoolChainExpr : infix<Relation, ast::BoolChain,
                                left(as<ast::BoolOp::and_>(kw<"AND">) |
@@ -165,9 +148,7 @@ struct Action : cursiv::GrammarSpec {
                                     as<ast::BoolOp::pct>(lit<"%">))> {};
 
   struct CondExpr : rule<ref<BoolChainExpr>  //
-                         | create<ast::ArithCond>(
-                               assign<&ast::ArithCond::expr>(ref<ArithExpr>))> {
-  };
+                         | assign<&ast::ArithCond::expr>(ref<ArithExpr>)> {};
 
   // A run of identifiers, numbers, `^` and `*`: Action!'s compile-time
   // constant addresses, initializer lists and code-block bytes are all this
@@ -189,58 +170,50 @@ struct Action : cursiv::GrammarSpec {
 
   // `=address`, or `=[value]`, the initial value.
   struct VarIdent
-      : rule<create<ast::VarIdent>(
-            assign<&ast::VarIdent::name>(ref<ID>) +
-            option(lit<"="> + ((flag<&ast::VarIdent::bracketed>(lit<"[">) +
-                                assign<&ast::VarIdent::init>(
-                                    append<&ast::RawValues::items>(
-                                        ref<NUMCONST> | ref<ID>)) +
-                                lit<"]">) |
-                               assign<&ast::VarIdent::init>(ref<Constant>))))> {
+      : rule<assign<&ast::VarIdent::name>(ref<ID>) +
+             option(lit<"="> + ((flag<&ast::VarIdent::bracketed>(lit<"[">) +
+                                 assign<&ast::VarIdent::init>(
+                                     append<&ast::RawValues::items>(
+                                         ref<NUMCONST> | ref<ID>)) +
+                                 lit<"]">) |
+                                assign<&ast::VarIdent::init>(ref<Constant>)))> {
   };
 
   struct FundDecl
-      : rule<create<ast::FundDecl>(
-            assign<&ast::FundDecl::fundtype>(ref<FundType>) +
-            some(append<&ast::FundDecl::idents>(ref<VarIdent>), lit<",">))> {};
+      : rule<assign<&ast::FundDecl::fundtype>(ref<FundType>) +
+             some(append<&ast::FundDecl::idents>(ref<VarIdent>), lit<",">)> {};
 
   struct PtrIdent
-      : rule<create<ast::PtrIdent>(
-            assign<&ast::PtrIdent::name>(ref<ID>) +
-            option(lit<"="> + assign<&ast::PtrIdent::init>(ref<Constant>)))> {};
+      : rule<assign<&ast::PtrIdent::name>(ref<ID>) +
+             option(lit<"="> + assign<&ast::PtrIdent::init>(ref<Constant>))> {};
 
   struct PointerDecl
-      : rule<create<ast::PointerDecl>(
-            assign<&ast::PointerDecl::ptrtype>(ref<FundType> | ref<ID>) +
-            kw<"POINTER"> +
-            some(append<&ast::PointerDecl::idents>(ref<PtrIdent>), lit<",">))> {
+      : rule<assign<&ast::PointerDecl::ptrtype>(ref<FundType> | ref<ID>) +
+             kw<"POINTER"> +
+             some(append<&ast::PointerDecl::idents>(ref<PtrIdent>), lit<",">)> {
   };
 
   struct ArrIdent
-      : rule<create<ast::ArrIdent>(
-            assign<&ast::ArrIdent::name>(ref<ID>) +
-            option(lit<"("> + assign<&ast::ArrIdent::dim>(ref<ArithExpr>) +
-                   lit<")">) +
-            option(lit<"="> +
-                   ((flag<&ast::ArrIdent::bracketed>(lit<"[">) +
-                     assign<&ast::ArrIdent::init>(ref<RawValues>) + lit<"]">) |
-                    assign<&ast::ArrIdent::init>(ref<RawValues>) |
-                    assign<&ast::ArrIdent::str>(ref<STRCONST>))))> {};
+      : rule<assign<&ast::ArrIdent::name>(ref<ID>) +
+             option(lit<"("> + assign<&ast::ArrIdent::dim>(ref<ArithExpr>) +
+                    lit<")">) +
+             option(lit<"="> +
+                    ((flag<&ast::ArrIdent::bracketed>(lit<"[">) +
+                      assign<&ast::ArrIdent::init>(ref<RawValues>) + lit<"]">) |
+                     assign<&ast::ArrIdent::init>(ref<RawValues>) |
+                     assign<&ast::ArrIdent::str>(ref<STRCONST>)))> {};
 
   struct ArrayDecl
-      : rule<create<ast::ArrayDecl>(
-            assign<&ast::ArrayDecl::fundtype>(ref<FundType>) + kw<"ARRAY"> +
-            some(append<&ast::ArrayDecl::idents>(ref<ArrIdent>), lit<",">))> {};
+      : rule<assign<&ast::ArrayDecl::fundtype>(ref<FundType>) + kw<"ARRAY"> +
+             some(append<&ast::ArrayDecl::idents>(ref<ArrIdent>), lit<",">)> {};
 
-  struct RecIdent : rule<create<ast::RecIdent>(
-                        assign<&ast::RecIdent::name>(ref<ID>) +
-                        option(lit<"="> + assign<&ast::RecIdent::address>(
-                                              ref<Constant>)))> {};
+  struct RecIdent : rule<assign<&ast::RecIdent::name>(ref<ID>) +
+                         option(lit<"="> + assign<&ast::RecIdent::address>(
+                                               ref<Constant>))> {};
 
   struct RecordDecl
-      : rule<create<ast::RecordDecl>(
-            assign<&ast::RecordDecl::type_name>(ref<ID>) +
-            some(append<&ast::RecordDecl::idents>(ref<RecIdent>), lit<",">))> {
+      : rule<assign<&ast::RecordDecl::type_name>(ref<ID>) +
+             some(append<&ast::RecordDecl::idents>(ref<RecIdent>), lit<",">)> {
   };
 
   struct VarDeclEntry : rule<ref<FundDecl>       //
@@ -248,113 +221,97 @@ struct Action : cursiv::GrammarSpec {
                              | ref<ArrayDecl>    //
                              | ref<RecordDecl>> {};
 
-  struct DefEntry : rule<create<ast::DefineEntry>(
-                        assign<&ast::DefineEntry::name>(ref<ID>) + lit<"="> +
-                        assign<&ast::DefineEntry::value>(ref<STRCONST>))> {};
+  struct DefEntry : rule<assign<&ast::DefineEntry::name>(ref<ID>) + lit<"="> +
+                         assign<&ast::DefineEntry::value>(ref<STRCONST>)> {};
 
   struct DefineDecl
-      : rule<create<ast::DefineDecl>(
-            kw<"DEFINE"> +
-            some(append<&ast::DefineDecl::defs>(ref<DefEntry>), lit<",">))> {};
+      : rule<kw<"DEFINE"> +
+             some(append<&ast::DefineDecl::defs>(ref<DefEntry>), lit<",">)> {};
 
   struct FieldDecl
-      : rule<create<ast::FieldDecl>(
-            assign<&ast::FieldDecl::fundtype>(ref<FundType>) +
-            some(append<&ast::FieldDecl::idents>(ref<VarIdent>), lit<",">))> {};
+      : rule<assign<&ast::FieldDecl::fundtype>(ref<FundType>) +
+             some(append<&ast::FieldDecl::idents>(ref<VarIdent>), lit<",">)> {};
 
   struct TypeRecord
-      : rule<create<ast::TypeRecord>(
-            assign<&ast::TypeRecord::name>(ref<ID>) + lit<"="> + lit<"["> +
-            some(append<&ast::TypeRecord::fields>(ref<FieldDecl>)) +
-            lit<"]">)> {};
+      : rule<assign<&ast::TypeRecord::name>(ref<ID>) + lit<"="> + lit<"["> +
+             some(append<&ast::TypeRecord::fields>(ref<FieldDecl>)) +
+             lit<"]">> {};
 
   struct TypeDecl
-      : rule<create<ast::TypeDecl>(
-            kw<"TYPE"> +
-            some(append<&ast::TypeDecl::records>(ref<TypeRecord>)))> {};
+      : rule<kw<"TYPE"> +
+             some(append<&ast::TypeDecl::records>(ref<TypeRecord>))> {};
 
   // The compiler directive `SET address=value`.
   struct SetDirective
-      : rule<create<ast::SetDirective>(
-            kw<"SET"> + assign<&ast::SetDirective::address>(ref<Constant>) +
-            lit<"="> + assign<&ast::SetDirective::value>(ref<Constant>))> {};
+      : rule<kw<"SET"> + assign<&ast::SetDirective::address>(ref<Constant>) +
+             lit<"="> + assign<&ast::SetDirective::value>(ref<Constant>)> {};
 
   struct SystemDecl : rule<ref<DefineDecl>      //
                            | ref<SetDirective>  //
                            | ref<TypeDecl>      //
                            | ref<VarDeclEntry>> {};
 
-  struct StringArg : rule<create<ast::StrLiteral>(
-                         assign<&ast::StrLiteral::text>(ref<STRCONST>))> {};
+  struct StringArg : rule<assign<&ast::StrLiteral::text>(ref<STRCONST>)> {};
 
   struct Param : rule<ref<StringArg> | ref<ArithExpr>> {};
 
   struct RoutineCall
-      : rule<create<ast::RoutineCallStmt>(
-            assign<&ast::Named::name>(ref<ID>) + lit<"("> +
-            many(append<&ast::RoutineCallStmt::args>(ref<Param>), lit<",">) +
-            lit<")">)> {};
+      : rule<assign<&ast::Named::name>(ref<ID>) + lit<"("> +
+             many(append<&ast::RoutineCallStmt::args>(ref<Param>), lit<",">) +
+             lit<")">> {};
 
   struct AssignStmt
-      : rule<create<ast::AssignStmt>(
-            assign<&ast::AssignStmt::target>(ref<MemContents>) +
-            assign<&ast::AssignStmt::op>(as<ast::AssignOp::set>(lit<"=">) |
-                                         as<ast::AssignOp::inc>(lit<"==+">) |
-                                         as<ast::AssignOp::dec>(lit<"==-">)) +
-            assign<&ast::AssignStmt::value>(ref<ArithExpr>))> {};
+      : rule<assign<&ast::AssignStmt::target>(ref<MemContents>) +
+             assign<&ast::AssignStmt::op>(as<ast::AssignOp::set>(lit<"=">) |
+                                          as<ast::AssignOp::inc>(lit<"==+">) |
+                                          as<ast::AssignOp::dec>(lit<"==-">)) +
+             assign<&ast::AssignStmt::value>(ref<ArithExpr>)> {};
 
   struct ExitStmt : rule<create<ast::ExitStmt> + kw<"EXIT">> {};
 
   struct ReturnStmt
-      : rule<create<ast::ReturnStmt> + kw<"RETURN"> +
+      : rule<kw<"RETURN"> +
              option(lit<"("> + assign<&ast::ReturnStmt::value>(ref<ArithExpr>) +
                     lit<")">)> {};
 
   struct ElseIf
-      : rule<create<ast::ElseIf>(
-            kw<"ELSEIF"> + assign<&ast::ElseIf::cond>(ref<CondExpr>) +
-            kw<"THEN"> + many(append<&ast::ElseIf::body>(ref<Stmt>)))> {};
+      : rule<kw<"ELSEIF"> + assign<&ast::ElseIf::cond>(ref<CondExpr>) +
+             kw<"THEN"> + many(append<&ast::ElseIf::body>(ref<Stmt>))> {};
 
   struct ElseBranch
-      : rule<create<ast::ElseBranch>(
-            kw<"ELSE"> + many(append<&ast::ElseBranch::body>(ref<Stmt>)))> {};
+      : rule<kw<"ELSE"> + many(append<&ast::ElseBranch::body>(ref<Stmt>))> {};
 
   struct IfStmt
-      : rule<create<ast::IfStmt>(
-            kw<"IF"> + assign<&ast::IfStmt::cond>(ref<CondExpr>) + kw<"THEN"> +
-            many(append<&ast::IfStmt::body>(ref<Stmt>)) +
-            many(append<&ast::IfStmt::elseifs>(ref<ElseIf>)) +
-            option(assign<&ast::IfStmt::else_branch>(ref<ElseBranch>)) +
-            kw<"FI">)> {};
+      : rule<kw<"IF"> + assign<&ast::IfStmt::cond>(ref<CondExpr>) + kw<"THEN"> +
+             many(append<&ast::IfStmt::body>(ref<Stmt>)) +
+             many(append<&ast::IfStmt::elseifs>(ref<ElseIf>)) +
+             option(assign<&ast::IfStmt::else_branch>(ref<ElseBranch>)) +
+             kw<"FI">> {};
 
-  struct DoLoop : rule<create<ast::DoLoop>(
-                      kw<"DO"> + many(append<&ast::DoLoop::body>(ref<Stmt>)) +
-                      option(kw<"UNTIL"> +
-                             assign<&ast::DoLoop::until_cond>(ref<CondExpr>)) +
-                      kw<"OD">)> {};
+  struct DoLoop : rule<kw<"DO"> + many(append<&ast::DoLoop::body>(ref<Stmt>)) +
+                       option(kw<"UNTIL"> +
+                              assign<&ast::DoLoop::until_cond>(ref<CondExpr>)) +
+                       kw<"OD">> {};
 
   struct DoLoopStmt : rule<assign<&ast::DoLoopStmt::loop>(ref<DoLoop>)> {};
 
   struct WhileLoop
-      : rule<create<ast::WhileLoop>(
-            kw<"WHILE"> + assign<&ast::WhileLoop::cond>(ref<CondExpr>) +
-            assign<&ast::WhileLoop::body>(ref<DoLoop>))> {};
+      : rule<kw<"WHILE"> + assign<&ast::WhileLoop::cond>(ref<CondExpr>) +
+             assign<&ast::WhileLoop::body>(ref<DoLoop>)> {};
 
   struct ForLoop
-      : rule<create<ast::ForLoop>(
-            kw<"FOR"> + assign<&ast::ForLoop::var>(ref<ID>) + lit<"="> +
-            assign<&ast::ForLoop::start>(ref<ArithExpr>) + kw<"TO"> +
-            assign<&ast::ForLoop::finish>(ref<ArithExpr>) +
-            option(kw<"STEP"> + assign<&ast::ForLoop::step>(ref<ArithExpr>)) +
-            assign<&ast::ForLoop::body>(ref<DoLoop>))> {};
+      : rule<kw<"FOR"> + assign<&ast::ForLoop::var>(ref<ID>) + lit<"="> +
+             assign<&ast::ForLoop::start>(ref<ArithExpr>) + kw<"TO"> +
+             assign<&ast::ForLoop::finish>(ref<ArithExpr>) +
+             option(kw<"STEP"> + assign<&ast::ForLoop::step>(ref<ArithExpr>)) +
+             assign<&ast::ForLoop::body>(ref<DoLoop>)> {};
 
   // Bracketed -- `[value value ...]` -- never a bare run, which would
   // collide with the arithmetic expression it can follow (`a=2+3*4` read as
   // `a=2+3` then a stray `*4`).
   struct CodeBlock
-      : rule<create<ast::CodeBlock>(
-            lit<"["> + assign<&ast::CodeBlock::values>(ref<RawValues>) +
-            lit<"]">)> {};
+      : rule<lit<"["> + assign<&ast::CodeBlock::values>(ref<RawValues>) +
+             lit<"]">> {};
 
   struct Stmt : rule<ref<AssignStmt>     //
                      | ref<ExitStmt>     //
@@ -368,38 +325,34 @@ struct Action : cursiv::GrammarSpec {
                      | ref<SetDirective>> {};
 
   struct ProcRoutine
-      : rule<create<ast::ProcRoutine>(
-            kw<"PROC"> + assign<&ast::ProcRoutine::name>(ref<ID>) +
-            option(lit<"="> + assign<&ast::ProcRoutine::addr>(ref<Constant>)) +
-            lit<"("> +
-            option(append<&ast::ProcRoutine::params>(ref<VarDeclEntry>) +
-                   many(option(lit<",">) +
-                        append<&ast::ProcRoutine::params>(ref<VarDeclEntry>))) +
-            lit<")"> + many(append<&ast::ProcRoutine::decls>(ref<SystemDecl>)) +
-            many(append<&ast::ProcRoutine::body>(ref<Stmt>)))> {};
+      : rule<kw<"PROC"> + assign<&ast::ProcRoutine::name>(ref<ID>) +
+             option(lit<"="> + assign<&ast::ProcRoutine::addr>(ref<Constant>)) +
+             lit<"("> +
+             many(append<&ast::ProcRoutine::params>(ref<VarDeclEntry>),
+                  option(lit<",">)) +
+             lit<")"> +
+             many(append<&ast::ProcRoutine::decls>(ref<SystemDecl>)) +
+             many(append<&ast::ProcRoutine::body>(ref<Stmt>))> {};
 
   struct FuncRoutine
-      : rule<create<ast::FuncRoutine>(
-            assign<&ast::FuncRoutine::fundtype>(ref<FundType>) + kw<"FUNC"> +
-            assign<&ast::FuncRoutine::name>(ref<ID>) +
-            option(lit<"."> + assign<&ast::FuncRoutine::addr>(ref<Constant>)) +
-            lit<"("> +
-            option(append<&ast::FuncRoutine::params>(ref<VarDeclEntry>) +
-                   many(option(lit<",">) +
-                        append<&ast::FuncRoutine::params>(ref<VarDeclEntry>))) +
-            lit<")"> + many(append<&ast::FuncRoutine::decls>(ref<SystemDecl>)) +
-            many(append<&ast::FuncRoutine::body>(ref<Stmt>)))> {};
+      : rule<assign<&ast::FuncRoutine::fundtype>(ref<FundType>) + kw<"FUNC"> +
+             assign<&ast::FuncRoutine::name>(ref<ID>) +
+             option(lit<"."> + assign<&ast::FuncRoutine::addr>(ref<Constant>)) +
+             lit<"("> +
+             many(append<&ast::FuncRoutine::params>(ref<VarDeclEntry>),
+                  option(lit<",">)) +
+             lit<")"> +
+             many(append<&ast::FuncRoutine::decls>(ref<SystemDecl>)) +
+             many(append<&ast::FuncRoutine::body>(ref<Stmt>))> {};
 
   struct Routine : rule<ref<ProcRoutine> | ref<FuncRoutine>> {};
 
   struct ProgModule
-      : rule<create<ast::ProgModule>(
-            many(append<&ast::ProgModule::decls>(ref<SystemDecl>)) +
-            many(append<&ast::ProgModule::routines>(ref<Routine>)))> {};
+      : rule<many(append<&ast::ProgModule::decls>(ref<SystemDecl>)) +
+             many(append<&ast::ProgModule::routines>(ref<Routine>))> {};
 
   // Only the first module may leave out `MODULE`.
-  struct File : rule<create<ast::File> +
-                     option(!(kw<"MODULE"> | eof) +
+  struct File : rule<option(!(kw<"MODULE"> | eof) +
                             append<&ast::File::modules>(ref<ProgModule>)) +
                      many(kw<"MODULE"> +
                           append<&ast::File::modules>(ref<ProgModule>))> {};

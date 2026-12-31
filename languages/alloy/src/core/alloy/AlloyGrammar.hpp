@@ -31,7 +31,7 @@ struct Alloy : cursiv::GrammarSpec {
        lit<"run"> | lit<"seq"> | lit<"set"> | lit<"sig"> | lit<"some"> |
        lit<"String"> | lit<"sum"> | lit<"this"> | lit<"univ">)+!IdentifierPart;
   struct ID : terminal<!Reserved + IdentifierStart + many(IdentifierPart)> {};
-  struct NUMBER : terminal<as<std::int64_t>(some(cr<"0-9">))> {};
+  struct NUMBER : terminal<as<std::int64_t>(some(d))> {};
   struct STRING : terminal<lit<"\""> + many((lit<"\\"> + any) | cr<R"(^"\\)">) +
                            lit<"\"">> {};
   inline static constexpr auto string_name = [](std::string_view text) {
@@ -54,10 +54,10 @@ struct Alloy : cursiv::GrammarSpec {
   struct QuotedName
       : terminal<as<string_name>(
             lit<"\""> + some(NameEscape | cr<R"(^"\\\r\n)">) + lit<"\"">)> {};
-  struct QualName : rule<option(lit<"this/"> | lit<"seq/">) + ref<ID> +
-                         many(lit<"/"> + ref<ID>)> {};
-  struct SigName : rule<ref<QualName> | kw<"Int"> | kw<"String"> | kw<"univ"> |
-                        kw<"none"> | kw<"seq/Int">> {};
+  struct QualName
+      : rule<option(lit<"this/"> | lit<"seq/">) + some(ref<ID>, lit<"/">)> {};
+  struct SigName
+      : rule<ref<QualName> | kw<"Int", "String", "univ", "none", "seq/Int">> {};
 
   struct CmpNotGt
       : rule<as<ast::CompareOp::not_gt>((lit<"!"> | kw<"not">)+lit<">">)> {};
@@ -91,107 +91,80 @@ struct Alloy : cursiv::GrammarSpec {
                                 as<ast::Quantifier::one>(kw<"one">);
 
   struct Expr;
-  struct Implies;
-  struct And;
-  struct CompareExpr;
-  struct Shift;
-  struct IntersectOverride;
-  struct ArrowExpr;
-  struct Restrict;
-  struct BoxJoin;
-  struct UnaryTight;
-  struct PrimaryExpr;
   struct Decl;
-  struct ComprehensionDecl;
-  struct LetDecl;
-  struct Block;
-  struct BlockOrBar;
 
-  struct DeclNames : rule<create<ast::Decl> +
-                          option(flag<&ast::Decl::private_>(kw<"private">)) +
-                          option(flag<&ast::Decl::namesDisjoint>(
-                              kw<"disj"> | kw<"disjoint">)) +
-                          some(append<&ast::Decl::names>(ref<ID>), lit<",">)> {
-  };
+  struct DeclNames
+      : rule<option(flag<&ast::Decl::private_>(kw<"private">)) +
+             option(flag<&ast::Decl::namesDisjoint>(kw<"disj", "disjoint">)) +
+             some(append<&ast::Decl::names>(ref<ID>), lit<",">)> {};
   static constexpr auto DeclType =
-      option(flag<&ast::Decl::typeDisjoint>(kw<"disj"> | kw<"disjoint">)) +
+      option(flag<&ast::Decl::typeDisjoint>(kw<"disj", "disjoint">)) +
       assign<&ast::Decl::type>(ref<Expr>);
   struct Decl
       : rule<ref<DeclNames> + (lit<":"> | flag<&ast::Decl::defined>(lit<"=">)) +
              DeclType> {};
   struct ComprehensionDecl : rule<ref<DeclNames> + lit<":"> + DeclType> {};
 
-  struct LetDecl
-      : rule<create<ast::LetDecl> + assign<&ast::LetDecl::name>(ref<ID>) +
-             lit<"="> + assign<&ast::LetDecl::value>(ref<Expr>)> {};
+  struct LetDecl : rule<assign<&ast::LetDecl::name>(ref<ID>) + lit<"="> +
+                        assign<&ast::LetDecl::value>(ref<Expr>)> {};
 
-  struct Block : rule<create<ast::Block> + lit<"{"> +
-                      many(append<&ast::Block::exprs>(ref<Expr>)) + lit<"}">> {
-  };
+  struct Block : rule<lit<"{"> + many(append<&ast::Block::exprs>(ref<Expr>)) +
+                      lit<"}">> {};
   // A body behind a `|` takes every operator that follows.
   static constexpr auto Operator =
       lit<"."> | lit<"::"> | lit<"["> | lit<":>"> | lit<"<:"> | lit<"->"> |
       lit<"&"> | lit<"++"> | lit<"+"> | lit<"-"> | lit<"<<"> | lit<">>"> |
-      lit<">>>"> | kw<"fun/mul"> | kw<"fun/div"> | kw<"fun/rem"> |
-      kw<"fun/add"> | kw<"fun/sub"> | lit<"="> | lit<"<"> | lit<">"> |
-      lit<"=<"> | lit<"<="> | lit<">="> | kw<"in"> | lit<"!="> | lit<"!=<"> |
-      lit<"&&"> | kw<"and"> | lit<"=>"> | kw<"implies"> | lit<"<=>"> |
-      kw<"iff"> | lit<"||"> | kw<"or">;
+      lit<">>>"> | kw<"fun/mul", "fun/div", "fun/rem", "fun/add", "fun/sub"> |
+      lit<"="> | lit<"<"> | lit<">"> | lit<"=<"> | lit<"<="> | lit<">="> |
+      kw<"in"> | lit<"!="> | lit<"!=<"> | lit<"&&"> | kw<"and"> | lit<"=>"> |
+      kw<"implies"> | lit<"<=>"> | kw<"iff"> | lit<"||"> | kw<"or">;
   struct BlockOrBar
-      : rule<ref<Block> | create<ast::Block>(
-                              lit<"|"> + append<&ast::Block::exprs>(ref<Expr>) +
-                              !(Operator))> {};
+      : rule<ref<Block> |
+             (lit<"|"> + append<&ast::Block::exprs>(ref<Expr>) + !(Operator))> {
+  };
 
   struct PrimaryExpr
-      : rule<create<ast::NumberExpr>(
-                 option(flag<&ast::NumberExpr::negative>(lit<"-">)) +
-                 assign<&ast::NumberExpr::value>(ref<NUMBER>)) |
-             create<ast::StringExpr>(
-                 assign<&ast::StringExpr::raw>(ref<STRING>)) |
+      : rule<(option(flag<&ast::NumberExpr::negative>(lit<"-">)) +
+              assign<&ast::NumberExpr::value>(ref<NUMBER>)) |
+             assign<&ast::StringExpr::raw>(ref<STRING>) |
              create<ast::NoneExpr>(kw<"none">) |
              create<ast::UnivExpr>(kw<"univ">) |
              create<ast::IdenExpr>(kw<"iden">) |
-             create<ast::FieldExpr>(
-                 lit<"@"> + assign<&ast::FieldExpr::name>(ref<QualName>)) |
+             (lit<"@"> + assign<&ast::FieldExpr::name>(ref<QualName>)) |
              create<ast::ThisExpr>(kw<"this">) |
-             create<ast::LetExpr>(
-                 kw<"let"> +
-                 some(append<&ast::LetExpr::decls>(ref<LetDecl>), lit<",">) +
-                 assign<&ast::LetExpr::body>(ref<BlockOrBar>)) |
-             create<ast::QuantExpr>(
-                 assign<&ast::QuantExpr::quant>(Quant) +
-                 some(append<&ast::QuantExpr::decls>(ref<Decl>), lit<",">) +
-                 assign<&ast::QuantExpr::body>(ref<BlockOrBar>)) |
-             create<ast::SetComprExpr>(
-                 lit<"{"> +
-                 some(append<&ast::SetComprExpr::decls>(ref<ComprehensionDecl>),
-                      lit<",">) +
-                 option(assign<&ast::SetComprExpr::body>(ref<BlockOrBar>)) +
-                 lit<"}">) |
+             (kw<"let"> +
+              some(append<&ast::LetExpr::decls>(ref<LetDecl>), lit<",">) +
+              assign<&ast::LetExpr::body>(ref<BlockOrBar>)) |
+             (assign<&ast::QuantExpr::quant>(Quant) +
+              some(append<&ast::QuantExpr::decls>(ref<Decl>), lit<",">) +
+              assign<&ast::QuantExpr::body>(ref<BlockOrBar>)) |
+             (lit<"{"> +
+              some(append<&ast::SetComprExpr::decls>(ref<ComprehensionDecl>),
+                   lit<",">) +
+              option(assign<&ast::SetComprExpr::body>(ref<BlockOrBar>)) +
+              lit<"}">) |
              (lit<"("> + ref<Expr> + lit<")">) | ref<Block> |
-             create<ast::NameExpr>(assign<&ast::NameExpr::name>(
-                 ref<SigName> | kw<"disj"> | kw<"disjoint"> |
-                 kw<"pred/totalOrder"> | kw<"fun/min"> | kw<"fun/max"> |
-                 kw<"fun/next"> | kw<"int"> | kw<"sum">))> {};
-  struct UnaryTight
-      : rule<create<ast::UnaryExpr>(
-                 assign<&ast::UnaryExpr::op>(
-                     as<ast::UnaryOp::transpose>(lit<"~">) |
-                     as<ast::UnaryOp::rclosure>(lit<"*">) |
-                     as<ast::UnaryOp::closure>(lit<"^">)) +
-                 assign<&ast::UnaryExpr::operand>(ref<UnaryTight>)) |
-             ref<PrimaryExpr>> {};
+             assign<&ast::NameExpr::name>(
+                 ref<SigName> |
+                 kw<"disj", "disjoint", "pred/totalOrder", "fun/min", "fun/max",
+                    "fun/next", "int", "sum">)> {};
+  struct UnaryTight : rule<(assign<&ast::UnaryExpr::op>(
+                                as<ast::UnaryOp::transpose>(lit<"~">) |
+                                as<ast::UnaryOp::rclosure>(lit<"*">) |
+                                as<ast::UnaryOp::closure>(lit<"^">)) +
+                            assign<&ast::UnaryExpr::operand>(ref<UnaryTight>)) |
+                           ref<PrimaryExpr>> {};
 
   struct BoxJoin
       : rule<ref<UnaryTight> +
-             many(nest<ast::UnaryExpr, &ast::UnaryExpr::operand>(
+             many(nest<&ast::UnaryExpr::operand>(
                       (lit<"."> | lit<"::">)+assign<&ast::UnaryExpr::op>(
-                          as<ast::UnaryOp::integer>(kw<"sum"> | kw<"int">))) |
-                  nest<ast::BinaryExpr, &ast::BinaryExpr::left>(
+                          as<ast::UnaryOp::integer>(kw<"sum", "int">))) |
+                  nest<&ast::BinaryExpr::left>(
                       assign<&ast::BinaryExpr::op>(
                           as<ast::BinOp::join>(lit<"."> | lit<"::">)) +
                       assign<&ast::BinaryExpr::right>(ref<UnaryTight>)) |
-                  nest<ast::BoxJoinExpr, &ast::BoxJoinExpr::callee>(
+                  nest<&ast::BoxJoinExpr::callee>(
                       lit<"["> +
                       many(append<&ast::BoxJoinExpr::args>(ref<Expr>),
                            lit<",">) +
@@ -205,7 +178,7 @@ struct Alloy : cursiv::GrammarSpec {
 
   struct ArrowExpr
       : rule<ref<Restrict> +
-             option(nest<ast::ArrowExpr, &ast::ArrowExpr::left>(
+             option(nest<&ast::ArrowExpr::left>(
                  option(assign<&ast::ArrowExpr::leftMult>(MultOrSet)) +
                  lit<"->"> +
                  option(assign<&ast::ArrowExpr::rightMult>(MultOrSet)) +
@@ -222,7 +195,7 @@ struct Alloy : cursiv::GrammarSpec {
       : infix<IntersectOverride, ast::BinaryExpr,
               levels(prefix<ast::UnaryExpr>(
                          as<ast::UnaryOp::card>(lit<"#">) |
-                         as<ast::UnaryOp::integer>(kw<"sum"> | kw<"int">)),
+                         as<ast::UnaryOp::integer>(kw<"sum", "int">)),
                      left(as<ast::BinOp::multiply>(kw<"fun/mul">) |
                           as<ast::BinOp::divide>(kw<"fun/div">) |
                           as<ast::BinOp::remainder>(kw<"fun/rem">)),
@@ -253,7 +226,7 @@ struct Alloy : cursiv::GrammarSpec {
                      left(as<ast::BinOp::and_>(lit<"&&"> | kw<"and">)))> {};
   struct Implies
       : rule<ref<And> +
-             option(nest<ast::IfExpr, &ast::IfExpr::cond>(
+             option(nest<&ast::IfExpr::cond>(
                  (lit<"=>"> |
                   kw<"implies">)+assign<&ast::IfExpr::then>(ref<Implies>) +
                  option(kw<"else"> +
@@ -265,40 +238,34 @@ struct Alloy : cursiv::GrammarSpec {
   };
 
   struct SigExt
-      : rule<create<ast::SigExtends>(
-                 kw<"extends"> +
-                 assign<&ast::SigExtends::target>(ref<SigName>)) |
-             create<ast::SigIn>(
-                 (kw<"in"> | flag<&ast::SigIn::exact>(lit<"=">)) +
-                 some(append<&ast::SigIn::targets>(ref<SigName>), lit<"+">))> {
-  };
+      : rule<(kw<"extends"> + assign<&ast::SigExtends::target>(ref<SigName>)) |
+             ((kw<"in"> | flag<&ast::SigIn::exact>(lit<"=">)) +
+              some(append<&ast::SigIn::targets>(ref<SigName>), lit<"+">))> {};
 
   struct SigDecl
-      : rule<create<ast::SigDecl>(
-            many(append<&ast::SigDecl::qualifiers>(
-                as<ast::SigQualifier::abstract_>(kw<"abstract">) |
-                as<ast::SigQualifier::lone>(kw<"lone">) |
-                as<ast::SigQualifier::one>(kw<"one">) |
-                as<ast::SigQualifier::some>(kw<"some">) |
-                as<ast::SigQualifier::private_>(kw<"private">))) +
-            kw<"sig"> + some(append<&ast::SigDecl::names>(ref<ID>), lit<",">) +
-            option(assign<&ast::SigDecl::ext>(ref<SigExt>)) + lit<"{"> +
-            many(lit<",">) +
-            option(append<&ast::SigDecl::decls>(ref<Decl>) +
-                   many(lit<","> +
-                        option(append<&ast::SigDecl::decls>(ref<Decl>)))) +
-            // A block behind the fields always holds the facts.
-            lit<"}"> +
-            (assign<&ast::SigDecl::facts>(ref<Block>) | !lit<"{">))> {};
+      : rule<many(append<&ast::SigDecl::qualifiers>(
+                 as<ast::SigQualifier::abstract_>(kw<"abstract">) |
+                 as<ast::SigQualifier::lone>(kw<"lone">) |
+                 as<ast::SigQualifier::one>(kw<"one">) |
+                 as<ast::SigQualifier::some>(kw<"some">) |
+                 as<ast::SigQualifier::private_>(kw<"private">))) +
+             kw<"sig"> + some(append<&ast::SigDecl::names>(ref<ID>), lit<",">) +
+             option(assign<&ast::SigDecl::ext>(ref<SigExt>)) + lit<"{"> +
+             many(lit<",">) +
+             option(append<&ast::SigDecl::decls>(ref<Decl>) +
+                    many(lit<","> +
+                         option(append<&ast::SigDecl::decls>(ref<Decl>)))) +
+             // A block behind the fields always holds the facts.
+             lit<"}"> +
+             (assign<&ast::SigDecl::facts>(ref<Block>) | !lit<"{">)> {};
 
   struct FactDecl
-      : rule<create<ast::FactDecl>(
-            kw<"fact"> +
-            option(assign<&ast::FactDecl::name>(ref<ID> | ref<QuotedName>)) +
-            assign<&ast::FactDecl::body>(ref<Block>))> {};
+      : rule<kw<"fact"> +
+             option(assign<&ast::FactDecl::name>(ref<ID> | ref<QuotedName>)) +
+             assign<&ast::FactDecl::body>(ref<Block>)> {};
 
   struct PredDecl
-      : rule<create<ast::PredDecl>(
+      : rule<
             option(flag<&ast::PredDecl::private_>(kw<"private">)) + kw<"pred"> +
             option(assign<&ast::PredDecl::qualifier>(ref<SigName>) + lit<".">) +
             assign<&ast::PredDecl::name>(ref<ID>) +
@@ -313,70 +280,64 @@ struct Alloy : cursiv::GrammarSpec {
                         many(lit<","> + option(append<&ast::PredDecl::params>(
                                             ref<Decl>)))) +
                  lit<"]">)) +
-            assign<&ast::PredDecl::body>(ref<Block>))> {};
+            assign<&ast::PredDecl::body>(ref<Block>)> {};
 
   struct FunDecl
-      : rule<create<ast::FunDecl>(
-            option(flag<&ast::FunDecl::private_>(kw<"private">)) + kw<"fun"> +
-            option(assign<&ast::FunDecl::qualifier>(ref<SigName>) + lit<".">) +
-            assign<&ast::FunDecl::name>(ref<ID>) +
-            option((lit<"("> + many(lit<",">) +
-                    option(append<&ast::FunDecl::params>(ref<Decl>) +
-                           many(lit<","> + option(append<&ast::FunDecl::params>(
-                                               ref<Decl>)))) +
-                    lit<")">) |
-                   (lit<"["> + many(lit<",">) +
-                    option(append<&ast::FunDecl::params>(ref<Decl>) +
-                           many(lit<","> + option(append<&ast::FunDecl::params>(
-                                               ref<Decl>)))) +
-                    lit<"]">)) +
-            lit<":"> + assign<&ast::FunDecl::returnType>(ref<Expr>) +
-            assign<&ast::FunDecl::body>(ref<Block>))> {};
+      : rule<option(flag<&ast::FunDecl::private_>(kw<"private">)) + kw<"fun"> +
+             option(assign<&ast::FunDecl::qualifier>(ref<SigName>) + lit<".">) +
+             assign<&ast::FunDecl::name>(ref<ID>) +
+             option(
+                 (lit<"("> + many(lit<",">) +
+                  option(append<&ast::FunDecl::params>(ref<Decl>) +
+                         many(lit<","> + option(append<&ast::FunDecl::params>(
+                                             ref<Decl>)))) +
+                  lit<")">) |
+                 (lit<"["> + many(lit<",">) +
+                  option(append<&ast::FunDecl::params>(ref<Decl>) +
+                         many(lit<","> + option(append<&ast::FunDecl::params>(
+                                             ref<Decl>)))) +
+                  lit<"]">)) +
+             lit<":"> + assign<&ast::FunDecl::returnType>(ref<Expr>) +
+             assign<&ast::FunDecl::body>(ref<Block>)> {};
 
   struct AssertDecl
-      : rule<create<ast::AssertDecl>(
-            kw<"assert"> +
-            option(assign<&ast::AssertDecl::name>(ref<ID> | ref<QuotedName>)) +
-            assign<&ast::AssertDecl::body>(ref<Block>))> {};
+      : rule<kw<"assert"> +
+             option(assign<&ast::AssertDecl::name>(ref<ID> | ref<QuotedName>)) +
+             assign<&ast::AssertDecl::body>(ref<Block>)> {};
 
   struct TypeScope
-      : rule<create<ast::TypeScope>(
-            option(flag<&ast::TypeScope::exactly_>(kw<"exactly">)) +
-            assign<&ast::TypeScope::count>(ref<NUMBER>) +
-            option(lit<".."> + assign<&ast::TypeScope::end>(ref<NUMBER>)) +
-            option(lit<":"> + assign<&ast::TypeScope::step>(ref<NUMBER>)) +
-            assign<&ast::TypeScope::type>(ref<SigName> | kw<"int"> |
-                                          kw<"seq">))> {};
+      : rule<option(flag<&ast::TypeScope::exactly_>(kw<"exactly">)) +
+             assign<&ast::TypeScope::count>(ref<NUMBER>) +
+             option(lit<".."> + assign<&ast::TypeScope::end>(ref<NUMBER>)) +
+             option(lit<":"> + assign<&ast::TypeScope::step>(ref<NUMBER>)) +
+             assign<&ast::TypeScope::type>(ref<SigName> | kw<"int", "seq">)> {};
 
   struct Scope
-      : rule<create<ast::Scope>(
-            kw<"for"> +
-            (some(append<&ast::Scope::typescopes>(ref<TypeScope>), lit<",">) |
-             (assign<&ast::Scope::overall>(ref<NUMBER>) +
-              option(kw<"but"> +
-                     some(append<&ast::Scope::typescopes>(ref<TypeScope>),
-                          lit<",">)))))> {};
+      : rule<kw<"for"> +
+             (some(append<&ast::Scope::typescopes>(ref<TypeScope>), lit<",">) |
+              (assign<&ast::Scope::overall>(ref<NUMBER>) +
+               option(kw<"but"> +
+                      some(append<&ast::Scope::typescopes>(ref<TypeScope>),
+                           lit<",">))))> {};
 
   struct CmdDecl
-      : rule<create<ast::CmdDecl>(
-            option(assign<&ast::CmdDecl::name>(ref<ID>) + lit<":">) +
-            option(assign<&ast::CmdDecl::kind>(
-                as<ast::CmdKind::run>(kw<"run">) |
-                as<ast::CmdKind::check>(kw<"check">))) +
-            assign<&ast::CmdDecl::target>(ref<QualName> | ref<Block>) +
-            option(assign<&ast::CmdDecl::scope>(ref<Scope>)) +
-            option(kw<"expect"> + assign<&ast::CmdDecl::expects>(ref<NUMBER>)) +
-            option(lit<"=>"> + assign<&ast::CmdDecl::next>(ref<CmdDecl>)))> {};
+      : rule<option(assign<&ast::CmdDecl::name>(ref<ID>) + lit<":">) +
+             option(assign<&ast::CmdDecl::kind>(
+                 as<ast::CmdKind::run>(kw<"run">) |
+                 as<ast::CmdKind::check>(kw<"check">))) +
+             assign<&ast::CmdDecl::target>(ref<QualName> | ref<Block>) +
+             option(assign<&ast::CmdDecl::scope>(ref<Scope>)) +
+             option(kw<"expect"> +
+                    assign<&ast::CmdDecl::expects>(ref<NUMBER>)) +
+             option(lit<"=>"> + assign<&ast::CmdDecl::next>(ref<CmdDecl>))> {};
 
   struct EnumDecl
-      : rule<create<ast::EnumDecl> +
-             option(flag<&ast::EnumDecl::private_>(kw<"private">)) +
+      : rule<option(flag<&ast::EnumDecl::private_>(kw<"private">)) +
              kw<"enum"> + assign<&ast::EnumDecl::name>(ref<ID>) + lit<"{"> +
              many(append<&ast::EnumDecl::members>(ref<ID>), lit<",">) +
              lit<"}">> {};
   struct MacroDecl
-      : rule<create<ast::MacroDecl> +
-             option(flag<&ast::MacroDecl::private_>(kw<"private">)) +
+      : rule<option(flag<&ast::MacroDecl::private_>(kw<"private">)) +
              kw<"let"> + assign<&ast::MacroDecl::name>(ref<ID>) +
              option((lit<"("> +
                      many(append<&ast::MacroDecl::params>(ref<ID>), lit<",">) +
@@ -393,29 +354,25 @@ struct Alloy : cursiv::GrammarSpec {
   };
 
   struct Import
-      : rule<create<ast::Import>(
-            option(flag<&ast::Import::private_>(kw<"private">)) + kw<"open"> +
-            some(append<&ast::Import::paths>(ref<QualName>), lit<",">) +
-            option(lit<"["> +
-                   many(append<&ast::Import::args>(ref<SigName>), lit<",">) +
-                   lit<"]">) +
-            option(kw<"as"> + assign<&ast::Import::alias>(ref<ID>)))> {};
+      : rule<option(flag<&ast::Import::private_>(kw<"private">)) + kw<"open"> +
+             some(append<&ast::Import::paths>(ref<QualName>), lit<",">) +
+             option(lit<"["> +
+                    many(append<&ast::Import::args>(ref<SigName>), lit<",">) +
+                    lit<"]">) +
+             option(kw<"as"> + assign<&ast::Import::alias>(ref<ID>))> {};
 
   struct ModuleParam
-      : rule<create<ast::ModuleParam> +
-             option(flag<&ast::ModuleParam::exactly_>(kw<"exactly">)) +
+      : rule<option(flag<&ast::ModuleParam::exactly_>(kw<"exactly">)) +
              assign<&ast::ModuleParam::name>(ref<QualName>)> {};
   struct ModuleDecl
-      : rule<create<ast::ModuleDecl>(
-            kw<"module"> + assign<&ast::ModuleDecl::path>(ref<QualName>) +
-            option(lit<"["> +
-                   many(append<&ast::ModuleDecl::names>(ref<ModuleParam>),
-                        lit<",">) +
-                   lit<"]">))> {};
+      : rule<kw<"module"> + assign<&ast::ModuleDecl::path>(ref<QualName>) +
+             option(lit<"["> +
+                    many(append<&ast::ModuleDecl::names>(ref<ModuleParam>),
+                         lit<",">) +
+                    lit<"]">)> {};
 
   struct AlloyModule
-      : rule<create<ast::Module> +
-             option(assign<&ast::Module::moduleDecl>(ref<ModuleDecl>)) +
+      : rule<option(assign<&ast::Module::moduleDecl>(ref<ModuleDecl>)) +
              many(append<&ast::Module::imports>(ref<Import>) |
                   append<&ast::Module::paragraphs>(ref<Paragraph>))> {};
 

@@ -62,7 +62,7 @@ tail: 'a'
     const auto* token = find<ast::TokenSymbol>(r);
     const auto* group = find<ast::TokenGroup>(r);
     CHECK(token && group && token->name == "X" && token->number == "0x100" &&
-          token->alias == "_(\"number\")" &&
+          token->alias == "\"number\"" &&
           group->tag == "<std::vector<std::pair<int, long>>>");
     if (f && f->prologue.size() == 4) {
       const auto* params = std::get<ast::Directive*>(f->prologue[2]);
@@ -70,24 +70,25 @@ tail: 'a'
       CHECK(params->actions.size() == 2 &&
             params->actions[0]->code == " int x " &&
             params->actions[1]->code == " void* y ");
-      CHECK(start->args.size() == 2 && start->args[0] == ".start" &&
-            start->args[1] == "tail");
+      CHECK(start->symbols.size() == 2 &&
+            start->symbols[0]->symbol.refText == ".start" &&
+            start->symbols[1]->symbol.refText == "tail");
     }
     const auto* production = find<ast::Production>(r);
-    const auto* symbol = find<ast::SymbolRef>(r);
     const auto* pred = find<ast::Predicate>(r);
     CHECK(production && production->name == ".start" &&
           production->namedRef == "root" &&
           production->alternatives.size() == 2);
-    CHECK(symbol && symbol->name == "X" && symbol->namedRef == "value" &&
-          pred && pred->code == " 1 ");
-    bool action = false;
+    CHECK(pred && pred->code == " 1 ");
+    bool action = false, symbol = false;
     for (const auto* n : r.nodes()) {
+      if (const auto* s = cursiv::ast_cast<ast::SymbolRef>(n))
+        symbol |= s->symbol.refText == "X" && s->namedRef == "value";
       if (const auto* a = cursiv::ast_cast<ast::Action>(n))
         action |= a->tag == "<std::vector<int>>" && a->namedRef == "out" &&
                   a->code == " use($value); ";
     }
-    CHECK(action);
+    CHECK(action && symbol);
     CHECK(f && f->epilogue == "\n \t/* keep */\n");
   }
   {
@@ -215,8 +216,8 @@ t: %empty {} {};
         language.language.validator->checkDirective(*x, accept);
       if (const auto* x = cursiv::ast_cast<ast::Action>(n))
         language.language.validator->checkAction(*x, accept);
-      if (const auto* x = cursiv::ast_cast<ast::CodePropsDecl>(n))
-        language.language.validator->checkCodeProps(*x, accept);
+      if (const auto* x = cursiv::ast_cast<ast::SymbolRef>(n))
+        language.language.validator->checkSymbol(*x, accept);
     }
     CHECK(errors == (source.starts_with("%{") ? 0 : 2));
   }

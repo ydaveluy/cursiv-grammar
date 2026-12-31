@@ -127,7 +127,8 @@ void the_examples_parse() {
         "try f(); catch(e) g();",
         "property p{getter:int{return 1;} setter(v:int){x=v;}}", "var ́wide=1;",
         "var v=global; var n=NaN; var i=Infinity;", "#! /usr/bin/tjs\nvar x=1;",
-        "var x=$65;", "switch(x){var y=1;case 1:y=2;}", "var x=(int)-a;",
+        "var x=$65;", "var d=%[x:1,];", "var d=%[,];",
+        "switch(x){var y=1;case 1:y=2;}", "var x=(int)-a;",
         "var x=0x.8p2; var y=0b1.p+ 2; var z=1e+ 3;"}) {
     cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
@@ -135,7 +136,7 @@ void the_examples_parse() {
        {"var if=1;", "var property=1;", "function getter(){}", "var $name=1;",
         "var \\u0061=1;", "var x=0o12;", "var x=1p2;", "var x=a if b;",
         "new f;", "new f() incontextof c;", "new f().value;", "new f()++;",
-        "new new f()();"}) {
+        "new new f()();", "var d=%[,,];"}) {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }
@@ -199,8 +200,8 @@ void the_examples_parse() {
     CHECK(!r.diagnostics.empty());
   }
   {
-    const auto r = cursiv::test::expectCleanParse(*language.language.parser,
-                                                  "var x=%[bare:1,dynamic,2];");
+    const auto r = cursiv::test::expectCleanParse(
+        *language.language.parser, "var x=%[,bare:1,dynamic,2,];");
     unsigned fixed = 0, dynamic = 0;
     for (const auto* n : r.nodes())
       if (const auto* p = cursiv::ast_cast<kirikiritjs::ast::Prop>(n)) {

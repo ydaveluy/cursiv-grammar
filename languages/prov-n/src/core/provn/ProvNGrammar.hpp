@@ -11,10 +11,6 @@
 
 namespace provn {
 
-inline constexpr auto strip1 = [](std::string_view t) {
-  return t.substr(1, t.size() - 2);
-};
-
 inline constexpr auto unescape = [](std::string_view t) -> std::string {
   const std::size_t quotes = t.starts_with("\"\"\"") ? 3 : 1;
   const auto body = t.substr(quotes, t.size() - 2 * quotes);
@@ -69,6 +65,10 @@ inline constexpr auto unescape = [](std::string_view t) -> std::string {
   return out;
 };
 
+inline constexpr auto with_colon = [](std::string_view t) {
+  return std::string(t) + ':';
+};
+
 inline constexpr auto strip_at = [](std::string_view t) { return t.substr(1); };
 
 inline constexpr auto datetime_value = [](std::string_view t) {
@@ -111,17 +111,18 @@ struct ProvN : cursiv::GrammarSpec {
   static constexpr auto pn_chars_others =
       cr<"/@~&+*?#$!"> | percent | pn_chars_esc;
   static constexpr auto pn_local =
-      (pn_chars_u | cr<"0-9"> | pn_chars_others) +
+      (pn_chars_u | d | pn_chars_others) +
       option(many(pn_chars | lit<"."> | pn_chars_others) +
              (pn_chars | pn_chars_others));
 
-  // A prefix and a qualified name merge into one terminal:
-  // a bare prefix's start and continuation sets both narrow a bare local
-  // name's, so nothing either could match is lost by folding them together.
-  static constexpr auto name_body =
-      (pn_prefix + lit<":"> + option(pn_local)) | pn_local;
-  struct Name : terminal<name_body> {};
+  static constexpr auto pn_local_start = pn_chars_u | d | pn_chars_others;
+  // The name of a prefix is `ex:`, colon included. In a name it is one token
+  // before a local part and another when it stands alone.
+  struct PrefixedName : terminal<pn_prefix + lit<":"> + &pn_local_start> {};
+  struct Prefix : terminal<pn_prefix + lit<":"> + !pn_local_start> {};
+  struct PN_LOCAL : terminal<pn_local> {};
   struct PrefixName : terminal<pn_prefix> {};
+  struct PrefixLabel : rule<as<with_colon>(ref<PrefixName>)> {};
 
   static constexpr auto scalar4 = (cr<"0-9a-cA-Ce-fE-F"> + repeat<3>(hex)) |
                                   (cr<"dD"> + cr<"0-7"> + repeat<2>(hex));
@@ -140,9 +141,6 @@ struct ProvN : cursiv::GrammarSpec {
       lit<"\"\"\"">;
   struct STRING_SHORT : terminal<as<unescape>(string_short)> {};
   struct STRING_LONG : terminal<as<unescape>(string_long)> {};
-
-  struct QNAME_LITERAL : terminal<as<strip1>(lit<"'"> + name_body + lit<"'">)> {
-  };
 
   struct INT_LITERAL : terminal<option(lit<"-">) + some(d)> {};
 
@@ -173,7 +171,6 @@ struct ProvN : cursiv::GrammarSpec {
                                         timezone;
   struct DATETIME : terminal<as<datetime_value>(datetime_body)> {};
 
-  struct AttrPair;
   struct Literal;
   struct EntityExpr;
   struct ActivityExpr;
@@ -193,8 +190,6 @@ struct ProvN : cursiv::GrammarSpec {
   struct SpecializationExpr;
   struct MembershipExpr;
   struct ExtensibilityExpr;
-  struct ExtArg;
-  struct Bundle;
 
   static constexpr auto ExpressionAlt =
       ref<EntityExpr> | ref<ActivityExpr> | ref<GenerationExpr> |
@@ -204,23 +199,34 @@ struct ProvN : cursiv::GrammarSpec {
       ref<InfluenceExpr> | ref<AlternateExpr> | ref<SpecializationExpr> |
       ref<MembershipExpr> | ref<ExtensibilityExpr>;
 
+  struct QualifiedName
+      : rule<tight(assign<&ast::Name::prefix>(ref<PrefixedName>) +
+                   assign<&ast::Name::local>(ref<PN_LOCAL>)) |
+             assign<&ast::Name::prefix>(ref<Prefix>) |
+             assign<&ast::Name::local>(ref<PN_LOCAL>)> {};
+
   struct AttrPair
-      : rule<assign<&ast::AttributeValuePair::attribute>(ref<Name>) + lit<"="> +
-             assign<&ast::AttributeValuePair::value>(ref<Literal>)> {};
+      : rule<assign<&ast::AttributeValuePair::attribute>(ref<QualifiedName>) +
+             lit<"="> + assign<&ast::AttributeValuePair::value>(ref<Literal>)> {
+  };
 
   struct Literal
       : rule<(assign<&ast::TypedLiteral::text>(ref<STRING_LONG> |
                                                ref<STRING_SHORT>) +
-              lit<"%%"> + assign<&ast::TypedLiteral::datatype>(ref<Name>)) |
+              lit<"%%"> +
+              assign<&ast::TypedLiteral::datatype>(ref<QualifiedName>)) |
              (assign<&ast::StringLiteral::text>(ref<STRING_LONG> |
                                                 ref<STRING_SHORT>) +
               option(assign<&ast::StringLiteral::lang>(ref<LANGTAG>))) |
              assign<&ast::IntLiteral::value>(ref<INT_LITERAL>) |
-             assign<&ast::QualifiedNameLiteral::value>(ref<QNAME_LITERAL>)> {};
+             tight(
+                 lit<"'"> +
+                 assign<&ast::QualifiedNameLiteral::value>(ref<QualifiedName>) +
+                 lit<"'">)> {};
 
   struct EntityExpr
       : rule<kw<"entity"> + lit<"("> +
-             assign<&ast::EntityExpr::entity>(ref<Name>) +
+             assign<&ast::EntityExpr::entity>(ref<QualifiedName>) +
              option(lit<","> + lit<"["> +
                     many(append<&ast::EntityExpr::attributes>(ref<AttrPair>),
                          lit<",">) +
@@ -229,7 +235,7 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct ActivityExpr
       : rule<kw<"activity"> + lit<"("> +
-             assign<&ast::ActivityExpr::activity>(ref<Name>) +
+             assign<&ast::ActivityExpr::activity>(ref<QualifiedName>) +
              option(lit<","> +
                     (assign<&ast::ActivityExpr::startTime>(ref<DATETIME>) |
                      lit<"-">)+lit<","> +
@@ -242,29 +248,29 @@ struct ProvN : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct GenerationExpr
-      : rule<kw<"wasGeneratedBy"> + lit<"("> +
-             option((assign<&ast::GenerationExpr::id>(ref<Name>) |
-                     lit<"-">)+lit<";">) +
-             assign<&ast::GenerationExpr::entity>(ref<Name>) +
-             option(lit<","> +
-                    (assign<&ast::GenerationExpr::activity>(ref<Name>) |
-                     lit<"-">)+lit<","> +
-                    (assign<&ast::GenerationExpr::time>(ref<DATETIME>) |
-                     lit<"-">)) +
-             option(
-                 lit<","> + lit<"["> +
-                 many(append<&ast::GenerationExpr::attributes>(ref<AttrPair>),
-                      lit<",">) +
-                 lit<"]">) +
-             lit<")">> {};
+      : rule<
+            kw<"wasGeneratedBy"> + lit<"("> +
+            option((assign<&ast::GenerationExpr::id>(ref<QualifiedName>) |
+                    lit<"-">)+lit<";">) +
+            assign<&ast::GenerationExpr::entity>(ref<QualifiedName>) +
+            option(lit<","> +
+                   (assign<&ast::GenerationExpr::activity>(ref<QualifiedName>) |
+                    lit<"-">)+lit<","> +
+                   (assign<&ast::GenerationExpr::time>(ref<DATETIME>) |
+                    lit<"-">)) +
+            option(lit<","> + lit<"["> +
+                   many(append<&ast::GenerationExpr::attributes>(ref<AttrPair>),
+                        lit<",">) +
+                   lit<"]">) +
+            lit<")">> {};
 
   struct UsageExpr
       : rule<kw<"used"> + lit<"("> +
-             option(
-                 (assign<&ast::UsageExpr::id>(ref<Name>) | lit<"-">)+lit<";">) +
-             assign<&ast::UsageExpr::activity>(ref<Name>) +
+             option((assign<&ast::UsageExpr::id>(ref<QualifiedName>) |
+                     lit<"-">)+lit<";">) +
+             assign<&ast::UsageExpr::activity>(ref<QualifiedName>) +
              option(lit<","> +
-                    (assign<&ast::UsageExpr::entity>(ref<Name>) |
+                    (assign<&ast::UsageExpr::entity>(ref<QualifiedName>) |
                      lit<"-">)+lit<","> +
                     (assign<&ast::UsageExpr::time>(ref<DATETIME>) | lit<"-">)) +
              option(lit<","> + lit<"["> +
@@ -275,13 +281,13 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct StartExpr
       : rule<kw<"wasStartedBy"> + lit<"("> +
-             option(
-                 (assign<&ast::StartExpr::id>(ref<Name>) | lit<"-">)+lit<";">) +
-             assign<&ast::StartExpr::activity>(ref<Name>) +
+             option((assign<&ast::StartExpr::id>(ref<QualifiedName>) |
+                     lit<"-">)+lit<";">) +
+             assign<&ast::StartExpr::activity>(ref<QualifiedName>) +
              option(lit<","> +
-                    (assign<&ast::StartExpr::trigger>(ref<Name>) |
+                    (assign<&ast::StartExpr::trigger>(ref<QualifiedName>) |
                      lit<"-">)+lit<","> +
-                    (assign<&ast::StartExpr::starter>(ref<Name>) |
+                    (assign<&ast::StartExpr::starter>(ref<QualifiedName>) |
                      lit<"-">)+lit<","> +
                     (assign<&ast::StartExpr::time>(ref<DATETIME>) | lit<"-">)) +
              option(lit<","> + lit<"["> +
@@ -292,15 +298,15 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct EndExpr
       : rule<kw<"wasEndedBy"> + lit<"("> +
-             option(
-                 (assign<&ast::EndExpr::id>(ref<Name>) | lit<"-">)+lit<";">) +
-             assign<&ast::EndExpr::activity>(ref<Name>) +
-             option(
-                 lit<","> +
-                 (assign<&ast::EndExpr::trigger>(ref<Name>) |
-                  lit<"-">)+lit<","> +
-                 (assign<&ast::EndExpr::ender>(ref<Name>) | lit<"-">)+lit<","> +
-                 (assign<&ast::EndExpr::time>(ref<DATETIME>) | lit<"-">)) +
+             option((assign<&ast::EndExpr::id>(ref<QualifiedName>) |
+                     lit<"-">)+lit<";">) +
+             assign<&ast::EndExpr::activity>(ref<QualifiedName>) +
+             option(lit<","> +
+                    (assign<&ast::EndExpr::trigger>(ref<QualifiedName>) |
+                     lit<"-">)+lit<","> +
+                    (assign<&ast::EndExpr::ender>(ref<QualifiedName>) |
+                     lit<"-">)+lit<","> +
+                    (assign<&ast::EndExpr::time>(ref<DATETIME>) | lit<"-">)) +
              option(lit<","> + lit<"["> +
                     many(append<&ast::EndExpr::attributes>(ref<AttrPair>),
                          lit<",">) +
@@ -309,14 +315,15 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct InvalidationExpr
       : rule<kw<"wasInvalidatedBy"> + lit<"("> +
-             option((assign<&ast::InvalidationExpr::id>(ref<Name>) |
+             option((assign<&ast::InvalidationExpr::id>(ref<QualifiedName>) |
                      lit<"-">)+lit<";">) +
-             assign<&ast::InvalidationExpr::entity>(ref<Name>) +
-             option(lit<","> +
-                    (assign<&ast::InvalidationExpr::activity>(ref<Name>) |
-                     lit<"-">)+lit<","> +
-                    (assign<&ast::InvalidationExpr::time>(ref<DATETIME>) |
-                     lit<"-">)) +
+             assign<&ast::InvalidationExpr::entity>(ref<QualifiedName>) +
+             option(
+                 lit<","> +
+                 (assign<&ast::InvalidationExpr::activity>(ref<QualifiedName>) |
+                  lit<"-">)+lit<","> +
+                 (assign<&ast::InvalidationExpr::time>(ref<DATETIME>) |
+                  lit<"-">)) +
              option(
                  lit<","> + lit<"["> +
                  many(append<&ast::InvalidationExpr::attributes>(ref<AttrPair>),
@@ -326,10 +333,11 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct CommunicationExpr
       : rule<kw<"wasInformedBy"> + lit<"("> +
-             option((assign<&ast::CommunicationExpr::id>(ref<Name>) |
+             option((assign<&ast::CommunicationExpr::id>(ref<QualifiedName>) |
                      lit<"-">)+lit<";">) +
-             assign<&ast::CommunicationExpr::informed>(ref<Name>) + lit<","> +
-             assign<&ast::CommunicationExpr::informant>(ref<Name>) +
+             assign<&ast::CommunicationExpr::informed>(ref<QualifiedName>) +
+             lit<","> +
+             assign<&ast::CommunicationExpr::informant>(ref<QualifiedName>) +
              option(lit<","> + lit<"["> +
                     many(append<&ast::CommunicationExpr::attributes>(
                              ref<AttrPair>),
@@ -339,7 +347,7 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct AgentExpr
       : rule<kw<"agent"> + lit<"("> +
-             assign<&ast::AgentExpr::agent>(ref<Name>) +
+             assign<&ast::AgentExpr::agent>(ref<QualifiedName>) +
              option(lit<","> + lit<"["> +
                     many(append<&ast::AgentExpr::attributes>(ref<AttrPair>),
                          lit<",">) +
@@ -348,14 +356,14 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct AssociationExpr
       : rule<kw<"wasAssociatedWith"> + lit<"("> +
-             option((assign<&ast::AssociationExpr::id>(ref<Name>) |
+             option((assign<&ast::AssociationExpr::id>(ref<QualifiedName>) |
                      lit<"-">)+lit<";">) +
-             assign<&ast::AssociationExpr::activity>(ref<Name>) +
-             option(
-                 lit<","> +
-                 (assign<&ast::AssociationExpr::agent>(ref<Name>) |
-                  lit<"-">)+lit<","> +
-                 (assign<&ast::AssociationExpr::plan>(ref<Name>) | lit<"-">)) +
+             assign<&ast::AssociationExpr::activity>(ref<QualifiedName>) +
+             option(lit<","> +
+                    (assign<&ast::AssociationExpr::agent>(ref<QualifiedName>) |
+                     lit<"-">)+lit<","> +
+                    (assign<&ast::AssociationExpr::plan>(ref<QualifiedName>) |
+                     lit<"-">)) +
              option(
                  lit<","> + lit<"["> +
                  many(append<&ast::AssociationExpr::attributes>(ref<AttrPair>),
@@ -365,10 +373,11 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct AttributionExpr
       : rule<kw<"wasAttributedTo"> + lit<"("> +
-             option((assign<&ast::AttributionExpr::id>(ref<Name>) |
+             option((assign<&ast::AttributionExpr::id>(ref<QualifiedName>) |
                      lit<"-">)+lit<";">) +
-             assign<&ast::AttributionExpr::entity>(ref<Name>) + lit<","> +
-             assign<&ast::AttributionExpr::agent>(ref<Name>) +
+             assign<&ast::AttributionExpr::entity>(ref<QualifiedName>) +
+             lit<","> +
+             assign<&ast::AttributionExpr::agent>(ref<QualifiedName>) +
              option(
                  lit<","> + lit<"["> +
                  many(append<&ast::AttributionExpr::attributes>(ref<AttrPair>),
@@ -378,13 +387,14 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct DelegationExpr
       : rule<kw<"actedOnBehalfOf"> + lit<"("> +
-             option((assign<&ast::DelegationExpr::id>(ref<Name>) |
+             option((assign<&ast::DelegationExpr::id>(ref<QualifiedName>) |
                      lit<"-">)+lit<";">) +
-             assign<&ast::DelegationExpr::delegate>(ref<Name>) + lit<","> +
-             assign<&ast::DelegationExpr::responsible>(ref<Name>) +
-             option(lit<","> +
-                    (assign<&ast::DelegationExpr::activity>(ref<Name>) |
-                     lit<"-">)) +
+             assign<&ast::DelegationExpr::delegate>(ref<QualifiedName>) +
+             lit<","> +
+             assign<&ast::DelegationExpr::responsible>(ref<QualifiedName>) +
+             option(lit<","> + (assign<&ast::DelegationExpr::activity>(
+                                    ref<QualifiedName>) |
+                                lit<"-">)) +
              option(
                  lit<","> + lit<"["> +
                  many(append<&ast::DelegationExpr::attributes>(ref<AttrPair>),
@@ -394,17 +404,19 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct DerivationExpr
       : rule<kw<"wasDerivedFrom"> + lit<"("> +
-             option((assign<&ast::DerivationExpr::id>(ref<Name>) |
+             option((assign<&ast::DerivationExpr::id>(ref<QualifiedName>) |
                      lit<"-">)+lit<";">) +
-             assign<&ast::DerivationExpr::generatedEntity>(ref<Name>) +
-             lit<","> + assign<&ast::DerivationExpr::usedEntity>(ref<Name>) +
+             assign<&ast::DerivationExpr::generatedEntity>(ref<QualifiedName>) +
+             lit<","> +
+             assign<&ast::DerivationExpr::usedEntity>(ref<QualifiedName>) +
              option(
                  lit<","> +
-                 (assign<&ast::DerivationExpr::activity>(ref<Name>) |
+                 (assign<&ast::DerivationExpr::activity>(ref<QualifiedName>) |
                   lit<"-">)+lit<","> +
-                 (assign<&ast::DerivationExpr::generation>(ref<Name>) |
+                 (assign<&ast::DerivationExpr::generation>(ref<QualifiedName>) |
                   lit<"-">)+lit<","> +
-                 (assign<&ast::DerivationExpr::usage>(ref<Name>) | lit<"-">)) +
+                 (assign<&ast::DerivationExpr::usage>(ref<QualifiedName>) |
+                  lit<"-">)) +
              option(
                  lit<","> + lit<"["> +
                  many(append<&ast::DerivationExpr::attributes>(ref<AttrPair>),
@@ -414,10 +426,11 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct InfluenceExpr
       : rule<kw<"wasInfluencedBy"> + lit<"("> +
-             option((assign<&ast::InfluenceExpr::id>(ref<Name>) |
+             option((assign<&ast::InfluenceExpr::id>(ref<QualifiedName>) |
                      lit<"-">)+lit<";">) +
-             assign<&ast::InfluenceExpr::influencee>(ref<Name>) + lit<","> +
-             assign<&ast::InfluenceExpr::influencer>(ref<Name>) +
+             assign<&ast::InfluenceExpr::influencee>(ref<QualifiedName>) +
+             lit<","> +
+             assign<&ast::InfluenceExpr::influencer>(ref<QualifiedName>) +
              option(lit<","> + lit<"["> +
                     many(append<&ast::InfluenceExpr::attributes>(ref<AttrPair>),
                          lit<",">) +
@@ -426,20 +439,26 @@ struct ProvN : cursiv::GrammarSpec {
 
   struct AlternateExpr
       : rule<kw<"alternateOf"> + lit<"("> +
-             assign<&ast::AlternateExpr::entity1>(ref<Name>) + lit<","> +
-             assign<&ast::AlternateExpr::entity2>(ref<Name>) + lit<")">> {};
+             assign<&ast::AlternateExpr::entity1>(ref<QualifiedName>) +
+             lit<","> +
+             assign<&ast::AlternateExpr::entity2>(ref<QualifiedName>) +
+             lit<")">> {};
 
   struct SpecializationExpr
       : rule<kw<"specializationOf"> + lit<"("> +
-             assign<&ast::SpecializationExpr::specificEntity>(ref<Name>) +
+             assign<&ast::SpecializationExpr::specificEntity>(
+                 ref<QualifiedName>) +
              lit<","> +
-             assign<&ast::SpecializationExpr::generalEntity>(ref<Name>) +
+             assign<&ast::SpecializationExpr::generalEntity>(
+                 ref<QualifiedName>) +
              lit<")">> {};
 
   struct MembershipExpr
       : rule<kw<"hadMember"> + lit<"("> +
-             assign<&ast::MembershipExpr::collection>(ref<Name>) + lit<","> +
-             assign<&ast::MembershipExpr::member>(ref<Name>) + lit<")">> {};
+             assign<&ast::MembershipExpr::collection>(ref<QualifiedName>) +
+             lit<","> +
+             assign<&ast::MembershipExpr::member>(ref<QualifiedName>) +
+             lit<")">> {};
 
   struct ExtArg
       : rule<assign<&ast::ExtArgLiteral::value>(ref<Literal>) |
@@ -453,13 +472,13 @@ struct ProvN : cursiv::GrammarSpec {
                 some(append<&ast::ExtArgTuple::items>(ref<ExtArg>), lit<",">) +
                 lit<")">))) |
              (create<ast::ExtArgIdentifier> +
-              (assign<&ast::ExtArgIdentifier::value>(ref<Name>) | lit<"-">))> {
-  };
+              (assign<&ast::ExtArgIdentifier::value>(ref<QualifiedName>) |
+               lit<"-">))> {};
 
   struct ExtensibilityExpr
-      : rule<create<ast::ExtensibilityExpr> +
-             assign<&ast::ExtensibilityExpr::name>(ref<Name>) + lit<"("> +
-             option((assign<&ast::ExtensibilityExpr::id>(ref<Name>) |
+      : rule<assign<&ast::ExtensibilityExpr::relation>(ref<QualifiedName>) +
+             lit<"("> +
+             option((assign<&ast::ExtensibilityExpr::id>(ref<QualifiedName>) |
                      lit<"-">)+lit<";">) +
              some(append<&ast::ExtensibilityExpr::args>(ref<ExtArg>),
                   lit<",">) +
@@ -471,11 +490,12 @@ struct ProvN : cursiv::GrammarSpec {
              lit<")">> {};
 
   struct PrefixDecl
-      : rule<kw<"prefix"> + assign<&ast::PrefixDecl::prefix>(ref<PrefixName>) +
+      : rule<kw<"prefix"> + assign<&ast::PrefixDecl::name>(ref<PrefixLabel>) +
              assign<&ast::PrefixDecl::iri>(ref<IRIREF>)> {};
 
   struct Bundle
-      : rule<kw<"bundle"> + assign<&ast::Bundle::identifier>(ref<Name>) +
+      : rule<kw<"bundle"> +
+             assign<&ast::Bundle::identifier>(ref<QualifiedName>) +
              option(((kw<"default"> +
                       assign<&ast::Bundle::defaultNamespace>(ref<IRIREF>)) |
                      append<&ast::Bundle::prefixes>(ref<PrefixDecl>)) +
@@ -484,7 +504,7 @@ struct ProvN : cursiv::GrammarSpec {
              kw<"endBundle">> {};
 
   struct Document
-      : rule<create<ast::Document> + kw<"document"> +
+      : rule<kw<"document"> +
              option(((kw<"default"> +
                       assign<&ast::Document::defaultNamespace>(ref<IRIREF>)) |
                      append<&ast::Document::prefixes>(ref<PrefixDecl>)) +

@@ -569,9 +569,7 @@ struct BinaryExpr : cursiv::Extends<Expr> {
   Expr* right;
 };
 
-// `operand as Type` / `operand as? Type` / `operand : Type` -- a type on the
-// right, unlike every other operator, so its own node rather than
-// `BinaryExpr`.
+// `operand as Type` or `operand as? Type`.
 struct CastExpr : cursiv::Extends<Expr> {
   Expr* operand;
   string_view op;

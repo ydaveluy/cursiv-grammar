@@ -19,18 +19,15 @@ struct Odin : cursiv::GrammarSpec {
   static constexpr auto IdentCont = uc::L | uc::Nd | cr<"_">;
   static constexpr auto word_boundary = IdentCont;
   static constexpr auto Reserved =
-      kw<"asm"> | kw<"auto_cast"> | kw<"bit_field"> | kw<"bit_set"> |
-      kw<"break"> | kw<"case"> | kw<"cast"> | kw<"context"> | kw<"continue"> |
-      kw<"defer"> | kw<"distinct"> | kw<"do"> | kw<"dynamic"> | kw<"else"> |
-      kw<"enum"> | kw<"fallthrough"> | kw<"for"> | kw<"foreign"> | kw<"if"> |
-      kw<"import"> | kw<"in"> | kw<"map"> | kw<"matrix"> | kw<"not_in"> |
-      kw<"or_break"> | kw<"or_continue"> | kw<"or_else"> | kw<"or_return"> |
-      kw<"package"> | kw<"proc"> | kw<"return"> | kw<"struct"> | kw<"switch"> |
-      kw<"transmute"> | kw<"typeid"> | kw<"union"> | kw<"using"> | kw<"when"> |
-      kw<"where">;
+      kw<"asm", "auto_cast", "bit_field", "bit_set", "break", "case", "cast",
+         "context", "continue", "defer", "distinct", "do", "dynamic", "else",
+         "enum", "fallthrough", "for", "foreign", "if", "import", "in", "map",
+         "matrix", "not_in", "or_break", "or_continue", "or_else", "or_return",
+         "package", "proc", "return", "struct", "switch", "transmute", "typeid",
+         "union", "using", "when", "where">;
   struct ID : terminal<!Reserved + IdentStart + many(IdentCont)> {};
 
-  static constexpr auto DEC_DIGITS = cr<"0-9"> + many(cr<"0-9_">);
+  static constexpr auto DEC_DIGITS = d + many(cr<"0-9_">);
   static constexpr auto HEX_DIGITS = cr<"0-9a-fA-F"> + many(cr<"0-9a-fA-F_">);
   static constexpr auto OCT_DIGITS = cr<"0-7"> + many(cr<"0-7_">);
   static constexpr auto BIN_DIGITS = cr<"01"> + many(cr<"01_">);
@@ -73,89 +70,34 @@ struct Odin : cursiv::GrammarSpec {
   };
 
   static constexpr auto BasicTypeKw =
-      kw<"bool"> | kw<"b8"> | kw<"b16"> | kw<"b32"> | kw<"b64">  //
-      | kw<"int"> | kw<"i8"> | kw<"i16"> | kw<"i32"> | kw<"i64"> |
-      kw<"i128">  //
-      | kw<"uint"> | kw<"u8"> | kw<"u16"> | kw<"u32"> | kw<"u64"> | kw<"u128"> |
-      kw<"uintptr">                                                     //
-      | kw<"f16"> | kw<"f32"> | kw<"f64">                               //
-      | kw<"complex32"> | kw<"complex64"> | kw<"complex128">            //
-      | kw<"quaternion64"> | kw<"quaternion128"> | kw<"quaternion256">  //
-      | kw<"rune"> | kw<"string"> | kw<"cstring"> | kw<"rawptr"> |
-      kw<"typeid"> | kw<"any">;
+      kw<"bool", "b8", "b16", "b32", "b64">                       //
+      | kw<"int", "i8", "i16", "i32", "i64", "i128">              //
+      | kw<"uint", "u8", "u16", "u32", "u64", "u128", "uintptr">  //
+      | kw<"f16", "f32", "f64">                                   //
+      | kw<"complex32", "complex64", "complex128">                //
+      | kw<"quaternion64", "quaternion128", "quaternion256">      //
+      | kw<"rune", "string", "cstring", "rawptr", "typeid", "any">;
 
   struct TypeSpec;
-  struct BasicType;
-  struct NamedType;
-  struct PolyType;
-  struct DistinctType;
-  struct PointerType;
-  struct MultiPointerType;
-  struct ArrayType;
-  struct SliceType;
-  struct DynamicArrayType;
-  struct MapType;
-  struct ReturnParam;
-  struct Param;
-  struct ProcType;
-  struct WhereCondition;
-  struct PolyParamGroup;
-  struct StructField;
   struct StructType;
-  struct EnumField;
-  struct EnumType;
   struct UnionType;
-  struct RangeExpr;
-  struct BitSetType;
-  struct BitFieldEntry;
-  struct BitFieldType;
-  struct MatrixType;
-  struct SoaArrayType;
-  struct SparseArrayType;
-  struct TypeArgs;
 
   struct Expression;
-  struct Ident;
-  struct PackageIdent;
-  struct Literal;
-  struct DefinedExpr;
-  struct ProcedureExpr;
-  struct LoadExpr;
-  struct AssertExpr;
-  struct Operand;
-  struct PostfixLevel;
   struct CastLevel;
-  struct UnaryExpr;
-  struct CastExpr;
-  struct TransmuteExpr;
-  struct AutoCastExpr;
-  struct BinaryLevel;
   struct CallArg;
   struct LiteralElem;
-  struct ProcExpr;
-  struct ProcGroup;
 
   struct Statement;
   struct Block;
-  struct LabelStmt;
-  struct SimpleStmt;
   struct AssignStmt;
-  struct IfStmt;
   struct ForStmt;
-  struct SwitchCase;
   struct SwitchStmt;
-  struct TypeSwitchCase;
   struct TypeSwitchStmt;
-  struct WhenStmt;
-  struct AssertStmt;
 
   struct NamedDecl;
   struct VarDecl;
   struct ForeignImportDecl;
-  struct ForeignEntry;
   struct ForeignBlock;
-  struct TopDecl;
-  struct Attribute;
 
   struct BasicType : rule<assign<&ast::BasicType::keyword>(BasicTypeKw)> {};
 
@@ -241,8 +183,9 @@ struct Odin : cursiv::GrammarSpec {
       : rule<kw<"proc"> +
              option(assign<&ast::ProcType::callingConvention>(ref<STRING>)) +
              lit<"("> +
-             many(append<&ast::ProcType::params>(ref<Param>), lit<",">) +
-             option(lit<",">) + lit<")"> +
+             many(append<&ast::ProcType::params>(ref<Param>), lit<",">,
+                  trailing) +
+             lit<")"> +
              option(lit<"->"> +
                     ((lit<"("> +
                       some(append<&ast::ProcType::results>(ref<ReturnParam>),
@@ -278,9 +221,8 @@ struct Odin : cursiv::GrammarSpec {
       lit<"("> + append<&ast::StructType::minFieldAlign>(ref<Expression>) +
       lit<")">;
   static constexpr auto StructTagItem =
-      (lit<"#"> +
-       append<&ast::StructType::tags>(kw<"packed"> | kw<"raw_union"> |
-                                      kw<"simple"> | kw<"all_or_none">)) |
+      (lit<"#"> + append<&ast::StructType::tags>(
+                      kw<"packed", "raw_union", "simple", "all_or_none">)) |
       (kw<"where"> +
        some(append<&ast::StructType::whereConditions>(ref<WhereCondition>),
             lit<",">));
@@ -295,9 +237,8 @@ struct Odin : cursiv::GrammarSpec {
                       lit<",">) +
                  lit<")">) +
              StructTags + lit<"{"> +
-             option(some(append<&ast::StructType::fields>(ref<StructField>),
-                         lit<",">) +
-                    option(lit<",">)) +
+             many(append<&ast::StructType::fields>(ref<StructField>), lit<",">,
+                  trailing) +
              lit<"}">> {};
 
   struct EnumField : rule<assign<&ast::EnumField::name>(ref<ID>) +
@@ -308,14 +249,13 @@ struct Odin : cursiv::GrammarSpec {
       : rule<kw<"enum"> +
              option(assign<&ast::EnumType::underlying>(ref<TypeSpec>)) +
              lit<"{"> +
-             option(some(append<&ast::EnumType::fields>(ref<EnumField>),
-                         lit<",">) +
-                    option(lit<",">)) +
+             many(append<&ast::EnumType::fields>(ref<EnumField>), lit<",">,
+                  trailing) +
              lit<"}">> {};
 
   static constexpr auto UnionTagItem =
-      lit<"#"> + append<&ast::UnionType::tags>(kw<"no_nil"> | kw<"shared_nil"> |
-                                               kw<"maybe">);
+      lit<"#"> +
+      append<&ast::UnionType::tags>(kw<"no_nil", "shared_nil", "maybe">);
 
   struct UnionType
       : rule<kw<"union"> +
@@ -325,9 +265,8 @@ struct Odin : cursiv::GrammarSpec {
                       lit<",">) +
                  lit<")">) +
              many(UnionTagItem) + lit<"{"> +
-             option(some(append<&ast::UnionType::variants>(ref<TypeSpec>),
-                         lit<",">) +
-                    option(lit<",">)) +
+             many(append<&ast::UnionType::variants>(ref<TypeSpec>), lit<",">,
+                  trailing) +
              lit<"}">> {};
 
   // A range, or a plain value -- one rule for a for-loop's range clause, a
@@ -353,10 +292,8 @@ struct Odin : cursiv::GrammarSpec {
   struct BitFieldType
       : rule<kw<"bit_field"> +
              assign<&ast::BitFieldType::backing>(ref<TypeSpec>) + lit<"{"> +
-             option(
-                 some(append<&ast::BitFieldType::entries>(ref<BitFieldEntry>),
-                      lit<",">) +
-                 option(lit<",">)) +
+             many(append<&ast::BitFieldType::entries>(ref<BitFieldEntry>),
+                  lit<",">, trailing) +
              lit<"}">> {};
 
   struct MatrixType
@@ -409,8 +346,9 @@ struct Odin : cursiv::GrammarSpec {
       : rule<kw<"proc"> +
              option(assign<&ast::ProcExpr::callingConvention>(ref<STRING>)) +
              lit<"("> +
-             many(append<&ast::ProcExpr::params>(ref<Param>), lit<",">) +
-             option(lit<",">) + lit<")"> +
+             many(append<&ast::ProcExpr::params>(ref<Param>), lit<",">,
+                  trailing) +
+             lit<")"> +
              option(lit<"->"> +
                     ((lit<"("> +
                       some(append<&ast::ProcExpr::results>(ref<ReturnParam>),
@@ -458,93 +396,78 @@ struct Odin : cursiv::GrammarSpec {
              assign<&ast::AssertExpr::cond>(ref<WhereCondition>) + lit<")">> {};
 
   static constexpr auto CompositeBody =
-      option(
-          some(append<&ast::CompositeLit::elems>(ref<LiteralElem>), lit<",">) +
-          option(lit<",">)) +
+      many(append<&ast::CompositeLit::elems>(ref<LiteralElem>), lit<",">,
+           trailing) +
       lit<"}">;
 
   struct Operand
-      : rule<ref<Literal>                               //
-             | create<ast::ContextExpr>(kw<"context">)  //
-             | create<ast::BasicTypeExpr>(
-                   assign<&ast::BasicTypeExpr::keyword>(BasicTypeKw))  //
-             | create<ast::ImplicitSelectorExpr>(
-                   lit<"."> +
-                   assign<&ast::ImplicitSelectorExpr::name>(ref<ID>))  //
-             | (lit<"("> + ref<Expression> + lit<")">)                 //
-             | create<ast::CompositeLit>(lit<"{"> + CompositeBody)     //
-             | ref<ProcExpr>                                           //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<ArrayType>) +
-                   lit<"{"> + CompositeBody)  //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<SliceType>) +
-                   lit<"{"> + CompositeBody)  //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<DynamicArrayType>) +
-                   lit<"{"> + CompositeBody)  //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<MapType>) +
-                   lit<"{"> + CompositeBody)  //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<StructType>) +
-                   lit<"{"> + CompositeBody)  //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<EnumType>) +
-                   lit<"{"> + CompositeBody)  //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<SoaArrayType>) +
-                   lit<"{"> + CompositeBody)  //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<SparseArrayType>) +
-                   lit<"{"> + CompositeBody)  //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<MatrixType>) +
-                   lit<"{"> + CompositeBody)  //
-             | create<ast::CompositeLit>(
-                   assign<&ast::CompositeLit::typeSpec>(ref<BitSetType>) +
-                   lit<"{"> + CompositeBody) |
-             create<ast::TypeExpr>(assign<&ast::TypeExpr::type>(
+      : rule<ref<Literal>                                         //
+             | create<ast::ContextExpr>(kw<"context">)            //
+             | assign<&ast::BasicTypeExpr::keyword>(BasicTypeKw)  //
+             |
+             (lit<"."> + assign<&ast::ImplicitSelectorExpr::name>(ref<ID>))  //
+             | (lit<"("> + ref<Expression> + lit<")">)                       //
+             | (lit<"{"> + CompositeBody)                                    //
+             | ref<ProcExpr>                                                 //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<ArrayType>) +
+                lit<"{"> + CompositeBody)  //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<SliceType>) +
+                lit<"{"> + CompositeBody)  //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<DynamicArrayType>) +
+                lit<"{"> + CompositeBody)  //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<MapType>) + lit<"{"> +
+                CompositeBody)  //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<StructType>) +
+                lit<"{"> + CompositeBody)  //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<EnumType>) + lit<"{"> +
+                CompositeBody)  //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<SoaArrayType>) +
+                lit<"{"> + CompositeBody)  //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<SparseArrayType>) +
+                lit<"{"> + CompositeBody)  //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<MatrixType>) +
+                lit<"{"> + CompositeBody)  //
+             | (assign<&ast::CompositeLit::typeSpec>(ref<BitSetType>) +
+                lit<"{"> + CompositeBody) |
+             assign<&ast::TypeExpr::type>(
                  ref<ArrayType> | ref<SliceType> | ref<DynamicArrayType> |
                  ref<MapType> | ref<StructType> | ref<EnumType> |
                  ref<SoaArrayType> | ref<SparseArrayType> | ref<MatrixType> |
-                 ref<BitSetType>))> {};
+                 ref<BitSetType>)> {};
 
   static constexpr auto PrimaryBase = ref<Operand> | ref<PackageIdent> |
                                       ref<DefinedExpr> | ref<ProcedureExpr> |
                                       ref<LoadExpr> | ref<AssertExpr>;
 
-  static constexpr auto FieldAccess =
-      nest<ast::MemberExpr, &ast::MemberExpr::object>(
-          lit<"."> + assign<&ast::MemberExpr::field>(ref<ID>));
+  static constexpr auto FieldAccess = nest<&ast::MemberExpr::object>(
+      lit<"."> + assign<&ast::MemberExpr::field>(ref<ID>));
 
   static constexpr auto NonFieldOp =
-      nest<ast::IndexExpr, &ast::IndexExpr::array>(
+      nest<&ast::IndexExpr::array>(
           lit<"["> + assign<&ast::IndexExpr::index>(ref<Expression>) +
           option(lit<","> + assign<&ast::IndexExpr::index2>(ref<Expression>)) +
           lit<"]">)  //
-      | nest<ast::SliceExpr, &ast::SliceExpr::array>(
+      | nest<&ast::SliceExpr::array>(
             lit<"["> + option(assign<&ast::SliceExpr::low>(ref<Expression>)) +
             lit<":"> + option(assign<&ast::SliceExpr::high>(ref<Expression>)) +
             option(lit<":"> + assign<&ast::SliceExpr::cap>(ref<Expression>)) +
             lit<"]">)  //
-      | nest<ast::CallExpr, &ast::CallExpr::callee>(
-            lit<"("> +
-            option(some(append<&ast::CallExpr::args>(ref<CallArg>), lit<",">) +
-                   option(lit<",">)) +
-            lit<")">)  //
-      | nest<ast::UnwrapExpr, &ast::UnwrapExpr::object>(
+      |
+      nest<&ast::CallExpr::callee>(
+          lit<"("> +
+          many(append<&ast::CallExpr::args>(ref<CallArg>), lit<",">, trailing) +
+          lit<")">)  //
+      | nest<&ast::UnwrapExpr::object>(
             lit<"."> + lit<"("> +
-            assign<&ast::UnwrapExpr::type>(ref<TypeSpec>) + lit<")">)         //
-      | nest<ast::UnwrapExpr, &ast::UnwrapExpr::object>(lit<"."> + lit<"?">)  //
-      | nest<ast::DerefExpr, &ast::DerefExpr::operand>(lit<"^">)              //
-      | nest<ast::OrJumpExpr, &ast::OrJumpExpr::value>(
+            assign<&ast::UnwrapExpr::type>(ref<TypeSpec>) + lit<")">)  //
+      | nest<&ast::UnwrapExpr::object>(lit<"."> + lit<"?">)            //
+      | nest<&ast::DerefExpr::operand>(lit<"^">)                       //
+      | nest<&ast::OrJumpExpr::value>(
             assign<&ast::OrJumpExpr::kind>(kw<"or_return">)) |
-      nest<ast::OrJumpExpr, &ast::OrJumpExpr::value>(
-          assign<&ast::OrJumpExpr::kind>(kw<"or_break"> | kw<"or_continue">) +
+      nest<&ast::OrJumpExpr::value>(
+          assign<&ast::OrJumpExpr::kind>(kw<"or_break", "or_continue">) +
           option(assign<&ast::OrJumpExpr::label>(ref<ID>))) |
-      nest<ast::CompositeLit, &ast::CompositeLit::typeExpr>(lit<"{"> +
-                                                            CompositeBody);
+      nest<&ast::CompositeLit::typeExpr>(lit<"{"> + CompositeBody);
 
   static constexpr auto PostfixOp = NonFieldOp | FieldAccess;
 
@@ -583,7 +506,7 @@ struct Odin : cursiv::GrammarSpec {
                                      lit<"%"> | lit<"&~"> | lit<"&">  //
                                      | lit<"<<"> | lit<">>">;
   static constexpr auto AddLevelOp =
-      lit<"+"> | lit<"-"> | lit<"|"> | lit<"~"> | kw<"in"> | kw<"not_in">;
+      lit<"+"> | lit<"-"> | lit<"|"> | lit<"~"> | kw<"in", "not_in">;
   static constexpr auto RelLevelOp =
       lit<"=="> | lit<"!="> | lit<"<="> | lit<">="> | lit<"<"> | lit<">">;
   static constexpr auto AndLevelOp = lit<"&&">;
@@ -598,16 +521,16 @@ struct Odin : cursiv::GrammarSpec {
   // or_else folds left; ternary branches recursively take complete expressions.
   struct Expression
       : rule<ref<BinaryLevel> +
-             many(nest<ast::OrElseExpr, &ast::OrElseExpr::value>(
+             many(nest<&ast::OrElseExpr::value>(
                       kw<"or_else"> +
                       assign<&ast::OrElseExpr::fallback>(ref<BinaryLevel>)) |
-                  nest<ast::CondExpr, &ast::CondExpr::thenValue>(
+                  nest<&ast::CondExpr::thenValue>(
                       (kw<"if"> |
                        flag<&ast::CondExpr::compileTime>(kw<"when">)) +
                       assign<&ast::CondExpr::cond>(ref<Expression>) +
                       kw<"else"> +
                       assign<&ast::CondExpr::elseValue>(ref<Expression>)) |
-                  nest<ast::TernaryExpr, &ast::TernaryExpr::cond>(
+                  nest<&ast::TernaryExpr::cond>(
                       lit<"?"> +
                       assign<&ast::TernaryExpr::thenValue>(ref<Expression>) +
                       lit<":"> +
@@ -635,8 +558,7 @@ struct Odin : cursiv::GrammarSpec {
                                            ref<SwitchStmt> | ref<Block>)> {};
 
   struct SimpleStmt : rule<ref<VarDecl> | ref<AssignStmt> |
-                           create<ast::ExprStmt>(assign<&ast::ExprStmt::value>(
-                               ref<Expression>))> {};
+                           assign<&ast::ExprStmt::value>(ref<Expression>)> {};
 
   static constexpr auto AssignOp = lit<"+="> | lit<"-="> | lit<"*="> |
                                    lit<"/="> | lit<"%%="> | lit<"%=">  //
@@ -667,15 +589,15 @@ struct Odin : cursiv::GrammarSpec {
                  (lit<"#"> + kw<"reverse">) | (lit<"#"> + kw<"unroll">))) +
              kw<"for"> +
              (assign<&ast::ForStmt::body>(ref<Block>)  // infinite
+              | (option(flag<&ast::ForStmt::byRef>(lit<"&">)) +
+                 some(append<&ast::ForStmt::names>(ref<ID>), lit<",">) +
+                 kw<"in"> + assign<&ast::ForStmt::rangeValue>(RangeOrExpr) +
+                 assign<&ast::ForStmt::body>(ref<Block>))  // range form
               |
               (option(assign<&ast::ForStmt::init>(ref<SimpleStmt>)) + lit<";"> +
                option(assign<&ast::ForStmt::cond>(ref<Expression>)) + lit<";"> +
                option(assign<&ast::ForStmt::post>(ref<SimpleStmt>)) +
                assign<&ast::ForStmt::body>(ref<Block>))  // C-style
-              | (option(flag<&ast::ForStmt::byRef>(lit<"&">)) +
-                 some(append<&ast::ForStmt::names>(ref<ID>), lit<",">) +
-                 kw<"in"> + assign<&ast::ForStmt::rangeValue>(RangeOrExpr) +
-                 assign<&ast::ForStmt::body>(ref<Block>))  // range form
               | (assign<&ast::ForStmt::cond>(ref<Expression>) +
                  assign<&ast::ForStmt::body>(ref<Block>)))  // while-condition
              > {};
@@ -755,28 +677,26 @@ struct Odin : cursiv::GrammarSpec {
              assign<&ast::AssertStmt::cond>(ref<WhereCondition>) + lit<")">> {};
 
   // An expression statement never ends before a dot: the dot goes on with it.
-  struct Statement
-      : rule<ref<LabelStmt>                               //
-             | (ref<NamedDecl> + option(lit<";">))        //
-             | (ref<VarDecl> + option(lit<";">))          //
-             | (ref<AssignStmt> + option(lit<";">))       //
-             | ref<IfStmt>                                //
-             | ref<ForStmt>                               //
-             | ref<TypeSwitchStmt>                        //
-             | ref<SwitchStmt>                            //
-             | ref<WhenStmt>                              //
-             | (ref<ReturnStmt> + option(lit<";">))       //
-             | (ref<DeferStmt> + option(lit<";">))        //
-             | (ref<UsingStmt> + option(lit<";">))        //
-             | (ref<BreakStmt> + option(lit<";">))        //
-             | (ref<ContinueStmt> + option(lit<";">))     //
-             | (ref<FallthroughStmt> + option(lit<";">))  //
-             | (ref<AssertStmt> + option(lit<";">))       //
-             | ref<ForeignBlock>                          //
-             | ref<Block>                                 //
-             | (create<ast::ExprStmt>(
-                    assign<&ast::ExprStmt::value>(ref<Expression>)) +
-                !lit<"."> + option(lit<";">))> {};
+  struct Statement : rule<ref<LabelStmt>                               //
+                          | (ref<NamedDecl> + option(lit<";">))        //
+                          | (ref<VarDecl> + option(lit<";">))          //
+                          | (ref<AssignStmt> + option(lit<";">))       //
+                          | ref<IfStmt>                                //
+                          | ref<ForStmt>                               //
+                          | ref<TypeSwitchStmt>                        //
+                          | ref<SwitchStmt>                            //
+                          | ref<WhenStmt>                              //
+                          | (ref<ReturnStmt> + option(lit<";">))       //
+                          | (ref<DeferStmt> + option(lit<";">))        //
+                          | (ref<UsingStmt> + option(lit<";">))        //
+                          | (ref<BreakStmt> + option(lit<";">))        //
+                          | (ref<ContinueStmt> + option(lit<";">))     //
+                          | (ref<FallthroughStmt> + option(lit<";">))  //
+                          | (ref<AssertStmt> + option(lit<";">))       //
+                          | ref<ForeignBlock>                          //
+                          | ref<Block>                                 //
+                          | (assign<&ast::ExprStmt::value>(ref<Expression>) +
+                             !lit<"."> + option(lit<";">))> {};
 
   struct Attribute
       : rule<lit<"@"> + lit<"("> +
@@ -827,8 +747,9 @@ struct Odin : cursiv::GrammarSpec {
             assign<&ast::ForeignEntry::name>(ref<ID>) + lit<"::"> + kw<"proc"> +
             option(assign<&ast::ForeignEntry::callingConvention>(ref<STRING>)) +
             lit<"("> +
-            many(append<&ast::ForeignEntry::params>(ref<Param>), lit<",">) +
-            option(lit<",">) + lit<")"> +
+            many(append<&ast::ForeignEntry::params>(ref<Param>), lit<",">,
+                 trailing) +
+            lit<")"> +
             option(lit<"->"> +
                    ((lit<"("> +
                      some(append<&ast::ForeignEntry::results>(ref<ReturnParam>),

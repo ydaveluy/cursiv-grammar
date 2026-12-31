@@ -90,7 +90,7 @@ void the_examples_parse() {
         R"LPC(string f(){return "\q";})LPC", "int f(){return '\\x';}",
         "int f(int x : (: 1 :)){return x;}",
         "mixed f(){return (: efun::write, 1 :);}",
-        "mixed f(){return calls[0](1);}",
+        "mixed f(){return calls[0](1);}", "int f(){return g(1,);}",
         "int f(){switch(1){case 1..:break;case ..0:break;}return 1;}"}) {
     cursiv::test::expectCleanParse(*language.language.parser, source, source);
   }
@@ -144,11 +144,12 @@ async promise<int> f(promise<int> input) {
     REQUIRE(reverse);
     CHECK(initialization);
   }
-  for (const auto source : {"int if;", "mixed f(){return (:);}", "int asm;",
-                            "int f(){return '\\8';}", "int f(){return '\\9';}",
-                            "int f(){return '';}", "int f(){return '\\u0041';}",
-                            "int f(){int return;}", "int f(){return map?.;}",
-                            "int f(){return `unterminated;}"}) {
+  for (const auto source :
+       {"int if;", "mixed f(){return (:);}", "int asm;",
+        "int f(){return '\\8';}", "int f(){return '\\9';}",
+        "int f(){return '';}", "int f(){return '\\u0041';}",
+        "int f(){int return;}", "int f(){return map?.;}",
+        "int f(){return g(,);}", "int f(){return `unterminated;}"}) {
     const auto r = language.language.parser->parse(source, cursiv::kNoCancel);
     CHECK(!r.accepted || r.cst().recovered() || !r.diagnostics.empty());
   }

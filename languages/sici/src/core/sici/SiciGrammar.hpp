@@ -40,7 +40,7 @@ struct Sici : cursiv::GrammarSpec {
              option(assign<&ast::Item::enumeration>(ref<Enumeration>))> {};
 
   struct ContributionRule
-      : rule<create<ast::Contribution> + lit<"<"> +
+      : rule<lit<"<"> +
              option(assign<&ast::Contribution::location>(ref<FIELD>)) +
              option(lit<":"> +
                     option(assign<&ast::Contribution::title>(ref<FIELD>)) +

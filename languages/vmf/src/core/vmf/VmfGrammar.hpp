@@ -83,7 +83,7 @@ struct Vmf : cursiv::GrammarSpec {
                     (lit<"{"> +
                      many(append<&ast::KeyValue::children>(ref<KeyValue>)) +
                      lit<"}">))> {};
-  struct Document : rule<create<ast::Document> + option(lit<"\xEF\xBB\xBF">) +
+  struct Document : rule<option(lit<"\xEF\xBB\xBF">) +
                          many(append<&ast::Document::entries>(ref<KeyValue>))> {
   };
   using entry = Document;

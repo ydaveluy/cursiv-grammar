@@ -65,8 +65,6 @@ struct Tinymud : cursiv::GrammarSpec {
   struct DBREF
       : terminal<as<dbref>(option(lit<"#">) + option(lit<"-">) + some(d))> {};
   struct TargetName : rule<!ref<DBREF> + ref<STRING>> {};
-  struct Command;
-  struct Action;
   struct Instruction;
 
   struct BootCommand : rule<ikw<"@boot"> + ArgGap +
@@ -84,7 +82,7 @@ struct Tinymud : cursiv::GrammarSpec {
                     assign<&ast::CreateCommand::cost>(ref<NUMBER>))> {};
 
   struct DescribeCommand
-      : rule<(ikw<"@describe"> | ikw<"@desc">)+ArgGap +
+      : rule<ikw<"@describe", "@desc"> + ArgGap +
              assign<&ast::DescribeCommand::object>(ref<STRING>) +
              option(lit<"="> +
                     option(assign<&ast::DescribeCommand::description>(
@@ -147,7 +145,7 @@ struct Tinymud : cursiv::GrammarSpec {
                                     ref<TargetName>)))> {};
 
   struct OsuccessCommand
-      : rule<(ikw<"@osuccess"> | ikw<"@osucc">)+ArgGap +
+      : rule<ikw<"@osuccess", "@osucc"> + ArgGap +
              assign<&ast::OsuccessCommand::object>(ref<STRING>) +
              option(lit<"="> + option(assign<&ast::OsuccessCommand::message>(
                                    ref<TAIL>)))> {};
@@ -180,7 +178,7 @@ struct Tinymud : cursiv::GrammarSpec {
   };
 
   struct SuccessCommand
-      : rule<(ikw<"@success"> | ikw<"@succ">)+ArgGap +
+      : rule<ikw<"@success", "@succ"> + ArgGap +
              assign<&ast::SuccessCommand::object>(ref<STRING>) +
              option(lit<"="> +
                     option(assign<&ast::SuccessCommand::message>(ref<TAIL>)))> {
@@ -219,14 +217,14 @@ struct Tinymud : cursiv::GrammarSpec {
              ref<SuccessCommand> | ref<TeleportCommand> | ref<ToadCommand> |
              ref<UnlinkCommand> | ref<UnlockCommand> | ref<WallCommand>> {};
 
-  struct DropAction : rule<(ikw<"drop"> | ikw<"throw">)+ArgGap +
+  struct DropAction : rule<ikw<"drop", "throw"> + ArgGap +
                            assign<&ast::DropAction::object>(ref<STRING>)> {};
 
   struct ExamineAction
       : rule<ikw<"examine"> + ArgGap +
              assign<&ast::ExamineAction::object>(ref<STRING>)> {};
 
-  struct GetAction : rule<(ikw<"get"> | ikw<"take">)+ArgGap +
+  struct GetAction : rule<ikw<"get", "take"> + ArgGap +
                           assign<&ast::GetAction::object>(ref<STRING>)> {};
 
   struct GiveAction
@@ -234,7 +232,7 @@ struct Tinymud : cursiv::GrammarSpec {
              assign<&ast::GiveAction::player>(ref<STRING>) + lit<"="> +
              assign<&ast::GiveAction::pennies>(ref<NUMBER>)> {};
 
-  struct GotoAction : rule<(ikw<"go"> | ikw<"goto"> | ikw<"move">)+ArgGap +
+  struct GotoAction : rule<ikw<"go", "goto", "move"> + ArgGap +
                            assign<&ast::GotoAction::direction>(ref<STRING>)> {};
 
   struct GripeAction : rule<ikw<"gripe"> + ArgGap +
@@ -243,7 +241,7 @@ struct Tinymud : cursiv::GrammarSpec {
   struct HelpAction : rule<create<ast::HelpAction> + ikw<"help">> {};
 
   struct InventoryAction
-      : rule<create<ast::InventoryAction> + (ikw<"inventory"> | ikw<"inv">)> {};
+      : rule<create<ast::InventoryAction> + ikw<"inventory", "inv">> {};
 
   struct KillAction
       : rule<ikw<"kill"> + ArgGap +
@@ -252,8 +250,8 @@ struct Tinymud : cursiv::GrammarSpec {
                     assign<&ast::KillAction::cost>(ref<NUMBER>))> {};
 
   struct LookAction
-      : rule<(ikw<"look"> | ikw<"read">)+option(
-            ArgGap + assign<&ast::LookAction::object>(ref<STRING>))> {};
+      : rule<ikw<"look", "read"> +
+             option(ArgGap + assign<&ast::LookAction::object>(ref<STRING>))> {};
 
   struct NewsAction : rule<create<ast::NewsAction> + ikw<"news">> {};
 
@@ -294,8 +292,7 @@ struct Tinymud : cursiv::GrammarSpec {
   struct Line : rule<ref<Instruction> + ref<EOL>> {};
 
   struct Session
-      : rule<create<ast::Session> +
-             many(ref<EOL> | append<&ast::Session::lines>(ref<Line>))> {};
+      : rule<many(ref<EOL> | append<&ast::Session::lines>(ref<Line>))> {};
 
   using entry = Session;
   using ignored = WS;

@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <unordered_map>
 
 #include "cursiv/text/unicode/UnicodeRanges.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
@@ -57,9 +58,8 @@ std::optional<unsigned> character(std::string_view text) {
   if (text[1] == 'x' || text[1] == 'o') {
     if (text.size() >= 4 && text[2] == '{' && text.back() == '}')
       return number(text.substr(3, text.size() - 4), text[1] == 'o' ? 8 : 16);
-    if (text[1] == 'x')
-      return text.size() == 2 ? std::optional<unsigned>(0)
-                              : number(text.substr(2), 16);
+    if (text[1] == 'x') return number(text.substr(2), 16);
+    return {};
   }
   if (text.starts_with("\\N{U+") && text.back() == '}')
     return number(text.substr(5, text.size() - 6), 16);
@@ -89,7 +89,142 @@ std::optional<unsigned> character(std::string_view text) {
       return static_cast<unsigned char>(text[1]);
   }
 }
+
+bool isDirective(const ast::OptionSetting& option,
+                 const cursiv::Document& document) {
+  const auto& cst = document.parseResult.cst();
+  return option.cstNodeId != cursiv::kNoNode &&
+         cst.text().substr(cst[option.cstNodeId].begin, 2) == "(*";
+}
+
+struct CaptureFlags {
+  bool duplicates = false;
+  bool namedOnly = false;
+
+  void apply(bool reset, std::string_view on, std::string_view off) {
+    if (reset) namedOnly = false;
+    if (on.find('J') != on.npos) duplicates = true;
+    if (on.find('n') != on.npos) namedOnly = true;
+    if (off.find('J') != off.npos) duplicates = false;
+    if (off.find('n') != off.npos) namedOnly = false;
+  }
+};
 }  // namespace
+
+PcreValidator::StartOptions PcreValidator::startOptions(
+    const cursiv::Document& document) const {
+  return _startOptions.get(document.id, [&] {
+    StartOptions options;
+    const auto* root = document.parseResult.valueAs<ast::Pcre>();
+    if (!root || !root->pattern || root->pattern->branches.empty() ||
+        !root->pattern->branches.front())
+      return options;
+    std::string_view width;
+    for (const auto* item : root->pattern->branches.front()->items) {
+      const auto* setting = cursiv::ast_cast<ast::OptionSetting>(item);
+      if (!setting || !isDirective(*setting, document)) break;
+      if (setting->text.starts_with("UTF")) {
+        const auto size = setting->text.substr(3);
+        if (!size.empty()) {
+          if (!width.empty() && size != width) break;
+          width = size;
+        }
+        options.utf = true;
+      }
+      options.end = document.parseResult.cst()[setting->cstNodeId].end;
+    }
+    return options;
+  });
+}
+
+void PcreValidator::checkOption(const ast::OptionSetting& node,
+                                cursiv::ValidationAcceptor& accept) const {
+  const auto& document = accept.document();
+  if (isDirective(node, document) &&
+      document.parseResult.cst()[node.cstNodeId].begin >=
+          startOptions(document).end)
+    accept
+        .error(node,
+               "Start directives must precede the pattern and use one "
+               "character width",
+               "pcre.start-option")
+        .property<&ast::OptionSetting::text>();
+}
+
+void PcreValidator::checkPattern(const ast::Pcre& root,
+                                 cursiv::ValidationAcceptor& accept) const {
+  if (!root.pattern) return;
+  // Scope computation records every named capture, including duplicates.
+  const auto& document = accept.document();
+  if (document.state >= cursiv::DocumentState::ComputedScopes &&
+      document.localSymbols.size() < 2)
+    return;
+  std::unordered_map<std::string_view, std::size_t> numbers;
+  std::unordered_map<std::size_t, std::string_view> names;
+  std::size_t next = 1;
+  const auto sequence = [&](auto&& self, const ast::Sequence* items,
+                            CaptureFlags& flags) -> void {
+    if (!items) return;
+    for (const auto* item : items->items) {
+      if (const auto* repeat = cursiv::ast_cast<ast::Quantified>(item))
+        item = repeat->operand;
+      if (const auto* setting = cursiv::ast_cast<ast::OptionSetting>(item)) {
+        if (isDirective(*setting, document)) continue;
+        const auto text = setting->text;
+        const auto split = text.find('-');
+        flags.apply(
+            text.starts_with('^'), text.substr(0, split),
+            split == text.npos ? std::string_view{} : text.substr(split + 1));
+      } else if (const auto* group = cursiv::ast_cast<ast::Group>(item)) {
+        if (!group->name.empty()) {
+          const auto number = numbers.try_emplace(group->name, next).first;
+          const auto name = names.try_emplace(next, group->name).first;
+          if (name->second != group->name)
+            accept
+                .error(*group, "A capture number cannot have different names",
+                       "pcre.capture-number")
+                .property<&ast::Group::name>();
+          else if (number->second != next && !flags.duplicates)
+            accept
+                .error(*group, "A duplicate capture name requires the J option",
+                       "pcre.duplicate-name")
+                .property<&ast::Group::name>();
+          ++next;
+        } else if (group->kind == ast::GroupKind::capturing &&
+                   !flags.namedOnly) {
+          ++next;
+        }
+        if (!group->body) continue;
+        auto inner = flags;
+        inner.apply(group->resetFlags, group->onFlags, group->offFlags);
+        // Branch reset reuses the same capture numbers in each alternative.
+        const auto start = next;
+        auto high = next;
+        for (const auto* branch : group->body->branches) {
+          if (group->kind == ast::GroupKind::alt_group) next = start;
+          self(self, branch, inner);
+          high = std::max(high, next);
+        }
+        next = high;
+      } else if (const auto* condition =
+                     cursiv::ast_cast<ast::ConditionalPattern>(item)) {
+        auto inner = flags;
+        if (const auto* test =
+                cursiv::ast_cast<ast::Group>(condition->conditionNode);
+            test && test->body) {
+          auto testFlags = flags;
+          for (const auto* branch : test->body->branches)
+            self(self, branch, testFlags);
+        }
+        self(self, condition->thenBranch, inner);
+        self(self, condition->elseBranch, inner);
+      }
+    }
+  };
+  CaptureFlags flags;
+  for (const auto* branch : root.pattern->branches)
+    sequence(sequence, branch, flags);
+}
 
 void PcreValidator::checkQuantified(const ast::Quantified& node,
                                     cursiv::ValidationAcceptor& accept) const {
@@ -129,20 +264,7 @@ void PcreValidator::checkLiteral(const ast::Literal& node,
       invalid = true;
     } else if (namedCode || *value > 0xff) {
       const auto& document = accept.document();
-      const bool utf = _utfMode.get(document.id, [&] {
-        const auto* root = document.parseResult.valueAs<ast::Pcre>();
-        if (!root || !root->pattern || root->pattern->branches.empty() ||
-            !root->pattern->branches.front())
-          return false;
-        for (const auto* item : root->pattern->branches.front()->items) {
-          const auto* setting = cursiv::ast_cast<ast::OptionSetting>(item);
-          if (!setting) break;
-          if (setting->text == "UTF" || setting->text == "UTF8" ||
-              setting->text == "UTF16" || setting->text == "UTF32")
-            return true;
-        }
-        return false;
-      });
+      const bool utf = startOptions(document).utf;
       invalid = (namedCode && !utf) ||
                 (utf &&
                  (*value > 0x10ffff || (*value >= 0xd800 && *value <= 0xdfff)));
@@ -300,40 +422,6 @@ void PcreValidator::checkGroup(const ast::Group& node,
                "pcre.group-name")
         .property<&ast::Group::name>();
 }
-void PcreValidator::checkNamedReference(
-    const ast::Node& node, std::string_view name,
-    cursiv::ValidationAcceptor& accept) const {
-  if (name.empty()) return;
-  const auto& document = accept.document();
-  _groupNames.withValue(
-      document.id,
-      [&] {
-        std::unordered_set<std::string_view> names;
-        for (const auto* item : document.parseResult.nodes())
-          if (const auto* group = cursiv::ast_cast<ast::Group>(item);
-              group && !group->name.empty())
-            names.insert(group->name);
-        return names;
-      },
-      [&](const auto& names) {
-        if (!names.contains(name))
-          accept
-              .error(node, "No capturing group has this name.",
-                     "pcre.unknown-group")
-              .range(accept.spanOfName(name, node));
-      });
-}
-
-void PcreValidator::checkBackreference(
-    const ast::Backreference& node, cursiv::ValidationAcceptor& accept) const {
-  checkNamedReference(node, node.name, accept);
-}
-
-void PcreValidator::checkSubroutine(const ast::SubroutineReference& node,
-                                    cursiv::ValidationAcceptor& accept) const {
-  checkNamedReference(node, node.name, accept);
-}
-
 void PcreValidator::checkCallout(const ast::Callout& node,
                                  cursiv::ValidationAcceptor& accept) const {
   if (node.number && *node.number > 255)
@@ -351,9 +439,8 @@ void register_validation_checks(PcreCoreServices& services) {
   services.validator = std::make_unique<const PcreValidator>(services);
   using V = PcreValidator;
   services.validationRegistry->registerChecks<
-      &V::checkQuantified, &V::checkLiteral, &V::checkClass, &V::checkClassType,
-      &V::checkRange, &V::checkPosix, &V::checkGroup, &V::checkBackreference,
-      &V::checkSubroutine, &V::checkCallout, &V::checkVerb>(
-      *services.validator);
+      &V::checkPattern, &V::checkOption, &V::checkQuantified, &V::checkLiteral,
+      &V::checkClass, &V::checkClassType, &V::checkRange, &V::checkPosix,
+      &V::checkGroup, &V::checkCallout, &V::checkVerb>(*services.validator);
 }
 }  // namespace pcre

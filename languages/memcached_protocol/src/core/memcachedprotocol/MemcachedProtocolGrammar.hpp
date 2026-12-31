@@ -45,9 +45,8 @@ struct MemcachedProtocol : cursiv::GrammarSpec {
 
   struct RetrievalCommand
       : rule<((assign<&ast::RetrievalCommand::operation>(
-                  kw<"get"> | kw<"gets"> | kw<"bget">)) |
-              (assign<&ast::RetrievalCommand::operation>(kw<"gat"> |
-                                                         kw<"gats">) +
+                  kw<"get", "gets", "bget">)) |
+              (assign<&ast::RetrievalCommand::operation>(kw<"gat", "gats">) +
                assign<&ast::RetrievalCommand::exptime>(ref<INTEGER>))) +
              some(append<&ast::RetrievalCommand::keys>(ref<KEY>))> {};
 
@@ -72,7 +71,7 @@ struct MemcachedProtocol : cursiv::GrammarSpec {
              option(flag<&ast::TouchCommand::noreply>(kw<"noreply">))> {};
 
   struct MetaCommand : rule<((assign<&ast::MetaCommand::operation>(
-                                  kw<"mg"> | kw<"md"> | kw<"ma"> | kw<"me">) +
+                                  kw<"mg", "md", "ma", "me">) +
                               assign<&ast::MetaCommand::key>(ref<KEY>)) |
                              (assign<&ast::MetaCommand::operation>(kw<"ms">) +
                               assign<&ast::MetaCommand::key>(ref<KEY>) +
@@ -94,9 +93,8 @@ struct MemcachedProtocol : cursiv::GrammarSpec {
              option(flag<&ast::FlushCommand::noreply>(kw<"noreply">))> {};
 
   struct VersionCommand
-      : rule<create<ast::VersionCommand>(
-            kw<"version"> +
-            many(append<&ast::VersionCommand::arguments>(ref<KEY>)))> {};
+      : rule<kw<"version"> +
+             many(append<&ast::VersionCommand::arguments>(ref<KEY>))> {};
 
   struct VerbosityCommand
       : rule<kw<"verbosity"> +
@@ -104,15 +102,13 @@ struct MemcachedProtocol : cursiv::GrammarSpec {
              option(flag<&ast::VerbosityCommand::noreply>(kw<"noreply">))> {};
 
   struct QuitCommand
-      : rule<create<ast::QuitCommand>(
-            kw<"quit"> +
-            many(append<&ast::QuitCommand::arguments>(ref<KEY>)))> {};
+      : rule<kw<"quit"> +
+             many(append<&ast::QuitCommand::arguments>(ref<KEY>))> {};
 
   struct AdministrationCommand
       : rule<assign<&ast::AdministrationCommand::operation>(
-                 kw<"slabs"> | kw<"lru_crawler"> | kw<"lru"> | kw<"watch"> |
-                 kw<"shutdown"> | kw<"cache_memlimit"> | kw<"extstore"> |
-                 kw<"refresh_certs">) +
+                 kw<"slabs", "lru_crawler", "lru", "watch", "shutdown",
+                    "cache_memlimit", "extstore", "refresh_certs">) +
              many(append<&ast::AdministrationCommand::arguments>(ref<KEY>))> {};
 
   struct Command : rule<ref<AdministrationCommand> | ref<TouchCommand> |

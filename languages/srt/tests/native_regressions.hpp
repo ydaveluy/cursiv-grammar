@@ -38,6 +38,22 @@ inline void native_regressions(const auto& services) {
     CHECK(first->parent == doc && second->parent == doc &&
           result.nodes().size() == 3);
   }
+  {
+    const std::string limits =
+        "1\n0:0:0,+0002147483647 --> 0:0:1,-2147483648\ntext\n";
+    CHECK(cursiv::test::validationHelper(services, limits).diagnostics.empty());
+    const std::string overflow =
+        "1\n0:0:0,+0002147483648 --> 0:0:1,-2147483649\ntext\n";
+    const auto validated = cursiv::test::validationHelper(services, overflow);
+    CHECK(validated.diagnostics.size() == 2);
+    if (validated.diagnostics.size() == 2) {
+      const auto start = validated.diagnostics[0].range;
+      const auto end = validated.diagnostics[1].range;
+      CHECK(overflow.substr(start.begin, start.end - start.begin) ==
+            "+0002147483648");
+      CHECK(overflow.substr(end.begin, end.end - end.begin) == "-2147483649");
+    }
+  }
   for (std::string text :
        {"", "metadata\n", "1\n0:0:1,0-->0:0:2,0\nhello",
         "0:0:1,0 --> 0:0:2,0\nhello\n", "1\r0:0:1,0 --> 0:0:2,0\rhello\r",

@@ -28,7 +28,7 @@ ex:Bio2 ex:text """It's a test
 with an embedded ' quote""" .
 
 # Escaped and percent-encoded local names.
-ex:a\-b ex:has ex:100\%mark .
+ex:a\-b ex:has ex:100\%25mark .
 
 # The default (empty) prefix, and a prefix written with no local part.
 :thing a ex:Thing .

@@ -134,27 +134,37 @@ void WatValidator::checkInstruction(const ast::Instr& node,
       "delegate", "item",   "before", "after",     "ref"};
   bool clause = std::find(std::begin(clauses), std::end(clauses), node.op) !=
                 std::end(clauses);
+  if (node.op == "param" || node.op == "type" || node.op == "result") {
+    const auto* instruction = cursiv::ast_cast<ast::Instr>(node.parent);
+    const auto op = instruction ? instruction->op : std::string_view{};
+    if (op != "block" && op != "loop" && op != "if" && op != "try" &&
+        op != "try_table" && op != "call_indirect" &&
+        op != "return_call_indirect" && !(op == "select" && node.op == "result"))
+      accept.error(node, "Misplaced signature clause.", "wat.signature")
+          .property<&ast::Instr::op>();
+  }
   if (!clause && !node.op.starts_with('@') &&
       !std::binary_search(std::begin(opcodeNames), std::end(opcodeNames),
                           node.op))
     accept.error(node, "Unknown instruction mnemonic", "wat.opcode")
         .property<&ast::Instr::op>();
-  if (node.endLabel && node.endLabel != node.label)
-    accept
-        .error(node, "The end label must match the opening label",
-               "wat.end-label")
-        .property<&ast::Instr::endLabel>();
-  if (node.op == "else" && node.label)
-    if (auto parent = cursiv::ast_cast<ast::Instr>(node.parent);
-        parent && parent->label != node.label)
+  if (node.endLabel) {
+    // The label repeated by `else` names the `if` around it.
+    const bool other = node.op == "else";
+    const auto* opening =
+        other ? cursiv::ast_cast<ast::Instr>(node.parent) : &node;
+    if (opening && node.endLabel->target.refText != opening->name)
       accept
-          .error(node, "The else label must match the if label",
-                 "wat.else-label")
-          .property<&ast::Instr::label>();
+          .error(node,
+                 other ? "The else label must match the if label"
+                       : "The end label must match the opening label",
+                 other ? "wat.else-label" : "wat.end-label")
+          .property<&ast::Instr::endLabel>();
+  }
   unsigned immediates = 0;
-  for (std::size_t i = 0; i < node.args.size(); ++i)
+  for (std::size_t i = 0; i < node.args.size(); ++i) {
+    if (!std::holds_alternative<ast::Instr*>(node.args[i])) ++immediates;
     if (auto value = std::get_if<std::string>(&node.args[i])) {
-      ++immediates;
       if (value->starts_with("align=")) {
         auto alignment = natural(value->substr(6));
         if (!alignment || *alignment == 0 || (*alignment & (*alignment - 1)))
@@ -164,6 +174,7 @@ void WatValidator::checkInstruction(const ast::Instr& node,
       }
       if (node.op.starts_with('@')) string(node, "args", i, accept);
     }
+  }
   static constexpr std::string_view one[] = {
       "br",        "br_if",     "call",       "return_call", "local.get",
       "local.set", "local.tee", "global.get", "global.set",  "ref.func",

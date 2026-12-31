@@ -50,24 +50,21 @@ struct Karel : cursiv::GrammarSpec {
 
   struct WS : terminal<some(cr<R"( \t\r\n)">)> {};
 
-  static constexpr auto InstructionWord = kw<"MOVE"> | kw<"TURNLEFT"> |
-                                          kw<"PICKBEEPER"> | kw<"PUTBEEPER"> |
-                                          kw<"TURNOFF">;
+  static constexpr auto InstructionWord =
+      kw<"MOVE", "TURNLEFT", "PICKBEEPER", "PUTBEEPER", "TURNOFF">;
   static constexpr auto ConditionWord =
-      kw<"FRONT-IS-CLEAR"> | kw<"FRONT-IS-BLOCKED"> | kw<"LEFT-IS-CLEAR"> |
-      kw<"LEFT-IS-BLOCKED"> | kw<"RIGHT-IS-CLEAR"> | kw<"RIGHT-IS-BLOCKED"> |
-      kw<"BACK-IS-CLEAR"> | kw<"BACK-IS-BLOCKED"> | kw<"NEXT-TO-A-BEEPER"> |
-      kw<"NOT-NEXT-TO-A-BEEPER"> | kw<"ANY-BEEPERS-IN-BEEPER-BAG"> |
-      kw<"NO-BEEPERS-IN-BEEPER-BAG"> | kw<"FACING-NORTH"> |
-      kw<"NOT-FACING-NORTH"> | kw<"FACING-SOUTH"> | kw<"NOT-FACING-SOUTH"> |
-      kw<"FACING-EAST"> | kw<"NOT-FACING-EAST"> | kw<"FACING-WEST"> |
-      kw<"NOT-FACING-WEST">;
+      kw<"FRONT-IS-CLEAR", "FRONT-IS-BLOCKED", "LEFT-IS-CLEAR",
+         "LEFT-IS-BLOCKED", "RIGHT-IS-CLEAR", "RIGHT-IS-BLOCKED",
+         "BACK-IS-CLEAR", "BACK-IS-BLOCKED", "NEXT-TO-A-BEEPER",
+         "NOT-NEXT-TO-A-BEEPER", "ANY-BEEPERS-IN-BEEPER-BAG",
+         "NO-BEEPERS-IN-BEEPER-BAG", "FACING-NORTH", "NOT-FACING-NORTH",
+         "FACING-SOUTH", "NOT-FACING-SOUTH", "FACING-EAST", "NOT-FACING-EAST",
+         "FACING-WEST", "NOT-FACING-WEST">;
   static constexpr auto ReservedWord =
-      InstructionWord | ConditionWord | kw<"BEGINNING-OF-PROGRAM"> |
-      kw<"BEGINNING-OF-EXECUTION"> | kw<"END-OF-EXECUTION"> |
-      kw<"END-OF-PROGRAM"> | kw<"DEFINE"> | kw<"AS"> | kw<"BEGIN"> | kw<"END"> |
-      kw<"ITERATE"> | kw<"TIMES"> | kw<"WHILE"> | kw<"DO"> | kw<"IF"> |
-      kw<"THEN"> | kw<"ELSE">;
+      InstructionWord | ConditionWord |
+      kw<"BEGINNING-OF-PROGRAM", "BEGINNING-OF-EXECUTION", "END-OF-EXECUTION",
+         "END-OF-PROGRAM", "DEFINE", "AS", "BEGIN", "END", "ITERATE", "TIMES",
+         "WHILE", "DO", "IF", "THEN", "ELSE">;
   struct ID : terminal<!ReservedWord + cr<"A-Za-z-"> + many(cr<"A-Za-z0-9-">)> {
   };
   // The defining syntax has no machine-integer bound on an iteration count.
@@ -86,8 +83,8 @@ struct Karel : cursiv::GrammarSpec {
                                     ref<Conditional> | ref<Instruction>;
 
   struct Block
-      : rule<create<ast::Block> + kw<"BEGIN"> +
-             many(append<&ast::Block::statements>(statement)) + kw<"END">> {};
+      : rule<kw<"BEGIN"> + many(append<&ast::Block::statements>(statement)) +
+             kw<"END">> {};
 
   struct Iteration
       : rule<kw<"ITERATE"> + assign<&ast::Iteration::count>(ref<NUMBER>) +
@@ -104,15 +101,15 @@ struct Karel : cursiv::GrammarSpec {
                            assign<&ast::Conditional::elseBranch>(statement)))> {
   };
 
-  struct Instruction
-      : rule<assign<&ast::Instruction::op>(ref<INSTR> | ref<ID>)> {};
+  struct Instruction : rule<assign<&ast::Instruction::op>(ref<INSTR>) |
+                            assign<&ast::Instruction::call>(ref<ID>)> {};
 
-  struct Definition : rule<create<ast::Definition> + kw<"DEFINE"> +
-                           assign<&ast::Definition::name>(ref<ID>) + kw<"AS"> +
-                           assign<&ast::Definition::body>(statement)> {};
+  struct Definition
+      : rule<kw<"DEFINE"> + assign<&ast::Definition::name>(ref<ID>) + kw<"AS"> +
+             assign<&ast::Definition::body>(statement)> {};
 
   struct KarelRule
-      : rule<create<ast::Program> + kw<"BEGINNING-OF-PROGRAM"> +
+      : rule<kw<"BEGINNING-OF-PROGRAM"> +
              many(append<&ast::Program::definitions>(ref<Definition>)) +
              kw<"BEGINNING-OF-EXECUTION"> +
              many(append<&ast::Program::statements>(statement)) +

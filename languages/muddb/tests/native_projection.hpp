@@ -49,7 +49,8 @@ struct Projection {
     if (isTrue(p))
       out << "[\"true\"]";
     else if (auto* r = cursiv::ast_cast<ast::KeyReference>(p))
-      out << "[\"ref\"," << static_cast<std::int32_t>(number(r->value)) << ']';
+      out << "[\"ref\"," << static_cast<std::int32_t>(number(r->value.refText))
+          << ']';
     else if (auto* r = cursiv::ast_cast<ast::KeyNot>(p)) {
       out << "[\"not\",";
       key(r->operand);
@@ -71,16 +72,14 @@ struct Projection {
         if (!f) out << ',';
         f = false;
         out << '[';
-        auto id = x->roomno;
-        if (id.starts_with("#")) id.remove_prefix(1);
-        q("#" + std::to_string(number(id)));
+        q("#" + std::to_string(number(x->name)));
         out << ',';
-        text(x->name);
+        text(x->title);
         out << ',';
         text(x->description);
         for (const auto* v :
              {&x->location, &x->contents, &x->exits, &x->next_room})
-          out << ',' << (v->has_value() ? number(**v) : 0);
+          out << ',' << number(v->refText);
         const auto flags = x->flags ? number(*x->flags) : 0;
         out << ',';
         key(x->key, flags & 8);
@@ -92,8 +91,8 @@ struct Projection {
         text(x->ofail);
         out << ',';
         text(x->osuccess);
-        for (const auto* v : {&x->owner, &x->pennies})
-          out << ',' << (v->has_value() ? number(**v) : 0);
+        out << ',' << number(x->owner.refText);
+        out << ',' << (x->pennies ? number(*x->pennies) : 0);
         out << ',' << (flags & ~8) << ',';
         text(x->password);
         out << ']';

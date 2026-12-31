@@ -11,18 +11,29 @@ namespace wat::ast {
 
 struct Instr;
 
-using InstrArg = std::variant<Instr*, std::string>;
+// What a `$name` declares; empty when the node is not named.
+struct Declaration : cursiv::Extends<cursiv::AstNode> {
+  string_view name;
+};
 
-struct Instr : cursiv::Extends<cursiv::AstNode> {
+// A `$name` that stands for a declaration.
+struct Use : cursiv::Extends<cursiv::AstNode> {
+  reference<Declaration> target;
+};
+
+// A `$name` or a number.
+using Var = std::variant<Use*, std::string>;
+using InstrArg = std::variant<Instr*, Use*, std::string>;
+
+// The name of an instruction is its label.
+struct Instr : cursiv::Extends<Declaration> {
   string_view op;
-  optional<string_view> label;
-  optional<string_view> endLabel;
+  Use* endLabel;
   boolean folded;
   vector<InstrArg> args;
 };
 
-struct Binding : cursiv::Extends<cursiv::AstNode> {
-  optional<string_view> name;
+struct Binding : cursiv::Extends<Declaration> {
   string_view valueType;
   boolean mutable_;
 };
@@ -34,7 +45,7 @@ struct Import : cursiv::Extends<cursiv::AstNode> {
   optional<string_view> indexType;
   optional<string_view> pageSize;
   boolean shared;
-  optional<string_view> bindVar;
+  Declaration* bindVar;
   optional<string_view> typeUse;
   vector<Binding*> params;
   vector<string_view> results;
@@ -48,7 +59,7 @@ struct Import : cursiv::Extends<cursiv::AstNode> {
 struct Export : cursiv::Extends<cursiv::AstNode> {
   string name;
   string_view kind;
-  string_view var_;
+  Var var_;
 };
 
 struct TypeDef : cursiv::Extends<cursiv::AstNode> {
@@ -66,8 +77,7 @@ struct RecGroup : cursiv::Extends<cursiv::AstNode> {
   vector<TypeDef*> types;
 };
 
-struct Global : cursiv::Extends<cursiv::AstNode> {
-  optional<string_view> name;
+struct Global : cursiv::Extends<Declaration> {
   string_view valueType;
   boolean mutable_;
   Import* import_;
@@ -85,7 +95,7 @@ struct Table : cursiv::Extends<cursiv::AstNode> {
   string_view elemType;
   Import* import_;
   vector<string> exports;
-  vector<string_view> inlineElems;
+  vector<Var> inlineElems;
 };
 
 struct Memory : cursiv::Extends<cursiv::AstNode> {
@@ -100,8 +110,7 @@ struct Memory : cursiv::Extends<cursiv::AstNode> {
   vector<string> inlineData;
 };
 
-struct FunctionDecl : cursiv::Extends<cursiv::AstNode> {
-  optional<string_view> name;
+struct FunctionDecl : cursiv::Extends<Declaration> {
   optional<string_view> typeUse;
   vector<Binding*> params;
   vector<string_view> results;
@@ -121,7 +130,7 @@ struct Elem : cursiv::Extends<cursiv::AstNode> {
   vector<Instr*> expressions;
   optional<string_view> tableVar;
   vector<Instr*> offset;
-  vector<string_view> funcVars;
+  vector<Var> funcVars;
 };
 
 struct Data : cursiv::Extends<cursiv::AstNode> {
@@ -132,7 +141,7 @@ struct Data : cursiv::Extends<cursiv::AstNode> {
 };
 
 struct Start : cursiv::Extends<cursiv::AstNode> {
-  string_view func;
+  Var func;
 };
 
 using ModuleField =

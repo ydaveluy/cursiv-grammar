@@ -9,13 +9,10 @@
 #include "cursiv/text/unicode/UnicodeRanges.hpp"
 #include "cursiv/validation/ValidationRegistry.hpp"
 #include "lark/CoreServices.hpp"
+#include "lark/references/LarkScopeProvider.hpp"
 
 namespace lark {
 namespace {
-bool terminal_name(std::string_view name) {
-  if (name.starts_with('_')) name.remove_prefix(1);
-  return !name.empty() && name.front() >= 'A' && name.front() <= 'Z';
-}
 std::string digits(std::string_view number) {
   if (number.starts_with('+') || number.starts_with('-'))
     number.remove_prefix(1);
@@ -53,11 +50,12 @@ void LarkValidator::checkDeclaration(const ast::Declaration& n,
     a.error(n, "An inlined rule cannot use the question mark modifier.")
         .property<&ast::Declaration::modifiers>();
   std::unordered_set<std::string_view> seen;
-  for (auto name : n.params) {
+  for (const auto* const param : n.params) {
+    const auto name = param->name;
     if (!seen.insert(name).second)
       a.error(n, "A template parameter is repeated.")
           .property<&ast::Declaration::params>();
-    if (terminal_name(name))
+    if (terminalName(name))
       a.error(n, "A template parameter must name a rule.")
           .property<&ast::Declaration::params>();
   }
@@ -79,14 +77,14 @@ void LarkValidator::checkRepeat(const ast::Expr& n,
 
 void LarkValidator::checkAlias(const ast::Alias& n,
                                cursiv::ValidationAcceptor& a) const {
-  if (terminal_name(n.label))
+  if (terminalName(n.label))
     a.error(n, "An alias must name a rule.").property<&ast::Alias::label>();
 }
 void LarkValidator::checkTemplate(const ast::TemplateUsage& n,
                                   cursiv::ValidationAcceptor& a) const {
-  if (terminal_name(n.name))
+  if (terminalName(n.symbol.refText))
     a.error(n, "A template must name a rule.")
-        .property<&ast::TemplateUsage::name>();
+        .property<&ast::TemplateUsage::symbol>();
 }
 void LarkValidator::checkLiteral(const ast::Literal& n,
                                  cursiv::ValidationAcceptor& a) const {
